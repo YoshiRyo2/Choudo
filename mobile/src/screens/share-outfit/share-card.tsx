@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import type { BodyMeasurements } from '@choudo/core/domain/body';
+import type { Garment } from '@choudo/core/domain/garments';
 import { outfitGarmentLines } from '@choudo/core/ui-logic/closetText';
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import type { Outfit } from '@choudo/core/ui-logic/state/stored';
@@ -9,7 +10,6 @@ import { Mannequin } from '@/components/mannequin';
 import { Wordmark } from '@/components/wordmark';
 import { colors, fonts, type } from '@/theme';
 
-import { useFindGarment, useKnownGarments } from '@/hooks/use-fetched';
 
 import { wornOf } from '../closet/outfit-figure';
 
@@ -21,6 +21,8 @@ export interface ShareCardProps {
   outfit: Outfit & { name: string };
   body: BodyMeasurements;
   head: HeadKind;
+  /** Every garment the app may show: any other is left off the picture and its lines. */
+  garments: readonly Garment[];
 }
 
 /**
@@ -28,14 +30,12 @@ export interface ShareCardProps {
  * each garment and size, and the wordmark. Never the body in words (no height, weight,
  * measurements or body type): the figure is drawn to the body, nothing more is said.
  */
-export const ShareCard = forwardRef<ViewInstance, ShareCardProps>(function ShareCard({ outfit, body, head }, ref) {
-  const find = useFindGarment();
-  const garments = useKnownGarments();
+export const ShareCard = forwardRef<ViewInstance, ShareCardProps>(function ShareCard({ outfit, body, head, garments }, ref) {
   return (
     <View ref={ref} collapsable={false} style={styles.card} testID="share-card">
       <View style={styles.stage}>
         <View style={styles.circle} />
-        <Mannequin body={body} {...wornOf(outfit, find)} head={head} showFit={false} frame="body" showHeightTape={false} face="unknown" style={styles.figure} />
+        <Mannequin body={body} {...wornOf(outfit, garments)} head={head} showFit={false} frame="body" showHeightTape={false} face="unknown" style={styles.figure} />
       </View>
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={2}>

@@ -37,6 +37,7 @@ test('the worn garment is matched to the carousel by id, not by object: two copi
             onOutfitChange={jest.fn()}
             catalogue="matching"
             onCatalogueChange={jest.fn()}
+            garments={[worn, ...GARMENTS]}
             shown={[listed, ...GARMENTS.filter((g) => g.category === 'top' && !g.source.placeholder)]}
             head="cloud"
             onHeadChange={jest.fn()}

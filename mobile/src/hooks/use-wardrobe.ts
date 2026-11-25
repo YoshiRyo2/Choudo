@@ -22,7 +22,9 @@ export interface Wardrobe {
   setUnits: (units: UnitSystem) => void;
   catalogue: CatalogueScope;
   setCatalogue: (scope: CatalogueScope) => void;
-  /** What the catalogue toggle shows for this body type: garments from pasted links first. */
+  /** Every garment the app may show (useGarments: no samples in a store build). */
+  garments: readonly Garment[];
+  /** What the catalogue toggle shows for this body type. */
   shown: readonly Garment[];
   /** Ids of the garments read from pasted links (tagged "From your link"). */
   fromLink: ReadonlySet<string>;
@@ -59,5 +61,5 @@ export function useWardrobe(): Wardrobe | null {
     [saved, model, preference, shown, garments],
   );
   if (!body || !model) return null;
-  return { body, model, preference, units, setUnits, catalogue, setCatalogue, shown, fromLink, outfit, setOutfit };
+  return { body, model, preference, units, setUnits, catalogue, setCatalogue, garments, shown, fromLink, outfit, setOutfit };
 }

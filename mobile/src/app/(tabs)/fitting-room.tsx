@@ -36,6 +36,7 @@ export default function FittingRoomRoute() {
       onCatalogueChange={wardrobe.setCatalogue}
       shown={wardrobe.shown}
       fromLink={wardrobe.fromLink}
+      garments={wardrobe.garments}
       head={head}
       onHeadChange={setHead}
       onEditBody={() => router.push('/body')}

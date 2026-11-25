@@ -1,14 +1,14 @@
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import type { BodyModel } from '@choudo/core/domain/body';
+import type { Garment } from '@choudo/core/domain/garments';
 import { outfitLine } from '@choudo/core/ui-logic/closetText';
-import { nextOutfitName, outfitOf } from '@choudo/core/ui-logic/state/closet';
+import { nextOutfitName, outfitOf, showsOutfit } from '@choudo/core/ui-logic/state/closet';
 import type { Outfit, SavedOutfit } from '@choudo/core/ui-logic/state/stored';
 
 import { Button } from '@/components/button';
 import { FoldersButton } from '@/components/folders-button';
 import { NameForm } from '@/components/name-form';
 import { ThemedText } from '@/components/themed-text';
-import { useKnownGarments } from '@/hooks/use-fetched';
 import { colors, fonts, radius, spacing } from '@/theme';
 
 import { OutfitFigure } from './outfit-figure';
@@ -16,6 +16,8 @@ import { Tile, TILE_GAP, TileActions, tileText } from './tile';
 
 export interface OutfitsProps {
   model: BodyModel;
+  /** Every garment the app may show: an outfit that wears any other (a sample in a store build) is skipped. */
+  garments: readonly Garment[];
   outfits: SavedOutfit[];
   /** What's on the mannequin in the Fitting room right now (resolved). */
   current: Outfit;
@@ -28,8 +30,9 @@ export interface OutfitsProps {
 }
 
 /** Outfits saved from the Fitting room (the web OutfitsTab), plus saving what's on now. */
-export function Outfits({ model, outfits, current, onSave, onOpen, onShare, onDelete, folderCount, onFolders }: OutfitsProps) {
-  const garments = useKnownGarments();
+export function Outfits({ model, garments, outfits: stored, current, onSave, onOpen, onShare, onDelete, folderCount, onFolders }: OutfitsProps) {
+  // Stored outfits stay as they are; ones wearing a hidden garment aren't drawn.
+  const outfits = stored.filter((o) => showsOutfit(o, garments));
   return (
     <FlatList
       data={outfits}
@@ -45,7 +48,7 @@ export function Outfits({ model, outfits, current, onSave, onOpen, onShare, onDe
             <ThemedText variant="small" tone="muted">
               In the fitting room now: <Text style={styles.now}>{outfitLine(current, garments)}</Text>
             </ThemedText>
-            <NameForm label="Save it as" submitLabel="Save outfit" placeholder={nextOutfitName(outfits)} allowBlank onSubmit={onSave} />
+            <NameForm label="Save it as" submitLabel="Save outfit" placeholder={nextOutfitName(stored)} allowBlank onSubmit={onSave} />
           </View>
           {outfits.length === 0 && (
             <ThemedText variant="small" tone="muted">
@@ -56,7 +59,7 @@ export function Outfits({ model, outfits, current, onSave, onOpen, onShare, onDe
       }
       renderItem={({ item: o }) => (
         <Tile>
-          <OutfitFigure body={model.measurements} outfit={o} />
+          <OutfitFigure body={model.measurements} outfit={o} garments={garments} />
           <Text style={tileText.name} accessibilityRole="header">
             {o.name}
           </Text>
