@@ -29,11 +29,21 @@ export function GarmentCarousel({ label, garments, selectedId, onSelect, headerA
   // scroll never picks a garment: the first or last card can't be centred, so the card nearest
   // the middle would otherwise replace the one that was chosen.
   const ownScroll = useRef(false);
+  const centreCall = useRef(0);
   const centre = (behavior: ScrollBehavior) => {
     const card = trackRef.current?.children[selectedIndex] as HTMLElement | undefined;
     if (!card) return;
+    const track = trackRef.current!;
+    const before = track.scrollLeft;
+    const call = ++centreCall.current;
     ownScroll.current = true;
     card.scrollIntoView({ behavior, block: 'nearest', inline: 'center' });
+    // Already in place (or at the row's end), nothing scrolls and no scroll event will clear the
+    // flag: drop it if the row hasn't started moving shortly after, so the next swipe still counts.
+    // Only for the latest centring: an older one's check mustn't clear a newer one's flag.
+    window.setTimeout(() => {
+      if (centreCall.current === call && track.scrollLeft === before) ownScroll.current = false;
+    }, 100);
   };
   const userScroll = () => {
     ownScroll.current = false;
