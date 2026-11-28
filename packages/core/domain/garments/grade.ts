@@ -16,6 +16,15 @@ export function hasEstimatedValues(g: SeedGarment): boolean {
 }
 
 /**
+ * A weak source (tier E–G) grades "estimated". A tier-E garment our team measured flat
+ * with the documented method (`handMeasured`) isn't weak: it grades like a chart.
+ */
+function isWeakSource(source: SeedGarment['source']): boolean {
+  if (source.tier === 'E' && source.handMeasured === true) return false;
+  return source.tier !== undefined && WEAK_TIERS.includes(source.tier);
+}
+
+/**
  * The garment's grade, or null when it has errors (it isn't in the catalogue).
  * Checked in order: a missing definition beats everything, then anything estimated.
  */
@@ -23,7 +32,7 @@ export function gradeGarment(g: SeedGarment, check: GarmentCheck): ConfidenceGra
   if (check.errors.length > 0) return null;
   if (check.unscorable.some((z) => z.required)) return 'unscored';
   const tier = g.source.tier;
-  if (g.source.placeholder || tier === undefined || WEAK_TIERS.includes(tier) || hasEstimatedValues(g)) return 'estimated';
+  if (g.source.placeholder || tier === undefined || isWeakSource(g.source) || hasEstimatedValues(g)) return 'estimated';
   // Warnings need a person to look, so they hold a garment back from "verified".
   if (AUDITABLE_TIERS.includes(tier) && g.audit !== undefined && check.warnings.length === 0) return 'verified';
   return 'charted';

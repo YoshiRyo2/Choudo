@@ -134,6 +134,11 @@ export type FitIntent = 'slim' | 'regular' | 'relaxed' | 'oversized';
  * How trustworthy a garment's source is, best first:
  *  A brand spec sheet · B published garment chart · C partner / print-on-demand API ·
  *  D retailer data · E user-measured garment · F body-size chart only · G photo only.
+ *
+ * Tier E with `source.handMeasured: true` is a garment Choudo's team measured flat with
+ * the documented method (the fit-test form's hints): it grades like a published chart
+ * ("charted"), never "verified" (that needs an audit). Any other tier-E garment (a user
+ * measuring at home) stays a weak tier. `handMeasured` is only allowed on tier E.
  */
 export type SourceTier = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
 export const SOURCE_TIERS: readonly SourceTier[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
@@ -376,6 +381,11 @@ export interface GarmentSource {
    */
   snapshot?: string;
   notes?: string;
+  /**
+   * Tier E only: measured flat by Choudo's team with the documented method (not a
+   * user's own measuring). Grades "charted" instead of "estimated"; see SourceTier.
+   */
+  handMeasured?: true;
 }
 
 interface GarmentBase {

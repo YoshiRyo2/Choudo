@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { BodyType } from '@choudo/core/domain/body';
 import type { GarmentFit } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
@@ -19,6 +19,10 @@ interface FitTestPanelProps {
   onClear: () => void;
   /** The chest question says "Bust" for a women's body. */
   bodyType: BodyType;
+  /** The tester to start with (a measured garment's own tester); otherwise the last result's. */
+  defaultTester?: string;
+  /** More buttons next to the CSV download (Download measured garments). */
+  footerExtra?: ReactNode;
 }
 
 const GIRTH_TEXT: Record<GirthAnswer, string> = {
@@ -34,8 +38,8 @@ const LENGTH_TEXT: Record<LengthAnswer, string> = {
 const NONE = '__none__';
 
 /** Test mode: record how the garment on the mannequin actually fits the tester. */
-export function FitTestPanel({ garment, size, fit, records, onSave, onClear, bodyType }: FitTestPanelProps) {
-  const [tester, setTester] = useState(() => records[records.length - 1]?.tester ?? '');
+export function FitTestPanel({ garment, size, fit, records, onSave, onClear, bodyType, defaultTester, footerExtra }: FitTestPanelProps) {
+  const [tester, setTester] = useState(() => defaultTester ?? records[records.length - 1]?.tester ?? '');
   const empty: PickedAnswers = { chest: null, waist: null, thigh: null, length: null };
   const [picked, setPicked] = useState<PickedAnswers>(empty);
   const [kept, setKept] = useState<string | null>(null);
@@ -54,15 +58,7 @@ export function FitTestPanel({ garment, size, fit, records, onSave, onClear, bod
     setSaved(true);
   }
 
-  function download() {
-    const blob = new Blob([fitTestsCsv(records)], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = csvFileName(new Date());
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  const download = () => downloadFile(fitTestsCsv(records), 'text/csv', csvFileName(new Date()));
 
   return (
     <section className="test-panel" aria-labelledby={`${id}-title`}>
@@ -135,9 +131,20 @@ export function FitTestPanel({ garment, size, fit, records, onSave, onClear, bod
             <ConfirmButton label="Clear" confirmLabel="Tap again to clear all" onConfirm={onClear} />
           </>
         )}
+        {footerExtra}
       </footer>
     </section>
   );
+}
+
+/** Save text as a file in the browser's downloads. */
+export function downloadFile(text: string, type: string, fileName: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function Choices<T extends string>({

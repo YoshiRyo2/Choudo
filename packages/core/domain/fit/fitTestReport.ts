@@ -12,6 +12,9 @@
  *  - Calibration: every predicted chance (3 per zone per row, every zone
  *    pooled) is put in a 20%-wide bin; in each bin, the average predicted chance
  *    should match how often that answer actually came up.
+ *  - By confidence: the same chest and length label agreement, per confidence level the
+ *    tester saw (the `confidence` column; blank in older CSVs). A cross-check for the fit-test
+ *    gate, which stays the Sheet's Match / Partial / Miss.
  */
 
 import type { FitTestColumn } from './fitTestCsv';
@@ -87,6 +90,19 @@ export interface CalibrationBin {
   actualRate: number | null;
 }
 
+/** The confidence levels, in report order; "" is a row recorded before the column existed. */
+export const CONFIDENCE_LEVELS = ['good', 'fair', 'rough', ''] as const;
+export type ConfidenceLevel = (typeof CONFIDENCE_LEVELS)[number];
+/** The fit-test gate needs at least this many Good answers. */
+export const GATE_GOOD_ANSWERS = 10;
+
+export interface ConfidenceRow {
+  level: ConfidenceLevel;
+  rows: number;
+  chest: Agreement;
+  length: Agreement;
+}
+
 export interface FitTestReport {
   rows: number;
   testers: number;
@@ -95,6 +111,10 @@ export interface FitTestReport {
   calibration: CalibrationBin[];
   /** Rows (1-based, after the header) skipped for a missing or unknown answer, per zone. */
   skipped: Record<ReportZone, number[]>;
+  /** Chest and length label agreement per confidence level; levels with no rows left out. */
+  byConfidence: ConfidenceRow[];
+  /** Rows whose tester saw a Good confidence line. */
+  goodAnswers: number;
 }
 
 /** The predicted chances for one zone, or null if any is missing or not a number. */
@@ -111,8 +131,15 @@ export function buildFitTestReport(rows: readonly Row[]): FitTestReport {
   const skipped = Object.fromEntries(REPORT_ZONES.map((z) => [z, [] as number[]])) as Record<ReportZone, number[]>;
   const bins = Array.from({ length: CALIBRATION_BINS }, () => ({ sumP: 0, hits: 0, count: 0 }));
   const sizeHits = { hits: 0, total: 0 };
+  const empty = (): Agreement => ({ total: 0, agree: 0, withinOne: 0 });
+  const levelOf = (row: Row): ConfidenceLevel => {
+    const c = row.confidence.trim();
+    return (CONFIDENCE_LEVELS as readonly string[]).includes(c) ? (c as ConfidenceLevel) : '';
+  };
+  const byLevel = new Map<ConfidenceLevel, ConfidenceRow>(CONFIDENCE_LEVELS.map((level) => [level, { level, rows: 0, chest: empty(), length: empty() }]));
 
   rows.forEach((row, i) => {
+    byLevel.get(levelOf(row))!.rows += 1;
     for (const zone of REPORT_ZONES) {
       if (!asks(row, zone)) continue;
       const spec = ZONES[zone];
@@ -127,6 +154,12 @@ export function buildFitTestReport(rows: readonly Row[]): FitTestReport {
       a.total += 1;
       if (predicted === actual) a.agree += 1;
       if (Math.abs(predicted - actual) <= 1) a.withinOne += 1;
+      if (zone === 'chest' || zone === 'length') {
+        const l = byLevel.get(levelOf(row))![zone];
+        l.total += 1;
+        if (predicted === actual) l.agree += 1;
+        if (Math.abs(predicted - actual) <= 1) l.withinOne += 1;
+      }
       ps.forEach((p, k) => {
         const bin = bins[Math.min(CALIBRATION_BINS - 1, Math.floor(p * CALIBRATION_BINS))]!;
         bin.sumP += p;
@@ -155,6 +188,8 @@ export function buildFitTestReport(rows: readonly Row[]): FitTestReport {
       actualRate: b.count > 0 ? b.hits / b.count : null,
     })),
     skipped,
+    byConfidence: [...byLevel.values()].filter((l) => l.rows > 0),
+    goodAnswers: byLevel.get('good')!.rows,
   };
 }
 
@@ -189,6 +224,12 @@ export function formatFitTestReport(r: FitTestReport): string {
     const bin = `${Math.round(b.from * 100)}–${Math.round(b.to * 100)}%`;
     lines.push(`  ${bin.padEnd(8)} ${String(b.count).padStart(3)}  ${pctOf(b.meanPredicted).padStart(9)}  ${pctOf(b.actualRate).padStart(6)}`);
   }
+  lines.push('', 'By confidence (the level the tester saw; label agreement as above)', '  level         n  chest          length');
+  for (const c of r.byConfidence) {
+    const cell = (a: Agreement) => `${pct(a.agree, a.total).padStart(4)} (${a.agree}/${a.total})`.padEnd(13);
+    lines.push(`  ${(c.level === '' ? 'not recorded' : c.level).padEnd(12)} ${String(c.rows).padStart(2)}  ${cell(c.chest)}  ${cell(c.length)}`.trimEnd());
+  }
+  lines.push(`Good answers: ${r.goodAnswers} (the gate needs at least ${GATE_GOOD_ANSWERS})`);
   for (const zone of REPORT_ZONES) {
     if (r.skipped[zone].length > 0) lines.push('', `Skipped for ${zone} (missing or unknown answer): rows ${r.skipped[zone].join(', ')}`);
   }

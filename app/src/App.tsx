@@ -17,6 +17,8 @@ import { Discover } from './ui/screens/Discover';
 import { FittingRoom } from './ui/screens/FittingRoom';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
 import { findFetched, RECENT_CHECKS, readyFetched, replaceFetched, withColor } from '@choudo/core/ui-logic/state/fetched';
+import { addMeasured, readyMeasured, removeMeasured } from '@choudo/core/ui-logic/state/measured';
+import { useMeasuredList } from './ui/state/useMeasuredList';
 import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 import { useCloset } from './ui/state/useCloset';
 import { usePersistentState } from './ui/state/usePersistentState';
@@ -44,7 +46,7 @@ import {
  * Enter your body once, then check a product link's size, or move between the fitting
  * room, the Discover feed and your Closet. Everything the user enters is kept in this
  * browser's localStorage and never leaves the device: a pasted link's product code goes to
- * the fetch service (links/fetchUniqlo.ts) and on to Uniqlo, nothing else. The production
+ * the fetch service (links/fetchUniqlo.ts; links/fetchZara.ts only with ZARA_ON_WEB) and on to the brand, nothing else. The production
  * build only counts anonymous visits and the fixed steps in ui/analytics.ts.
  */
 export function App() {
@@ -91,6 +93,14 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
     () => [...fetched.map((f) => f.garment), ...garments.filter((g) => !fromLink.has(g.id))],
     [fetched, garments, fromLink],
   );
+  // Test mode's hand-measured garments: read only in development, shown only in Test mode, in the Fitting room only.
+  const [measuredList, setMeasuredList] = useMeasuredList(import.meta.env.DEV);
+  const measured = useMemo(() => (import.meta.env.DEV && testing ? readyMeasured(measuredList) : []), [measuredList, testing]);
+  const fittingGarments = useMemo(() => {
+    if (measured.length === 0) return withLinks;
+    const ids = new Set(measured.map((m) => m.garment.id));
+    return [...measured.map((m) => m.garment), ...withLinks.filter((g) => !ids.has(g.id))];
+  }, [measured, withLinks]);
   const link = useLinkCheck(
     { list: fetchedList, setList: setFetchedList, hosts: unsupportedHosts, setHosts: setUnsupportedHosts },
     { onChecked: () => track('link-checked'), onUnsupported: () => track('link-unsupported') },
@@ -210,7 +220,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           body={body}
           preference={preference}
           units={units}
-          garments={withLinks}
+          garments={fittingGarments}
           fromLink={fromLink}
           outfit={outfit}
           catalogue={catalogue}
@@ -229,6 +239,20 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
                   anchor,
                   onAdd: (record) => setFitTests([...fitTests, record]),
                   onClear: () => setFitTests([]),
+                  measured: import.meta.env.DEV
+                    ? {
+                        list: measuredList,
+                        ready: measured,
+                        onSave: (entry) => setMeasuredList(addMeasured(measuredList, entry)),
+                        onDelete: (id) => setMeasuredList(removeMeasured(measuredList, id)),
+                        // Each tester enters their own body; measured garments and results stay.
+                        onNextTester: () => {
+                          setAnchor(null);
+                          setFitStyle(null);
+                          setBody(null);
+                        },
+                      }
+                    : undefined,
                 }
               : undefined
           }

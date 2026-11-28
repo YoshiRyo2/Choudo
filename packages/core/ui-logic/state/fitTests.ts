@@ -20,7 +20,8 @@ import {
   type ZoneOdds,
 } from '../../domain/fit';
 import type { Garment } from '../../domain/garments';
-import type { FitTestPrediction, FitTestRecord, GirthAnswer, LengthAnswer, ZoneChances } from './stored';
+import { reliability } from '../reliability';
+import type { FitTestPrediction, FitTestRecord, GarmentSource, GirthAnswer, LengthAnswer, ZoneChances } from './stored';
 
 /** How an anchor reads in the CSV: "gildan-5000 M" or "measured 53x74 cm". */
 export function anchorText(anchor: Anchor | null): string {
@@ -44,8 +45,10 @@ export function predictionFor(args: {
   /** The odds the tester saw: over `under` when a jacket was tried on over a top. */
   odds: GarmentOdds;
   under?: UnderLayer;
+  /** Where the garment came from (a measured piece, the catalogue, a pasted link); left blank when not given. */
+  garmentSource?: GarmentSource;
 }): FitTestPrediction {
-  const { body, model, garment, size, preference, anchor, odds, under } = args;
+  const { body, model, garment, size, preference, anchor, odds, under, garmentSource } = args;
   const sizeOdds = odds.sizes.find((s) => s.sizeLabel === size);
   if (!sizeOdds) throw new Error(`${garment.id} has no size "${size}"`);
   const fit = fitGarment(model, garment, size, under);
@@ -61,6 +64,8 @@ export function predictionFor(args: {
   // A dress is asked as a top (the bust, its hem's landing as its length) plus its waist; it has no personal target.
   const dress = garment.category === 'onepiece';
   const lengthZone = outer ? 'sleeve' : top || !fit.zones.some((z) => z.zone === 'inseam') ? 'length' : 'inseam';
+  // The confidence line the screen shows for this fit (FitAnswer: a fit reference = an anchor).
+  const trust = reliability(fit, garment, { hasFitReference: preference.source === 'anchor' });
   const prediction: FitTestPrediction = {
     category: garment.category,
     body,
@@ -79,7 +84,10 @@ export function predictionFor(args: {
     lengthLabel: labelOf(lengthZone),
     chest: oddsOf('chest'),
     length: oddsOf(lengthZone),
+    confidence: trust.level,
+    confidenceReason: trust.reason,
   };
+  if (garmentSource) prediction.garmentSource = garmentSource;
   if (outer) return under ? { ...prediction, wornOver: `${under.garment.id} ${under.sizeLabel}` } : prediction;
   if (dress) {
     const waist = zoneFit('waist');
@@ -206,6 +214,9 @@ export function fitTestRow(r: FitTestRecord): Record<FitTestColumn, string> {
     actual_waist: r.waist ?? '',
     actual_thigh: r.thigh ?? '',
     worn_over: x.wornOver ?? '',
+    confidence: x.confidence ?? '',
+    confidence_reason: x.confidenceReason ?? '',
+    garment_source: x.garmentSource ?? '',
   };
 }
 
