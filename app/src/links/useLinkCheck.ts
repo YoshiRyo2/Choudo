@@ -5,6 +5,7 @@ import { addFetched, addUnsupportedHost, findFetched, readyFetched, type ReadyFe
 import type { StoredFetched } from '@choudo/core/ui-logic/state/stored';
 import { checkUniqloLink, type FetchOptions } from './fetchUniqlo';
 import { checkZaraLink } from './fetchZara';
+import { ZARA_ON_WEB } from './service';
 
 /** What the Check tab shows under the field. `brand` names the brand in the wording. */
 export type CheckState =
@@ -32,7 +33,10 @@ export interface LinkCheckEvents {
 
 export interface LinkCheck {
   state: CheckState;
-  /** Read the pasted text: a link Choudo can't read says why at once; a Uniqlo US or Zara US one is fetched (or read from the cache). */
+  /**
+   * Read the pasted text: a link Choudo can't read says why at once; a Uniqlo US one (and a Zara US
+   * one with ZARA_ON_WEB) is fetched (or read from the cache).
+   */
   check: (text: string) => void;
   /** Try the last link again (after a network error). */
   retry: () => void;
@@ -90,10 +94,11 @@ export function useLinkCheck(storage: LinkStorage, events: LinkCheckEvents = {},
   const check = useCallback(
     (text: string) => {
       const link = parseProductLink(text);
-      const error = linkError(link);
+      // Without Zara on the website (ZARA_ON_WEB), any zara.com link is "app-only" and nothing is asked.
+      const error = linkError(link, { zara: ZARA_ON_WEB });
       if (error !== null || link === null || link.brand === 'unknown') {
         request.current += 1;
-        if (error === 'unknown-brand' || error === 'other-region') latest.current.events.onUnsupported?.();
+        if (error === 'unknown-brand' || error === 'other-region' || error === 'app-only') latest.current.events.onUnsupported?.();
         if (link?.brand === 'unknown' && error === 'unknown-brand') {
           const { hosts, setHosts } = latest.current.storage;
           setHosts(addUnsupportedHost(hosts, link.host));

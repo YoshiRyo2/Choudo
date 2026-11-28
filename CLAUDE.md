@@ -25,7 +25,10 @@ well-named modules over clever ones.
   seed.json**. Brand photos show as they are (a thumbnail only), never warped onto the mannequin.
   The phone asks the brand directly (Zara: through the fetch service only when Zara answers 403 / 429);
   the website asks the fetch service in `worker/` (neither brand sends a CORS header) and shows photos
-  only from `image.uniqlo.com` and `static.zara.net` (`app/src/links/`).
+  only from `image.uniqlo.com` and `static.zara.net` (`app/src/links/`). **The website reads Zara only
+  with `ZARA_ON_WEB`** (`app/src/links/service.ts`, off: Zara's bot protection answers the deployed
+  service 403, smoke test 28 Nov 2026); off, any zara.com link says "Zara links work in Choudo's iPhone
+  app" (`app-only`) and nothing is asked. Turn it on only when the smoke test says "Zara answered".
 - **The fetch service (`worker/`, Cloudflare Worker "choudo-fetch") is not a general proxy.**
   It answers only `GET /uniqlo/<code>/size-chart | details`, `/zara/<8 digits>/search` and
   `/zara/<6–12 digits>/size-guide`, and only ever calls the addresses core's `uniqloUrls()` and
@@ -121,7 +124,9 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  drops rows that fail the seed checks; withColor / replaceFetched: a colour chip's choice,
                  stored with the entry; addUnsupportedHost max 50)
     checkText.ts the Check tab's wording and its blameless error lines (linkError, canRetry), brand-aware:
-                 checkErrorText(error, brand), brandText(brand) (loading, Open at, photo credit), productBrand
+                 checkErrorText(error, brand, reads), brandText(brand) (loading, Open at, photo credit), productBrand;
+                 `reads: { zara: false }` (the website without Zara): checkFieldText / linkError / checkErrorText
+                 name Uniqlo only and every zara.com link is `app-only` (no Retry)
     fitText.ts   all user-facing fit wording (and isJustRight: when the ちょうど stamp shows), incl.
                  reliabilityText / reliabilityAction and whyLine ("M gives you 8 cm of room at the
                  chest; L gives 14 cm.", DECIDING_ZONE per template); catalogueText.ts;
@@ -130,7 +135,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  closetText.ts (outfitLine, shared by the web Closet and the phone's)
 app/src/
   links/         the website's Check flow (the phone's src/links/): service.ts (FETCH_SERVICE, the worker's
-                 address, UNIQLO_IMAGE_HOST and ZARA_IMAGE_HOST; imports nothing, dist:check reads it), request.ts
+                 address, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, ZARA_ON_WEB; imports nothing, dist:check reads it), request.ts
                  (get with timeout, one retry), fetchZara.ts (search then guide through <service>/zara/…; a guide
                  404 is no-sizes), fetchUniqlo.ts
                  (fetchUniqlo / checkUniqloLink as the phone's, but to <service>/uniqlo/<code>/size-chart |
