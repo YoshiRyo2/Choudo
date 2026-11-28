@@ -4,7 +4,43 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
+<<<<<<< HEAD
 ## 1. Think Before Coding
+=======
+## Hard constraints (v1)
+- **Guest only.** No accounts, no login, no backend user data. Anything stored stays on
+  the device (`localStorage` on the web, the phone's key-value store in `mobile/`).
+- **Analytics = GoatCounter, web production build only** (site code `choudo`, no cookies).
+  It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
+  up) and seven fixed events, each once per session: `fitting-room-opened`,
+  `fit-details-opened`, `discover-opened`, `closet-opened`, `garment-saved`, `link-checked`,
+  `link-unsupported`. Nothing personal is ever sent: no body numbers, sizes, garment names,
+  links, hosts or stored data. Only `ui/analytics.ts`
+  talks to GoatCounter; never rewrite the page URL before its first count. `mobile/` has none.
+- **Product links (phone and website).** The Check tab reads Uniqlo US's public size-chart and
+  product JSON, or Zara US's search and size guide, for a pasted link (`domain/links/`). Only the
+  product code (Zara: the link's number and the colour's id) goes out, never
+  the body. Fetched garments live on the device (`choudo.fetched.v1`) and **never enter
+  seed.json**. Brand photos show as they are (a thumbnail only), never warped onto the mannequin.
+  The phone asks the brand directly (Zara: through the fetch service only when Zara answers 403 / 429);
+  the website asks the fetch service in `worker/` (neither brand sends a CORS header) and shows photos
+  only from `image.uniqlo.com` and `static.zara.net` (`app/src/links/`). **The website reads Zara only
+  with `ZARA_ON_WEB`** (`app/src/links/service.ts`, off: Zara's bot protection answers the deployed
+  service 403, smoke test 28 Nov 2026); off, any zara.com link says "Zara links work in Choudo's iPhone
+  app" (`app-only`) and nothing is asked. Turn it on only when the smoke test says "Zara answered".
+- **The fetch service (`worker/`, Cloudflare Worker "choudo-fetch") is not a general proxy.**
+  It answers only `GET /uniqlo/<code>/size-chart | details`, `/zara/<8 digits>/search` and
+  `/zara/<6–12 digits>/size-guide`, and only ever calls the addresses core's `uniqloUrls()` and
+  `zaraUrls` build (`domain/links/urls.ts`, `zaraUrls.ts`, both import nothing). Never add a route that
+  takes a URL, forwards the visitor's headers, cookies or IP, or follows a redirect. It logs nothing.
+- **No face, no photo, no camera.** Body input = height + weight + body type ("Size me in
+  women's / men's clothes"), plus optional chest (full bust) / waist / hips / inseam
+  overrides and, for a women's body, an optional bra size.
+- **No AR, body scanning, or photo avatars yet.** Keep the mannequin behind one component
+  so a 3D/SMPL renderer can replace it later — but don't build it.
+- **Body proportions come only from the fit engine; drawing is a skin on top.** Any mannequin
+  style changes the surface, never the body. Full wording in `docs/parked-ideas.md`.
+>>>>>>> refs/remotes/origin/main
 
 **Don't assume. Don't hide confusion. Surface tradeoffs.**
 
@@ -53,9 +89,282 @@ Transform tasks into verifiable goals:
 
 For multi-step tasks, state a brief plan:
 ```
+<<<<<<< HEAD
 1. [Step] → verify: [check]
 2. [Step] → verify: [check]
 3. [Step] → verify: [check]
+=======
+package.json     npm workspace root: packages/core + app + mobile + worker. `npm install` and `npm run check` run here.
+packages/core/   @choudo/core, shared by the web app and the native app. TypeScript source,
+                 no build step; import as @choudo/core/domain/<path> or @choudo/core/ui-logic/<path>.
+                 Never imports React, the DOM or app/ (its tsconfig has no DOM lib).
+  domain/        the engine: pure TypeScript, never imports from ui-logic/
+    units.ts     cm/in, kg/lb conversion. Everything internal is cm and kg.
+    body/        estimateBody(input) -> BodyModel (men's power law for the torso; women's ANSUR II regressions;
+                 both sexes' leg keys ANSUR II regressions),
+                 braSize.ts (parse "34DD", US/UK cups, bust estimate)
+    garments/    types.ts (schema), seed.json, normalize.ts (printed -> cm + provenance),
+                 categories.ts (type -> template: tee | shirt | knit | pants | shorts | skirt | jacket | dress | leggings; CategorySpec data rules, weightOf),
+                 chart.ts (per-measurement girth method, stretch, definitions),
+                 validate.ts (structure), verify.ts + verifyRules.ts (stage-5 checks),
+                 grade.ts (confidence grade), report.ts (npm run data:check text),
+                 catalogue.ts (garments for a body type: its sizing + unisex, or all; publicGarments:
+                 placeholder rows only with includeSamples, i.e. development or Test mode; categoriesIn)
+    fit/         fitGarment(body, garment, size) -> per-zone fit results (rules.ts thresholds),
+                 zones.ts (TemplateZones: each template's zones, rules, needed definitions),
+                 pants.ts (bandHeight, girthAtHeight: where a waistband sits; the drawing reads it too),
+                 shorts.ts (crotchToKneeCm), skirt.ts (band / hip-point / hem heights, legGirthAt,
+                 strideGirthCm; the drawing reads them too),
+                 tops.ts (length / sleeve body targets per definition, centre back included, HPS height; the drawing reads it too),
+                 dress.ts (seam / hem heights, HPS to knee; the drawing reads them too),
+                 leggings.ts (crotchToAnkleCm, leggingsHemHeight; the drawing reads it too),
+                 layers.ts (what a top under a jacket adds: layerAllowanceCm, layerGrowCm; the drawing reads it too),
+                 outfit.ts (fitOutfit: top, bottom or dress bare, the jacket over the top or dress, layer notes),
+                 golden.test.ts + __golden__/ (byte-for-byte snapshot of every garment's fit and odds)
+                 preference.ts (anchor tee / fit style -> personal verdict), sampleFit.ts
+                 (seeded odds, recommendSize, measurementHint), uncertainty.ts (every spread),
+                 random.ts, fitTestCsv.ts + fitTestReport.ts (npm run fit:report)
+    links/       urls.ts (uniqloUrls: the size-chart and details addresses, UNIQLO_PRODUCT_CODE; imports
+                 nothing, so the fetch service bundles it alone), parse.ts (parseProductLink: the first link in pasted text → Uniqlo US product code
+                 + colour, a Zara US link (`/us/<lang>/<slug>-p<8 digits>.html`, `?v1=` colour) → ZaraLink, or unknown
+                 with its host and why (`uniqlo` / `zara`: other region / not a product page); linkBrand),
+                 uniqlo.ts (uniqloUrls: the size-chart and product-details requests; uniqloToSeedGarment:
+                 the responses → a tee / long-sleeve tee seed row, cm, chest flat, length and sleeve from the
+                 centre back, tier B, drawn in the link's colour (display code, else the first) with the
+                 tags' sleeve and neckline, plus price, every colour with its photo, the cut in words and
+                 the cleaned link as FetchedProduct; the older products?productIds= JSON still reads;
+                 a details 404 "nok" code 25 is a missing product; readyFetchedGarment: validateSeed +
+                 normalizeGarment, null when it fails), colors.ts (colorHex: colour name → drawing hex,
+                 COLOR_BASES + DARK / LIGHT mixes, unknown → FETCHED_COLOR), cut.ts (uniqloCut: tags →
+                 sleeve (other sleeves drawn short and named), neckline (tag, else the name), fit and the
+                 tags in words; **the fit tag is shown, not sized by**: link garments stay fitIntent
+                 "regular" because the engine aims an oversized design at more room, a size up on the
+                 same chart; cutFromName: the name's sleeve / neckline, any brand), names.ts (titleCase),
+                 zaraUrls.ts (zaraUrls.search / sizeGuide, store 11719, ZARA_SEO_ID, ZARA_PRODUCT_ID; imports
+                 nothing), zara.ts (Zara: the link's 8-digit number isn't the guide's id, so zaraProduct reads the
+                 fuzzy search's results whose seoProductId matches (none = isMissingZara), each colour with Zara's
+                 hex and its own result's photo at w=750; zaraSizeGuideId: the link's ?v1= colour, else the first
+                 result's; zaraToSeedGarment: the guide by tableTitle (CHEST flat only if it says "side to side",
+                 FRONT LENGTH hps, SLEEVE LENGTH shoulder_to_cuff, BACK WIDTH shoulder), familyName T-SHIRT / TOP /
+                 BODYSUIT / POLO only, sleeve from the name else the numbers (≥ 45 cm long, < 30 short, between
+                 short + "Mid-length"), same FetchedProduct as Uniqlo; isMissingZaraGuide: Zara's no-guide 404),
+                 __fixtures__/ (real Uniqlo and Zara responses; the Uniqlo details one byte for byte). No fetch, no React.
+  ui-logic/      the UI's pure helpers, kept at their app/src/ui sub-paths
+    screens/     bodyForm.ts, bodyFieldErrors.ts (per-field checks shown on blur), bodyPreview.ts
+                 (a typical body until height + weight are valid), anchorForm.ts
+    components/  Mannequin/ (geometry.ts, topShape.ts, templates/pants.ts + skirt.ts + jacket.ts + dress.ts + leggings.ts,
+                 photoWarp.ts, view.ts: Front/Back is a drawing option only — same body, same fit, same pins;
+                 heads.ts: cloud / peach / bunny head layout), Stamp/stampGlyphs.ts (generated by
+                 app/scripts/stamp-glyphs.mjs), SwipeCard/swipe.ts, sizeRow.ts, garmentThumb.ts (picks a card photo)
+    state/       stored.ts (keys + guards), persist.ts (readStored / writeStored on any StorageLike), outfit.ts, feed.ts (likes/passes, feed order), closet.ts
+                 (folders, saved outfits; shownLikes / showsOutfit / shownFolderItems skip what the catalogue hides), odds.ts (cached sampleFit), fitTests.ts (Test mode records + CSV),
+                 measured.ts (Test mode: a hand-measured garment as a checked seed row, measuredFields per type),
+                 stampSeen.ts (which stamps have dropped this session; sessionStorage), migrate.ts,
+                 fetched.ts (the fetched list: addFetched max 30 newest first, 7-day isFresh, readyFetched
+                 drops rows that fail the seed checks; withColor / replaceFetched: a colour chip's choice,
+                 stored with the entry; addUnsupportedHost max 50)
+    checkText.ts the Check tab's wording and its blameless error lines (linkError, canRetry), brand-aware:
+                 checkErrorText(error, brand, reads), brandText(brand) (loading, Open at, photo credit), productBrand;
+                 `reads: { zara: false }` (the website without Zara): checkFieldText / linkError / checkErrorText
+                 name Uniqlo only and every zara.com link is `app-only` (no Retry)
+    fitText.ts   all user-facing fit wording (and isJustRight: when the ちょうど stamp shows), incl.
+                 reliabilityText / reliabilityAction and whyLine ("M gives you 8 cm of room at the
+                 chest; L gives 14 cm.", DECIDING_ZONE per template); catalogueText.ts;
+    reliability.ts  reliability(fit, garment, { hasFitReference }) -> good | fair | rough + reason
+                 (RELIABILITY_RULES: a first guess until the fit test);
+                 closetText.ts (outfitLine, shared by the web Closet and the phone's)
+app/src/
+  links/         the website's Check flow (the phone's src/links/): service.ts (FETCH_SERVICE, the worker's
+                 address, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, ZARA_ON_WEB; imports nothing, dist:check reads it), request.ts
+                 (get with timeout, one retry), fetchZara.ts (search then guide through <service>/zara/…; a guide
+                 404 is no-sizes), fetchUniqlo.ts
+                 (fetchUniqlo / checkUniqloLink as the phone's, but to <service>/uniqlo/<code>/size-chart |
+                 details; VITE_FETCH_BASE overrides the address in dev, e.g. `npx wrangler dev`'s :8787;
+                 uniqloPhoto / productPhoto: an https image.uniqlo.com or static.zara.net URL or null),
+                 useLinkCheck.ts (parse, dispatch by brand, fetch, store;
+                 the stored lists come from App, which keeps them and builds the one ready list)
+  ui/            React (app icons and favicon: app/public/, made by npm run icons)
+    screens/     Check + check/ResultCard (the phone's Check tab: where the site opens once a body exists),
+                 BodyScreen (input), AnchorScreen (fit reference), FittingRoom (browse + size + fit),
+                 FitTestPanel (Test mode), measured/ (Test mode: MeasuredPanel, MeasuredSheet, measuredForm.ts),
+                 Discover (swipe feed), Closet + closet/ (Liked, Folders, Outfits tabs)
+    components/  Mannequin/ (Mannequin.tsx: the SVG; MascotHead.tsx: the fit-reactive face, a skin laid out
+                 from g.head; skin.test.tsx checks the body and garments are identical under every head),
+                 Stamp/ (the ちょうど seal, useStampDrop), SwipeCard/,
+                 FitAnswer ("M fits you", verdict line, why-line in cm, reliability line over the stage),
+                 GarmentIcon (card picture: photo or flat drawing),
+                 GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
+                 AboutSheet (from the body screen and the Closet header),
+                 ConfirmButton, TapeScale, SegmentedControl, NumberInput
+    state/       usePersistentState (localStorage), useCloset.ts
+    motion.ts    the figure's hop when the stamp lands (translate only)
+    focus.ts     refocus after a remount without a tap-drawn ring (`[data-pointer-focus]`)
+    analytics.ts track(event): the fixed GoatCounter events, once per session; a no-op without it
+    styles.css   design tokens (colours, type scale; spec: docs/superpowers/specs/2026-11-22-playful-reskin-design.md)
+  dev/landmarks/ dev-only landmark picker (/dev/landmarks), tops and pants: suggest.ts (landmarks
+                 from the outline), seedWrite.ts (writes one "image" into seed.json), pickerModel.ts
+                 (a kit per template: place order, labels, diagram)
+mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id com.choudo.app)
+  app.json + app.config.ts  the app's config (name, bundle id, version 1.0.0, iPhone portrait light,
+                 icon and splash from npm run icons, ITSAppUsesNonExemptEncryption false, a privacy manifest:
+                 no tracking, no data collected); app.config.ts adds `extra.appVariant` from APP_VARIANT
+                 ('production' unless eas.json's preview profile says 'preview')
+  eas.json       EAS Build profiles: development (dev client), preview (internal, Test mode on),
+                 production (autoIncrement); release steps in docs/app-store-release.md
+  assets/        images/ (icon.png 1024 px RGB no alpha, splash-icon.png, favicon, Android layers: all
+                 written by app/'s npm run icons), fonts/ (M PLUS Rounded 1c 500/700/800, Latin subsets
+                 from npm run fonts, OFL.txt; src/tests/font-coverage.test.ts checks every character the
+                 copy draws is in them)
+  src/app/       routes only (Expo Router): _layout.tsx (root Stack in a GestureHandlerRootView: runs
+                 migrations, loads the fonts from assets/fonts, holds the splash), (tabs)/ (NativeTabs: Check, Fitting room, Discover, Closet; redirects to
+                 /body until a body is stored), index.tsx (`/` redirects to `/check`: the app opens there), body.tsx (first run, or Edit body), fit-reference.tsx
+                 (`?first=1` on first run: no back swipe, always on to the tabs), about.tsx (form sheet),
+                 fit-details.tsx (form sheet `?garmentId=&size=&from=fitting|browse`: from the Fitting
+                 room "Done" / "Wear M", a worn jacket fitted over the top under it; from browsing "Try M
+                 in the fitting room"; an unknown id closes it), save-outfit.tsx (form sheet: saves the
+                 resolved outfit under a name or the next "Outfit N"), folder-picker.tsx (form sheet
+                 `?kind=garment|outfit&id=&title=`: a checkbox per folder, New folder; closes itself when the
+                 item is no longer liked or saved), folder/[id].tsx (pushed, the folder's name as the title,
+                 Rename and Delete in the header, native back; a folder that's gone goes back),
+                 share-outfit.tsx (form sheet `?id=`: the share card, then captureRef 1080 × 1350 PNG and
+                 expo-sharing's sheet; a cancel says nothing, no sharing says so),
+                 dev/mannequin.tsx (the mannequin lab; redirects to /fitting-room unless __DEV__, so never in a store
+                 build; the Fitting room shows its button in development only).
+                 (tabs)/check.tsx is the Check tab ("What size should I buy?": paste a Uniqlo US or Zara US link,
+                 useLinkCheck; "Try it on" wears it and navigates to /fitting-room; "Open at Uniqlo / Zara" in
+                 expo-web-browser). (tabs)/fitting-room.tsx is the Fitting room (anything that means it
+                 goes to `/fitting-room`; a stale sheet on a cold start goes home, `/`). (tabs)/discover.tsx is Discover: native tabs all
+                 render at launch and stay mounted, so it draws nothing until first opened, then builds a
+                 fresh feed when the tab regains focus with swipes changed elsewhere (useFocusEffect bumps
+                 `feedKey`), never while it's on screen or when a sheet over it closes; it reads body,
+                 preference, catalogue and closet only (not useWardrobe). Fit details opens `from=browse`.
+                 (tabs)/closet.tsx is the Closet, also drawn only once first opened.
+  src/storage/   kv.ts (expo-sqlite/kv-store as a StorageLike; runMigrations)
+  src/links/     fetch-uniqlo.ts (fetchUniqlo: both requests in parallel, 10 s timeout, one retry on a
+                 network error → ok / not-found / network / blocked; checkUniqloLink: the stored copy under
+                 7 days old, else Uniqlo's, else (offline or blocked) an older stored copy), fetch-zara.ts
+                 (search then guide, from Zara directly; a 403 / 429 tries that request once through the fetch
+                 service, FETCH_SERVICE as the website's; checkZaraLink as checkUniqloLink), request.ts,
+                 use-link-check.ts (the Check tab's flow: parse, dispatch by brand, fetch, store, the hosts it can't read)
+  src/hooks/     use-persistent-state.ts (the web hook's twin on kv), use-body.ts, use-units.ts,
+                 use-garments.ts (publicGarments with __DEV__ or Test mode on (DEV_TOOLS): Discover's catalogue; the
+                 Fitting room's is the fetched garments first, then this, tagged "From your link"),
+                 use-fetched.ts (the fetched list and unsupported hosts; GarmentLookupContext, provided by the root
+                 layout and the only place the stored list is readied (readyFetched), so every screen gets the same
+                 Garment objects: useFindGarment, useKnownGarments, useReadyFetched. Outfits, likes and fit details
+                 can point at a fetched garment; a dropped one isn't found and is skipped, never deleted. Compare
+                 garments by id, never by object),
+                 use-fit-reference.ts (anchor + fit style together), use-test-mode.ts, use-fit-tests.ts
+                 (Test mode's results, the fitTests key), use-head.ts
+                 (the mascot head; _layout.tsx provides it through MascotHeadContext), use-closet.ts (the
+                 web useCloset), use-outfit.ts, use-catalogue.ts, use-preference.ts (preferenceSpec, memoised),
+                 use-wardrobe.ts (body model, units, catalogue, what it shows and the resolved outfit, for the
+                 Fitting room and its sheets), use-odds-queue.ts (one garment's odds per setTimeout(0) tick
+                 after the first render, cached ones at once: the Closet's tiles fill in rather than freeze),
+                 use-leave-if.tsx (a sheet or screen whose item is gone goes back), use-prefetch-odds.ts
+                 (the same queue into core's odds cache only, never re-rendering: the Fitting room's and
+                 Discover's garments next in line, paused while their tab isn't on screen). forgetThisLaunch()
+                 (use-persistent-state) lets route tests start from storage alone.
+  src/theme/     colors, type + fonts (M PLUS Rounded 1c via useFonts), radius, spacing — from styles.css
+  src/components/ themed-text, button (`disabled` = the web's aria-disabled: dimmed, still pressable),
+                 number-field (decimal pad, unit inside; also the bra-size text box), field-error,
+                 segmented (@expo/ui's native segmented control, `hideLabel` keeps the label for VoiceOver
+                 only; Jest gets its JS twin, jest.setup.ts), wordmark,
+                 Fitting room parts, ports of the web components of the same names: garment-icon (bundled
+                 photo via thumbPhotoSrc + photoSource, else the flat drawing), garment-badge, fit-answer,
+                 size-picker (radio chips; `row` keeps the pick centred), tape-scale, garment-carousel
+                 (snapping FlatList: the card that settles in the middle is selected), fit-readout ("View
+                 the chart" in expo-web-browser), name-form, tone.ts (fit tone → colour), hop.ts (useHop:
+                 the figure's translate-only hop, none under Reduce Motion), stamp/ (Stamp with Reanimated,
+                 no ink-noise filter, onLanded at 55 % for the haptic; useStampDrop),
+                 swipe-card.tsx (the web SwipeCard: a Gesture Handler pan raced with a tap, on Reanimated;
+                 swipe.ts decides, `decideDrag` turns px/s into px/ms, `leanFor` is tilt as a worklet;
+                 Like / Pass / Fit details accessibility actions; NextCard, the plain stand-in behind),
+                 folders-button.tsx ("Add to folder" / "In N folders").
+                 mannequin/ — the web Mannequin.tsx + MascotHead.tsx ported to react-native-svg, same props,
+                 same draw order; every shape comes from @choudo/core, this only paints it:
+                   index.tsx (Mannequin, WornGarment), mascot-head.tsx (+ MascotHeadIcon), height-tape.tsx,
+                   photo-texture.tsx (the photo declared once, a clipped, transformed <Use> per warp
+                   triangle), head-context.ts,
+                   paint.ts (Mannequin.css as SVG props: color-mix → opacity or mixHex, brightness → shadeHex;
+                   the web's px line widths × `unit` = px(1, drawn width), so outlines are the same
+                   points at any size), garment-photos.ts (GENERATED by `npm run photos`: a require() per
+                   own / brand-permission / affiliate-unaltered photo, never local-only; photoSource gives
+                   the module and pixel size, or null → flat colour), svg-tree.ts (test helper)
+  src/utils/     color.ts (mixHex, shadeHex), odds-log.ts (development only: `[odds] key: ms` the first
+                 time each garment's odds, or the outfit's default sizes, are worked out; none in a store build),
+                 confirm-delete.ts (confirmDelete: a native alert, Cancel + destructive Delete; window.confirm
+                 on the web) — deleting a folder or an outfit always goes through it, dev-tools.ts
+                 (DEV_TOOLS = __DEV__ or the preview variant: gates Test mode's switch and panel, never in
+                 production; the mannequin lab stays __DEV__ only), export-fit-tests.ts (core's fitTestsCsv
+                 to a cache file with expo-file-system, then the share sheet)
+  src/screens/   body/ (BodyScreen + estimate-list; the mannequin preview, a typical body until yours),
+                 check/ (CheckScreen: field, inline loading, errors with Retry where it helps, recent checks,
+                 Test mode's unsupported hosts; result-card.tsx: name, price, colour and cut in words;
+                 Uniqlo's photo for the chosen colour, large and as it is ("Photo: Uniqlo"), beside Choudo's
+                 own drawing "On you" in that colour and cut (a tap = Try it on); FitAnswer with `details`
+                 (why-line + confidence line, as the web); colour chips (stored with the entry) and size chips),
+                 fit-reference/ (FitReferenceScreen: choose / catalogue / measure / style steps, tee-diagram),
+                 dev/mannequin-lab.tsx (every garment, size, head, face, side and frame, height ±5 cm,
+                 fit pins via fitOutfit; nothing saved), fitting-room/ (FittingRoom, the web screen top to
+                 bottom; stage.tsx: circle, hopping figure, heads, stamp, Save outfit; haptics on picks and
+                 when the stamp lands; odds only for the open tab's garment), fit-details/, save-outfit/,
+                 discover/ (Discover: the feed is built when `feedKey` or the scope changes, never on a
+                 swipe; one decision per card, a light impact on each, replaced at once under Reduce Motion),
+                 closet/ (Closet: Liked / Folders / Outfits, not stored; liked.tsx, outfits.tsx,
+                 folders.tsx, tile.tsx (the shared tile frame, two a row), outfit-figure.tsx (OutfitFigure,
+                 wornOf)), folder/ (one folder's items), folder-picker/, share-outfit/ (ShareOutfit +
+                 share-card.tsx: 360 × 450 pt, the mannequin, the outfit's name, each garment and size, the
+                 wordmark; never the body in words), fit-test/ (FitTestPanel, the web's, under the
+                 Fitting room's sizes when Test mode is on). The Fitting room and Discover work the odds of
+                 the garments next to the one on show out ahead with usePrefetchOdds (a jacket's over the top
+                 under it), so swiping on is instant. Screens take props and call back; the routes in src/app/ do storage and
+                 navigation. Wording and validation come from @choudo/core, copied from the web screens.
+  src/tests/     tests that render routes (not in src/app: expo-router would treat them as routes)
+                 Other tests sit next to their code (`*.test.ts(x)`); jest.setup.ts mocks the kv-store,
+                 loads Gesture Handler's jestSetup (fire gestures with its jest-utils; wrap a GestureDetector
+                 in GestureHandlerRootView) and runs Reanimated's setUpTests (jest.config.js uses
+                 Reanimated's resolver). renderRouter runs on fake timers.
+  scripts/       garment-photos.mjs (npm run photos: writes src/components/mannequin/garment-photos.ts
+                 from seed.json; run it after adding or re-licensing a photo), subset-fonts.mjs (npm run
+                 fonts: the Latin font subsets in assets/fonts; rerun if the copy needs a new character)
+  jest/          garment-photo-transformer.js (tests see app/public/garments PNGs registered like Metro
+                 does, with their real pixel size)
+app/dev/       landmarks.html + landmarksServer.ts: the picker page and its save endpoint,
+               Vite dev server only (apply: 'serve'), never in npm run build
+app/build/     build-only: pagesBase.ts (PAGES_BASE '/Choudo/'), leaveOutLocalPhotos.ts (Vite
+               plugin: deletes local-only photos from dist/), serviceWorker.ts (stamps dist/sw.js),
+               goatCounter.ts (adds GoatCounter's script to the production index.html; vite
+               preview strips it; never on the dev server or under Vitest)
+app/public/sw.js  service worker (offline), registered by the production build only; it never
+               touches other sites, so GoatCounter (gc.zgo.at, goatcounter.com) is never cached
+app/public/privacy.html, support.html  static pages the App Store listing links to (the site's tokens and its
+               own font files in public/fonts/); dist:check fails without them or a link back to the app
+.github/workflows/deploy-pages.yml  checks core + app, builds app/ and deploys it to GitHub Pages on every push to main
+.github/workflows/deploy-worker.yml  deploys worker/ to Cloudflare when worker/ or core's domain/links/ changes on
+               main (or by hand); skipped with a notice until the CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
+               secrets exist; smoke test: waits up to 3 min (every 15 s) while Cloudflare's HTML
+               404 shows, then /anything-else is a 404, Uniqlo's answer reported (warns, never fails), then
+               /zara/04174639/search and /zara/616513993/size-guide ("Zara didn't answer the fetch service" warns)
+worker/        @choudo/worker, the website's fetch service (setup and local run in worker/README.md):
+                 src/handle.ts (handle(request, deps): the Uniqlo and Zara routes, upstreamFor / upstreamUrl, 8 s
+                 timeout → 504, other failures and redirects → 502, the brand's status and body as they are, CORS
+                 only for ALLOWED_ORIGINS (the site + Vite 5173 / 127.0.0.1:5173 / 4173), good answers cached 24 h in
+                 caches.default: Uniqlo "ok", Zara search "SUCCESS", Zara guide with measureGuideInfo),
+                 src/index.ts (the entry: exports only the handler — the runtime rejects any other export),
+                 wrangler.toml (workers_dev, observability off), vitest tests with a fake fetch and cache
+app/scripts/   stamp-glyphs.mjs (one-off: ちょうど outlined from Shippori Mincho B1, OFL, via opentype.js),
+               data-check.mjs (npm run data:check), fit-report.mjs (npm run fit:report),
+               garment-photos.mjs (npm run photos: AI cut-out via photo-model.mjs, BiRefNet-lite,
+               MIT; mask clean-up in photo-mask.mjs). Model weights download to app/.models/
+app/chart-snapshots/, app/photo-sources/   local copies of charts and source photos, git-ignored
+app/public/garments/   committed cut-outs the app shows (not ones from retailer photos, listed in app/.gitignore)
+docs/          adding-garments.md (checklist for adding a garment by hand), app-store-release.md
+               (Ryo's step-by-step: Apple Developer, EAS, TestFlight, fit-test builds, the listing),
+               clothing-categories-design.md (design + PR plan for categories beyond tees),
+               parked-ideas.md (ideas on hold, and the rules that still hold for them)
+data/fit_tests.csv    (repo root) fit-test results, pasted from Test mode's CSV export.
+>>>>>>> refs/remotes/origin/main
 ```
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
@@ -64,7 +373,113 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
 
+<<<<<<< HEAD
 # CLAUDE.md
+=======
+## Garment data rules (source of truth is `domain/garments/`)
+- Garments live in `packages/core/domain/garments/seed.json`. To add one by hand, follow
+  `docs/adding-garments.md`. Garments read from a pasted link (`domain/links/`) live on the
+  device only and never enter seed.json; they go through the same validateSeed + normalizeGarment.
+- Every real row has a source tier (A brand spec … G photo only), `url`, `capturedOn`, and
+  optionally a `snapshot` of the chart. Placeholders have `placeholder: true` and no tier.
+- **Placeholders are development / Test mode only.** `publicGarments(GARMENTS, { includeSamples })`
+  drops them unless `includeSamples` (web: `import.meta.env.DEV` or Test mode, in `App.tsx`; phone:
+  `__DEV__` or Test mode where DEV_TOOLS allows it, `use-garments.ts`). The web reads only that list (Fitting room, Discover, Closet); stored
+  likes, folder items and outfits that point at a hidden garment are skipped, never deleted, and a
+  worn one is swapped by `resolveOutfit(…, shown, available)`. A category with no garments for this
+  body loses its tab or filter rather than showing an empty list. Keep the placeholders in seed.json:
+  tests use them. Today the public catalogue has no pants (only shorts, a skirt and leggings).
+- `chart.girth` is one method or per girth (`{ default, hips: "flat" }`); only a girth whose
+  method is unknown goes unscored. Definitions (length, sleeve, rise, thigh) go in
+  `chart.definitions` or the older `lengthDefinition` / `sleeveDefinition`, not both.
+- Seed values are copied as printed. A value is a plain number (from the chart) or
+  `{ value, origin: chart | estimated | audited, how }`. `normalizeGarment` converts to cm
+  and keeps each value's origin, printed number and conversions (`GarmentSize.provenance`).
+- Every row has `sizing: "mens" | "womens" | "unisex"` (who the chart is cut for). Gildan 5000
+  and Knightweave are unisex; the Lands' End A-line skirt is the first women's row; Port Authority
+  J317 (men's) and L317 (women's) soft shells are the first jackets (SanMar spec sheets, tier B); Lands' End's
+  sheath (505999) and surplice (441021) are the first dresses (item-dimension PDFs, tier B); Sport-Tek
+  LPST890 (7/8 legging: waist + inseam only, so its hips read "can't check") and LPST880 (fitness pant
+  typed leggings: waist, hip, inseam) are the first leggings (SanMar spec pages, tier B, stretch assumed). The Fitting room and Discover show the body type's sizing plus
+  unisex, with a shared "Show: … & unisex | All" toggle (`catalogueFor`); a worn garment
+  stays on even when hidden.
+- `checkGarment` (stage 5) returns errors and warnings. Errors leave the garment out of the
+  catalogue and fail `npm run data:check`: a sizing other than the three above, a size smaller
+  than the one before, or a flat girth that looks like a full circumference (or the reverse). Warnings need review:
+  uneven grading, implausible ranges, chest ease for the fit intent, and audit vs chart.
+  Thresholds are in `verifyRules.ts`.
+- Knit rows may give `hemBand` (relaxed rib, a girth: doubled when flat; last in `MEASUREMENT_KEYS`) and
+  `weight` (`light | mid | heavy`, for layering later; `weightOf` falls back to the template's
+  default: tee/shirt light, knit/pants mid). Knit checks: `KNIT_RANGES`, centre-back sleeve range,
+  their own flat-chest limit, `hemBand ≤ chest`; `scoredDefinitions` per template says which
+  length / sleeve definitions are scoreable (kept equal to the zones' `needs` by a test).
+- Jacket checks: `JACKET_RANGES` (chest 85–190, shoulder 38–62), `JACKET_SLEEVE_RANGES`,
+  `JACKET_LENGTH_RANGES` (jacket 50–100, coat 70–125), the knit flat-chest limit, no tee chest-ease
+  check; length definition `hps | center_back | unknown`; an outer can't have an ankle zip; no photo
+  landmarks yet (`landmarks: null`).
+- Dress checks: `DRESS_RANGES` (chest 70–170, waist 55–160, hips 75–175, sweep 70–400, shoulder
+  30–55), `DRESS_LENGTH_RANGES` (70–160 from HPS), sleeve as jackets, `waist ≤ hips`; a sleeve is
+  required; length definition `hps | center_back | unknown`; `waistSeam` only on dresses; no photo
+  landmarks yet.
+- Shorts checks: `SHORTS_RANGES` (inseam 5–35 cm, opening 40–100), `legOpening ≤ thigh`. Skirt
+  checks: `SKIRT_RANGES`, `waist ≤ hips`, a length definition from `lengthDefinitions`
+  (`waist | unknown`; tops can't use `waist`), `hipsBelowWaist` only on skirts, 5–30 cm and above
+  every hem. `hemSweep` is a girth, last in `MEASUREMENT_KEYS`. Skirts and shorts take no photo
+  landmarks yet (`landmarks: null`).
+- Mannequin (skin rule): the body's waist (navel), hip line, crotch and knee are drawn at the body
+  model's heights; leg widths come from its thigh / knee / calf (`halfWidth.leg`). Pants
+  (`pantsShape`) draw the band at the fit engine's `bandHeight()` and the thigh, knee and
+  opening from the chart; a missing one falls back to a typical width and draws dashed. Skirts
+  (`skirtShape`) draw band, hip point and hem at `skirt.ts`'s heights, widths from waist / hips /
+  sweep (A-line or pencil follows); without a sweep, straight from the hips, dashed.
+  Framing is camera only: the Fitting room uses `frame="body"` (view ends under the feet, the
+  figure fills the stage); elsewhere a fixed 214 cm canvas, so a taller body is drawn taller.
+- Jackets (`templates/jacket.ts`) hang off the top under them: `envelopeGeometry` grows the body
+  to the top's drawn side seam (and a long sleeve's room) plus `layerGrowCm` (bulk / 2π), down to
+  that top's hem; `jacketShape` runs `topShape` on it with chest = body + `layerAllowanceCm` (what the
+  fit compares), plus a placket and stand collar (drawn closed). The Mannequin draws `outer` last;
+  under a jacket the top's arm overlay and pins give way to the jacket's. A longer top shows below.
+- Leggings (`templates/leggings.ts`): skin-tight on the pants outline: the band at `bandHeight()`, the
+  hem at `leggingsHemHeight()` (past the ankle bone it stops at the ankle, `pooled`), widths the body's
+  own leg + `LEGGINGS_ROOM_CM` (0.2), the chart's only where it's bigger. Dashed only without an
+  inseam. The drawn ankle (`y.ankle`) is the body model's ankle height.
+- Dresses (`templates/dress.ts`): the bodice is `topShape` ended at the seam (`hemAt`: the chart
+  waist's width there), the skirt `skirtOutline` from the seam to `dressHemHeight` (hips at the hip
+  line, sweep from the chart; dashed without hips or sweep). Drawn bodice → skirt → arms → sleeves;
+  `asUnder` carries the side seam down the skirt so a jacket hangs over it.
+- Knits draw with `topShape` plus surface details: a rib hem band gathered to the chart's hem band
+  (stretched onto the body where smaller, never wider than the body above; body width without one),
+  rib cuffs, and for hoodies a hood behind the neck with drawcords. Length and a centre-back
+  sleeve are placed with `tops.ts`. A snapshot of every tee and shirt drawing guards `topShape`.
+- Necklines (`garment.neckline`, tees and shirts, optional; seed rows don't set it, so they draw as
+  before): `topShape` changes only the points across the neck, front view only (`NECKLINE` shares of
+  the body: V, wider/deeper scoop, wide shallow boat, a mock band up the neck, a henley placket with
+  buttons in `TopShape.neck`). Brand photos of link garments are never drawn on the mannequin.
+- Photo landmarks per template: knits take the top's 13 plus an optional `hoodTop` (not warped yet);
+  tops `TOP_LANDMARKS` (13), pants `PANTS_LANDMARKS` (14: waist
+  corners + centre, hips, crotch, knee and hem corners per leg). Read them with `topLandmarks()` /
+  `pantsLandmarks()`. Pants warp (`warpPantsPieces`) = the top half as two mirrored fans, each leg
+  in strips along the drawn leg's edges (hip/crotch → knee → hem), as long sleeves are.
+- Images: every image has a `licence` (`PHOTO_LICENCES`: own / brand-permission /
+  affiliate-unaltered / local-only), or `npm run data:check` fails. Only own and brand-permission
+  photos are warped onto the mannequin (`canWarp`); the rest draw in flat colour. Card thumbnails
+  (`GarmentIcon`, `thumbPhotoSrc`) show own, brand-permission and affiliate-unaltered photos as they
+  are (contained, never cropped), local-only never; the flat drawing otherwise or on a load error. `local-only`
+  files never ship in the production build (`localOnlyFiles`). Today Gildan 5000 (Gildan's
+  product image) and ryo-navy-graphic-tee (trademark logo) are local-only, and the other
+  ryo- photos are own. Any other image must be committed under `app/public/`, not git-ignored,
+  and at least `MIN_IMAGE_WIDTH_PX` (800) wide. The landmark picker keeps a photo's licence and
+  starts a new photo local-only. Source photos in `photo-sources/` are never committed.
+- Confidence grade (`gradeGarment`), checked in order: **unscored** (girth method or top
+  length definition unknown) → **estimated** (any estimated value, a placeholder, or tier
+  E–G) → **verified** (tier A–C, no warnings, audited) → **charted**. Exception: tier E with
+  `source.handMeasured: true` (measured flat by our team with the fit-test form's method, never a
+  user's own measuring) isn't weak and grades **charted** (never verified); `validateSeed` allows
+  `handMeasured` only on tier E.
+- UI: cards show the grade badge (or "Sample data", development only); the readout footer gives source, date,
+  tier in plain words and grade; estimated numbers get "est."; estimated garments draw with
+  a faint dash.
+>>>>>>> refs/remotes/origin/main
 
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
@@ -126,7 +541,100 @@ For multi-step tasks, state a brief plan:
 <<<<<<< HEAD
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+=======
+From `app/`:
+```bash
+npm run dev        # dev server at http://localhost:5173 (also on your LAN for phones)
+npm test           # app unit tests, once (core's run from the root)
+npm run test:watch # app unit tests, watch mode
+npm run check      # app only: typecheck + tests + data:check (the root check runs core too)
+npm run data:check # garment data report: grade, warnings, errors, audit per garment
+npm run dist:check # after npm run build: URLs under /Choudo/, only GoatCounter loaded from elsewhere, the code names
+                   # no site beyond the fetch service, image.uniqlo.com, static.zara.net, www.zara.com and the ones it named before, sw.js, no dev pages or local-only photos
+npm run fit:report # fit-test report from ../data/fit_tests.csv (or a path after --)
+npm run photos     # cut garment photos out into public/garments/ (commit the PNG)
+                   # then place landmarks at http://localhost:5173/dev/landmarks?id=<garment>
+npm run icons      # favicon, Apple touch and manifest icons from the SVG masters in app/icons/, and the phone's (mobile/assets/images/)
+npm run build      # typecheck + production build (base /Choudo/; vite preview serves it there)
+```
+CI and cloud sessions install from the repo root with `npm ci --ignore-scripts` then
+`npm rebuild esbuild` (no install scripts, so `npm run photos` won't work there; nothing else
+needs them).
+
+## Fit test sessions (closet sessions, laptop only)
+Test mode exists only under `npm run dev`; the live site never has it.
+1. From `app/`: `npm run dev`, open http://localhost:5173, enter a body, then Edit body → switch on
+   **Test mode**. Go to the Fitting room.
+2. Measure the tester's own piece **laid flat**, exactly as each field's hint says (the fit-test
+   gate assumes it matches a brand chart's method). **Add a measured garment** (Measured garments
+   panel): tester (e.g. T01), piece (next free number), type, sizing, the size on the tag, stretch,
+   then the measurements (cm or in; stored in cm). Problems show under their fields; nothing with a
+   problem is saved. Saved, it goes on the mannequin in that size, first in the carousel, tagged
+   "Measured" (`choudo.measured.v1`, this browser only; never seed.json).
+3. The tester tries it on; record their answers in the **Test mode** panel (it starts with the
+   garment's tester). Each row freezes the confidence line they saw.
+4. **Download CSV** → paste rows into `data/fit_tests.csv` → `npm run fit:report` (its "By
+   confidence" table and Good-answers count are a cross-check; the gate stays the Sheet's).
+   **Download measured garments** saves the seed rows as JSON (launch-catalogue candidates, once
+   there are photos and permission). Delete a piece with Delete (asks "Delete T01 · piece 2?"); no
+   editing: delete and re-add.
+5. **Start next tester** clears the body, fit style and fit reference (measured garments and results
+   stay), so each tester enters their own body.
+
+## Deploy (GitHub Pages)
+- Every push to `main` runs `.github/workflows/deploy-pages.yml` from the repo root: install,
+  `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://yoshiryo2.github.io/Choudo/.
+  Pages' source must be "GitHub Actions" (repo settings).
+- Installable PWA: `public/manifest.webmanifest` uses relative URLs (works at `/` and `/Choudo/`).
+  `public/sw.js` lets it open offline: the build stamps its `BUILD` line (`build/serviceWorker.ts`)
+  with a per-build cache name and the files to precache (page, manifest, icons, code, woff2), and
+  the worker deletes older caches. Pages load network-first; garment photos network-first, cached
+  as viewed; everything else cache-first. `dist:check` fails on an unstamped worker.
+- Dev-only, absent from the build: the landmark picker (dev server only) and Test mode
+  (`ui/devTools.ts`; the panel and its switch are guarded by `import.meta.env.DEV` where drawn).
+- local-only photos are never warped and are deleted from `dist/`; `dist:check` fails if one ships.
+Logic that can be pure (geometry, form parsing, wording) lives in its own `.ts` file with
+tests; components stay thin. localStorage keys are versioned (`choudo.body.v2`): bump the
+version when a stored shape changes, and move old data in `ui-logic/state/migrate.ts` (runs once at
+start-up). Keys today: `body` (v2: `bodyType`, optional `braSize`), `units`, `outfit` (v3, fitting
+room: top, bottom, `outerId/outerSize` (a jacket slot never filled by default) and
+`onepieceId/onepieceSize` (a dress: top and bottom stay null while it's worn)), `swipes` (one
+`{garmentId, sizeShown, liked, at}` per garment), `folders`, `outfits` (v3, saved, with the jacket and dress slots), `anchor` (tee the user likes), `fitStyle`, `catalogue` (`matching` | `all`),
+`testMode` (dev only), `fetched` (phone: garments read from pasted links, `{ product, fetchedAt }`,
+newest first, max 30; also the 7-day cache), `unsupportedHosts` (phone, Test mode list, max 50), `fitTests` (v3, Test mode results with a `category`: tops record chest + length,
+bottoms waist, thigh + inseam, jackets (`outer`) chest + sleeve with `wornOver`, dresses (`onepiece`)
+chest + waist (when scored) + length; the CSV column stays
+`sizing`, bottoms columns come last, then `worn_over`, then `confidence`, `confidence_reason` and
+`garment_source`; older records and CSVs read them blank), `measured` (web, Test mode only: hand-measured
+garments `{ garment, tester, savedAt }`, newest first, each checked on load, never read or written by the
+production build). Keys from
+before the Choudo rename used the app's old prefix; `migrateAppRename` moves them over
+(when both exist, the `choudo.*` key wins).
+>>>>>>> refs/remotes/origin/main
 
 ---
 
+<<<<<<< HEAD
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
+=======
+## Code navigation: Graphify first
+This repo is indexed in Graphify as **YoshiRyo2/Choudo**. When the Graphify MCP tools are
+connected, use them before grep or reading whole files. They return only the relevant symbols
+and edges, which saves tokens.
+- The tools may be deferred, so load them (ToolSearch "graphify") at the start of any task that
+  touches code. Pass `repository_id: "YoshiRyo2/Choudo"`.
+- Where something is defined → `graphify_find`. How something works, or where a behaviour lives
+  → `query_graph`. Who calls it → `graphify_callers`. A symbol and its neighbours →
+  `graphify_node`. What a change affects → `graphify_impact` (`include_risk: true`). Linked
+  tests → `graphify_tests_for`. A file's imports and dependents → `graphify_file_neighbors`.
+- The index is built from `main`. Each result carries `commitSha`: if it equals
+  `git rev-parse HEAD`, trust it; otherwise read the current files for anything changed since.
+  Feature branches and worktrees often differ from the index.
+- Still use text search for literal strings, config, JSON (`seed.json`) and unindexed files, and
+  read the exact lines before editing them.
+- If Graphify isn't connected or a call fails, say so in one line and use normal search.
+
+## Working agreements
+- Small steps, one commit per working piece; `npm run check` must pass before committing.
+- If something is ambiguous, ask rather than guess.
+>>>>>>> refs/remotes/origin/main
