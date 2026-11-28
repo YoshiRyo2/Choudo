@@ -144,3 +144,31 @@ describe('a dress row', () => {
     expect(r.agreement.waist).toMatchObject({ total: 1, agree: 1 });
   });
 });
+
+describe('by confidence', () => {
+  const rows = [
+    row({ confidence: 'good' }), // both agree
+    row({ confidence: 'good', actual_chest: 'too-tight' }), // chest misses
+    row({ confidence: 'fair', actual_length: 'too-long' }), // length misses
+    row({}), // recorded before the column
+  ];
+  const r = buildFitTestReport(rows);
+
+  it('splits chest and length label agreement by the level the tester saw', () => {
+    expect(r.byConfidence.map((c) => [c.level, c.rows, c.chest.agree, c.chest.total, c.length.agree, c.length.total])).toEqual([
+      ['good', 2, 1, 2, 2, 2],
+      ['fair', 1, 1, 1, 0, 1],
+      ['', 1, 1, 1, 1, 1],
+    ]);
+    expect(r.goodAnswers).toBe(2);
+  });
+
+  it('prints the table and the Good-answers line under it', () => {
+    const text = formatFitTestReport(r);
+    expect(text).toContain('By confidence');
+    expect(text).toMatch(/good +2 +50% \(1\/2\) +100% \(2\/2\)/);
+    expect(text).toMatch(/not recorded +1/);
+    expect(text).not.toMatch(/rough +\d/);
+    expect(text).toContain('Good answers: 2 (the gate needs at least 10)');
+  });
+});

@@ -7,6 +7,7 @@ import { validateBodyInput, type BodyInput } from '../../domain/body';
 import { FIT_STYLES, validateMeasuredAnchor, type Anchor, type FitStyle } from '../../domain/fit';
 import { CATALOGUE_SCOPES, type CatalogueScope, type SeedGarment } from '../../domain/garments';
 import type { FetchedProduct } from '../../domain/links';
+import { RELIABILITY_LEVELS, RELIABILITY_REASONS, type ReliabilityLevel, type ReliabilityReason } from '../reliability';
 
 export const STORAGE_KEYS = {
   /** v2: `sizing` became `bodyType`, plus an optional bra size (migrate.ts moves v1 over). */
@@ -164,7 +165,17 @@ export interface FitTestPrediction {
   // ---- outer layers ----
   /** What was worn under it, "gildan-18500 L"; absent when it was tried on alone. */
   wornOver?: string;
+  // ---- added for the closet sessions; absent on older records ----
+  /** The confidence line the screen showed for this garment, size and body (ui-logic/reliability.ts). */
+  confidence?: ReliabilityLevel;
+  confidenceReason?: ReliabilityReason;
+  /** Where the garment came from: measured in a session, the catalogue, or a pasted link. */
+  garmentSource?: GarmentSource;
 }
+
+/** Where a tested garment came from. */
+export type GarmentSource = 'measured' | 'catalogue' | 'link';
+export const GARMENT_SOURCES: readonly GarmentSource[] = ['measured', 'catalogue', 'link'];
 
 /** One tester, one garment, one size: how it actually fit. */
 export interface FitTestRecord {
@@ -293,6 +304,10 @@ function isZoneChances(v: unknown): v is ZoneChances {
 // Widened with jackets ('outer') and dresses ('onepiece'); every older record still reads, so the key stays v3.
 const isCategory = (v: unknown): v is FitTestCategory => v === 'top' || v === 'bottom' || v === 'outer' || v === 'onepiece';
 const optional = <T>(guard: (x: unknown) => x is T) => (x: unknown) => x === undefined || guard(x);
+const isOneOf =
+  <T extends string>(values: readonly T[]) =>
+  (x: unknown): x is T =>
+    (values as readonly unknown[]).includes(x);
 const isGirthAnswer = (v: unknown): v is GirthAnswer => (CHEST_ANSWERS as readonly unknown[]).includes(v);
 
 function isPrediction(v: unknown): v is FitTestPrediction {
@@ -323,7 +338,10 @@ function isPrediction(v: unknown): v is FitTestPrediction {
     optional(isString)(v.thighLabel) &&
     optional(isZoneChances)(v.waist) &&
     optional(isZoneChances)(v.thigh) &&
-    optional(isString)(v.wornOver)
+    optional(isString)(v.wornOver) &&
+    optional(isOneOf(RELIABILITY_LEVELS))(v.confidence) &&
+    optional(isOneOf(RELIABILITY_REASONS))(v.confidenceReason) &&
+    optional(isOneOf(GARMENT_SOURCES))(v.garmentSource)
   );
 }
 
