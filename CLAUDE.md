@@ -119,6 +119,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  app/scripts/stamp-glyphs.mjs), SwipeCard/swipe.ts, sizeRow.ts, garmentThumb.ts (picks a card photo)
     state/       stored.ts (keys + guards), persist.ts (readStored / writeStored on any StorageLike), outfit.ts, feed.ts (likes/passes, feed order), closet.ts
                  (folders, saved outfits; shownLikes / showsOutfit / shownFolderItems skip what the catalogue hides), odds.ts (cached sampleFit), fitTests.ts (Test mode records + CSV),
+                 measured.ts (Test mode: a hand-measured garment as a checked seed row, measuredFields per type),
                  stampSeen.ts (which stamps have dropped this session; sessionStorage), migrate.ts,
                  fetched.ts (the fetched list: addFetched max 30 newest first, 7-day isFresh, readyFetched
                  drops rows that fail the seed checks; withColor / replaceFetched: a colour chip's choice,
@@ -146,7 +147,8 @@ app/src/
   ui/            React (app icons and favicon: app/public/, made by npm run icons)
     screens/     Check + check/ResultCard (the phone's Check tab: where the site opens once a body exists),
                  BodyScreen (input), AnchorScreen (fit reference), FittingRoom (browse + size + fit),
-                 FitTestPanel (Test mode), Discover (swipe feed), Closet + closet/ (Liked, Folders, Outfits tabs)
+                 FitTestPanel (Test mode), measured/ (Test mode: MeasuredPanel, MeasuredSheet, measuredForm.ts),
+                 Discover (swipe feed), Closet + closet/ (Liked, Folders, Outfits tabs)
     components/  Mannequin/ (Mannequin.tsx: the SVG; MascotHead.tsx: the fit-reactive face, a skin laid out
                  from g.head; skin.test.tsx checks the body and garments are identical under every head),
                  Stamp/ (the ちょうど seal, useStampDrop), SwipeCard/,
@@ -581,7 +583,10 @@ or `app/`. The UI only calls their public functions.
   starts a new photo local-only. Source photos in `photo-sources/` are never committed.
 - Confidence grade (`gradeGarment`), checked in order: **unscored** (girth method or top
   length definition unknown) → **estimated** (any estimated value, a placeholder, or tier
-  E–G) → **verified** (tier A–C, no warnings, audited) → **charted**.
+  E–G) → **verified** (tier A–C, no warnings, audited) → **charted**. Exception: tier E with
+  `source.handMeasured: true` (measured flat by our team with the fit-test form's method, never a
+  user's own measuring) isn't weak and grades **charted** (never verified); `validateSeed` allows
+  `handMeasured` only on tier E.
 - UI: cards show the grade badge (or "Sample data", development only); the readout footer gives source, date,
   tier in plain words and grade; estimated numbers get "est."; estimated garments draw with
   a faint dash.
@@ -621,6 +626,26 @@ CI and cloud sessions install from the repo root with `npm ci --ignore-scripts` 
 `npm rebuild esbuild` (no install scripts, so `npm run photos` won't work there; nothing else
 needs them).
 
+## Fit test sessions (closet sessions, laptop only)
+Test mode exists only under `npm run dev`; the live site never has it.
+1. From `app/`: `npm run dev`, open http://localhost:5173, enter a body, then Edit body → switch on
+   **Test mode**. Go to the Fitting room.
+2. Measure the tester's own piece **laid flat**, exactly as each field's hint says (the fit-test
+   gate assumes it matches a brand chart's method). **Add a measured garment** (Measured garments
+   panel): tester (e.g. T01), piece (next free number), type, sizing, the size on the tag, stretch,
+   then the measurements (cm or in; stored in cm). Problems show under their fields; nothing with a
+   problem is saved. Saved, it goes on the mannequin in that size, first in the carousel, tagged
+   "Measured" (`choudo.measured.v1`, this browser only; never seed.json).
+3. The tester tries it on; record their answers in the **Test mode** panel (it starts with the
+   garment's tester). Each row freezes the confidence line they saw.
+4. **Download CSV** → paste rows into `data/fit_tests.csv` → `npm run fit:report` (its "By
+   confidence" table and Good-answers count are a cross-check; the gate stays the Sheet's).
+   **Download measured garments** saves the seed rows as JSON (launch-catalogue candidates, once
+   there are photos and permission). Delete a piece with Delete (asks "Delete T01 · piece 2?"); no
+   editing: delete and re-add.
+5. **Start next tester** clears the body, fit style and fit reference (measured garments and results
+   stay), so each tester enters their own body.
+
 ## Deploy (GitHub Pages)
 - Every push to `main` runs `.github/workflows/deploy-pages.yml` from the repo root: install,
   `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://yoshiryo2.github.io/Choudo/.
@@ -644,7 +669,10 @@ room: top, bottom, `outerId/outerSize` (a jacket slot never filled by default) a
 newest first, max 30; also the 7-day cache), `unsupportedHosts` (phone, Test mode list, max 50), `fitTests` (v3, Test mode results with a `category`: tops record chest + length,
 bottoms waist, thigh + inseam, jackets (`outer`) chest + sleeve with `wornOver`, dresses (`onepiece`)
 chest + waist (when scored) + length; the CSV column stays
-`sizing`, bottoms columns come last, then `worn_over`). Keys from
+`sizing`, bottoms columns come last, then `worn_over`, then `confidence`, `confidence_reason` and
+`garment_source`; older records and CSVs read them blank), `measured` (web, Test mode only: hand-measured
+garments `{ garment, tester, savedAt }`, newest first, each checked on load, never read or written by the
+production build). Keys from
 before the Choudo rename used the app's old prefix; `migrateAppRename` moves them over
 (when both exist, the `choudo.*` key wins).
 
