@@ -7,6 +7,19 @@
 export const REQUIRED_PAGES = ['privacy.html', 'support.html'];
 
 /**
+ * Text only Test mode shows (it exists under npm run dev only): none of it may reach a built
+ * script. The measured-garment form and the fit-test panel.
+ */
+export const DEV_ONLY_TEXT = [
+  'Add a measured garment',
+  'Download measured garments',
+  'Start next tester',
+  'Armpit seam to armpit seam',
+  'Measured flat by hand in a fit-test session',
+  'Download CSV',
+];
+
+/**
  * Problems with a build in dist/, as messages; empty when it's fine to deploy.
  * @param {{ files: string[], indexHtml: string, manifest: { start_url?: string, icons?: { src: string }[] },
  *           localOnly: string[], base: string, swSource: string, analytics: { script: string, tag: string },
@@ -86,6 +99,10 @@ export function distProblems({ files, indexHtml, manifest, localOnly, base, swSo
     if (!Object.values(scripts).some((text) => text.includes(hosts.service))) {
       problems.push(`no script reads links through the fetch service at ${hosts.service} (VITE_FETCH_BASE set for a production build?)`);
     }
+  }
+
+  for (const [file, text] of Object.entries(scripts)) {
+    for (const t of DEV_ONLY_TEXT) if (text.includes(t)) problems.push(`${file} has Test mode's "${t}": dev-only code shipped`);
   }
 
   // The App Store listing links to these; each leads back to the app.

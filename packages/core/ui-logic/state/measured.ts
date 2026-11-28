@@ -84,19 +84,20 @@ export const MEASURED_TYPE_LABEL: Record<GarmentType, string> = {
   leggings: 'Leggings',
 };
 
-/** The Type select's groups, in order. */
-export const MEASURED_TYPE_GROUPS: readonly { label: string; category: GarmentCategory; types: GarmentType[] }[] = (
-  [
+/** The Type select's groups, in order (a function, so the production build can drop it). */
+export function measuredTypeGroups(): { label: string; category: GarmentCategory; types: GarmentType[] }[] {
+  const groups = [
     ['Tops', 'top'],
     ['Outerwear', 'outer'],
     ['Dresses', 'onepiece'],
     ['Bottoms', 'bottom'],
-  ] as const
-).map(([label, category]) => ({
-  label,
-  category,
-  types: (Object.keys(MEASURED_TYPE_LABEL) as GarmentType[]).filter((t) => CATEGORY_SPECS[TYPE_TEMPLATE[t]].category === category),
-}));
+  ] as const;
+  return groups.map(([label, category]) => ({
+    label,
+    category,
+    types: (Object.keys(MEASURED_TYPE_LABEL) as GarmentType[]).filter((t) => CATEGORY_SPECS[TYPE_TEMPLATE[t]].category === category),
+  }));
+}
 
 export interface MeasuredFieldSpec {
   key: MeasurementKey;
@@ -186,8 +187,8 @@ export function measuredFields(type: GarmentType): MeasuredFieldSpec[] {
 export function nextPiece(list: readonly Pick<StoredMeasured, 'garment'>[], tester: string): number {
   const prefix = `measured-${tester.trim().toLowerCase()}-`;
   const pieces = list
-    .map((e) => e.garment.id)
-    .filter((id) => id.startsWith(prefix))
+    .map(idOf)
+    .filter((id): id is string => id !== undefined && id.startsWith(prefix))
     .map((id) => Number(id.slice(prefix.length)))
     .filter((n) => Number.isInteger(n));
   return Math.max(0, ...pieces) + 1;
@@ -195,6 +196,8 @@ export function nextPiece(list: readonly Pick<StoredMeasured, 'garment'>[], test
 
 /** The id a tester's piece gets: "measured-t01-2". */
 export const measuredId = (tester: string, piece: number) => `measured-${tester.trim()}-${piece}`.toLowerCase();
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 const TESTER = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -310,13 +313,19 @@ function checkProblems(g: SeedGarment, noun: string, fields: readonly MeasuredFi
   return out;
 }
 
-/** The new entry first, replacing an older copy of the same garment (by id). */
+/** A stored entry's garment id, or undefined for a damaged entry (the stored list is checked per entry). */
+const idOf = (e: unknown): string | undefined => {
+  const g = isRecord(e) ? e.garment : undefined;
+  return isRecord(g) && typeof g.id === 'string' ? g.id : undefined;
+};
+
+/** The new entry first, replacing an older copy of the same garment (by id); damaged entries are dropped. */
 export function addMeasured(list: readonly StoredMeasured[], entry: StoredMeasured): StoredMeasured[] {
-  return [entry, ...list.filter((e) => e.garment.id !== entry.garment.id)];
+  return [entry, ...list.filter((e) => idOf(e) !== undefined && idOf(e) !== entry.garment.id)];
 }
 
 export const removeMeasured = (list: readonly StoredMeasured[], garmentId: string): StoredMeasured[] =>
-  list.filter((e) => e.garment.id !== garmentId);
+  list.filter((e) => idOf(e) !== undefined && idOf(e) !== garmentId);
 
 /** A stored measured garment, checked and ready for the fit engine. */
 export interface ReadyMeasured {
@@ -325,8 +334,6 @@ export interface ReadyMeasured {
   tester: string;
   savedAt: string;
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /**
  * The stored list, each garment through validateSeed + normalizeGarment like a seed row.

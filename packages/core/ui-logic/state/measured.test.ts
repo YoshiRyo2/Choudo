@@ -7,7 +7,7 @@ import {
   measuredFileName,
   measuredGarment,
   measuredJson,
-  MEASURED_TYPE_GROUPS,
+  measuredTypeGroups,
   nextPiece,
   readyMeasured,
   removeMeasured,
@@ -72,11 +72,11 @@ describe('measuredFields', () => {
   });
 });
 
-describe('MEASURED_TYPE_GROUPS', () => {
+describe('measuredTypeGroups', () => {
   it('lists every type once, grouped Tops / Outerwear / Dresses / Bottoms', () => {
-    expect(MEASURED_TYPE_GROUPS.map((g) => g.label)).toEqual(['Tops', 'Outerwear', 'Dresses', 'Bottoms']);
-    expect(MEASURED_TYPE_GROUPS.flatMap((g) => g.types)).toHaveLength(18);
-    expect(MEASURED_TYPE_GROUPS[1]!.types).toEqual(['jacket', 'coat']);
+    expect(measuredTypeGroups().map((g) => g.label)).toEqual(['Tops', 'Outerwear', 'Dresses', 'Bottoms']);
+    expect(measuredTypeGroups().flatMap((g) => g.types)).toHaveLength(18);
+    expect(measuredTypeGroups()[1]!.types).toEqual(['jacket', 'coat']);
   });
 });
 
@@ -186,6 +186,11 @@ describe('the stored list', () => {
       ['measured-t01-3', '2026-12-01T10:00:00.000Z'],
     ]);
     expect(removeMeasured(list, 'measured-t01-2').map((e) => e.garment.id)).toEqual(['measured-t01-3']);
+    // A damaged stored entry never breaks adding, removing or the next piece; it's dropped.
+    const damaged = [null, { garment: 1 }, ...list] as unknown as StoredMeasured[];
+    expect(removeMeasured(damaged, 'x')).toHaveLength(2);
+    expect(addMeasured(damaged, b)).toHaveLength(2);
+    expect(nextPiece(damaged, 'T01')).toBe(4);
   });
 
   it('offers the next free piece number per tester', () => {

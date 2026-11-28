@@ -14,34 +14,47 @@ interface GarmentCarouselProps {
   headerAction?: ReactNode;
   /** Ids of the garments read from pasted links (tagged "From your link"). */
   fromLink?: ReadonlySet<string>;
+  /** Test mode: ids of garments measured by hand in a session (tagged "Measured"). */
+  measured?: ReadonlySet<string>;
 }
 
 /**
  * Swipe sideways through garments. Whichever card settles in the middle is
  * selected; tapping a card or using the arrow buttons does the same.
  */
-export function GarmentCarousel({ label, garments, selectedId, onSelect, headerAction, fromLink }: GarmentCarouselProps) {
+export function GarmentCarousel({ label, garments, selectedId, onSelect, headerAction, fromLink, measured }: GarmentCarouselProps) {
   const trackRef = useRef<HTMLUListElement>(null);
   const settleTimer = useRef<number | undefined>(undefined);
+  // True while the track scrolls because we centred a card, not because the user swiped. Such a
+  // scroll never picks a garment: the first or last card can't be centred, so the card nearest
+  // the middle would otherwise replace the one that was chosen.
+  const ownScroll = useRef(false);
+  const centre = (behavior: ScrollBehavior) => {
+    const card = trackRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    if (!card) return;
+    ownScroll.current = true;
+    card.scrollIntoView({ behavior, block: 'nearest', inline: 'center' });
+  };
+  const userScroll = () => {
+    ownScroll.current = false;
+  };
   const selectedIndex = Math.max(0, garments.findIndex((g) => g.id === selectedId));
 
   // Keep the selected card centred when the selection changes from outside.
-  useEffect(() => {
-    const card = trackRef.current?.children[selectedIndex] as HTMLElement | undefined;
-    card?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-  }, [selectedIndex]);
+  useEffect(() => centre('smooth'), [selectedIndex]);
 
   // On first render jump straight there, without animating.
-  useEffect(() => {
-    const card = trackRef.current?.children[selectedIndex] as HTMLElement | undefined;
-    card?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'center' }); // only on mount
-  }, []);
+  useEffect(() => centre('instant'), []); // only on mount
 
   function handleScroll() {
     window.clearTimeout(settleTimer.current);
     settleTimer.current = window.setTimeout(() => {
       const track = trackRef.current;
       if (!track) return;
+      if (ownScroll.current) {
+        ownScroll.current = false;
+        return;
+      }
       // Measure cards against the track itself, not with offsetLeft: offsetLeft
       // counts from the nearest positioned ancestor, which on wide screens sits
       // hundreds of pixels left of the track, so the first card always looked
@@ -92,7 +105,16 @@ export function GarmentCarousel({ label, garments, selectedId, onSelect, headerA
           </button>
         </div>
       </div>
-      <ul ref={trackRef} className="carousel__track" onScroll={handleScroll} aria-label={label}>
+      <ul
+        ref={trackRef}
+        className="carousel__track"
+        onScroll={handleScroll}
+        onPointerDown={userScroll}
+        onTouchStart={userScroll}
+        onWheel={userScroll}
+        onKeyDown={userScroll}
+        aria-label={label}
+      >
         {garments.map((g) => {
           const selected = g.id === selectedId;
           return (
@@ -109,6 +131,7 @@ export function GarmentCarousel({ label, garments, selectedId, onSelect, headerA
                   <span className="garment-card__name">{g.name}</span>
                   <GarmentBadge garment={g} className="garment-card__flag" />
                   {fromLink?.has(g.id) && <span className="garment-tag garment-card__link">{CHECK_TEXT.fromLink}</span>}
+                  {measured?.has(g.id) && <span className="garment-tag garment-card__link">Measured</span>}
                 </span>
               </button>
             </li>

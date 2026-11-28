@@ -1,0 +1,140 @@
+/* Test mode only: the "Add a measured garment" sheet and the measured-garments list. */
+
+.measured-form {
+  display: grid;
+  gap: 16px;
+}
+
+.measured-form__intro {
+  margin: 0;
+  color: var(--muted);
+}
+
+.measured-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.measured-form__row > .measured-field {
+  flex: 1 1 140px;
+}
+
+.measured-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.measured-field__label {
+  font-weight: 700;
+}
+.measured-field__hint {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.measured-form input,
+.measured-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--field-edge);
+  border-radius: var(--radius-s);
+  background: var(--form);
+  color: var(--ink);
+  font: inherit;
+}
+.measured-form .test-choice input {
+  width: auto;
+  min-height: 0;
+}
+.measured-field.is-invalid input,
+.measured-field.is-invalid select,
+.measured-form__hex[aria-invalid='true'] {
+  border-color: var(--fit-bad);
+  border-width: 2px;
+}
+
+.measured-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.measured-form fieldset > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.measured-form__measurements {
+  display: grid;
+  gap: 14px;
+}
+
+.measured-form__number {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 180px;
+}
+.measured-form__number span {
+  color: var(--muted);
+}
+
+.measured-form__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.measured-form__swatch {
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid var(--field-edge);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.measured-form__swatch[aria-pressed='true'] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.measured-form__swatch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.measured-form .measured-form__hex {
+  width: 9ch;
+  min-width: 0;
+}
+
+.measured-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The measured garments in the Test-mode panel. */
+.measured-panel {
+  display: grid;
+  gap: 10px;
+}
+.measured-panel__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.measured-panel__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.measured-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
