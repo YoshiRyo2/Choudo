@@ -24,7 +24,6 @@ import { SizePicker } from '@/components/size-picker';
 import { useStampDrop } from '@/components/stamp/use-stamp-drop';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
-import { useFindGarment } from '@/hooks/use-fetched';
 import { usePrefetchOdds } from '@/hooks/use-prefetch-odds';
 import { DEV_TOOLS } from '@/utils/dev-tools';
 import { colors, fonts, radius, spacing } from '@/theme';
@@ -50,6 +49,8 @@ export interface FittingRoomProps {
   shown: readonly Garment[];
   /** Ids of garments read from pasted links: their cards say "From your link". */
   fromLink?: ReadonlySet<string>;
+  /** Every garment the app may show (useGarments: no samples in a store build). */
+  garments: readonly Garment[];
   head: HeadKind;
   onHeadChange: (head: HeadKind) => void;
   onEditBody: () => void;
@@ -112,6 +113,7 @@ export function FittingRoom({
   onCatalogueChange,
   shown,
   fromLink,
+  garments,
   head,
   onHeadChange,
   onEditBody,
@@ -125,8 +127,8 @@ export function FittingRoom({
   const [browsing, setBrowsing] = useState<GarmentCategory>(() => (outfit.onepieceId ? 'onepiece' : 'top'));
   // Which side of the mannequin is shown; a drawing choice only, not stored.
   const [view, setView] = useState<Side>('front');
-  // Seed garments and ones read from pasted links (the Check tab's "Try it on").
-  const findGarment = useFindGarment();
+  // Only the garments the app may show: a hidden one (a sample in a store build) is never put on.
+  const findGarment = (id: string) => garments.find((g) => g.id === id);
 
   const wornIn = (id: string | null, size: string | null, under?: UnderLayer): Worn | null => {
     const garment = id ? findGarment(id) : undefined;

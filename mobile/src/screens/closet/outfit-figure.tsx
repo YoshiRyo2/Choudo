@@ -1,33 +1,35 @@
 import { StyleSheet, View } from 'react-native';
 import type { BodyMeasurements } from '@choudo/core/domain/body';
+import type { Garment } from '@choudo/core/domain/garments';
 import type { Outfit } from '@choudo/core/ui-logic/state/stored';
 
 import { Mannequin, type WornGarment } from '@/components/mannequin';
-import { useFindGarment, type FindGarment } from '@/hooks/use-fetched';
 import { colors, radius } from '@/theme';
 
-/** A garment id + size from an outfit, ready for the mannequin (or undefined if it's gone). */
-function worn(find: FindGarment, id: string | null, size: string | null): WornGarment | undefined {
-  const garment = id ? find(id) : undefined;
+/** A garment id + size from an outfit, ready for the mannequin (or undefined if it's gone or hidden). */
+function worn(garments: readonly Garment[], id: string | null, size: string | null): WornGarment | undefined {
+  const garment = id ? garments.find((g) => g.id === id) : undefined;
   return garment && size ? { garment, sizeLabel: size } : undefined;
 }
 
-/** An outfit's slots for the Mannequin's props; garments no longer in the catalogue are left off. */
-export function wornOf(outfit: Outfit, find: FindGarment) {
+/**
+ * An outfit's slots for the Mannequin's props; garments not in `garments` (the ones the app
+ * may show: gone, or a sample in a store build) are left off.
+ */
+export function wornOf(outfit: Outfit, garments: readonly Garment[]) {
   return {
-    top: worn(find, outfit.topId, outfit.topSize),
-    bottom: worn(find, outfit.bottomId, outfit.bottomSize),
-    onepiece: worn(find, outfit.onepieceId, outfit.onepieceSize),
-    outer: worn(find, outfit.outerId, outfit.outerSize),
+    top: worn(garments, outfit.topId, outfit.topSize),
+    bottom: worn(garments, outfit.bottomId, outfit.bottomSize),
+    onepiece: worn(garments, outfit.onepieceId, outfit.onepieceSize),
+    outer: worn(garments, outfit.outerId, outfit.outerSize),
   };
 }
 
 /** A small mannequin wearing an outfit (the web OutfitFigure), on a peach panel. */
-export function OutfitFigure({ body, outfit }: { body: BodyMeasurements; outfit: Outfit }) {
-  const find = useFindGarment();
+export function OutfitFigure({ body, outfit, garments }: { body: BodyMeasurements; outfit: Outfit; garments: readonly Garment[] }) {
   return (
     <View style={styles.figure}>
-      <Mannequin body={body} {...wornOf(outfit, find)} showFit={false} frame="canvas" showHeightTape={false} face="unknown" />
+      <Mannequin body={body} {...wornOf(outfit, garments)} showFit={false} frame="canvas" showHeightTape={false} face="unknown" />
     </View>
   );
 }
