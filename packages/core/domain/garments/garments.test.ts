@@ -122,6 +122,15 @@ describe('validateSeed', () => {
     expect(validateSeed([{ ...base, source: { placeholder: false, tier: 'E', capturedOn: '2026-11-18' } }])).toEqual([]);
   });
 
+  it('accepts handMeasured only together with tier E', () => {
+    const hand = { ...base, source: { placeholder: false, tier: 'E' as const, capturedOn: '2026-11-28', handMeasured: true as const } };
+    expect(validateSeed([hand])).toEqual([]);
+    const onB = { ...hand, source: { ...hand.source, tier: 'B' as const, url: 'https://example.com' } };
+    expect(validateSeed([onB]).join('\n')).toMatch(/handMeasured is only for tier E/);
+    const onPlaceholder = { ...hand, source: { placeholder: true, handMeasured: true as const } };
+    expect(validateSeed([onPlaceholder]).join('\n')).toMatch(/handMeasured is only for tier E/);
+  });
+
   it('rejects a tier on placeholder data, a bad date and a snapshot outside chart-snapshots/', () => {
     const problems = validateSeed([
       { ...base, source: { placeholder: true, tier: 'B', capturedOn: '18/11/2026', snapshot: '/tmp/chart.pdf' } },

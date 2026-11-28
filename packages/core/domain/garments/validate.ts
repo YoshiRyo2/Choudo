@@ -99,6 +99,9 @@ export function validateProvenance(g: SeedGarment): string[] {
     if (source.tier !== 'E' && !source.url) problems.push('real (non-placeholder) data must cite a source url');
     if (!source.capturedOn) problems.push('real (non-placeholder) data needs capturedOn');
   }
+  if (source.handMeasured !== undefined && (source.handMeasured !== true || source.tier !== 'E')) {
+    problems.push('source.handMeasured is only for tier E garments, and must be true');
+  }
   if (source.capturedOn !== undefined && !ISO_DATE.test(source.capturedOn)) {
     problems.push(`capturedOn must be YYYY-MM-DD, got "${source.capturedOn}"`);
   }
