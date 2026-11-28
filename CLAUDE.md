@@ -660,6 +660,23 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   (labelled as such) when `recommendSize` returns null.
 - Unliking a garment or deleting an outfit removes it from every folder.
 
+## Code navigation: Graphify first
+This repo is indexed in Graphify as **YoshiRyo2/Choudo**. When the Graphify MCP tools are
+connected, use them before grep or reading whole files. They return only the relevant symbols
+and edges, which saves tokens.
+- The tools may be deferred, so load them (ToolSearch "graphify") at the start of any task that
+  touches code. Pass `repository_id: "YoshiRyo2/Choudo"`.
+- Where something is defined → `graphify_find`. How something works, or where a behaviour lives
+  → `query_graph`. Who calls it → `graphify_callers`. A symbol and its neighbours →
+  `graphify_node`. What a change affects → `graphify_impact` (`include_risk: true`). Linked
+  tests → `graphify_tests_for`. A file's imports and dependents → `graphify_file_neighbors`.
+- The index is built from `main`. Each result carries `commitSha`: if it equals
+  `git rev-parse HEAD`, trust it; otherwise read the current files for anything changed since.
+  Feature branches and worktrees often differ from the index.
+- Still use text search for literal strings, config, JSON (`seed.json`) and unindexed files, and
+  read the exact lines before editing them.
+- If Graphify isn't connected or a call fails, say so in one line and use normal search.
+
 ## Working agreements
 - Small steps, one commit per working piece; `npm run check` must pass before committing.
 - If something is ambiguous, ask rather than guess.
