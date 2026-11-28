@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// The Check tab with a Zara link, end to end through App (Uniqlo's are in App.check.test.tsx).
+// The Check tab with a Zara link, end to end through App, with ZARA_ON_WEB turned on (it's off
+// while Zara turns the fetch service away: App.check.test.tsx covers that). Uniqlo's are there too.
 import './ui/test/dom';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -19,6 +20,7 @@ import { App } from './App';
 import { zaraServiceUrls } from './links/fetchZara';
 import { track } from './ui/analytics';
 
+vi.mock('./links/service', async (original) => ({ ...(await original<typeof import('./links/service')>()), ZARA_ON_WEB: true }));
 vi.mock('./ui/analytics', async (original) => ({ ...(await original<typeof import('./ui/analytics')>()), track: vi.fn() }));
 
 const NAVY_URL = 'https://www.zara.com/us/en/interlock-long-sleeve-t-shirt-p04174639.html?v1=616513993';

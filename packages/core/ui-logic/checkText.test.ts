@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseProductLink } from '../domain/links';
-import { brandText, canRetry, CHECK_TEXT, checkErrorText, colourLabel, linkError, productBrand, type CheckError } from './checkText';
+import { brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText, colourLabel, linkError, productBrand, type CheckError } from './checkText';
 
 const errorOf = (text: string) => linkError(parseProductLink(text));
 
@@ -75,6 +75,33 @@ describe('check error wording', () => {
 
   it('offers Retry only where trying again can help', () => {
     expect(all.filter(canRetry)).toEqual(['network', 'bad-response']);
+  });
+});
+
+describe('the website without Zara (zara: false)', () => {
+  const web = { zara: false };
+
+  it('names only Uniqlo in the field, the scope line and the brand-naming errors', () => {
+    expect(checkFieldText(web)).toEqual({ field: 'Paste a Uniqlo link', scope: 'Works with Uniqlo US tops for now.' });
+    expect(checkFieldText()).toEqual({ field: CHECK_TEXT.field, scope: CHECK_TEXT.scope });
+    expect(checkErrorText('no-link', undefined, web)).toBe('Paste a product link from uniqlo.com.');
+    expect(checkErrorText('unknown-brand', 'uniqlo', web)).toBe('Choudo can read Uniqlo links here for now. More brands soon.');
+    expect(checkErrorText('network', 'uniqlo', web)).toBe(checkErrorText('network', 'uniqlo'));
+  });
+
+  it('every zara.com link is app-only, with no Retry; Uniqlo links read as before', () => {
+    for (const text of [
+      'https://www.zara.com/us/en/interlock-long-sleeve-t-shirt-p04174639.html?v1=616513993',
+      'https://www.zara.com/es/en/-p04174639.html',
+      'https://www.zara.com/us/en/woman-tshirts-l1362.html',
+    ]) {
+      expect(linkError(parseProductLink(text), web)).toBe('app-only');
+      expect(linkError(parseProductLink(text))).not.toBe('app-only');
+    }
+    expect(linkError(parseProductLink('https://www.uniqlo.com/us/en/products/E424873-000/00'), web)).toBeNull();
+    expect(linkError(parseProductLink('https://www2.hm.com/en_us/productpage.1234567001.html'), web)).toBe('unknown-brand');
+    expect(checkErrorText('app-only', 'zara', web)).toBe('Zara links work in Choudo’s iPhone app for now, not on the website. Paste a Uniqlo link here.');
+    expect(canRetry('app-only')).toBe(false);
   });
 });
 

@@ -55,7 +55,9 @@ export type CheckError =
   | 'unsupported-parts'
   | 'no-sizes'
   | 'unreadable-chart'
-  | 'bad-response';
+  | 'bad-response'
+  /** A link the brand reads only from the phone (the website's fetch service is turned away). */
+  | 'app-only';
 
 const errorText = (brand: LinkBrand): Record<CheckError, string> => {
   const name = BRAND_NAME[brand];
@@ -69,6 +71,7 @@ const errorText = (brand: LinkBrand): Record<CheckError, string> => {
     'no-sizes': `${name} doesn’t list garment measurements for this product. Try another one.`,
     'unreadable-chart': 'Choudo can’t read this product’s size chart yet. Try another product.',
     'bad-response': `Couldn’t read ${name}’s size chart. Try again in a moment.`,
+    'app-only': `${name} links work in Choudo’s iPhone app for now, not on the website. Paste a Uniqlo link here.`,
   };
 };
 
@@ -78,11 +81,34 @@ const ERROR_TEXT: Record<LinkBrand, Record<CheckError, string>> = { uniqlo: erro
 const NO_LINK_ANY = 'Paste a product link from uniqlo.com or zara.com.';
 
 /**
- * An error in words, naming the brand of the link it's about. Without a brand (no link at
- * all), "no-link" names both sites and the rest read as Uniqlo's.
+ * Which brands this Check tab reads. The phone reads both; the website reads Uniqlo only while
+ * Zara turns its fetch service away (`zara: false`, app/src/links/service.ts ZARA_ON_WEB).
  */
-export const checkErrorText = (error: CheckError, brand?: LinkBrand): string =>
-  brand === undefined && error === 'no-link' ? NO_LINK_ANY : ERROR_TEXT[brand ?? 'uniqlo'][error];
+export interface CheckReads {
+  zara?: boolean;
+}
+
+/** Uniqlo only (the website without Zara): the field, the scope line and the two lines that name brands. */
+const UNIQLO_ONLY = {
+  field: 'Paste a Uniqlo link',
+  scope: 'Works with Uniqlo US tops for now.',
+  noLink: 'Paste a product link from uniqlo.com.',
+  unknownBrand: 'Choudo can read Uniqlo links here for now. More brands soon.',
+} as const;
+
+/** The field's label and the scope line under it, for the brands this Check tab reads. */
+export const checkFieldText = ({ zara = true }: CheckReads = {}): { field: string; scope: string } =>
+  zara ? { field: CHECK_TEXT.field, scope: CHECK_TEXT.scope } : { field: UNIQLO_ONLY.field, scope: UNIQLO_ONLY.scope };
+
+/**
+ * An error in words, naming the brand of the link it's about. Without a brand (no link at
+ * all), "no-link" names the sites this Check tab reads and the rest read as Uniqlo's.
+ */
+export function checkErrorText(error: CheckError, brand?: LinkBrand, { zara = true }: CheckReads = {}): string {
+  if (!zara && error === 'unknown-brand') return UNIQLO_ONLY.unknownBrand;
+  if (brand === undefined && error === 'no-link') return zara ? NO_LINK_ANY : UNIQLO_ONLY.noLink;
+  return ERROR_TEXT[brand ?? 'uniqlo'][error];
+}
 
 /** Errors a second try might fix: they get a Retry button. */
 export const canRetry = (error: CheckError): boolean => error === 'network' || error === 'bad-response';
@@ -90,9 +116,12 @@ export const canRetry = (error: CheckError): boolean => error === 'network' || e
 /**
  * Why a pasted text isn't a link Choudo can read, or null when it is one (a Uniqlo US or
  * Zara US product page). A brand's page that isn't a product gets the "paste a product link" line.
+ * With `zara: false`, every zara.com link is "app-only".
  */
-export function linkError(link: ProductLink | null): CheckError | null {
+export function linkError(link: ProductLink | null, { zara = true }: CheckReads = {}): CheckError | null {
   if (link === null) return 'no-link';
+  // Any zara.com link, where Zara can't be read: the phone can.
+  if (!zara && (link.brand === 'zara' || (link.brand === 'unknown' && link.zara))) return 'app-only';
   if (link.brand === 'uniqlo' || link.brand === 'zara') return null;
   const reason = link.uniqlo ?? link.zara;
   if (reason === 'other-region') return 'other-region';

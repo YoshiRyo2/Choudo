@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { brandText, canRetry, CHECK_TEXT, checkErrorText } from '@choudo/core/ui-logic/checkText';
+import { brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
+import { ZARA_ON_WEB } from '../../links/service';
 import type { CheckState } from '../../links/useLinkCheck';
 import { GarmentIcon } from '../components/GarmentIcon';
 import { ResultCard } from './check/ResultCard';
@@ -31,8 +32,9 @@ export interface CheckProps {
 }
 
 /**
- * The Check tab, where the site opens (the phone's CheckScreen): paste a Uniqlo US or Zara US product
- * link, see the size to buy, why, and how far to trust it. Loading and errors show inline,
+ * The Check tab, where the site opens (the phone's CheckScreen): paste a Uniqlo US product link
+ * (and Zara US with ZARA_ON_WEB; without it a Zara link points to the iPhone app), see the size to
+ * buy, why, and how far to trust it. Loading and errors show inline,
  * under the field. Enter in the field checks.
  */
 export function Check({
@@ -54,6 +56,8 @@ export function Check({
   const loading = state.kind === 'loading';
   const shownId = state.kind === 'result' ? state.fetched.garment.id : null;
   const others = recent.filter((r) => r.garment.id !== shownId);
+  const reads = { zara: ZARA_ON_WEB };
+  const fieldText = checkFieldText(reads);
 
   return (
     <main className="check">
@@ -70,7 +74,7 @@ export function Check({
         }}
       >
         <label className="visually-hidden" htmlFor="check-link">
-          {CHECK_TEXT.field}
+          {fieldText.field}
         </label>
         <input
           id="check-link"
@@ -82,21 +86,21 @@ export function Check({
           autoCorrect="off"
           autoComplete="off"
           spellCheck={false}
-          placeholder={CHECK_TEXT.field}
+          placeholder={fieldText.field}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <button type="submit" className="button button--primary" aria-disabled={loading}>
           {CHECK_TEXT.submit}
         </button>
-        <p className="check__scope">{CHECK_TEXT.scope}</p>
+        <p className="check__scope">{fieldText.scope}</p>
       </form>
 
       <div aria-live="polite" className="check__status">
         {state.kind === 'loading' && <p data-testid="check-loading">{brandText(state.brand).loading}</p>}
         {state.kind === 'error' && (
           <div className="check__error" data-testid="check-error">
-            <p role="alert">{checkErrorText(state.error, state.brand)}</p>
+            <p role="alert">{checkErrorText(state.error, state.brand, reads)}</p>
             {canRetry(state.error) && (
               <button type="button" className="button button--outline button--small" onClick={onRetry}>
                 {CHECK_TEXT.retry}
