@@ -5,7 +5,7 @@
 
 import { validateBodyInput, type BodyInput } from '../../domain/body';
 import { FIT_STYLES, validateMeasuredAnchor, type Anchor, type FitStyle } from '../../domain/fit';
-import { CATALOGUE_SCOPES, type CatalogueScope } from '../../domain/garments';
+import { CATALOGUE_SCOPES, type CatalogueScope, type SeedGarment } from '../../domain/garments';
 import type { FetchedProduct } from '../../domain/links';
 
 export const STORAGE_KEYS = {
@@ -37,12 +37,25 @@ export const STORAGE_KEYS = {
   fetched: 'choudo.fetched.v1',
   /** Hosts of pasted links Choudo can't read yet, newest first, at most 50 (listed in Test mode only). */
   unsupportedHosts: 'choudo.unsupportedHosts.v1',
+  /**
+   * Test mode only: garments measured flat by hand in fit-test sessions (ui-logic/state/measured.ts),
+   * newest first. This browser only: never seed.json, never read or written outside Test mode.
+   */
+  measured: 'choudo.measured.v1',
 } as const;
 
 /** A garment read from a product link, and when (ISO timestamp). See ui-logic/state/fetched.ts. */
 export interface StoredFetched {
   product: FetchedProduct;
   fetchedAt: string;
+}
+
+/** A hand-measured garment (Test mode), who it belongs to and when it was saved (ISO timestamp). */
+export interface StoredMeasured {
+  garment: SeedGarment;
+  /** Tester code, e.g. "T01". */
+  tester: string;
+  savedAt: string;
 }
 
 /** Display units. Metric = cm + kg, imperial = in + lb. Storage is always metric. */
@@ -363,3 +376,9 @@ function isStoredFetched(v: unknown): v is StoredFetched {
 
 export const isFetchedList = isArrayOf(isStoredFetched);
 export const isStringList = isArrayOf(isString);
+
+/**
+ * Any list reads: each measured entry is checked on its own when it's used
+ * (readyMeasured skips a bad one), so one damaged entry never loses the rest.
+ */
+export const isMeasuredList = (v: unknown): v is StoredMeasured[] => Array.isArray(v);
