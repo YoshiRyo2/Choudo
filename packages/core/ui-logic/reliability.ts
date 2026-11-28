@@ -8,6 +8,7 @@ import { templateZones, type GarmentFit, type ZoneFit, type ZoneId } from '../do
 import type { Garment } from '../domain/garments';
 
 export type ReliabilityLevel = 'good' | 'fair' | 'rough';
+export const RELIABILITY_LEVELS: readonly ReliabilityLevel[] = ['good', 'fair', 'rough'];
 
 /**
  * Why the level is what it is:
@@ -27,6 +28,15 @@ export type ReliabilityReason =
   | 'estimated-extras'
   | 'estimated-sizes'
   | 'incomplete-chart';
+export const RELIABILITY_REASONS: readonly ReliabilityReason[] = [
+  'own-measurements',
+  'fit-reference',
+  'estimated-body',
+  'unchecked-girth',
+  'estimated-extras',
+  'estimated-sizes',
+  'incomplete-chart',
+];
 
 export interface Reliability {
   level: ReliabilityLevel;

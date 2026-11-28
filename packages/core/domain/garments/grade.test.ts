@@ -50,6 +50,21 @@ describe('gradeGarment', () => {
     expect(grade({ ...real, source: { placeholder: true } })).toBe('estimated');
   });
 
+  it('grades a tier-E garment our team measured flat (handMeasured) like a chart, never verified', () => {
+    const hand: SeedGarment = { ...real, source: { placeholder: false, tier: 'E', handMeasured: true, capturedOn: '2026-11-28' } };
+    expect(grade(hand)).toBe('charted');
+    expect(gradeGarment(hand, checkGarment(hand))).toBe('charted');
+    // An audit doesn't lift it to verified: tier E isn't an auditable source.
+    expect(grade({ ...hand, audit })).toBe('charted');
+    // Estimated numbers still make it estimated, as for any chart.
+    const est = { ...hand, sizes: [{ label: 'M', measurements: { chest: 20, length: { value: 29, origin: 'estimated' as const, how: 'test' } } }] };
+    expect(grade(est)).toBe('estimated');
+  });
+
+  it('still grades any other tier-E garment as estimated', () => {
+    expect(grade({ ...real, source: { placeholder: false, tier: 'E', capturedOn: '2026-11-28' } })).toBe('estimated');
+  });
+
   it('grades unscored when a required zone has no definition, ahead of everything else', () => {
     const unscorable = [{ key: 'chest' as const, reason: 'x', required: true }];
     expect(grade({ ...real, source: { placeholder: true } }, { unscorable })).toBe('unscored');

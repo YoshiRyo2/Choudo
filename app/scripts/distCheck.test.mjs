@@ -110,6 +110,13 @@ describe('distProblems', () => {
     expect(distProblems({ ...clean, pages: lost })).toEqual(['support.html does not link back to the app (href="./")']);
   });
 
+  it('flags Test-mode text in a built script', () => {
+    const shipped = { 'assets/index-abc.js': 'const a="Add a measured garment";' };
+    expect(distProblems({ ...clean, scripts: shipped })).toEqual([
+      'assets/index-abc.js has Test mode\'s "Add a measured garment": dev-only code shipped',
+    ]);
+  });
+
   describe('the sites the code names', () => {
     const service = 'https://choudo-fetch.example.workers.dev';
     const hosts = { allowed: ['choudo-fetch.example.workers.dev', 'image.uniqlo.com', 'www.w3.org'], service };

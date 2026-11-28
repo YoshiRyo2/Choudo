@@ -29,7 +29,7 @@ export function usePersistentState<T>(
 }
 
 /** localStorage, or null where reading it throws (Safari with storage blocked). */
-function browserStorage(): StorageLike | null {
+export function browserStorage(): StorageLike | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {

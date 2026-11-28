@@ -58,6 +58,9 @@ describe('bottoms columns', () => {
       'actual_waist',
       'actual_thigh',
       'worn_over',
+      'confidence',
+      'confidence_reason',
+      'garment_source',
     ]);
   });
 

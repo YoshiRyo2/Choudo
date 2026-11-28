@@ -27,6 +27,20 @@ describe('predictionFor', () => {
     expect(p.likes).toBeGreaterThan(0);
   });
 
+  it('freezes the confidence the screen showed, and where the garment came from', () => {
+    const preference = preferenceSpec(null, null);
+    const odds = sampleFit(model, gildan, preference);
+    // Height and weight only: the chest is estimated, so the answer is fair.
+    const fair = predictionFor({ body, model, garment: gildan, size: 'M', preference, anchor: null, odds, garmentSource: 'catalogue' });
+    expect(fair).toMatchObject({ confidence: 'fair', confidenceReason: 'estimated-body', garmentSource: 'catalogue' });
+    // Every girth the size needs typed in: good.
+    const typed = { ...body, overrides: { chestCm: 100 } };
+    const tModel = estimateBody(typed);
+    const good = predictionFor({ body: typed, model: tModel, garment: gildan, size: 'M', preference, anchor: null, odds: sampleFit(tModel, gildan, preference) });
+    expect(good).toMatchObject({ confidence: 'good', confidenceReason: 'own-measurements' });
+    expect(good.garmentSource).toBeUndefined();
+  });
+
   it('records the anchor', () => {
     const p = predict({ kind: 'measured', chestFlatCm: 53, lengthCm: 74 });
     expect(p.anchor).toBe('measured 53x74 cm');
@@ -62,6 +76,23 @@ describe('fitTestsCsv', () => {
     });
     expect(rows[1]?.kept_size).toBe('none');
     expect(Number(rows[0]?.p_chest_just_right)).toBeCloseTo(earlier.prediction.chest.right, 3);
+  });
+
+  it('writes the confidence columns, and reads old records and CSVs without them as blank', () => {
+    const preference = preferenceSpec(null, null);
+    const withSource = predictionFor({ body, model, garment: gildan, size: 'M', preference, anchor: null, odds: sampleFit(model, gildan, preference), garmentSource: 'measured' });
+    const rec = makeFitTest('c', '2026-11-20T10:00:00Z', 'gildan-5000', 'M', answers, withSource);
+    const [row] = readFitTestCsv(fitTestsCsv([rec]));
+    expect(row).toMatchObject({ confidence: 'fair', confidence_reason: 'estimated-body', garment_source: 'measured' });
+
+    const { confidence: _c, confidenceReason: _r, garmentSource: _g, ...old } = withSource;
+    const oldRecord = { ...rec, prediction: old };
+    expect(isFitTestList([oldRecord])).toBe(true);
+    expect(readFitTestCsv(fitTestsCsv([oldRecord]))[0]).toMatchObject({ confidence: '', confidence_reason: '', garment_source: '' });
+    expect(isFitTestList([{ ...rec, prediction: { ...withSource, confidence: 'great' } }])).toBe(false);
+
+    const oldCsv = fitTestsCsv([rec]).replace(/,confidence,confidence_reason,garment_source\n/, '\n').replace(/,fair,estimated-body,measured\n/, '\n');
+    expect(readFitTestCsv(oldCsv)[0]).toMatchObject({ confidence: '', garment_source: '', tester: 'T01' });
   });
 
   it('quotes fields that need it', () => {
@@ -201,7 +232,7 @@ describe('Test mode on a jacket', () => {
     const [row] = readFitTestCsv(fitTestsCsv([r]));
     expect(row).toMatchObject({ category: 'outer', worn_over: 'gildan-18500 L', actual_chest: 'just-right' });
     expect(row!.p_chest_just_right).not.toBe('');
-    expect(FIT_TEST_COLUMNS[FIT_TEST_COLUMNS.length - 1]).toBe('worn_over');
+    expect(FIT_TEST_COLUMNS).toContain('worn_over');
   });
 
   it('leaves worn_over blank for a jacket tried on alone', () => {

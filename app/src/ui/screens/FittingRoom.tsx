@@ -8,7 +8,7 @@ import {
   type PreferenceSpec,
   type UnderLayer,
 } from '@choudo/core/domain/fit';
-import { catalogueFor, categoriesIn, type CatalogueScope, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
+import { catalogueFor, categoriesIn, normalizeGarment, type CatalogueScope, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import { catalogueToggle, emptyCategoryText } from '@choudo/core/ui-logic/catalogueText';
 import { FitAnswer } from '../components/FitAnswer';
 import { FitSheet } from '../components/FitSheet';
@@ -32,8 +32,10 @@ import { makeFitTest, predictionFor } from '@choudo/core/ui-logic/state/fitTests
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { stampKey } from '@choudo/core/ui-logic/state/stampSeen';
 import { defaultSize, resolveOutfit, wearGarment } from '@choudo/core/ui-logic/state/outfit';
-import type { FitTestRecord, Outfit, UnitSystem } from '@choudo/core/ui-logic/state/stored';
-import { FitTestPanel } from './FitTestPanel';
+import { measuredFileName, measuredJson, type ReadyMeasured } from '@choudo/core/ui-logic/state/measured';
+import type { FitTestRecord, Outfit, StoredMeasured, UnitSystem } from '@choudo/core/ui-logic/state/stored';
+import { FitTestPanel, downloadFile } from './FitTestPanel';
+import { MeasuredPanel } from './measured/MeasuredPanel';
 import './FittingRoom.css';
 
 interface FittingRoomProps {
@@ -67,6 +69,15 @@ interface FittingRoomProps {
     anchor: Anchor | null;
     onAdd: (record: FitTestRecord) => void;
     onClear: () => void;
+    /** Garments measured by hand in fit-test sessions (shown first, tagged "Measured"). */
+    measured?: {
+      list: readonly StoredMeasured[];
+      ready: readonly ReadyMeasured[];
+      onSave: (entry: StoredMeasured) => void;
+      onDelete: (garmentId: string) => void;
+      /** Clear the body, fit style and fit reference; keep measured garments and results. */
+      onNextTester: () => void;
+    };
   };
 }
 
@@ -102,7 +113,13 @@ export function FittingRoom({
   testing,
 }: FittingRoomProps) {
   const model = useMemo(() => estimateBody(body), [body]);
-  const shown = useMemo(() => catalogueFor(garments, body.bodyType, catalogue), [garments, body.bodyType, catalogue]);
+  // Test mode's measured garments, by id: always on show, whatever the body type and scope.
+  const measuredReady = testing?.measured?.ready;
+  const measuredIds = useMemo(() => new Set((measuredReady ?? []).map((m) => m.garment.id)), [measuredReady]);
+  const shown = useMemo(() => {
+    const matching = new Set(catalogueFor(garments, body.bodyType, catalogue));
+    return garments.filter((g) => matching.has(g) || measuredIds.has(g.id));
+  }, [garments, body.bodyType, catalogue, measuredIds]);
   // A stored garment the catalogue hides (a sample on the public site) is swapped, not shown; storage is left alone.
   const outfit = useMemo(() => resolveOutfit(saved, model, preference, shown, garments), [saved, model, preference, shown, garments]);
   const findGarment = (id: string) => garments.find((g) => g.id === id);
@@ -340,6 +357,7 @@ export function FittingRoom({
             label={CAROUSEL_LABEL[tab]}
             garments={carousel}
             fromLink={fromLink}
+            measured={measuredIds}
             selectedId={active?.garment.id ?? null}
             onSelect={chooseGarment}
             headerAction={
@@ -386,6 +404,18 @@ export function FittingRoom({
             fit={active ? active.fit : null}
             records={testing.records}
             onClear={testing.onClear}
+            defaultTester={active ? measuredReady?.find((m) => m.garment.id === active.garment.id)?.tester : undefined}
+            footerExtra={
+              testing.measured && testing.measured.ready.length > 0 && (
+                <button
+                  type="button"
+                  className="button button--outline button--small"
+                  onClick={() => downloadFile(measuredJson(testing.measured!.ready), 'application/json', measuredFileName(new Date()))}
+                >
+                  Download measured garments
+                </button>
+              )
+            }
             bodyType={body.bodyType}
             onSave={(answers) => {
               if (!active) return;
@@ -398,8 +428,27 @@ export function FittingRoom({
                 anchor: testing.anchor,
                 odds: active.odds,
                 under: activeUnder,
+                garmentSource: measuredIds.has(active.garment.id) ? 'measured' : fromLink?.has(active.garment.id) ? 'link' : 'catalogue',
               });
               testing.onAdd(makeFitTest(makeId(), new Date().toISOString(), active.garment.id, active.size, answers, prediction));
+            }}
+          />
+        )}
+
+        {import.meta.env.DEV && testing?.measured && (
+          <MeasuredPanel
+            list={testing.measured.list}
+            ready={testing.measured.ready}
+            defaultTester={testing.records[testing.records.length - 1]?.tester ?? ''}
+            defaultUnit={units === 'imperial' ? 'in' : 'cm'}
+            onDelete={testing.measured.onDelete}
+            onNextTester={testing.measured.onNextTester}
+            onSave={(entry) => {
+              testing.measured!.onSave(entry);
+              // On the mannequin in its one size, on its own tab, ready for the Fit test panel.
+              const garment = normalizeGarment(entry.garment);
+              setSaved(wearGarment(outfit, garment, garment.sizes[0]!.label));
+              setBrowsing(garment.category);
             }}
           />
         )}

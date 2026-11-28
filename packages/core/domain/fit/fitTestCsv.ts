@@ -61,6 +61,13 @@ export const FIT_TEST_COLUMNS = [
   'actual_thigh',
   /** Jackets: what was worn under it ("gildan-18500 L"), blank when tried on alone. */
   'worn_over',
+  // ---- Added for the closet sessions. Older CSVs don't have these; they read as blank. ----
+  /** good | fair | rough: the confidence line the tester saw for this garment, size and body. */
+  'confidence',
+  /** Why (ui-logic/reliability.ts): own-measurements, estimated-body, … */
+  'confidence_reason',
+  /** measured (a tester's own piece, measured flat) | catalogue | link (from a pasted link). */
+  'garment_source',
 ] as const;
 
 /** The columns every fit-test CSV has; the bottoms columns after them may be missing from older files. */
