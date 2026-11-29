@@ -5,7 +5,7 @@ import { findGarment, GARMENTS, publicGarments, type CatalogueScope, type Garmen
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import { MascotHeadContext } from './ui/components/Mannequin/MascotHead';
 import { useLinkCheck } from './links/useLinkCheck';
-import { track, type TrackEvent } from './ui/analytics';
+import { track, unsupportedEvent, type TrackEvent } from './ui/analytics';
 import { TabBar, type Tab } from './ui/components/TabBar';
 import { DEV_TOOLS, devToolsOn } from './ui/devTools';
 import { fitReferenceLine } from '@choudo/core/ui-logic/fitText';
@@ -103,7 +103,13 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   }, [measured, withLinks]);
   const link = useLinkCheck(
     { list: fetchedList, setList: setFetchedList, hosts: unsupportedHosts, setHosts: setUnsupportedHosts },
-    { onChecked: () => track('link-checked'), onUnsupported: () => track('link-unsupported') },
+    {
+      onChecked: () => track('link-checked'),
+      onUnsupported: (shop) => {
+        track('link-unsupported');
+        track(unsupportedEvent(shop));
+      },
+    },
   );
   const model = useMemo(() => (body ? estimateBody(body) : null), [body]);
   const closet = useCloset();

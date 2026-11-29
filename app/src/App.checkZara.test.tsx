@@ -194,6 +194,7 @@ describe('errors', () => {
     await checkLink('https://www.zara.com/es/en/-p04174639.html');
     expect(errorText()).toBe('Only Zara US links for now.');
     expect(track).toHaveBeenCalledWith('link-unsupported');
+    expect(track).toHaveBeenCalledWith('unsupported-zara');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

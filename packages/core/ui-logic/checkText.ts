@@ -23,6 +23,14 @@ export const CHECK_TEXT = {
   colour: 'Colour',
   /** Under the result when the product's sleeve is neither short nor long (drawn short). */
   otherSleeve: 'Choudo draws short and long sleeves only for now.',
+  /** The tag at the top of the Check tab and beside the wordmark. */
+  beta: 'Beta',
+  /** The About sheet's line about the beta. */
+  betaLine: 'Choudo is in beta. Sizes are still being tested against real purchases.',
+  /** Opens the waitlist form (the website: under the field, and in the About sheet). */
+  waitlist: 'Get the iPhone app when it’s out',
+  /** Under the answer: opens the fit follow-up form with the product's link and the suggested size. */
+  followUp: 'Buying this? We’ll ask how it fits',
 } as const;
 
 /** "OFF WHITE" → "Off White": a colour name as the brand gives it, for reading. */

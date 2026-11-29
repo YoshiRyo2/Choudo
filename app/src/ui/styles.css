@@ -140,6 +140,21 @@ select {
   border-radius: 7px;
 }
 
+/* "Beta": ink on the brand peach (a fill only, never text colour). */
+.beta-tag {
+  flex: none;
+  align-self: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: var(--step--1);
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -265,4 +280,9 @@ select {
   margin-block: -4px;
   background-clip: padding-box;
   font-size: var(--step--1);
+}
+
+/* A link drawn as a button. */
+a.button {
+  text-decoration: none;
 }

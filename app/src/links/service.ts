@@ -16,3 +16,20 @@ export const ZARA_IMAGE_HOST = 'static.zara.net';
  * app, which asks Zara directly. Turn it on when the smoke test says "Zara answered".
  */
 export const ZARA_ON_WEB = false;
+
+/**
+ * Ryo's two Google Forms (docs.google.com), opened in a new tab: nothing is sent until the
+ * visitor submits the form themselves. null hides its button.
+ */
+/** "Choudo app waitlist": email, shops, phone. */
+export const WAITLIST_FORM: string | null =
+  'https://docs.google.com/forms/d/e/1FAIpQLSeS28r09ZoLRyMM4NJfgyrVXhnba_7fodaCuitgXx4s3mqgRQ/viewform';
+
+/** "Outfit follow up": prefilled with the product's link and the size Choudo suggests, nothing else. */
+export const FIT_FOLLOWUP_FORM: { url: string; linkEntry: string; sizeEntry: string } | null = {
+  url: 'https://docs.google.com/forms/d/e/1FAIpQLSe6UpHMOQGxb-Blj1xNX1ESswD7WW7W2rUI3lq0MraRgy1xqw/viewform',
+  /** "Product link" (short answer). */
+  linkEntry: 'entry.1646612076',
+  /** "Size Choudo suggested" (short answer, so any brand's label prefills as it is). */
+  sizeEntry: 'entry.448297407',
+};

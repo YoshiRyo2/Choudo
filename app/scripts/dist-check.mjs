@@ -2,7 +2,8 @@
 // after npm run build): every URL in index.html and the manifest is under the base path
 // and has a file behind it, the only other site it loads from is GoatCounter's script
 // (there exactly once), the code names no site beyond the fetch service, Uniqlo's and Zara's
-// image hosts, Zara's product pages and the ones it already named, the service worker is there, no dev-only page or
+// image hosts, Zara's product pages, the two forms and the ones it already named, the link-preview tags are
+// there with absolute addresses, the service worker is there, no dev-only page or
 // local-only photo shipped, and the privacy and support pages are there. Exits 1 on any problem.
 //
 //   npm run build && npm run dist:check
@@ -24,11 +25,11 @@ if (!existsSync(resolve(dist, 'index.html'))) {
   process.exit(1);
 }
 
-const { PAGES_BASE } = await load('build/pagesBase.ts');
+const { PAGES_BASE, PAGES_URL } = await load('build/pagesBase.ts');
 const { GOATCOUNTER_SCRIPT, GOATCOUNTER_TAG } = await load('build/goatCounter.ts');
 const { SEED_GARMENTS } = await load('../packages/core/domain/garments/garments.ts');
 const { localOnlyFiles } = await load('../packages/core/domain/garments/photo.ts');
-const { FETCH_SERVICE, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST } = await load('src/links/service.ts');
+const { FETCH_SERVICE, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, WAITLIST_FORM, FIT_FOLLOWUP_FORM } = await load('src/links/service.ts');
 
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((d) => d.isFile())
@@ -37,10 +38,11 @@ const files = readdirSync(dist, { recursive: true, withFileTypes: true })
 const hostOf = (url) => new URL(url).hostname;
 // Every site the code may name: the fetch service, Uniqlo's and Zara's photos, their product
 // pages (links, and the addresses core builds: the page itself reads them through the fetch
-// service), the seed's chart and product links (shown as links), SVG / XML namespaces, and
-// React's error-message links.
+// service), the waitlist and fit follow-up forms (links), the seed's chart and product links
+// (shown as links), SVG / XML namespaces, and React's error-message links.
 const allowedHosts = [
   hostOf(FETCH_SERVICE),
+  ...[WAITLIST_FORM, FIT_FOLLOWUP_FORM?.url].filter((url) => url).map(hostOf),
   UNIQLO_IMAGE_HOST,
   ZARA_IMAGE_HOST,
   'www.uniqlo.com',
@@ -63,6 +65,7 @@ const problems = distProblems({
   analytics: { script: GOATCOUNTER_SCRIPT, tag: GOATCOUNTER_TAG },
   scripts,
   hosts: { allowed: allowedHosts, service: FETCH_SERVICE },
+  siteUrl: PAGES_URL,
   pages: Object.fromEntries(
     REQUIRED_PAGES.filter((page) => existsSync(resolve(dist, page))).map((page) => [page, readFileSync(resolve(dist, page), 'utf8')]),
   ),

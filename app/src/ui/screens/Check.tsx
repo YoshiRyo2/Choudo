@@ -7,7 +7,9 @@ import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { ZARA_ON_WEB } from '../../links/service';
 import type { CheckState } from '../../links/useLinkCheck';
+import { BetaTag } from '../components/BetaTag';
 import { GarmentIcon } from '../components/GarmentIcon';
+import { WaitlistLink } from '../components/WaitlistLink';
 import { ResultCard } from './check/ResultCard';
 import './Check.css';
 
@@ -63,6 +65,7 @@ export function Check({
     <main className="check">
       <header className="screen-head">
         <h1>{CHECK_TEXT.title}</h1>
+        <BetaTag />
       </header>
 
       <form
@@ -95,6 +98,10 @@ export function Check({
         </button>
         <p className="check__scope">{fieldText.scope}</p>
       </form>
+
+      <p className="check__waitlist">
+        <WaitlistLink />
+      </p>
 
       <div aria-live="polite" className="check__status">
         {state.kind === 'loading' && <p data-testid="check-loading">{brandText(state.brand).loading}</p>}

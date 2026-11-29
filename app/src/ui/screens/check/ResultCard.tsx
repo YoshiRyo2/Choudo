@@ -9,6 +9,9 @@ import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { middleSize } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { productPhoto } from '../../../links/fetchUniqlo';
+import { followUpUrl } from '../../../links/forms';
+import { FIT_FOLLOWUP_FORM } from '../../../links/service';
+import { track } from '../../analytics';
 import { FitAnswer } from '../../components/FitAnswer';
 import { GarmentIcon } from '../../components/GarmentIcon';
 import { Mannequin } from '../../components/Mannequin/Mannequin';
@@ -90,6 +93,19 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
         bustFromBra={model.bra?.setsBust === true}
         onEditBody={onEditBody}
       />
+
+      {FIT_FOLLOWUP_FORM !== null && (
+        <a
+          className="button button--outline button--small check-result__followup"
+          href={followUpUrl(FIT_FOLLOWUP_FORM, product.productUrl, odds.recommended)}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="fit-followup"
+          onClick={() => track('fit-followup-opened')}
+        >
+          {CHECK_TEXT.followUp}
+        </a>
+      )}
 
       {product.colors && product.colors.length > 1 && (
         <div className="check-result__colours">

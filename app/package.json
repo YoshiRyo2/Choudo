@@ -15,7 +15,8 @@
     "dist:check": "node scripts/dist-check.mjs",
     "fit:report": "node scripts/fit-report.mjs",
     "photos": "node scripts/garment-photos.mjs",
-    "icons": "node scripts/app-icons.mjs"
+    "icons": "node scripts/app-icons.mjs",
+    "og-image": "node scripts/og-image.mjs"
   },
   "dependencies": {
     "@choudo/core": "*",

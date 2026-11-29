@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SHOP_KEYS } from '@choudo/core/domain/links/shopKey';
 import { createTracker, track, TRACK_EVENTS, TRACKED_SESSION_KEY, type GoatCounter, type TrackerEnv, type TrackEvent } from './analytics';
 
 /** A Web Storage stand-in. */
@@ -44,7 +45,12 @@ describe('track', () => {
       'garment-saved',
       'link-checked',
       'link-unsupported',
+      'waitlist-opened',
+      'fit-followup-opened',
+      ...SHOP_KEYS.map((key) => `unsupported-${key}`),
     ]);
+    expect(TRACK_EVENTS).toContain('unsupported-princesspolly');
+    expect(TRACK_EVENTS).toContain('unsupported-other');
     for (const event of TRACK_EVENTS) expect(event).toMatch(/^[a-z]+(-[a-z]+)+$/);
   });
 
@@ -146,8 +152,19 @@ describe('what the app sends', () => {
 
   it('calls track only with a fixed event name, written out as a literal', () => {
     const args = sources.flatMap(([, text]) => [...text.matchAll(/\btrack\(([^)]*)\)/g)].map((m) => m[1]!.trim()));
-    // FitSheet, Discover's like, App's tabs (looked up in a table of literals), and the Check tab's two.
-    expect(args.sort()).toEqual(["'fit-details-opened'", "'garment-saved'", "'link-checked'", "'link-unsupported'", 'TAB_EVENTS[tab]']);
+    // FitSheet, Discover's like, App's tabs (looked up in a table of literals), the Check tab's two and
+    // its shop's key (a fixed list), and the two form links (WaitlistLink, the result card's follow-up).
+    // The regex stops at the first ")", so the shop's call reads "unsupportedEvent(shop".
+    expect(args.sort()).toEqual([
+      "'fit-details-opened'",
+      "'fit-followup-opened'",
+      "'garment-saved'",
+      "'link-checked'",
+      "'link-unsupported'",
+      "'waitlist-opened'",
+      'TAB_EVENTS[tab]',
+      'unsupportedEvent(shop',
+    ]);
   });
 
   it('is the only place that talks to GoatCounter', () => {

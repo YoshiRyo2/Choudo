@@ -37,6 +37,10 @@
   color: var(--muted);
 }
 
+.check__waitlist {
+  margin: 0;
+}
+
 .check__status:empty {
   display: none;
 }
@@ -213,4 +217,8 @@
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.check-result__followup {
+  justify-self: start;
 }

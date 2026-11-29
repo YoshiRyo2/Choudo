@@ -205,7 +205,7 @@ describe('errors', () => {
     await checkLink('https://www2.hm.com/en_us/productpage.1234567001.html');
     expect(errorText()).toBe('Choudo can read Uniqlo links here for now. More brands soon.');
     expect(read<string[]>(STORAGE_KEYS.unsupportedHosts)).toEqual(['www2.hm.com']);
-    expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported']]);
+    expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-hm']]);
     // Listed in Test mode only.
     expect(screen.queryByTestId('unsupported-hosts')).toBeNull();
     cleanup();
@@ -218,6 +218,21 @@ describe('errors', () => {
     open();
     await checkLink('https://www.uniqlo.com/us/en/women/tops');
     expect(errorText()).toBe('Paste a product link from uniqlo.com.');
+    expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-uniqlo-other']]);
+  });
+
+  it('a Princess Polly link: the usual message, counted by its shop key (never the host or the link)', async () => {
+    open();
+    await checkLink('https://us.princesspolly.com/products/lucia-mini-dress-black?variant=123');
+    expect(errorText()).toBe('Choudo can read Uniqlo links here for now. More brands soon.');
+    expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-princesspolly']]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a shop not on the list counts as unsupported-other', async () => {
+    open();
+    await checkLink('https://shop.example.com/products/x');
+    expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-other']]);
   });
 
   it('a Zara link points to the iPhone app: nothing is asked, no Retry, counted as unsupported (never the host)', async () => {
@@ -233,7 +248,7 @@ describe('errors', () => {
     }
     expect(fetchMock).not.toHaveBeenCalled();
     // One per check (track itself keeps it to once a session).
-    expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['link-unsupported']]);
+    expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-zara'], ['link-unsupported'], ['unsupported-zara']]);
     expect(localStorage.getItem(STORAGE_KEYS.unsupportedHosts)).toBeNull();
   });
 
@@ -241,7 +256,7 @@ describe('errors', () => {
     open();
     await checkLink('https://www.uniqlo.com/uk/en/products/E424873-000/00');
     expect(errorText()).toBe('Only Uniqlo US links for now.');
-    expect(track).toHaveBeenCalledWith('link-unsupported');
+    expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-uniqlo-other']]);
   });
 
   it('offline: the message with Retry, and Retry tries again', async () => {
