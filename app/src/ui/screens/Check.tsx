@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText } from '@choudo/core/ui-logic/checkText';
+import { BODY_CHARTS } from '@choudo/core/domain/links';
+import { bodyChartText, brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { ZARA_ON_WEB } from '../../links/service';
@@ -10,6 +11,7 @@ import type { CheckState } from '../../links/useLinkCheck';
 import { BetaTag } from '../components/BetaTag';
 import { GarmentIcon } from '../components/GarmentIcon';
 import { WaitlistLink } from '../components/WaitlistLink';
+import { BodyChartCard } from './check/BodyChartCard';
 import { ResultCard } from './check/ResultCard';
 import './Check.css';
 
@@ -35,8 +37,8 @@ export interface CheckProps {
 
 /**
  * The Check tab, where the site opens (the phone's CheckScreen): paste a Uniqlo US product link
- * (and Zara US with ZARA_ON_WEB; without it a Zara link points to the iPhone app), see the size to
- * buy, why, and how far to trust it. Loading and errors show inline,
+ * (and Zara US with ZARA_ON_WEB; without it a Zara link points to the iPhone app), or a Princess Polly
+ * US or Edikted one (answered from the brand's body chart), see the size to buy, why, and how far to trust it. Loading and errors show inline,
  * under the field. Enter in the field checks.
  */
 export function Check({
@@ -58,7 +60,7 @@ export function Check({
   const loading = state.kind === 'loading';
   const shownId = state.kind === 'result' ? state.fetched.garment.id : null;
   const others = recent.filter((r) => r.garment.id !== shownId);
-  const reads = { zara: ZARA_ON_WEB };
+  const reads = { zara: ZARA_ON_WEB, bodyCharts: true };
   const fieldText = checkFieldText(reads);
 
   return (
@@ -107,7 +109,7 @@ export function Check({
         {state.kind === 'loading' && <p data-testid="check-loading">{brandText(state.brand).loading}</p>}
         {state.kind === 'error' && (
           <div className="check__error" data-testid="check-error">
-            <p role="alert">{checkErrorText(state.error, state.brand, reads)}</p>
+            <p role="alert">{state.chart ? bodyChartText(BODY_CHARTS[state.chart]).noLink : checkErrorText(state.error, state.brand, reads)}</p>
             {canRetry(state.error) && (
               <button type="button" className="button button--outline button--small" onClick={onRetry}>
                 {CHECK_TEXT.retry}
@@ -130,6 +132,8 @@ export function Check({
           onColor={(code) => onColor(state.fetched.garment.id, code)}
         />
       )}
+
+      {state.kind === 'body-chart' && <BodyChartCard key={state.link.url} link={state.link} model={model} onEditBody={onEditBody} />}
 
       {others.length > 0 && (
         <section className="check__recent" aria-labelledby="check-recent-title" data-testid="check-recent">

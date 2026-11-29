@@ -109,6 +109,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         track('link-unsupported');
         track(unsupportedEvent(shop));
       },
+      onBodyChart: () => track('body-chart-checked'),
     },
   );
   const model = useMemo(() => (body ? estimateBody(body) : null), [body]);

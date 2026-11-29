@@ -14,7 +14,7 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
   It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
   up) and fixed events, each once per session: `fitting-room-opened`,
   `fit-details-opened`, `discover-opened`, `closet-opened`, `garment-saved`, `link-checked`,
-  `link-unsupported`, `waitlist-opened`, `fit-followup-opened`, and `unsupported-<shop>` for a
+  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, and `unsupported-<shop>` for a
   link it can't read, the shop a key from core's fixed list (`domain/links/shopKey.ts`; `zara`,
   `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, garment names,
   links, hosts or stored data. Only `ui/analytics.ts`
@@ -30,6 +30,13 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
   with `ZARA_ON_WEB`** (`app/src/links/service.ts`, off: Zara's bot protection answers the deployed
   service 403, smoke test 28 Nov 2026); off, any zara.com link says "Zara links work in Choudo's iPhone
   app" (`app-only`) and nothing is asked. Turn it on only when the smoke test says "Zara answered".
+- **Body-chart mode (website only, for now).** A Princess Polly US (`us.princesspolly.com`) or Edikted
+  product link gets a size from the brand's one body chart (`domain/links/bodyCharts.ts`, copied as
+  published in inches, with `sourceUrl` and `checkedOn`; never guess a number), not the fit engine:
+  `parseBodyChartLink` (kept apart from `parseProductLink`, so the phone still sees them as unknown),
+  `pieceKindOf` (top / dress / bottoms from the handle's or collection's words, else ask),
+  `bodyChartAnswer` (each measurement's size, the largest wins, only sizes the piece is sold in).
+  Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated).
 - **The fetch service (`worker/`, Cloudflare Worker "choudo-fetch") is not a general proxy.**
   It answers only `GET /uniqlo/<code>/size-chart | details`, `/zara/<8 digits>/search` and
   `/zara/<6–12 digits>/size-guide`, and only ever calls the addresses core's `uniqloUrls()` and

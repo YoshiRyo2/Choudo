@@ -3,7 +3,21 @@
  * Errors say what happened and the next step, never whose fault it was.
  */
 
-import { titleCase, type LinkBrand, type ProductLink } from '../domain/links';
+import type { BodyModel, BodyType } from '../domain/body';
+import {
+  BODY_CHART_KEYS,
+  BODY_CHARTS,
+  titleCase,
+  type BodyChart,
+  type BodyChartAnswer,
+  type BodyChartKey,
+  type BodyMeasure,
+  type ChartPlace,
+  type LinkBrand,
+  type MeasurePlace,
+  type PieceKind,
+  type ProductLink,
+} from '../domain/links';
 
 export type { LinkBrand } from '../domain/links';
 
@@ -85,36 +99,52 @@ const errorText = (brand: LinkBrand): Record<CheckError, string> => {
 
 const ERROR_TEXT: Record<LinkBrand, Record<CheckError, string>> = { uniqlo: errorText('uniqlo'), zara: errorText('zara') };
 
-/** Pasted text with no link in it: either brand's site. */
-const NO_LINK_ANY = 'Paste a product link from uniqlo.com or zara.com.';
-
 /**
- * Which brands this Check tab reads. The phone reads both; the website reads Uniqlo only while
- * Zara turns its fetch service away (`zara: false`, app/src/links/service.ts ZARA_ON_WEB).
+ * Which brands this Check tab reads. The phone reads Uniqlo and Zara; the website reads Uniqlo only
+ * while Zara turns its fetch service away (`zara: false`, app/src/links/service.ts ZARA_ON_WEB), and
+ * the body-chart brands (`bodyCharts: true`, BODY_CHARTS: a size from the brand's body chart).
  */
 export interface CheckReads {
   zara?: boolean;
+  bodyCharts?: boolean;
 }
 
-/** Uniqlo only (the website without Zara): the field, the scope line and the two lines that name brands. */
-const UNIQLO_ONLY = {
-  field: 'Paste a Uniqlo link',
-  scope: 'Works with Uniqlo US tops for now.',
-  noLink: 'Paste a product link from uniqlo.com.',
-  unknownBrand: 'Choudo can read Uniqlo links here for now. More brands soon.',
-} as const;
+/** "a", "a or b", "a, b or c". */
+const listWords = (items: readonly string[], last: 'or' | 'and'): string =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items[items.length - 1]!}`;
+
+/** A body-chart brand in the scope line: the region its store is. */
+const CHART_SCOPE: Record<BodyChartKey, string> = { princesspolly: 'Princess Polly US', edikted: 'Edikted' };
+
+const siteOf = (chart: Pick<BodyChart, 'store'>): string => chart.store.replace(/^https:\/\//, '');
+
+/** The field, the scope line and the two error lines that name the brands this Check tab reads. */
+function readsText({ zara = true, bodyCharts = false }: CheckReads) {
+  const charts = bodyCharts ? BODY_CHART_KEYS.map((k) => BODY_CHARTS[k]) : [];
+  const names = ['Uniqlo', ...(zara ? ['Zara'] : []), ...charts.map((c) => c.name)];
+  const sites = ['uniqlo.com', ...(zara ? ['zara.com'] : []), ...charts.map(siteOf)];
+  const byChart = charts.length > 0 ? `, and ${listWords(charts.map((c) => CHART_SCOPE[c.key]), 'and')} by their body charts` : '';
+  return {
+    field: `Paste a ${listWords(names, 'or')} link`,
+    scope: `Works with ${zara ? 'Uniqlo US and Zara US' : 'Uniqlo US'} tops for now${byChart}.`,
+    noLink: `Paste a product link from ${listWords(sites, 'or')}.`,
+    unknownBrand: `Choudo can read ${listWords(names, 'and')} links${zara ? '' : ' here'} for now. More brands soon.`,
+  };
+}
 
 /** The field's label and the scope line under it, for the brands this Check tab reads. */
-export const checkFieldText = ({ zara = true }: CheckReads = {}): { field: string; scope: string } =>
-  zara ? { field: CHECK_TEXT.field, scope: CHECK_TEXT.scope } : { field: UNIQLO_ONLY.field, scope: UNIQLO_ONLY.scope };
+export const checkFieldText = (reads: CheckReads = {}): { field: string; scope: string } => {
+  const { field, scope } = readsText(reads);
+  return { field, scope };
+};
 
 /**
  * An error in words, naming the brand of the link it's about. Without a brand (no link at
  * all), "no-link" names the sites this Check tab reads and the rest read as Uniqlo's.
  */
-export function checkErrorText(error: CheckError, brand?: LinkBrand, { zara = true }: CheckReads = {}): string {
-  if (!zara && error === 'unknown-brand') return UNIQLO_ONLY.unknownBrand;
-  if (brand === undefined && error === 'no-link') return zara ? NO_LINK_ANY : UNIQLO_ONLY.noLink;
+export function checkErrorText(error: CheckError, brand?: LinkBrand, reads: CheckReads = {}): string {
+  if (error === 'unknown-brand') return readsText(reads).unknownBrand;
+  if (brand === undefined && error === 'no-link') return readsText(reads).noLink;
   return ERROR_TEXT[brand ?? 'uniqlo'][error];
 }
 
@@ -135,4 +165,123 @@ export function linkError(link: ProductLink | null, { zara = true }: CheckReads 
   if (reason === 'other-region') return 'other-region';
   if (reason === 'not-a-product') return 'no-link';
   return 'unknown-brand';
+}
+
+// ---------- body-chart mode: a size from the brand's body chart ----------
+
+export const PIECE_KIND_LABEL: Record<PieceKind, string> = { top: 'Top', dress: 'Dress', bottoms: 'Bottoms' };
+
+export const BODY_CHART_TEXT = {
+  /** Over the Top / Dress / Bottoms chips when the link doesn't say what the piece is. */
+  askKind: 'What kind of piece is it?',
+  /** Over the row of sizes. */
+  sizes: 'Their sizes',
+} as const;
+
+/** The chip that lets you change a kind guessed from the link: "Not a dress?". */
+export const notKindText = (kind: PieceKind): string => (kind === 'bottoms' ? 'Not bottoms?' : `Not a ${PIECE_KIND_LABEL[kind].toLowerCase()}?`);
+
+/** The lines that name the brand of a body-chart result. */
+export function bodyChartText(chart: Pick<BodyChart, 'name' | 'store'>) {
+  return {
+    openAt: `Open at ${chart.name}`,
+    /** A page on the brand's store that isn't a product. */
+    noLink: `Paste a product link from ${siteOf(chart)}.`,
+    /** Why the confidence is at most fair. */
+    basis: `Based on ${chart.name}’s body chart, not this piece’s own measurements.`,
+    /** Why there's no "Try it on" or drawing. */
+    noTryOn: `Choudo can’t draw this on you: ${chart.name}’s chart measures bodies, not this piece.`,
+    /** The heading when the link has no name in it (a style code). */
+    unnamed: `${chart.name} piece`,
+  };
+}
+
+/** "an M", "an XS", "a US 4": the article a size label is read with. */
+const withArticle = (label: string): string => `${/^(?:[AEFHILMNORSX]|8|11|18)/i.test(label) ? 'an' : 'a'} ${label}`;
+
+/** "By Princess Polly’s chart, you’re a US 4"; "Bigger than their largest size (XL) by their chart." */
+export function bodyChartHeadline(chart: Pick<BodyChart, 'name' | 'sizes'>, answer: BodyChartAnswer): string {
+  if (answer.kind === 'size') return `By ${chart.name}’s chart, you’re ${withArticle(answer.size)}`;
+  const theirs = chart.sizes[chart.sizes.length - 1]?.label === answer.largest ? 'their largest size' : 'this piece’s largest size';
+  return `Bigger than ${theirs} (${answer.largest}) by their chart.`;
+}
+
+/** "bust" for a women's body ("chest" for a men's), "waist", "hips". */
+export const measureName = (measure: BodyMeasure, bodyType: BodyType): string => (measure === 'bust' && bodyType === 'mens' ? 'chest' : measure);
+
+const placeWords = (place: ChartPlace): string => {
+  switch (place.at) {
+    case 'in':
+      return `in their ${place.size}`;
+    case 'between':
+      return `between their ${place.lower} and ${place.upper}`;
+    case 'below':
+      return 'below their smallest size';
+    case 'above':
+      return 'above their largest size';
+  }
+};
+
+const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Why this size, in the chart's own terms: "Your hips are in their M, your waist is in their S, so M."
+ * The deciding measurement first; "both" / "all in their M" when they agree.
+ */
+export function bodyChartWhy(answer: BodyChartAnswer, bodyType: BodyType): string {
+  const deciding = answer.kind === 'size' ? answer.deciding : undefined;
+  const ordered = [...answer.places].sort((a, b) => Number(b.measure === deciding) - Number(a.measure === deciding));
+  const verb = (m: BodyMeasure) => (m === 'hips' ? 'are' : 'is');
+  const groups = new Map<string, MeasurePlace[]>();
+  for (const p of ordered) groups.set(placeWords(p.place), [...(groups.get(placeWords(p.place)) ?? []), p]);
+
+  const parts = [...groups].map(([words, ps]) =>
+    ps.length > 1
+      ? `your ${listWords(ps.map((p) => measureName(p.measure, bodyType)), 'and')} are ${ps.length === 2 ? 'both' : 'all'} ${words}`
+      : `your ${measureName(ps[0]!.measure, bodyType)} ${verb(ps[0]!.measure)} ${words}`,
+  );
+  const between = answer.places.some((p) => p.place.at === 'between');
+  const so = answer.kind === 'size' && !answer.loose && (groups.size > 1 || between) ? `, so ${answer.size}` : '';
+  return `${capitalise(parts.join(', '))}${so}.`;
+}
+
+/** Under the answer when the size is the smallest the piece comes in but the body needs smaller. */
+export function bodyChartLoose(chart: Pick<BodyChart, 'sizes'>, answer: BodyChartAnswer): string | null {
+  if (answer.kind !== 'size' || !answer.loose) return null;
+  const smallest = chart.sizes[0]?.label === answer.size ? 'their smallest size' : 'the smallest size this piece comes in';
+  return `${answer.size} is ${smallest}, so it may be loose.`;
+}
+
+/** Under a too-big answer when another of the brand's ranges has the size: "Their Curve range goes up to US 20." */
+export function bodyChartOtherRange(answer: BodyChartAnswer): string | null {
+  return answer.kind === 'too-big' && answer.otherRange ? `Their ${answer.otherRange.name} range goes up to ${answer.otherRange.largest}.` : null;
+}
+
+/** The body's bust / waist / hips for a body chart, and which of them are estimated from height and weight. */
+export function bodyChartBody(model: BodyModel): { cm: Record<BodyMeasure, number>; estimated: readonly BodyMeasure[] } {
+  const { measurements: m, sources } = model;
+  const estimated: BodyMeasure[] = [];
+  // A bust set from a bra size isn't from height and weight.
+  if (sources.chestCm === 'estimated' && model.bra?.setsBust !== true) estimated.push('bust');
+  if (sources.waistCm === 'estimated') estimated.push('waist');
+  if (sources.hipsCm === 'estimated') estimated.push('hips');
+  return { cm: { bust: m.chestCm, waist: m.waistCm, hips: m.hipsCm }, estimated };
+}
+
+/**
+ * How far to trust a body-chart answer: at most fair (a body chart isn't the piece's own
+ * measurements); a rough guess when a measurement it used is estimated from height and weight.
+ */
+export function bodyChartTrust(
+  chart: Pick<BodyChart, 'name' | 'store'>,
+  answer: BodyChartAnswer,
+  estimated: readonly BodyMeasure[],
+  bodyType: BodyType,
+): { level: 'fair' | 'rough'; line: string; basis: string | null; action: string | null } {
+  const { basis } = bodyChartText(chart);
+  const used = answer.places.map((p) => p.measure).filter((m) => estimated.includes(m));
+  if (used.length === 0) return { level: 'fair', line: `Fair confidence: ${basis.charAt(0).toLowerCase()}${basis.slice(1)}`, basis: null, action: null };
+  const names = listWords(used.map((m) => measureName(m, bodyType)), 'and');
+  const verb = used.length > 1 || used[0] === 'hips' ? 'are' : 'is';
+  return { level: 'rough', line: `Rough guess: your ${names} ${verb} estimated from height and weight.`, basis, action: 'Add your measurement' };
 }

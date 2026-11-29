@@ -26,6 +26,8 @@ const STEP_EVENTS = [
   'link-checked',
   /** A pasted link was from a brand or region Choudo can't read yet. Never the link or its host. */
   'link-unsupported',
+  /** A pasted link was a body-chart brand's product (Princess Polly, Edikted), answered from its chart. Never the link. */
+  'body-chart-checked',
   /** "Get the iPhone app when it's out" (the waitlist form) was tapped. Nothing typed there is counted. */
   'waitlist-opened',
   /** "Buying this? We'll ask how it fits" (the fit follow-up form) was tapped. */

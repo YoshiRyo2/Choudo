@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkBrand, parseProductLink } from './parse';
+import { linkBrand, parseBodyChartLink, parseProductLink } from './parse';
 
 const TEE = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
 
@@ -160,5 +160,55 @@ describe('linkBrand', () => {
     expect(linkBrand(parseProductLink('https://www.zara.com/es/en/-p04174639.html'))).toBe('zara');
     expect(linkBrand(parseProductLink('https://www.example.com/tee'))).toBeUndefined();
     expect(linkBrand(null)).toBeUndefined();
+  });
+});
+
+describe('parseBodyChartLink', () => {
+  const PP = 'https://us.princesspolly.com/products/lucky-one-lace-mini-dress-black';
+
+  it('reads a Princess Polly US product link, dropping the query and fragment', () => {
+    expect(parseBodyChartLink(PP)).toEqual({ brand: 'body-chart', chart: 'princesspolly', handle: 'lucky-one-lace-mini-dress-black', url: PP });
+    expect(parseBodyChartLink(`${PP}?variant=4567890123&utm_source=ig#reviews`)).toMatchObject({ url: PP });
+  });
+
+  it('reads an Edikted link from a collection, keeping the collection and the store’s own host', () => {
+    expect(parseBodyChartLink('https://www.edikted.com/collections/mini-dresses/products/s19743_burgundy?variant=1')).toEqual({
+      brand: 'body-chart',
+      chart: 'edikted',
+      handle: 's19743_burgundy',
+      collection: 'mini-dresses',
+      url: 'https://edikted.com/products/s19743_burgundy',
+    });
+  });
+
+  it('finds it inside other words, with no scheme, any case, a trailing slash', () => {
+    expect(parseBodyChartLink(`Is this my size? ${PP}.`)).toMatchObject({ url: PP });
+    expect(parseBodyChartLink('us.princesspolly.com/products/Lucky-One-Lace-Mini-Dress-Black/')).toMatchObject({ url: PP });
+    expect(parseBodyChartLink('edikted.com/products/s19743_burgundy')).toMatchObject({ chart: 'edikted' });
+    expect(parseBodyChartLink('HTTPS://US.PRINCESSPOLLY.COM/products/lucky-one-lace-mini-dress-black')).toMatchObject({ url: PP });
+  });
+
+  it("says when a page on the store isn't a product", () => {
+    for (const text of [
+      'https://us.princesspolly.com/',
+      'https://us.princesspolly.com/collections/dresses',
+      'https://us.princesspolly.com/pages/size-guide',
+      'https://us.princesspolly.com/products/',
+      'https://edikted.com/products/s19743_burgundy/extra',
+    ]) {
+      expect(parseBodyChartLink(text), text).toEqual({ brand: 'body-chart', chart: expect.any(String), notAProduct: true });
+    }
+  });
+
+  it('leaves every other site, and the brand’s other regions, to parseProductLink', () => {
+    expect(parseBodyChartLink('https://princesspolly.com/products/lucky-one-lace-mini-dress-black')).toBeNull();
+    expect(parseBodyChartLink(TEE)).toBeNull();
+    expect(parseBodyChartLink('https://shop.example.com/products/x')).toBeNull();
+    expect(parseBodyChartLink('https://us.princesspolly.com.example.net/products/x')).toBeNull();
+    expect(parseBodyChartLink('no link here')).toBeNull();
+    // Only the first link counts.
+    expect(parseBodyChartLink(`${TEE} or ${PP}`)).toBeNull();
+    // parseProductLink is unchanged: the phone still sees an unknown host.
+    expect(parseProductLink(PP)).toEqual({ brand: 'unknown', host: 'us.princesspolly.com' });
   });
 });

@@ -3,6 +3,7 @@
  * global (core has no DOM lib), so the link is split with plain string rules.
  */
 
+import { bodyChartForHost, type BodyChartKey } from './bodyCharts';
 import { UNIQLO_PRODUCT_CODE } from './urls';
 import { ZARA_PRODUCT_ID } from './zaraUrls';
 
@@ -138,5 +139,58 @@ function zaraLink(host: string, pathname: string, query: string | undefined): Za
     url: `https://www.zara.com/us/en/${m[1]!}-p${seoId}.html${color !== undefined ? `?v1=${color}` : ''}`,
   };
   if (color !== undefined) link.colorProductId = Number(color);
+  return link;
+}
+
+// ---------- body-chart brands (kept apart from the garment-chart links above) ----------
+
+/** A product page on a body-chart brand's US store: /products/<handle>, or /collections/<x>/products/<handle>. */
+export interface BodyChartLink {
+  brand: 'body-chart';
+  chart: BodyChartKey;
+  /** Lower case: "lucky-one-lace-mini-dress-black", or Edikted's style code "s19743_burgundy". */
+  handle: string;
+  /** The collection the link was found in ("mini-dresses"), when it says. */
+  collection?: string;
+  /** The link as Choudo keeps it: https, the store's own host, /products/<handle>, no query or fragment. */
+  url: string;
+}
+
+/** Another page on a body-chart brand's store: not a product. */
+export interface BodyChartPage {
+  brand: 'body-chart';
+  chart: BodyChartKey;
+  notAProduct: true;
+}
+
+/** The first link in the text, as parseProductLink finds it, also a bare body-chart store address. */
+const ANY_URL_IN_TEXT = /(?:https?:\/\/|www\.|\b(?:m\.)?(?:uniqlo|zara)\.com\/|\b(?:us\.princesspolly|edikted)\.com\/)[^\s<>"'`]*/i;
+const HANDLE = /^[a-z0-9][a-z0-9_-]*$/i;
+
+/**
+ * The first link in the text when it's on a body-chart brand's store (BODY_CHARTS hosts): its
+ * product page, or a page that isn't one. Null for no link or any other site (parseProductLink's).
+ */
+export function parseBodyChartLink(text: string): BodyChartLink | BodyChartPage | null {
+  const found = ANY_URL_IN_TEXT.exec(text)?.[0].replace(TRAILING, '');
+  if (!found) return null;
+  const parts = URL_PARTS.exec(found);
+  if (!parts) return null;
+  const chart = bodyChartForHost(parts[1]!.toLowerCase().replace(/\.$/, ''));
+  if (!chart) return null;
+
+  const path = (parts[2] ?? '').split('/').filter((p) => p !== '');
+  const inCollection = path.length === 4 && path[0]!.toLowerCase() === 'collections' && path[2]!.toLowerCase() === 'products';
+  const direct = path.length === 2 && path[0]!.toLowerCase() === 'products';
+  const handle = inCollection ? path[3] : direct ? path[1] : undefined;
+  if (handle === undefined || !HANDLE.test(handle)) return { brand: 'body-chart', chart: chart.key, notAProduct: true };
+
+  const link: BodyChartLink = {
+    brand: 'body-chart',
+    chart: chart.key,
+    handle: handle.toLowerCase(),
+    url: `${chart.store}/products/${handle.toLowerCase()}`,
+  };
+  if (inCollection) link.collection = path[1]!.toLowerCase();
   return link;
 }

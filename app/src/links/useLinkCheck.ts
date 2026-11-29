@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { linkBrand, parseProductLink, shopKey, uniqloGarmentId, zaraGarmentId, type ShopKey, type UniqloLink, type ZaraLink } from '@choudo/core/domain/links';
+import {
+  linkBrand,
+  parseBodyChartLink,
+  parseProductLink,
+  shopKey,
+  uniqloGarmentId,
+  zaraGarmentId,
+  type BodyChartKey,
+  type BodyChartLink,
+  type ShopKey,
+  type UniqloLink,
+  type ZaraLink,
+} from '@choudo/core/domain/links';
 import { linkError, type CheckError, type LinkBrand } from '@choudo/core/ui-logic/checkText';
 import { addFetched, addUnsupportedHost, findFetched, readyFetched, type ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { StoredFetched } from '@choudo/core/ui-logic/state/stored';
@@ -12,7 +24,10 @@ export type CheckState =
   | { kind: 'idle' }
   | { kind: 'loading'; brand: LinkBrand }
   | { kind: 'result'; fetched: ReadyFetched }
-  | { kind: 'error'; error: CheckError; brand?: LinkBrand };
+  /** A body-chart brand's product: answered from its body chart, nothing fetched. */
+  | { kind: 'body-chart'; link: BodyChartLink }
+  /** `chart`: a page on a body-chart brand's store that isn't a product. */
+  | { kind: 'error'; error: CheckError; brand?: LinkBrand; chart?: BodyChartKey };
 
 type ReadableLink = UniqloLink | ZaraLink;
 
@@ -32,13 +47,16 @@ export interface LinkCheckEvents {
    * a US product). Called with the shop's key from a fixed list, never the host or the link.
    */
   onUnsupported?: (shop: ShopKey) => void;
+  /** A body-chart brand's product link (after onChecked). Called with nothing about the product. */
+  onBodyChart?: () => void;
 }
 
 export interface LinkCheck {
   state: CheckState;
   /**
-   * Read the pasted text: a link Choudo can't read says why at once; a Uniqlo US one (and a Zara US
-   * one with ZARA_ON_WEB) is fetched (or read from the cache).
+   * Read the pasted text: a link Choudo can't read says why at once; a body-chart brand's product is
+   * answered from its chart; a Uniqlo US one (and a Zara US one with ZARA_ON_WEB) is fetched (or read
+   * from the cache).
    */
   check: (text: string) => void;
   /** Try the last link again (after a network error). */
@@ -96,6 +114,19 @@ export function useLinkCheck(storage: LinkStorage, events: LinkCheckEvents = {},
 
   const check = useCallback(
     (text: string) => {
+      // Body-chart brands first: nothing is fetched, and they never count as unsupported.
+      const chartLink = parseBodyChartLink(text);
+      if (chartLink !== null) {
+        request.current += 1;
+        if ('notAProduct' in chartLink) {
+          setState({ kind: 'error', error: 'no-link', chart: chartLink.chart });
+          return;
+        }
+        latest.current.events.onChecked?.();
+        latest.current.events.onBodyChart?.();
+        setState({ kind: 'body-chart', link: chartLink });
+        return;
+      }
       const link = parseProductLink(text);
       // Without Zara on the website (ZARA_ON_WEB), any zara.com link is "app-only" and nothing is asked.
       const error = linkError(link, { zara: ZARA_ON_WEB });
