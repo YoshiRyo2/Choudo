@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { brandText, canRetry, CHECK_TEXT, checkErrorText } from '@choudo/core/ui-logic/checkText';
+import { BODY_CHARTS } from '@choudo/core/domain/links';
+import { bodyChartText, brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText, type CheckReads } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
@@ -13,6 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import type { CheckState } from '@/links/use-link-check';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 
+import { BodyChartCard } from './body-chart-card';
 import { ResultCard } from './result-card';
 
 export interface CheckScreenProps {
@@ -36,9 +38,12 @@ export interface CheckScreenProps {
   unsupportedHosts?: readonly string[];
 }
 
+/** The phone reads Uniqlo and Zara, and the body-chart brands. */
+const READS: CheckReads = { zara: true, bodyCharts: true };
+
 /**
- * The Check tab, where the app opens: paste a Uniqlo US or Zara US product link, see the size to buy,
- * why, and how far to trust it. Loading and errors show inline, under the field.
+ * The Check tab, where the app opens: paste a Uniqlo US or Zara US product link, or a Princess Polly
+ * US or Edikted one (answered from the brand's body chart), see the size to buy, why, and how far to trust it. Loading and errors show inline, under the field.
  */
 export function CheckScreen({
   model,
@@ -64,6 +69,7 @@ export function CheckScreen({
   };
   const shownId = state.kind === 'result' ? state.fetched.garment.id : null;
   const others = recent.filter((r) => r.garment.id !== shownId);
+  const fieldText = checkFieldText(READS);
 
   return (
     <ScrollView
@@ -78,8 +84,8 @@ export function CheckScreen({
 
       <View style={styles.form}>
         <TextInput
-          accessibilityLabel={CHECK_TEXT.field}
-          placeholder={CHECK_TEXT.field}
+          accessibilityLabel={fieldText.field}
+          placeholder={fieldText.field}
           placeholderTextColor={colors.placeholder}
           value={text}
           onChangeText={setText}
@@ -96,7 +102,7 @@ export function CheckScreen({
         />
         <Button title={CHECK_TEXT.submit} disabled={loading} onPress={submit} />
         <ThemedText variant="small" tone="muted">
-          {CHECK_TEXT.scope}
+          {fieldText.scope}
         </ThemedText>
       </View>
 
@@ -108,7 +114,7 @@ export function CheckScreen({
 
       {state.kind === 'error' && (
         <View style={styles.error} accessibilityLiveRegion="polite" testID="check-error">
-          <ThemedText accessibilityRole="alert">{checkErrorText(state.error, state.brand)}</ThemedText>
+          <ThemedText accessibilityRole="alert">{state.chart ? bodyChartText(BODY_CHARTS[state.chart]).noLink : checkErrorText(state.error, state.brand, READS)}</ThemedText>
           {canRetry(state.error) && <Button size="sm" variant="outline" title={CHECK_TEXT.retry} onPress={onRetry} />}
         </View>
       )}
@@ -126,6 +132,10 @@ export function CheckScreen({
           onEditBody={onEditBody}
           onColor={(code) => onColor(state.fetched.garment.id, code)}
         />
+      )}
+
+      {state.kind === 'body-chart' && (
+        <BodyChartCard key={state.link.url} link={state.link} model={model} onOpenProduct={onOpenProduct} onEditBody={onEditBody} />
       )}
 
       {others.length > 0 && (

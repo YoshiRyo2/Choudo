@@ -58,7 +58,7 @@ async function open() {
 }
 
 async function checkLink(text: string) {
-  await fireEvent.changeText(screen.getByLabelText('Paste a Uniqlo or Zara link'), text);
+  await fireEvent.changeText(screen.getByLabelText('Paste a Uniqlo, Zara, Princess Polly or Edikted link'), text);
   await fireEvent.press(screen.getByRole('button', { name: 'Check size' }));
   await act(async () => {
     await Promise.resolve();
@@ -82,7 +82,7 @@ test('a Zara link: reading Zara’s chart, then the product, the answer, the why
   const held = new Promise<void>((r) => (release = r));
   answerWith({ search: () => held.then(() => reply(search)) });
   await open();
-  await fireEvent.changeText(screen.getByLabelText('Paste a Uniqlo or Zara link'), `Is this my size? ${NAVY_URL}`);
+  await fireEvent.changeText(screen.getByLabelText('Paste a Uniqlo, Zara, Princess Polly or Edikted link'), `Is this my size? ${NAVY_URL}`);
   await fireEvent.press(screen.getByRole('button', { name: 'Check size' }));
   expect(screen.getByTestId('check-loading')).toHaveTextContent('Reading Zara’s size chart…');
   await act(async () => {

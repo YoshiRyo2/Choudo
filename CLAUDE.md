@@ -30,10 +30,11 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
   with `ZARA_ON_WEB`** (`app/src/links/service.ts`, off: Zara's bot protection answers the deployed
   service 403, smoke test 28 Nov 2026); off, any zara.com link says "Zara links work in Choudo's iPhone
   app" (`app-only`) and nothing is asked. Turn it on only when the smoke test says "Zara answered".
-- **Body-chart mode (website only, for now).** A Princess Polly US (`us.princesspolly.com`) or Edikted
+- **Body-chart mode (website and phone).** A Princess Polly US (`us.princesspolly.com`) or Edikted
   product link gets a size from the brand's one body chart (`domain/links/bodyCharts.ts`, copied as
   published in inches, with `sourceUrl` and `checkedOn`; never guess a number), not the fit engine:
-  `parseBodyChartLink` (kept apart from `parseProductLink`, so the phone still sees them as unknown),
+  `parseBodyChartLink` (kept apart from `parseProductLink`; both Check flows call it first, and
+  `BodyChartCard` / the phone's `body-chart-card.tsx` show the answer),
   `pieceKindOf` (top / dress / bottoms from the handle's or collection's words, else ask),
   `bodyChartAnswer` (each measurement's size, the largest wins, only sizes the piece is sold in).
   Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated).
