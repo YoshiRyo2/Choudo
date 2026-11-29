@@ -49,7 +49,7 @@ function open() {
 }
 
 async function checkTee() {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Paste a Uniqlo link' }), { target: { value: `${TEE_URL}?utm_source=share` } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Paste a Uniqlo, Princess Polly or Edikted link' }), { target: { value: `${TEE_URL}?utm_source=share` } });
   fireEvent.click(screen.getByRole('button', { name: 'Check size' }));
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));

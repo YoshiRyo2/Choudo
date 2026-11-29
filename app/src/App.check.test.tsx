@@ -62,7 +62,7 @@ function open(body: BodyInput | null = WOMENS) {
   render(<App />);
 }
 
-const field = () => screen.getByRole('textbox', { name: 'Paste a Uniqlo link' }) as HTMLInputElement;
+const field = () => screen.getByRole('textbox', { name: 'Paste a Uniqlo, Princess Polly or Edikted link' }) as HTMLInputElement;
 
 /** Paste `text` and press Check size, then let the requests finish. */
 async function checkLink(text: string) {
@@ -104,7 +104,7 @@ it('opens on the Check tab with the field, the button and what it works with', (
   expect(screen.getByRole('heading', { level: 1, name: 'What size should I buy?' })).toBeTruthy();
   expect(field()).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Check size' })).toBeTruthy();
-  expect(screen.getByText('Works with Uniqlo US tops for now.')).toBeTruthy();
+  expect(screen.getByText('Works with Uniqlo US tops for now, and Princess Polly US and Edikted by their body charts.')).toBeTruthy();
   expect(screen.getByRole('button', { name: /Check/, current: 'page' })).toBeTruthy();
   // Stored data from before the Check tab (no fetched keys) loads fine.
   expect(localStorage.getItem(STORAGE_KEYS.fetched)).toBeNull();
@@ -112,7 +112,7 @@ it('opens on the Check tab with the field, the button and what it works with', (
 
 it('a first run (no body) gets the Body screen, as before', () => {
   open(null);
-  expect(screen.queryByRole('textbox', { name: 'Paste a Uniqlo link' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Paste a Uniqlo, Princess Polly or Edikted link' })).toBeNull();
   expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
 });
 
@@ -195,7 +195,7 @@ describe('errors', () => {
   it('no link', async () => {
     open();
     await checkLink('hello');
-    expect(errorText()).toBe('Paste a product link from uniqlo.com.');
+    expect(errorText()).toBe('Paste a product link from uniqlo.com, us.princesspolly.com or edikted.com.');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -203,7 +203,7 @@ describe('errors', () => {
   it('another brand: says so, counts it (never the host), and remembers the host for Test mode', async () => {
     open();
     await checkLink('https://www2.hm.com/en_us/productpage.1234567001.html');
-    expect(errorText()).toBe('Choudo can read Uniqlo links here for now. More brands soon.');
+    expect(errorText()).toBe('Choudo can read Uniqlo, Princess Polly and Edikted links here for now. More brands soon.');
     expect(read<string[]>(STORAGE_KEYS.unsupportedHosts)).toEqual(['www2.hm.com']);
     expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-hm']]);
     // Listed in Test mode only.
@@ -221,10 +221,11 @@ describe('errors', () => {
     expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-uniqlo-other']]);
   });
 
-  it('a Princess Polly link: the usual message, counted by its shop key (never the host or the link)', async () => {
+  it('a Princess Polly link from outside the US store: the usual message, counted by its shop key (never the host or the link)', async () => {
     open();
-    await checkLink('https://us.princesspolly.com/products/lucia-mini-dress-black?variant=123');
-    expect(errorText()).toBe('Choudo can read Uniqlo links here for now. More brands soon.');
+    // princesspolly.com is the Australian store (AU sizes): only us.princesspolly.com reads by the body chart.
+    await checkLink('https://princesspolly.com/products/lucia-mini-dress-black?variant=123');
+    expect(errorText()).toBe('Choudo can read Uniqlo, Princess Polly and Edikted links here for now. More brands soon.');
     expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-princesspolly']]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
