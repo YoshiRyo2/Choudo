@@ -9,7 +9,14 @@
  * does nothing; one called while the script is still loading is sent when it arrives.
  */
 
-export const TRACK_EVENTS = [
+import { SHOP_KEYS, type ShopKey } from '@choudo/core/domain/links/shopKey';
+
+/** A pasted link from this shop couldn't be read: the shop's key from a fixed list, never the host or the link. */
+export type UnsupportedShopEvent = `unsupported-${ShopKey}`;
+
+export const unsupportedEvent = (shop: ShopKey): UnsupportedShopEvent => `unsupported-${shop}`;
+
+const STEP_EVENTS = [
   'fitting-room-opened',
   'fit-details-opened',
   'discover-opened',
@@ -19,9 +26,16 @@ export const TRACK_EVENTS = [
   'link-checked',
   /** A pasted link was from a brand or region Choudo can't read yet. Never the link or its host. */
   'link-unsupported',
+  /** "Get the iPhone app when it's out" (the waitlist form) was tapped. Nothing typed there is counted. */
+  'waitlist-opened',
+  /** "Buying this? We'll ask how it fits" (the fit follow-up form) was tapped. */
+  'fit-followup-opened',
 ] as const;
 
-export type TrackEvent = (typeof TRACK_EVENTS)[number];
+/** The step events, then one `unsupported-<shop>` per shop key (the total stays `link-unsupported`). */
+export const TRACK_EVENTS: readonly TrackEvent[] = [...STEP_EVENTS, ...SHOP_KEYS.map(unsupportedEvent)];
+
+export type TrackEvent = (typeof STEP_EVENTS)[number] | UnsupportedShopEvent;
 
 export const TRACKED_SESSION_KEY = 'choudo.tracked.v1';
 

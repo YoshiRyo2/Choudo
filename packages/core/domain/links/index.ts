@@ -2,6 +2,8 @@ export { COLOR_BASES, colorHex, DARK_MIX, LIGHT_MIX } from './colors';
 export { cutFromName, uniqloCut } from './cut';
 export type { NameCut, UniqloCut } from './cut';
 export { titleCase } from './names';
+export { SHOP_KEYS, shopKey } from './shopKey';
+export type { ShopKey } from './shopKey';
 export { linkBrand, parseProductLink } from './parse';
 export type { BrandLinkReason, LinkBrand, ProductLink, UniqloLink, UnknownLink, ZaraLink } from './parse';
 export {

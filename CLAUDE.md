@@ -12,9 +12,11 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
   the device (`localStorage` on the web, the phone's key-value store in `mobile/`).
 - **Analytics = GoatCounter, web production build only** (site code `choudo`, no cookies).
   It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
-  up) and seven fixed events, each once per session: `fitting-room-opened`,
+  up) and fixed events, each once per session: `fitting-room-opened`,
   `fit-details-opened`, `discover-opened`, `closet-opened`, `garment-saved`, `link-checked`,
-  `link-unsupported`. Nothing personal is ever sent: no body numbers, sizes, garment names,
+  `link-unsupported`, `waitlist-opened`, `fit-followup-opened`, and `unsupported-<shop>` for a
+  link it can't read, the shop a key from core's fixed list (`domain/links/shopKey.ts`; `zara`,
+  `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, garment names,
   links, hosts or stored data. Only `ui/analytics.ts`
   talks to GoatCounter; never rewrite the page URL before its first count. `mobile/` has none.
 - **Product links (phone and website).** The Check tab reads Uniqlo US's public size-chart and

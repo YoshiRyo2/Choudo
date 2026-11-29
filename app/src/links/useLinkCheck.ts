@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { linkBrand, parseProductLink, uniqloGarmentId, zaraGarmentId, type UniqloLink, type ZaraLink } from '@choudo/core/domain/links';
+import { linkBrand, parseProductLink, shopKey, uniqloGarmentId, zaraGarmentId, type ShopKey, type UniqloLink, type ZaraLink } from '@choudo/core/domain/links';
 import { linkError, type CheckError, type LinkBrand } from '@choudo/core/ui-logic/checkText';
 import { addFetched, addUnsupportedHost, findFetched, readyFetched, type ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { StoredFetched } from '@choudo/core/ui-logic/state/stored';
@@ -27,8 +27,11 @@ export interface LinkStorage {
 export interface LinkCheckEvents {
   /** A check gave a size chart (fetched or stored). Called with nothing about the product. */
   onChecked?: () => void;
-  /** A pasted link was from a brand or region Choudo can't read yet. */
-  onUnsupported?: () => void;
+  /**
+   * A pasted link was from a brand or region Choudo can't read yet (also a Uniqlo page that isn't
+   * a US product). Called with the shop's key from a fixed list, never the host or the link.
+   */
+  onUnsupported?: (shop: ShopKey) => void;
 }
 
 export interface LinkCheck {
@@ -98,7 +101,10 @@ export function useLinkCheck(storage: LinkStorage, events: LinkCheckEvents = {},
       const error = linkError(link, { zara: ZARA_ON_WEB });
       if (error !== null || link === null || link.brand === 'unknown') {
         request.current += 1;
-        if (error === 'unknown-brand' || error === 'other-region' || error === 'app-only') latest.current.events.onUnsupported?.();
+        const unsupported =
+          error === 'unknown-brand' || error === 'other-region' || error === 'app-only' || (link?.brand === 'unknown' && link.uniqlo !== undefined);
+        // Only a Zara link reaches here with its brand set (app-only); any other is unknown, with its host.
+        if (unsupported && link) latest.current.events.onUnsupported?.(link.brand === 'unknown' ? shopKey(link.host) : 'zara');
         if (link?.brand === 'unknown' && error === 'unknown-brand') {
           const { hosts, setHosts } = latest.current.storage;
           setHosts(addUnsupportedHost(hosts, link.host));

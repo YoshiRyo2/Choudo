@@ -19,6 +19,9 @@ export const DEV_ONLY_TEXT = [
   'Download CSV',
 ];
 
+/** Link-preview tags index.html must have (`name` or `property`), each with content. */
+export const PREVIEW_TAGS = ['description', 'og:type', 'og:title', 'og:description', 'og:url', 'og:image', 'twitter:card'];
+
 /**
  * Problems with a build in dist/, as messages; empty when it's fine to deploy.
  * @param {{ files: string[], indexHtml: string, manifest: { start_url?: string, icons?: { src: string }[] },
@@ -34,9 +37,12 @@ export const DEV_ONLY_TEXT = [
  *   the fetch service, Uniqlo's image host, and what was there before: product and chart
  *   links, SVG namespaces, React's error links); `service`, the fetch service's address,
  *   which a script must name exactly (a build pointed at another VITE_FETCH_BASE fails).
+ *   siteUrl: the site's full address (build/pagesBase.ts PAGES_URL). When given, index.html must
+ *   have every PREVIEW_TAGS tag, og:url must be it, and og:image an absolute URL under it with
+ *   its file in dist/ (link previews ignore relative paths).
  * @returns {string[]}
  */
-export function distProblems({ files, indexHtml, manifest, localOnly, base, swSource, analytics, pages = {}, scripts = {}, hosts }) {
+export function distProblems({ files, indexHtml, manifest, localOnly, base, swSource, analytics, pages = {}, scripts = {}, hosts, siteUrl }) {
   const problems = [];
   const have = new Set(files);
   const origin = 'https://pages.invalid';
@@ -103,6 +109,19 @@ export function distProblems({ files, indexHtml, manifest, localOnly, base, swSo
 
   for (const [file, text] of Object.entries(scripts)) {
     for (const t of DEV_ONLY_TEXT) if (text.includes(t)) problems.push(`${file} has Test mode's "${t}": dev-only code shipped`);
+  }
+
+  // Link previews: the tags, with absolute addresses under the site.
+  if (siteUrl) {
+    const meta = new Map(
+      [...indexHtml.matchAll(/<meta\s+(?:name|property)="([^"]+)"\s+content="([^"]*)"/g)].map(([, key, content]) => [key, content]),
+    );
+    for (const key of PREVIEW_TAGS) if (!meta.get(key)) problems.push(`index.html has no ${key} (link previews)`);
+    const url = meta.get('og:url');
+    if (url && url !== siteUrl) problems.push(`index.html: og:url ${url} is not ${siteUrl}`);
+    const image = meta.get('og:image');
+    if (image && !image.startsWith(siteUrl)) problems.push(`index.html: og:image ${image} is not an absolute URL under ${siteUrl}`);
+    else if (image && !have.has(image.slice(siteUrl.length))) problems.push(`index.html: og:image ${image} is not in dist/`);
   }
 
   // The App Store listing links to these; each leads back to the app.

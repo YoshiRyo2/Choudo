@@ -141,3 +141,51 @@ describe('distProblems', () => {
     });
   });
 });
+
+describe('distProblems: link previews', () => {
+  const siteUrl = 'https://yoshiryo2.github.io/Choudo/';
+  const tags = `<meta name="description" content="Paste a clothing link, get the size to buy and why." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Choudo: what size should I buy?" />
+<meta property="og:description" content="Paste a clothing link, get the size to buy and why." />
+<meta property="og:url" content="https://yoshiryo2.github.io/Choudo/" />
+<meta property="og:image" content="https://yoshiryo2.github.io/Choudo/og-image.png" />
+<meta name="twitter:card" content="summary_large_image" />`;
+  const withTags = indexHtml.replace('</head>', `${tags}\n</head>`);
+  const preview = { ...clean, indexHtml: withTags, files: [...files, 'og-image.png'], siteUrl };
+
+  it('passes the tags with absolute addresses under the site', () => {
+    expect(distProblems(preview)).toEqual([]);
+  });
+
+  it('flags each missing tag', () => {
+    expect(distProblems({ ...preview, indexHtml })).toEqual([
+      'index.html has no description (link previews)',
+      'index.html has no og:type (link previews)',
+      'index.html has no og:title (link previews)',
+      'index.html has no og:description (link previews)',
+      'index.html has no og:url (link previews)',
+      'index.html has no og:image (link previews)',
+      'index.html has no twitter:card (link previews)',
+    ]);
+  });
+
+  it('flags a relative og:image or og:url, and an image not in dist/', () => {
+    const relative = withTags.replace('content="https://yoshiryo2.github.io/Choudo/og-image.png"', 'content="og-image.png"').replace('content="https://yoshiryo2.github.io/Choudo/"', 'content="./"');
+    expect(distProblems({ ...preview, indexHtml: relative })).toEqual([
+      'index.html: og:url ./ is not https://yoshiryo2.github.io/Choudo/',
+      'index.html: og:image og-image.png is not an absolute URL under https://yoshiryo2.github.io/Choudo/',
+    ]);
+    expect(distProblems({ ...preview, files })).toEqual(['index.html: og:image https://yoshiryo2.github.io/Choudo/og-image.png is not in dist/']);
+  });
+
+  it('the real index.html has every tag, under the real site address', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { PAGES_URL } = await import('../build/pagesBase.ts');
+    const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    // Its meta tags only (its other URLs are rewritten under the base by the build).
+    const metas = html.match(/<meta [^>]*>/g).join('\n');
+    expect(distProblems({ ...preview, indexHtml: indexHtml.replace('</head>', `${metas}\n</head>`), siteUrl: PAGES_URL })).toEqual([]);
+  });
+});
+
