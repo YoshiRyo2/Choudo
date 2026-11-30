@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modelListed, parsePhotoTag, PHOTO_TAG_SCHEMA, photoTagPrompt, toReadPart } from './photoTags';
+import { chatRequest, collectChat, modelListed, parsePhotoTag, PHOTO_TAG_SCHEMA, photoTagPrompt, toReadPart, worthTagging } from './photoTags';
 
 describe('photo tags', () => {
   it('asks for the shirt by itself, naming flat lays and ghost mannequins', () => {
@@ -19,6 +19,48 @@ describe('photo tags', () => {
     expect(parsePhotoTag('I think it is worn')).toBe('other');
     expect(parsePhotoTag('{"shows":"flat"}')).toBe('other');
     expect(parsePhotoTag('')).toBe('other');
+  });
+});
+
+describe('chatRequest', () => {
+  it("asks Ollama for room for four screenshots and the page text (its default 4,096 tokens refuses a 10,448-token page)", () => {
+    const body = chatRequest('qwen2.5vl:7b', 'system', 'text', ['aW1n'], { type: 'object' }, 4096);
+    expect(body.options).toEqual({ temperature: 0, num_ctx: 32_768, num_predict: 4096 });
+    expect(body).toMatchObject({ model: 'qwen2.5vl:7b', stream: true, format: { type: 'object' } });
+    expect(body.messages).toEqual([
+      { role: 'system', content: 'system' },
+      { role: 'user', content: 'text', images: ['aW1n'] },
+    ]);
+  });
+});
+
+describe('collectChat', () => {
+  it("joins a streamed answer's pieces", () => {
+    const stream = ['{"message":{"content":"{\\"sh"},"done":false}', '{"message":{"content":"ows\\": \\"worn\\"}"},"done":false}', '{"message":{"content":""},"done":true,"done_reason":"stop"}', ''].join('\n');
+    expect(collectChat(stream)).toEqual({ content: '{"shows": "worn"}', cutOff: false });
+  });
+
+  it('says when the answer was cut off at the length cap', () => {
+    const stream = '{"message":{"content":"{\\"a\\": ["},"done":false}\n{"done":true,"done_reason":"length"}\n';
+    expect(collectChat(stream)).toEqual({ content: '{"a": [', cutOff: true });
+  });
+
+  it("throws Ollama's error when one comes mid-stream", () => {
+    expect(() => collectChat('{"error":"model ran out of memory"}\n')).toThrow('model ran out of memory');
+  });
+});
+
+describe('worthTagging', () => {
+  it('never asks about an icon: an SVG, or a picture under 400 px on a side', () => {
+    expect(worthTagging({ format: 'svg', width: 1200, height: 1200 })).toBe(false);
+    expect(worthTagging({ format: 'png', width: 71, height: 71 })).toBe(false);
+    expect(worthTagging({ format: 'jpeg', width: 1600, height: 399 })).toBe(false);
+    expect(worthTagging({ format: 'jpeg' })).toBe(false);
+  });
+
+  it('asks about a product photo', () => {
+    expect(worthTagging({ format: 'jpeg', width: 1500, height: 2000 })).toBe(true);
+    expect(worthTagging({ format: 'webp', width: 400, height: 400 })).toBe(true);
   });
 });
 

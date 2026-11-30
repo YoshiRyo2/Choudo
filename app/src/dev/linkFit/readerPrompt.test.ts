@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normaliseRead, READER_SCHEMA, readerInstructions } from './readerPrompt';
+import { normaliseRead, READER_SCHEMA, readerInstructions, LOCAL_READER_SCHEMA, localReaderInstructions } from './readerPrompt';
 
 describe('READER_SCHEMA', () => {
   it('requires the found flag, the chart and the photos', () => {
@@ -21,6 +21,25 @@ describe('READER_SCHEMA', () => {
   it('keeps "or null" unions to the chart alone, so the API can compile it (a union per chart value was "too large")', () => {
     const unions = JSON.stringify(READER_SCHEMA).split('"anyOf"').length - 1;
     expect(unions).toBe(1);
+  });
+});
+
+describe('LOCAL_READER_SCHEMA', () => {
+  it("asks the local model only what code can't read: no photo, colour or fit-word lists (it looped on photos for 25 minutes)", () => {
+    expect(Object.keys(LOCAL_READER_SCHEMA.properties)).toEqual(['found', 'brand', 'name', 'isTop', 'garmentType', 'sleeve', 'neckline', 'sizesSold', 'chart']);
+  });
+
+  it('caps every list, so a model that repeats itself stops', () => {
+    expect(LOCAL_READER_SCHEMA.properties.sizesSold.maxItems).toBe(20);
+    expect(LOCAL_READER_SCHEMA.properties.chart.anyOf[0]!.properties.cells.maxItems).toBe(160);
+  });
+});
+
+describe('localReaderInstructions', () => {
+  it("never asks for photos or colours, and keeps the rule against invented numbers", () => {
+    const text = localReaderInstructions();
+    expect(text).not.toMatch(/photos:|colours:/);
+    expect(text).toMatch(/never invent a number/);
   });
 });
 
