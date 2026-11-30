@@ -24,6 +24,15 @@ export function photoTagPrompt(): string {
 - "other": anything else: a close-up of fabric or a detail, a label, several products, a lifestyle scene, a size chart.`;
 }
 
+/** A photo's short side under this is an icon or a swatch, never a product photo worth asking about. */
+export const MIN_TAG_SIDE_PX = 400;
+
+/** Whether a picture is worth asking the model about: never an SVG (icons, stars, flags) or anything small. */
+export function worthTagging(meta: { format?: string; width?: number; height?: number }): boolean {
+  if (meta.format === 'svg' || !meta.width || !meta.height) return false;
+  return Math.min(meta.width, meta.height) >= MIN_TAG_SIDE_PX;
+}
+
 /** The model's answer as a tag; anything that isn't exactly one of the three is "other". */
 export function parsePhotoTag(answer: string): PhotoShows {
   try {
@@ -32,6 +41,45 @@ export function parsePhotoTag(answer: string): PhotoShows {
   } catch {
     return 'other';
   }
+}
+
+/**
+ * Ollama's context: its default (4,096 tokens) refuses a page read, four screenshots
+ * and up to 20,000 characters of text (about 14,000 tokens). 32,768 leaves room for
+ * the answer and costs a 7B model about 2 GB more memory.
+ */
+export const LOCAL_CONTEXT_TOKENS = 32_768;
+
+/**
+ * One /api/chat request: a fixed answer shape (format), no randomness, the context
+ * above, at most maxTokens of answer. Streamed: Node's fetch gives up on a server
+ * that sends no headers for 5 minutes, and an unstreamed answer sends none until it's done.
+ */
+export function chatRequest(model: string, system: string, text: string, imagesBase64: string[], format: object, maxTokens: number) {
+  return {
+    model,
+    stream: true,
+    format,
+    options: { temperature: 0, num_ctx: LOCAL_CONTEXT_TOKENS, num_predict: maxTokens },
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: text, images: imagesBase64 },
+    ],
+  };
+}
+
+/** A streamed /api/chat reply (one JSON object a line) as its answer; cutOff when it stopped at the length cap. */
+export function collectChat(ndjson: string): { content: string; cutOff: boolean } {
+  let content = '';
+  let cutOff = false;
+  for (const line of ndjson.split('\n')) {
+    if (!line.trim()) continue;
+    const chunk = JSON.parse(line) as { message?: { content?: unknown }; error?: unknown; done?: boolean; done_reason?: unknown };
+    if (typeof chunk.error === 'string') throw new Error(`The local model: ${chunk.error}`);
+    if (typeof chunk.message?.content === 'string') content += chunk.message.content;
+    if (chunk.done && chunk.done_reason === 'length') cutOff = true;
+  }
+  return { content, cutOff };
 }
 
 /** Ollama's /api/tags lists the model ("llava" matches "llava:latest"). */
