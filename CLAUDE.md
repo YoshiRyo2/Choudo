@@ -1,12 +1,13 @@
-# CLAUDE.md
+# Choudo — CLAUDE.md
 
-Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
+Choudo is a virtual clothing try-on app. Users browse shirts and pants and see how each
+**size** would actually fit a mannequin scaled to their height and weight. The core
+promise is **true-to-size fit**: compare a garment's real measurements (from the brand's
+size chart) to the user's body, zone by zone, and report the difference in cm.
 
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+Team of two: Ryo (data + fit engine), Derek (interface). Keep code readable; prefer small,
+well-named modules over clever ones.
 
-<<<<<<< HEAD
-## 1. Think Before Coding
-=======
 ## Hard constraints (v1)
 - **Guest only.** No accounts, no login, no backend user data. Anything stored stays on
   the device (`localStorage` on the web, the phone's key-value store in `mobile/`).
@@ -50,60 +51,20 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
   so a 3D/SMPL renderer can replace it later — but don't build it.
 - **Body proportions come only from the fit engine; drawing is a skin on top.** Any mannequin
   style changes the surface, never the body. Full wording in `docs/parked-ideas.md`.
->>>>>>> refs/remotes/origin/main
 
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
+## Stack
+- React + TypeScript + Vite (web app, mobile-first), in `app/`.
+- Vitest for unit tests (`*.test.ts` next to the code they test); component tests are `*.test.tsx`
+  with `// @vitest-environment jsdom` + Testing Library (`ui/test/dom.ts` fills jsdom gaps).
+- Mannequin is a 2D parametric SVG — no Three.js until a real body model is worth it.
+- No state library, no UI kit. Plain React state, a small `localStorage` hook, plain CSS.
+- Native iPhone app (being built, spec `docs/superpowers/specs/2026-11-23-native-iphone-app-design.md`):
+  Expo SDK 58 + Expo Router in `mobile/`, Jest (`jest-expo`) + React Native Testing Library.
+  The whole workspace uses one React, pinned exactly to SDK 58's (`19.3.0` in `app/` and `mobile/`):
+  bump both together, with `npx expo install` for Expo packages.
 
-Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
-
-## 2. Simplicity First
-
-**Minimum code that solves the problem. Nothing speculative.**
-
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## 3. Surgical Changes
-
-**Touch only what you must. Clean up only your own mess.**
-
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
+## Layout
 ```
-<<<<<<< HEAD
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-=======
 package.json     npm workspace root: packages/core + app + mobile + worker. `npm install` and `npm run check` run here.
 packages/core/   @choudo/core, shared by the web app and the native app. TypeScript source,
                  no build step; import as @choudo/core/domain/<path> or @choudo/core/ui-logic/<path>.
@@ -374,18 +335,168 @@ docs/          adding-garments.md (checklist for adding a garment by hand), app-
                clothing-categories-design.md (design + PR plan for categories beyond tees),
                parked-ideas.md (ideas on hold, and the rules that still hold for them)
 data/fit_tests.csv    (repo root) fit-test results, pasted from Test mode's CSV export.
->>>>>>> refs/remotes/origin/main
 ```
+Rule: **body estimation, the fit engine, garment data and pure UI logic live in
+`packages/core`** with clear inputs/outputs and unit tests; it never imports React, the DOM
+or `app/`. The UI only calls their public functions.
 
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+## Fit rules (summary — source of truth is `domain/fit/`)
+- Zones come from the garment's **template** (`TYPE_TEMPLATE` → `TEMPLATE_ZONES` in `zones.ts`),
+  never from `category === 'top'` checks. A new category is a template: zones + rules + data
+  checks (`CATEGORY_SPECS`) + a drawing. See `docs/clothing-categories-design.md`.
+- Girth zones (chest, waist, hips, thigh): ease = garment − body (cm).
+  Labels: tight / fitted / relaxed / loose (ported from `src/fit.py`, converted to cm).
+- Length zones (top length, sleeve, inseam): garment − target length derived from body.
+  Labels: short / good / long.
+- Missing or unverified garment measurements give `unknown`, never a guess
+  (same rule as `src/report.py`'s "Method unverified").
+- Flat (half-chest) chart values are doubled to full circumference.
+- A top's length is only scored when the chart says where it starts: the high point of the
+  shoulder (`hps`), or the centre back (`center_back`, target = torso − `BACK_NECK_DROP_CM`, as
+  knits); a tee's sleeve only when it's `shoulder_to_cuff` on a long sleeve.
+- A size's overall result is never "good" when a girth couldn't be checked; it's "unknown"
+  (unless something is definitely bad). `recommendSize` never picks a size on length alone.
+- Stretch fabric moves the "tight" boundary (`STRETCH_ALLOWANCE` in `rules.ts`; `compression`
+  is assumed). Stretch can be per measurement (`{ default, waist: "high" }`) and a rule can set
+  its own allowance.
+- A girth rule's bounds are cm, or (`scale: "fraction"`) a share of the body, which may be
+  negative (leggings). Landing zones (`kind: "landing"`) only say where an edge ends; they never
+  change the overall result or the suggested size, **unless they block** (`LandingRule.blocks`:
+  the garment won't go on or stay up — then the size is bad). New thresholds ship labelled "assumed".
+- A zone may be `optional` (thigh, rise, leg opening): when it can't be scored the size isn't
+  "unknown" because of it. A zone's body target may be worked out (`ZoneSpec.bodyTarget`).
+- Pants zones: waist, hips, thigh, rise, inseam, leg opening. The **waist is compared where the
+  band sits**: `bandHeight` = navel height − `RISE_VERTICAL_RATIO` × (body front rise − garment
+  front rise), and the body girth there is interpolated between navel (waist) and hip line (hips).
+  Without a front-rise definition the band is at the navel. Rise is a landing zone (low / mid /
+  high) that is bad **only** when the band lands below the hip line; leg opening is a landing
+  zone against the heel–ankle girth (skinny / slim / straight / wide) that is bad **only** when it
+  can't pass the heel with no stretch and no `ankleZip`. Thigh needs `definitions.thigh`.
+  Thresholds (`THIGH`, `RISE`, `LEG_OPENING`) are assumed.
+- Shorts (template `shorts`, category bottom): the pants waist, hips, thigh and rise as they are;
+  the inseam is a landing zone against crotch-to-knee (`SHORTS_INSEAM`: mid-thigh / above knee /
+  knee, assumed); no leg-opening zone. Drawn with `pantsShape` (the hem the inseam below the
+  body's crotch, as the fit lands it).
+- Skirts (template `skirt`, category bottom): waist at the band (`definitions.waist` natural / mid /
+  low → `SKIRT_BAND_DROP_CM` 0 / 4 / 8 cm below the navel, assumed; none or unknown → the navel);
+  hips at `chart.hipsBelowWaist` below the band, or the fullest hips without it; length (needs
+  `definitions.length: 'waist'`) a landing against band-to-knee (`SKIRT_LENGTH`: mini / above knee /
+  knee / midi / maxi, assumed); walking room (`hemSweep` vs `strideGirthCm` at the hem, legs
+  `STRIDE_ANGLE_DEG` 40° apart, assumed) is an optional landing whose `restricted` mark has tone
+  warn (`LandingRule` mark `tone`) and never decides the size. All in `domain/fit/skirt.ts`.
+- Woven shirts currently use the tee chest thresholds — likely too strict; tune in `rules.ts`.
+- Knits (hoodie, sweatshirt, sweater, cardigan → template `knit`, worn as a top): chest, length,
+  sleeve (long only) and hem band (optional). Chest = the top chest rule with fitted / relaxed /
+  ideal moved out by `KNIT_EASE_OFFSET_CM` (10, assumed from Gildan's 18500 vs 5000 grading); the
+  personal target moves by the same offset, and knits are never anchors. Length accepts `hps` or
+  `center_back` (target = torso − `BACK_NECK_DROP_CM`, 2, assumed); sleeve accepts
+  `shoulder_to_cuff` or `center_back_to_cuff` (target = arm + shoulder / 2 + `SHOULDER_CURVE_CM`,
+  men 5.3 / women 5.5 from ANSUR II spine-to-wrist means). `bodyAt: 'centre_back'` marks those
+  targets. Hem band (relaxed rib) vs hips, `HEM_BAND` (assumed); rows give `stretch.hemBand: high`.
+  Tees and shirts score `hps` or `center_back` length the same way (Uniqlo charts tees from the
+  centre back), but still only `shoulder_to_cuff` sleeves.
+- Jackets (jacket, coat → template `jacket`, category **`outer`**, worn over the top): chest and a
+  charted waist are `layered` zones; shoulder (optional, `JACKET_SHOULDER` ±1.5 cm fitted); sleeve as
+  knits; length a landing against the hip line (`JACKET_LENGTH`: cropped / hip / thigh /
+  knee-length / calf). Chest = the top chest rule moved out by `JACKET_EASE_OFFSET_CM` (13, assumed
+  from J317's grading); the personal target moves too, no personal length; jackets are never
+  anchors. No bicep zone yet (no chart or body key). All thresholds assumed.
+- Dresses (type `dress` → template `dress`, category **`onepiece`**, in place of the top and the
+  bottom): bust (required, `DRESS_GIRTH_RULES` = `TOP_CHEST` for every sizing, assumed), shoulder
+  (optional, `JACKET_SHOULDER`, when charted), sleeve (as knits), waist (optional, when charted, at
+  the navel; scored only for `definitions.waistSeam` `natural` or `none`: empire needs an underbust,
+  drop and unknown can't be placed), hips (optional, when charted, `BOTTOM_HIPS` at the fullest),
+  length a landing with the skirt's marks against HPS → mid-knee (`bodyAt: 'shoulder_knee'`; the HPS
+  height is `hpsHeightCm`, `HPS_BELOW_TOP_RATIO` 0.165 below the head, assumed: the mannequin's own),
+  walking room as skirts at the dress's hem. Objective only (`personal: null`), worded as bottoms
+  (`objectiveOnly` in `fitText.ts`). Heights in `domain/fit/dress.ts`. Sleeveless isn't supported yet.
+- Leggings (type `leggings` → template `leggings`, category bottom): waist at the band (as pants;
+  `LEGGINGS_WAIST`), hips (required), thigh (optional, needs `definitions.thigh`) and calf (optional,
+  garment key `calf`) on `LEGGINGS_GIRTH`, all `scale: 'fraction'` with their own stretch allowances.
+  Hips / thigh / calf: ideal −8 %, fitted to −2 %, relaxed to +3 %, tight below −5 % less the
+  allowance (compression 0.13 → −18 %, high 0.08 → −13 %). Waist: ideal −8 %, fitted to 0, relaxed to
+  +4 %, tight below −8 % (compression −16 %): Sport-Tek cuts the band at the natural waist, about 8 %
+  under ANSUR II's navel waist. Length is a landing against crotch → ankle bone (`bodyAt: 'ankle'`,
+  `LEGGINGS_LENGTH`: capri / 7/8 from −16 / ankle from −5 / stacked from +4 cm, tone warn). All assumed.
+  Objective only. Labels read "Too much squeeze" / "Baggy" (`zoneLabelText(z, template)`), girth
+  sentences give the share under the body, and the inseam is called "Length" (`zoneTitle`).
+  `stretchAssumed: true` marks a stretch level the chart doesn't give (readout source line, data report).
+- Layering (`domain/fit/layers.ts`): charts and bands are bare-body; a jacket assumes something light
+  under it (`OUTER_ASSUMES`). With a top under it (`fitGarment(…, under)`), layered zones compare with
+  the body + `layerAllowanceCm`: `LAYER_BULK_CM[weight] − LAYER_BULK_CM.light` (light 0.5 / mid 2 /
+  heavy 3.5) + `UNDER_EASE_KEPT` (0.25) × the top's chest ease beyond fitted; waist the same. Zones
+  say `bodyAt: 'over_layer'`, the fit `over: { garmentId, type }`. `fitOutfit` adds notes (never
+  labels): hem shows (> 1 cm), cuffs show (> 1 cm), bunches (top's ease > the jacket's over the
+  layer). **Size cards stay bare-body**; only the Fitting room, with a top on, fits over it.
+  `sampleFit(…, { under })` works the layer out from each sample's own body draw (one draw shared
+  by both layers); the top's chart offsets draw from `keyedSeed(seed, 'under:' + key)` streams.
+- Top chest/waist thresholds go by the **garment's** sizing (`TOP_GIRTH_RULES`): women's cuts use
+  `WOMENS_TOP_CHEST` (fitted to +1 in, relaxed to +3 in — assumed, not sourced yet); men's and
+  unisex keep the men's numbers on any body. Bottoms use one set for everyone.
+- One chest zone in the engine; `fitText.ts` calls it **Bust** for a women's body
+  (`zoneName`, `describeZone`, `summarize`, `measureHintText`; `GarmentFit.bodyType`).
 
----
+## Body estimates (source of truth is `domain/body/`)
+- `bodyType: "womens" | "mens"` on the body input (men's is the default and v1's).
+- Men's girths: power law from an ANSUR II-rounded reference body (unchanged since v1).
+- Women's bust, waist, hips and inseam: least-squares on height and weight over the ANSUR II
+  female public data (1,986 women), each coefficient cited with R² and residual SD in
+  `estimateBody.ts`; results are clamped to `INPUT_LIMITS`. ANSUR II's waist is at the navel.
+- Bust, best first: measured full bust → bra size (band + cup inches, A = 1; US and UK letters
+  differ after D) → height + weight. A bra-size bust stays "estimated" (`BodyModel.bra`) with
+  its own spread (`BRA_BUST_SD_CM`).
+- A cup above C widens the torso-length spread (`CUP_TORSO_SD_CM_PER_IN`) — an assumption,
+  never a shift in the length itself.
+- Leg keys (pants; estimated only, none can be entered yet): thigh, knee (just above it), calf,
+  heel–ankle, front rise, and navel / hip-line (fullest seat) / knee heights. Both are least squares
+  on height and weight over ANSUR II: `WOMENS_LEG_REGRESSION` (female file) and `MENS_LEG_REGRESSION`
+  (male file, 4,082 men), each cited with R² and residual SD; spreads are the residual + 0.5 cm,
+  rounded up to the next half. The men's inseam is still `0.45 × height` (not re-fitted).
+  Heights are kept in order (ankle < knee < crotch < hip line < navel); an entered inseam never moves.
+- Ankle height (`ankleHeightCm`, floor to the ankle bone, leggings): women's ANSUR II
+  `lateralmalleolusheight` regression (R² 0.19, SD 0.46 cm); men's the same column (R² 0.25, SD 0.49 cm).
 
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
+## Personal fit and odds (source of truth is `domain/fit/`)
+- Zone labels stay objective. The **verdict** is personal: fits how you like / a bit snugger /
+  roomier / much roomier / too tight / shorter / longer / "as designed" / unknown.
+- Preference: an anchor tee (catalogue garment + size, or measured flat) beats a stated style
+  (Slim / Regular / Relaxed / Oversized) beats the Regular default. Anchors are stored as entered
+  and worked out against the current body; an anchor's ease is turned into its regular-cut
+  equivalent. Targets and bands per style / fitIntent are `INTENT_EASE` in `rules.ts`.
+- Relaxed and oversized designs win when their ease is above the user's ("Oversized, as
+  designed"); slim and regular cuts are sized to the user. Jackets aim at the tee target + `JACKET_EASE_OFFSET_CM`. Pants, shorts and skirts have no personal target yet.
+- `sampleFit` draws body, garment and preference 500 times (seed fixed) and returns per-size
+  label, personal and verdict odds. Every spread is in `uncertainty.ts`, each with its source;
+  estimated body spreads are per body type (women's from the ANSUR II residuals).
+  One body draw is shared by all sizes and the anchor, so an anchor cancels chest-estimate error.
+  It draws every schema key: the original 7 body and 8 garment keys from the main stream in a
+  fixed order (`MAIN_STREAM_*_KEYS`, frozen — never add to them), and every later key from its own
+  stream (`keyedSeed`), so adding a key never moves an existing result. New keys still go at the
+  end of `MEASUREMENT_KEYS` / `BODY_MEASUREMENT_KEYS`.
+- The golden test (`fit/golden.test.ts`) must stay byte-equal through refactors. When a change
+  is meant to move results, regenerate it from `packages/core` with
+  `npx vitest run domain/fit/golden.test.ts -u` and review the diff.
+- `recommendSize` = highest chance of "fits how you like"; ties go roomier; still null for
+  unscored garments or with no girth to score. `measurementHint` names the estimated
+  measurement that, measured, could change the size.
+- Verdict wording thresholds (Very likely ≥ 75%, Probably ≥ 50%, else Might; close call
+  within 15 points, both ≥ 25%) are in `fitText.ts`.
+- **No percentages in the consumer UI.** `verdictLine().detail` is the reliability line, never a
+  chance; the per-zone odds (`labelOddsText`, `personalOddsText`) and the "Chances come from 500
+  tries" note show in Fit details only with Test mode on (web `testing`, phone `DEV_TOOLS && useTestMode`).
+  `formatPercent` and the odds stay for Test mode and `npm run fit:report`.
+- Reliability (`ui-logic/reliability.ts`, wording in `fitText.ts`): **rough** for a placeholder, when
+  a non-optional zone of this size compares an estimated garment number (`garmentOrigin:
+  'estimated'`), for an unscored grade, or when half the size's needed zones can't be checked — the
+  grade `estimated` alone doesn't make it rough (Gildan 18500's estimated hem band is optional);
+  **good** with a verified / charted grade and every needed girth typed in (or a top's chest covered
+  by an anchor tee); **fair** otherwise, naming the first estimated girth with an "Add your
+  measurement" link to Edit body, or "a few of this garment's numbers are estimated" (`estimated-extras`). Shown as FitAnswer's last line and at the top of Fit details; estimated body numbers there
+  carry `ESTIMATED_MARK`. The rules are a first guess (`RELIABILITY_RULES`) until the fit test.
+- Why-line (`whyLine` in `fitText.ts`, web Fitting room and the phone's Check tab): the deciding girth (`DECIDING_ZONE`:
+  chest for tops / knits / jackets / dresses, waist for bottoms) for this size and the next size up
+  (down for the largest), whole cm or inches to the half; leggings "stretch"; null when unscored.
 
-<<<<<<< HEAD
-# CLAUDE.md
-=======
 ## Garment data rules (source of truth is `domain/garments/`)
 - Garments live in `packages/core/domain/garments/seed.json`. To add one by hand, follow
   `docs/adding-garments.md`. Garments read from a pasted link (`domain/links/`) live on the
@@ -489,69 +600,23 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - UI: cards show the grade badge (or "Sample data", development only); the readout footer gives source, date,
   tier in plain words and grade; estimated numbers get "est."; estimated garments draw with
   a faint dash.
->>>>>>> refs/remotes/origin/main
 
-Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
-
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
-
-## 1. Think Before Coding
-
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
-
-Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
-
-## 2. Simplicity First
-
-**Minimum code that solves the problem. Nothing speculative.**
-
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## 3. Surgical Changes
-
-**Touch only what you must. Clean up only your own mess.**
-
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
+## Commands
+From the repo root:
+```bash
+npm install                # install the workspace (packages/core + app + mobile + worker)
+npm run check              # core, app, mobile, then worker checks — gate every commit on this exiting 0
+npm test -w @choudo/core   # core unit tests alone (the engine, golden tests, pure UI logic)
 ```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
+From `mobile/`:
+```bash
+npx expo start     # dev server + QR code: open it with the iPhone camera, runs in Expo Go
+npm run check      # typecheck + Jest
+npm run photos     # regenerate the bundled garment photo map (after a photo is added or re-licensed)
+npm run fonts      # regenerate the Latin font subsets in assets/fonts/
+npx expo install <pkg>  # add a package at the version SDK 58 expects
+npx expo-doctor    # dependency and config checks (keep it at all checks passed)
 ```
-<<<<<<< HEAD
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-=======
 From `app/`:
 ```bash
 npm run dev        # dev server at http://localhost:5173 (also on your LAN for phones)
@@ -620,13 +685,24 @@ garments `{ garment, tester, savedAt }`, newest first, each checked on load, nev
 production build). Keys from
 before the Choudo rename used the app's old prefix; `migrateAppRename` moves them over
 (when both exist, the `choudo.*` key wins).
->>>>>>> refs/remotes/origin/main
 
----
+## Discover + Closet
+- The Fitting room browses Top / Bottom / Dress / Jacket (Dress only when a dress is on show or
+  worn; it opens on Dress when one is worn). A dress takes the place of the top and bottom; a top
+  or bottom takes it off. A worn jacket's sizes, odds, hint and fit sheet are worked out over the
+  top or dress, and its readout says "With your hoodie under it" plus layer notes.
+- Navigation is a bottom `TabBar` (Check / Fitting room / Discover / Closet; the site opens on
+  Check once a body is stored) with plain state in `App.tsx`; the fitting-room outfit, the
+  closet data and the fetched list live in `App` so any screen can put clothes on the mannequin.
+  Garments from links come first in the Fitting room (tagged "From your link") and the Closet;
+  Discover's feed is the catalogue's, as on the phone.
+- Discover feed (`buildFeed`): unseen garments in catalogue order, then passed ones oldest
+  first; liked ones are left out, and only garments the catalogue toggle shows. The feed is
+  fixed when the screen opens (or the toggle changes); at the end it says there are no more
+  garments, offering Show all when the toggle hides some. Cards show the recommended size, or the middle size
+  (labelled as such) when `recommendSize` returns null.
+- Unliking a garment or deleting an outfit removes it from every folder.
 
-<<<<<<< HEAD
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
-=======
 ## Code navigation: Graphify first
 This repo is indexed in Graphify as **YoshiRyo2/Choudo**. When the Graphify MCP tools are
 connected, use them before grep or reading whole files. They return only the relevant symbols
@@ -647,4 +723,69 @@ and edges, which saves tokens.
 ## Working agreements
 - Small steps, one commit per working piece; `npm run check` must pass before committing.
 - If something is ambiguous, ask rather than guess.
->>>>>>> refs/remotes/origin/main
+
+## Behavioral guidelines
+
+Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
+
+**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+
+### 1. Think Before Coding
+
+**Don't assume. Don't hide confusion. Surface tradeoffs.**
+
+Before implementing:
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them - don't pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
+
+### 2. Simplicity First
+
+**Minimum code that solves the problem. Nothing speculative.**
+
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No "flexibility" or "configurability" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
+
+Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+
+### 3. Surgical Changes
+
+**Touch only what you must. Clean up only your own mess.**
+
+When editing existing code:
+- Don't "improve" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it - don't delete it.
+
+When your changes create orphans:
+- Remove imports/variables/functions that YOUR changes made unused.
+- Don't remove pre-existing dead code unless asked.
+
+The test: Every changed line should trace directly to the user's request.
+
+### 4. Goal-Driven Execution
+
+**Define success criteria. Loop until verified.**
+
+Transform tasks into verifiable goals:
+- "Add validation" → "Write tests for invalid inputs, then make them pass"
+- "Fix the bug" → "Write a test that reproduces it, then make it pass"
+- "Refactor X" → "Ensure tests pass before and after"
+
+For multi-step tasks, state a brief plan:
+```
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]
+```
+
+Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+
+---
+
+**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
