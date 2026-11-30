@@ -54,7 +54,8 @@ export interface CheckedValue {
 export type DropReason = 'no-source' | 'not-in-page' | 'not-a-number';
 
 export interface CheckedRead extends Omit<ReaderOutput, 'chart'> {
-  chart: null | ReaderChart<CheckedValue>;
+  /** girthInferred: set when the page didn't say flat or around and code read it as flat (why, in words). */
+  chart: null | (ReaderChart<CheckedValue> & { girthInferred?: string });
   /** Every value left out, and why. Never guessed back in. */
   dropped: { size: string; key: ChartKey; raw: string; reason: DropReason }[];
 }

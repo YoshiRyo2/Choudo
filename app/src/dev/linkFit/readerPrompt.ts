@@ -47,15 +47,20 @@ const SOURCED = object({
   from: { type: 'string', enum: ['text', 'image'] },
 });
 
-/** The JSON schema of ReaderOutput (every field required; absent = null). */
+/**
+ * The JSON schema the model fills in. Only the chart may be null: every other
+ * "don't know" is "unknown", "" or [], and the chart is a flat list of cells, not
+ * rows with a nullable slot per measurement (that many unions made the API refuse
+ * the schema: "The compiled grammar is too large"). normaliseRead turns it into a ReaderOutput.
+ */
 export const READER_SCHEMA = object({
   found: { type: 'string', enum: ['product', 'not-a-product', 'blocked'] },
   brand: str,
   name: str,
   isTop: { type: 'boolean', description: 'A top worn on the upper body: tee, shirt, polo, blouse, knit, hoodie.' },
-  garmentType: nullable({ type: 'string', enum: GARMENT_TYPES }),
-  sleeve: nullable({ type: 'string', enum: ['short', 'long'] }),
-  neckline: nullable({ type: 'string', enum: NECKLINES }),
+  garmentType: { type: 'string', enum: [...GARMENT_TYPES, 'unknown'] },
+  sleeve: { type: 'string', enum: ['short', 'long', 'unknown'] },
+  neckline: { type: 'string', enum: [...NECKLINES, 'unknown'] },
   colours: { type: 'array', items: object({ name: str, photoUrls: { type: 'array', items: str } }) },
   photos: {
     type: 'array',
@@ -63,10 +68,10 @@ export const READER_SCHEMA = object({
       url: str,
       shows: { type: 'string', enum: ['shirt-alone', 'worn', 'other'] },
       view: { type: 'string', enum: ['front', 'back', 'other'] },
-      colour: nullable(str),
+      colour: { type: 'string', description: 'The colour name, or "" when the page does not say.' },
     }),
   },
-  sizesSold: nullable({ type: 'array', items: str }),
+  sizesSold: { type: 'array', items: str },
   fitWords: { type: 'array', items: SOURCED },
   chart: nullable(
     object({
@@ -75,12 +80,10 @@ export const READER_SCHEMA = object({
       girth: { type: 'string', enum: ['flat', 'circumference', 'unknown'] },
       lengthFrom: { type: 'string', enum: ['hps', 'center_back', 'unknown'] },
       sleeveFrom: { type: 'string', enum: ['shoulder_to_cuff', 'center_back_to_cuff', 'top_of_sleeve', 'unknown'] },
-      rows: {
+      cells: {
         type: 'array',
-        items: object({
-          size: str,
-          values: object(Object.fromEntries(CHART_KEYS.map((k) => [k, nullable(SOURCED)]))),
-        }),
+        description: 'One entry per number in the chart: its size, which measurement, and where it came from.',
+        items: object({ size: str, measurement: { type: 'string', enum: CHART_KEYS }, ...SOURCED.properties }),
       },
     }),
   ),
@@ -92,15 +95,16 @@ export function readerInstructions(): string {
 Rules:
 - found: "blocked" if the page is a bot check, captcha or access-denied wall; "not-a-product" if it isn't one product's page; else "product".
 - Copy every number as printed in "raw", and in "source" quote the exact snippet of page text it came from, word for word, including the size label or column name next to it, so a program can find that snippet in the page text. If the number is only in a screenshot (a size chart drawn as an image), set from: "image" and quote the words you read there.
-- You must never invent a number, never convert units, never work a number out from other numbers. If a size has no value for a measurement, use null. If there is no size chart, chart is null.
+- You must never invent a number, never convert units, never work a number out from other numbers. chart.cells holds one entry per number printed in the chart (its size, which measurement, raw, source, from); leave out a measurement a size doesn't have. If there is no size chart, chart is null.
 - chart.kind: "garment" only if the numbers describe the garment itself (words like "garment measurements", "product measurements", "laid flat", "body length", "pit to pit"); a chart of the wearer's bust / chest / waist / hips to pick a size is "body". If unsure, "body".
 - chart.girth: "flat" for half-widths ("pit to pit", "width", "laid flat", "chest width", "1/2 chest"); "circumference" for measurements "around" and for every body chart; "unknown" if the page doesn't say.
 - chart.unit: the chart's unit as printed. If the page shows both, use the one the numbers you copied are in.
-- chart.lengthFrom: "hps" (high point of shoulder / from the shoulder by the collar), "center_back" (centre back neck), else "unknown". chart.sleeveFrom likewise, else "unknown".
+- chart.lengthFrom: "hps" (high point of shoulder / from the shoulder by the collar), "center_back" (centre back neck, or a length labelled "back" / "back length"), else "unknown". chart.sleeveFrom likewise, else "unknown".
 - Put "bust" in bust and "chest" in chest. A top's length is "length".
-- sizesSold: the size buttons the product is sold in, as labelled; null if the page doesn't show them.
+- sizesSold: the size buttons the product is sold in, as labelled; [] if the page doesn't show them.
+- garmentType, sleeve, neckline: "unknown" when the page doesn't say.
 - fitWords: the page's own words about the fit ("Relaxed fit", "oversized", "slim"), each with its snippet.
-- photos: every product photo URL you can see, with what it shows: "shirt-alone" for the garment by itself (flat lay or ghost mannequin), "worn" on a model; which view; and its colour name when the page says.
+- photos: every product photo URL you can see, with what it shows: "shirt-alone" for the garment by itself (flat lay or ghost mannequin), "worn" on a model; which view; and its colour name when the page says ("" when it doesn't).
 - colours: each colour name with its photo URLs.`;
 }
 
@@ -108,14 +112,28 @@ const pickEnum = <T extends string>(value: unknown, allowed: readonly T[]): T | 
   typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : null;
 const arr = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
+type Cell = Sourced & { size: string; measurement: string };
+
+/** Chart cells → one row per size, in the order sizes first appear; unknown measurements and empty numbers left out. */
+function rowsFromCells(cells: Cell[]): { size: string; values: Record<string, Sourced> }[] {
+  const rows = new Map<string, Record<string, Sourced>>();
+  for (const { size, measurement, raw, source, from } of cells) {
+    if (!(CHART_KEYS as readonly string[]).includes(measurement) || !raw?.trim()) continue;
+    if (!rows.has(size)) rows.set(size, {});
+    rows.get(size)![measurement] = { raw, source, from };
+  }
+  return [...rows].filter(([, values]) => Object.keys(values).length).map(([size, values]) => ({ size, values }));
+}
+
 /**
- * The model's JSON as a ReaderOutput: null chart values left out (absent, not
- * zero), unknown enums as null, missing arrays as empty. Numbers aren't checked
- * here; sources.ts does that.
+ * The model's JSON as a ReaderOutput: chart cells grouped into rows (a missing
+ * measurement is absent, not zero), "unknown" / "" / [] as null, unknown enums as
+ * null, missing arrays as empty. Numbers aren't checked here; sources.ts does that.
  */
 export function normaliseRead(raw: unknown): ReaderOutput {
   const r = (raw ?? {}) as Record<string, unknown>;
-  const chart = r.chart as (Omit<NonNullable<ReaderOutput['chart']>, 'rows'> & { rows: unknown }) | null | undefined;
+  const chart = r.chart as (Omit<NonNullable<ReaderOutput['chart']>, 'rows'> & { cells: unknown }) | null | undefined;
+  const sizesSold = arr<string>(r.sizesSold);
   return {
     found: pickEnum(r.found, ['product', 'not-a-product', 'blocked'] as const) ?? 'not-a-product',
     brand: typeof r.brand === 'string' ? r.brand : '',
@@ -125,16 +143,17 @@ export function normaliseRead(raw: unknown): ReaderOutput {
     sleeve: pickEnum(r.sleeve, ['short', 'long'] as const),
     neckline: pickEnum<Neckline>(r.neckline, NECKLINES),
     colours: arr(r.colours),
-    photos: arr(r.photos),
-    sizesSold: Array.isArray(r.sizesSold) ? (r.sizesSold as string[]) : null,
+    photos: arr<ReaderOutput['photos'][number]>(r.photos).map((p) => ({ ...p, colour: p.colour || null })),
+    sizesSold: sizesSold.length ? sizesSold : null,
     fitWords: arr<Sourced>(r.fitWords),
     chart: chart
       ? {
-          ...chart,
-          rows: arr<{ size: string; values: Record<string, Sourced | null> }>(chart.rows).map((row) => ({
-            size: row.size,
-            values: Object.fromEntries(Object.entries(row.values ?? {}).filter(([k, v]) => v && (CHART_KEYS as readonly string[]).includes(k))),
-          })),
+          kind: chart.kind,
+          unit: chart.unit,
+          girth: chart.girth,
+          lengthFrom: chart.lengthFrom,
+          sleeveFrom: chart.sleeveFrom,
+          rows: rowsFromCells(arr<Cell>(chart.cells)),
         }
       : null,
   };

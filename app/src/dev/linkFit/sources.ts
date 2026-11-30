@@ -5,6 +5,7 @@
  * else is dropped and listed as dropped, never guessed.
  */
 
+import { GIRTH_METHOD_LIMITS } from '@choudo/core/domain/garments/verifyRules';
 import { CHART_KEYS, type ChartKey, type CheckedRead, type CheckedValue, type ReaderOutput } from './types';
 
 const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
@@ -92,5 +93,21 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
     }
     if (Object.keys(values).length) rows.push({ size: row.size, values });
   }
-  return { ...read, fitWords, chart: { ...read.chart, rows }, dropped };
+  return { ...read, fitWords, chart: inferFlatChest({ ...read.chart, rows }), dropped };
+}
+
+/** Core's limit: a chest printed as "around" below this many cm is really a flat width. */
+const FLAT_BELOW_CM = GIRTH_METHOD_LIMITS.chest.circumferenceMin;
+
+/**
+ * A garment chart whose chest doesn't say flat or around ("Chest 18"): when every
+ * chest (or bust) is under core's smallest circumference, it can only be a flat
+ * width, so it's read as flat and the chart says code decided. Anything else stays unknown.
+ */
+function inferFlatChest(chart: NonNullable<CheckedRead['chart']>): NonNullable<CheckedRead['chart']> {
+  if (chart.kind !== 'garment' || chart.girth !== 'unknown') return chart;
+  const toCm = chart.unit === 'in' ? 2.54 : 1;
+  const chests = chart.rows.flatMap((row) => [row.values.chest, row.values.bust]).filter((v) => v !== undefined);
+  if (!chests.length || chests.some((v) => v.value * toCm >= FLAT_BELOW_CM)) return chart;
+  return { ...chart, girth: 'flat', girthInferred: `the page doesn't say; every chest is under ${FLAT_BELOW_CM} cm, too small to go round anyone` };
 }

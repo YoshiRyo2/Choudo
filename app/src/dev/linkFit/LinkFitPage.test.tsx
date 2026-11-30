@@ -151,4 +151,13 @@ describe('LinkFitPage', () => {
     expect(await screen.findByText("Sizes sold didn't match the chart's labels, so every chart size is drawn.")).toBeTruthy();
     expect(screen.getByRole('figure', { name: 'Size M' })).toBeTruthy();
   });
+
+  it('says when code read the chest as flat because the page did not say', async () => {
+    const base = garmentRead();
+    const read = { ...base, chart: { ...base.chart!, girthInferred: 'every chest is under 65 cm' } };
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [] } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://example.com/products/tee');
+    expect(await screen.findByText(/girth flat \(worked out by code: every chest is under 65 cm\)/)).toBeTruthy();
+  });
 });
