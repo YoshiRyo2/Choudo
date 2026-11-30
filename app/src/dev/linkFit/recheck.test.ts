@@ -55,4 +55,11 @@ describe('rawFromOldCache', () => {
     expect(raw.raw.name).toBe('Crew Tee');
     expect(raw.checkText).toBe('Crew Tee\nChest M 18\n');
   });
+
+  it("keeps an old read's chart rows: the Claude reader saved them already grouped", () => {
+    const old = { ...garment('18'), chart: { ...garment('18').chart!, girth: 'flat' } };
+    const raw = rawFromOldCache(old, page, null, []);
+    expect(raw.raw.chart!.rows).toEqual(old.chart.rows);
+    expect(recheck(raw).chart!.rows[0]!.values.chest!.value).toBe(18);
+  });
 });

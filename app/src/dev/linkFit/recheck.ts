@@ -28,10 +28,17 @@ export function recheck(saved: RawRead): CheckedRead {
 /** page.txt starts with the link, its status, the title and a blank line. */
 const PAGE_HEADER_LINES = 4;
 
+/** The old reader saved its read already tidied (chart rows); a model's raw answer has chart cells. */
+function oldRead(readerOutput: unknown): ReaderOutput {
+  const chart = (readerOutput as { chart?: { rows?: unknown } } | null)?.chart;
+  if (!Array.isArray(chart?.rows)) return normaliseRead(readerOutput);
+  return { ...normaliseRead({ ...(readerOutput as object), chart: null }), chart: chart as ReaderOutput['chart'] };
+}
+
 export function rawFromOldCache(readerOutput: unknown, pageTxt: string, sizeGuideTxt: string | null, photos: string[]): RawRead {
   const text = pageTxt.split('\n').slice(PAGE_HEADER_LINES).join('\n');
   return {
-    raw: normaliseRead(readerOutput),
+    raw: oldRead(readerOutput),
     checkText: `${text}\n${sizeGuideTxt ?? ''}`,
     photos,
     readBy: 'claude-saved',
