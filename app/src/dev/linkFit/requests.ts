@@ -4,7 +4,7 @@
  * never leaves the laptop, so any other key is refused, by name.
  */
 
-import { RUN_ENTRY_KEYS } from './replies';
+import { RUN_ENTRY_KEYS, RUN_RESULTS, type RunEntry } from './replies';
 
 /**
  * Only this laptop may use the link-fit routes: the dev server listens on the LAN
@@ -35,6 +35,23 @@ function isHttps(value: unknown): boolean {
   }
 }
 
+const isString = (v: unknown) => typeof v === 'string';
+const oneOf = (choices: readonly unknown[]) => (v: unknown) => choices.includes(v);
+
+/** What each run-log field must hold, so runs.jsonl only ever has whole rows the run log can draw. */
+const RUN_ENTRY_CHECKS: Record<keyof RunEntry, (v: unknown) => boolean> = {
+  at: isString,
+  url: isString,
+  brand: isString,
+  found: oneOf(['product', 'not-a-product', 'blocked', 'error']),
+  shape: oneOf(['real', 'estimated', 'none']),
+  photo: oneOf(['shirt-alone', 'none']),
+  blocked: (v) => typeof v === 'boolean',
+  result: oneOf([...RUN_RESULTS, 'auto']),
+  note: isString,
+  answerKeyMismatches: (v) => v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0),
+};
+
 export function checkRequest(
   route: Route,
   body: unknown,
@@ -54,6 +71,8 @@ export function checkRequest(
   if (route === 'log') {
     const extraInEntry = Object.keys(record.entry as object).filter((k) => !(RUN_ENTRY_KEYS as readonly string[]).includes(k));
     if (extraInEntry.length) return { ok: false, error: `Not a run-log field: ${extraInEntry.join(', ')}` };
+    const wrong = RUN_ENTRY_KEYS.filter((k) => !RUN_ENTRY_CHECKS[k]((record.entry as Record<string, unknown>)[k]));
+    if (wrong.length) return { ok: false, error: `Missing or wrong run-log field: ${wrong.join(', ')}` };
   }
   return { ok: true, body: record };
 }

@@ -36,13 +36,42 @@ describe('checkRequest', () => {
     expect(checkRequest('read', ['https://x.com/p']).ok).toBe(false);
   });
 
-  it('takes a log entry as an object', () => {
-    expect(checkRequest('log', { entry: { result: 'looked right' } }).ok).toBe(true);
+  const entry = {
+    at: '2026-11-30T12:00:00.000Z',
+    url: 'https://x.com/p',
+    brand: 'X',
+    found: 'product',
+    shape: 'real',
+    photo: 'shirt-alone',
+    blocked: false,
+    result: 'looked right',
+    note: '',
+    answerKeyMismatches: null,
+  };
+
+  it('takes a whole run-log entry as an object', () => {
+    expect(checkRequest('log', { entry }).ok).toBe(true);
+    expect(checkRequest('log', { entry: { ...entry, answerKeyMismatches: 2 } }).ok).toBe(true);
     expect(checkRequest('log', { entry: 'x' }).ok).toBe(false);
   });
 
+  it('refuses a log entry missing a field, so the run log never draws a broken row', () => {
+    const { at: _at, ...noTime } = entry;
+    const r = checkRequest('log', { entry: noTime });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('at');
+  });
+
+  it('refuses a log entry whose values have the wrong type or an unknown choice', () => {
+    expect(checkRequest('log', { entry: { ...entry, at: 5 } }).ok).toBe(false);
+    expect(checkRequest('log', { entry: { ...entry, blocked: 'no' } }).ok).toBe(false);
+    expect(checkRequest('log', { entry: { ...entry, result: 'great' } }).ok).toBe(false);
+    expect(checkRequest('log', { entry: { ...entry, found: 'maybe' } }).ok).toBe(false);
+    expect(checkRequest('log', { entry: { ...entry, answerKeyMismatches: '2' } }).ok).toBe(false);
+  });
+
   it('refuses a log entry carrying anything but the run-log fields', () => {
-    const r = checkRequest('log', { entry: { result: 'looked right', heightCm: 170 } });
+    const r = checkRequest('log', { entry: { ...entry, heightCm: 170 } });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toContain('heightCm');
   });
