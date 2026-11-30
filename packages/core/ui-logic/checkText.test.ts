@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { estimateBody } from '../domain/body';
-import { bodyChartAnswer, BODY_CHARTS, inchesToCm, parseProductLink, type BodyChartAnswer } from '../domain/links';
+import { bodyChartAnswer, BODY_CHARTS, inchesToCm, parseProductLink, type BodyChartAnswer, type ChartPlace } from '../domain/links';
 import {
   bodyChartBody,
   bodyChartHeadline,
   bodyChartLoose,
+  bodyChartMarks,
   bodyChartOtherRange,
   bodyChartText,
   bodyChartTrust,
@@ -15,6 +16,7 @@ import {
   checkErrorText,
   checkFieldText,
   colourLabel,
+  countsToward,
   linkError,
   notKindText,
   productBrand,
@@ -214,6 +216,81 @@ describe('body-chart wording', () => {
     const bra = bodyChartBody(estimateBody({ heightCm: 163, weightKg: 56, bodyType: 'womens', overrides: { braSize: { band: 34, cup: 'B', system: 'us' } } }));
     expect(bra.estimated).toEqual(['waist', 'hips']);
     expect(bodyChartBody(estimateBody({ heightCm: 163, weightKg: 56, bodyType: 'womens' })).estimated).toEqual(['bust', 'waist', 'hips']);
+  });
+
+  describe('a body from height and weight only: the estimated waist doesn’t decide', () => {
+    const womens = (heightCm: number, weightKg: number, overrides = {}) =>
+      bodyChartBody(estimateBody({ heightCm, weightKg, bodyType: 'womens', overrides }));
+    const PP_DRESS = 'lucky-one-lace-mini-dress-black';
+
+    it('Princess Polly dress, 165 cm / 57 kg: US 4 by bust and hips, the waist shown as not used', () => {
+      const body = womens(165, 57);
+      const a = bodyChartAnswer(PP, PP_DRESS, 'dress', body.cm, body.estimated)!;
+      expect(a).toMatchObject({ kind: 'size', size: 'US 4' });
+      expect(a.places.find((p) => p.measure === 'waist')).toMatchObject({ unused: true });
+      expect(bodyChartWhy(a, 'womens')).toBe(
+        'Your bust and hips are both in their US 4. Your waist is estimated, so it isn’t used. Add your waist to count it.',
+      );
+      expect(bodyChartTrust(PP, a, body.estimated, 'womens')).toMatchObject({
+        level: 'rough',
+        line: 'Rough guess: your bust and hips are estimated from height and weight.',
+        action: 'Add your measurement',
+      });
+      const waistAt = countsToward(a.places.find((p) => p.measure === 'waist')!.place)!;
+      expect(bodyChartMarks(a, waistAt, 'womens')).toEqual(['waist (not used)']);
+      expect(bodyChartMarks(a, 'US 4', 'womens')).toEqual(['bust', 'hips']);
+    });
+
+    it('the same body with a typed waist in US 8: US 8, decided by the waist', () => {
+      const body = womens(165, 57, { waistCm: inchesToCm(31) });
+      const a = bodyChartAnswer(PP, PP_DRESS, 'dress', body.cm, body.estimated)!;
+      expect(a).toMatchObject({ kind: 'size', size: 'US 8', deciding: 'waist' });
+      expect(a.places.some((p) => p.unused)).toBe(false);
+      expect(bodyChartWhy(a, 'womens')).not.toContain('isn’t used');
+    });
+
+    it('typed bust and hips, estimated waist: fair, with the link to add the waist', () => {
+      const body = womens(165, 57, { chestCm: inchesToCm(34), hipsCm: inchesToCm(37) });
+      const a = bodyChartAnswer(PP, PP_DRESS, 'dress', body.cm, body.estimated)!;
+      expect(a).toMatchObject({ size: 'US 4' });
+      expect(bodyChartTrust(PP, a, body.estimated, 'womens')).toMatchObject({ level: 'fair', action: 'Add your measurement' });
+    });
+
+    it('Edikted bottoms, 170 cm / 72 kg: XL by the hips, not bigger than their largest', () => {
+      const body = womens(170, 72);
+      expect(bodyChartAnswer(ED, 's12822_black', 'bottoms', body.cm, body.estimated)).toMatchObject({ kind: 'size', size: 'XL', deciding: 'hips' });
+    });
+
+    it('tops are unchanged: the bust decides', () => {
+      const body = womens(165, 57);
+      expect(bodyChartAnswer(PP, 'justina-bandage-top-cream', 'top', body.cm, body.estimated)).toEqual(
+        bodyChartAnswer(PP, 'justina-bandage-top-cream', 'top', body.cm),
+      );
+    });
+
+    it('20 bodies (155–175 cm, BMI 19–25), dresses and bottoms on both brands: never above both the bust’s and the hips’ size', () => {
+      const charts = [
+        [PP, PP_DRESS, 'anjelena-faux-leather-midi-skirt-red'],
+        [ED, 's19743_burgundy', 's12822_black'],
+      ] as const;
+      for (const heightCm of [155, 160, 165, 170, 175]) {
+        for (const bmi of [19, 21, 23, 25]) {
+          const weightKg = Math.round(bmi * (heightCm / 100) ** 2);
+          const body = womens(heightCm, weightKg);
+          for (const [chart, dress, bottoms] of charts) {
+            const labels = chart.sizes.map((s) => s.label);
+            const index = (place: ChartPlace) => (place.at === 'above' ? labels.length : labels.indexOf(countsToward(place)!));
+            for (const [kind, handle] of [['dress', dress], ['bottoms', bottoms]] as const) {
+              const a = bodyChartAnswer(chart, handle, kind, body.cm, body.estimated)!;
+              const at = (m: string) => a.places.find((p) => p.measure === m)?.place;
+              const bustOrHips = Math.max(...[at('bust'), at('hips')].filter((p) => p !== undefined).map(index));
+              const got = a.kind === 'size' ? labels.indexOf(a.size) : labels.length;
+              expect(got, `${chart.name} ${kind} ${heightCm} cm / ${weightKg} kg`).toBeLessThanOrEqual(bustOrHips);
+            }
+          }
+        }
+      }
+    });
   });
 
   it('names the brand in the other lines, and the chip that changes a guessed kind', () => {

@@ -11,7 +11,6 @@ import {
   type BodyChartAnswer,
   type BodyMeasure,
   type BodyChartLink,
-  type ChartPlace,
   type PieceKind,
 } from '@choudo/core/domain/links';
 import {
@@ -19,11 +18,11 @@ import {
   bodyChartBody,
   bodyChartHeadline,
   bodyChartLoose,
+  bodyChartMarks,
   bodyChartOtherRange,
   bodyChartText,
   bodyChartTrust,
   bodyChartWhy,
-  measureName,
   notKindText,
   PIECE_KIND_LABEL,
 } from '@choudo/core/ui-logic/checkText';
@@ -35,10 +34,6 @@ export interface BodyChartCardProps {
   /** "Add your measurement" opens Edit body. */
   onEditBody: () => void;
 }
-
-/** The size a measurement's place counts toward on the row (none above the chart). */
-const countsToward = (place: ChartPlace): string | null =>
-  place.at === 'in' ? place.size : place.at === 'between' ? place.upper : place.at === 'below' ? place.smallest : null;
 
 /**
  * A body-chart brand's product (Princess Polly, Edikted): the size by the brand's body chart, why in
@@ -53,7 +48,7 @@ export function BodyChartCard({ link, model, onEditBody }: BodyChartCardProps) {
   const [picking, setPicking] = useState(guessed === null);
   const body = useMemo(() => bodyChartBody(model), [model]);
   const bodyType = model.measurements.bodyType;
-  const answer: BodyChartAnswer | null = useMemo(() => (kind ? bodyChartAnswer(chart, link.handle, kind, body.cm) : null), [chart, link, kind, body]);
+  const answer: BodyChartAnswer | null = useMemo(() => (kind ? bodyChartAnswer(chart, link.handle, kind, body.cm, body.estimated) : null), [chart, link, kind, body]);
   const sizes = soldSizes(chart, link.handle).sizes;
 
   return (
@@ -107,7 +102,7 @@ export function BodyChartCard({ link, model, onEditBody }: BodyChartCardProps) {
           </p>
           <ol className="body-chart__sizes" aria-labelledby="body-chart-sizes-label" data-testid="body-chart-sizes">
             {sizes.map((size) => {
-              const marks = answer.places.filter((p) => countsToward(p.place) === size).map((p) => measureName(p.measure, bodyType));
+              const marks = bodyChartMarks(answer, size, bodyType);
               const suggested = answer.kind === 'size' && answer.size === size;
               return (
                 <li key={size} className="body-chart__size">

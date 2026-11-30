@@ -100,6 +100,30 @@ describe('bodyChartAnswer (FAKE charts)', () => {
     expect(bodyChartAnswer(FAKE_RANGES, 'x', 'top', {})).toBeNull();
   });
 
+  it('an estimated waist never decides: it stays in places, marked unused', () => {
+    // Waist in C, bust and hips in A: the estimated waist is left out, so A.
+    const dress = bodyChartAnswer(FAKE_RANGES, 'x', 'dress', inches({ bust: 31, waist: 30, hips: 35 }), ['bust', 'waist', 'hips']);
+    expect(dress).toMatchObject({ kind: 'size', size: 'A', deciding: 'bust' });
+    expect(dress!.places).toEqual([
+      { measure: 'bust', cm: inchesToCm(31), place: { at: 'in', size: 'A' } },
+      { measure: 'waist', cm: inchesToCm(30), place: { at: 'in', size: 'C' }, unused: true },
+      { measure: 'hips', cm: inchesToCm(35), place: { at: 'in', size: 'A' } },
+    ]);
+    expect(bodyChartAnswer(FAKE_RANGES, 'x', 'bottoms', inches({ waist: 30, hips: 35 }), ['waist', 'hips'])).toMatchObject({ size: 'A', deciding: 'hips' });
+    // An estimated waist above the chart doesn't make it too big.
+    expect(bodyChartAnswer(FAKE_RANGES, 'x', 'bottoms', inches({ waist: 40, hips: 35 }), ['waist'])).toMatchObject({ kind: 'size', size: 'A' });
+  });
+
+  it('a typed waist still decides; an estimated one alone keeps today’s answer', () => {
+    expect(bodyChartAnswer(FAKE_RANGES, 'x', 'dress', inches({ bust: 31, waist: 30, hips: 35 }), ['bust', 'hips'])).toMatchObject({
+      size: 'C',
+      deciding: 'waist',
+    });
+    const alone = bodyChartAnswer(FAKE_RANGES, 'x', 'bottoms', inches({ waist: 30 }), ['waist']);
+    expect(alone).toMatchObject({ size: 'C', deciding: 'waist' });
+    expect(alone!.places[0]).not.toHaveProperty('unused');
+  });
+
   it('below the smallest size: the smallest, which may be loose', () => {
     expect(bodyChartAnswer(FAKE_RANGES, 'x', 'top', inches({ bust: 28 }))).toMatchObject({
       kind: 'size',
