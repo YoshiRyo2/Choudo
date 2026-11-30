@@ -107,8 +107,13 @@ export function fromShopify(product: unknown, pageUrl: string): ReadPart {
       colours.push({ name: c, photoUrls });
     }
   }
-  if (colours.length) part.colours = colours;
   const urls = unique([...list(p.images).map(https), ...variants.map((v) => https(v.featured_image))].filter((u) => u !== null));
+  // A product sold in one colour: every product photo is of it.
+  if (colours.length === 1) {
+    colours[0]!.photoUrls = unique([...colours[0]!.photoUrls, ...urls]);
+    urls.forEach((u) => colourOfImage.set(u, colours[0]!.name));
+  }
+  if (colours.length) part.colours = colours;
   const photos: Photo[] = urls.map((url) => ({ url, shows: 'other', view: 'other', colour: colourOfImage.get(url) ?? null }));
   if (photos.length) part.photos = photos;
   return part;

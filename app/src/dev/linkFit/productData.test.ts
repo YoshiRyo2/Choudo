@@ -46,6 +46,22 @@ describe('fromShopify', () => {
   });
 });
 
+describe('fromShopify, one colour', () => {
+  it("gives a product's only colour every product photo", () => {
+    const part = fromShopify(
+      {
+        title: 'Long Sleeve Top',
+        options: [{ name: 'Color', values: ['Grey Marle'] }, { name: 'Size', values: ['S'] }],
+        images: ['//cdn.shopify.com/a.jpg', '//cdn.shopify.com/b.jpg'],
+        variants: [{ option1: 'Grey Marle', option2: 'S', available: true, featured_image: null }],
+      },
+      '',
+    );
+    expect(part.colours).toEqual([{ name: 'Grey Marle', photoUrls: ['https://cdn.shopify.com/a.jpg', 'https://cdn.shopify.com/b.jpg'] }]);
+    expect(part.photos!.map((p) => p.colour)).toEqual(['Grey Marle', 'Grey Marle']);
+  });
+});
+
 describe('fromJsonLd', () => {
   it('reads the first Product: name, brand, images, sizes and colours from its offers', () => {
     const part = fromJsonLd([

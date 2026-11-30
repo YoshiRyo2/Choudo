@@ -44,7 +44,14 @@ const CM = /\bcm\b|centimet/i;
 const IN_HEADER = /\(in\.?\)|\bin\b|inch|"|″/i;
 const IN_CONTEXT = /\(in\.?\)|inch|"|″/i;
 const unitOfHeader = (h: string): 'cm' | 'in' | null => (CM.test(h) ? 'cm' : IN_HEADER.test(h) ? 'in' : null);
-const unitOfContext = (t: string): 'cm' | 'in' | null => (CM.test(t) ? 'cm' : IN_CONTEXT.test(t) ? 'in' : null);
+/** The text around a table: one unit, or "both" (a "CM IN" toggle names both whichever is showing). */
+function unitOfContext(t: string): 'cm' | 'in' | 'both' | null {
+  const cm = CM.test(t);
+  const inch = IN_CONTEXT.test(t) || /\bcm\s*(\/|\|)?\s*in\b|\bin\s*(\/|\|)?\s*cm\b/i.test(t);
+  return cm && inch ? 'both' : cm ? 'cm' : inch ? 'in' : null;
+}
+/** Printed fractions ("22 ¾", "15 1/2") are inches: a cm chart never uses them. */
+const FRACTION = /\d\s*[½¼¾⅓⅔]|[½¼¾]|\d\s+\d\/\d/;
 /** Every printed value ends in the same unit ("56 cm", "22"") — the table says it, cell by cell. */
 function unitOfValues(values: string[]): 'cm' | 'in' | null {
   if (!values.length) return null;
@@ -54,6 +61,8 @@ function unitOfValues(values: string[]): 'cm' | 'in' | null {
 }
 
 const BODY = /body measurements|to fit|fits bust|your measurements|body size/i;
+/** Words that say the numbers are the garment's own; they win over a "Body Size" tab label nearby. */
+const GARMENT = /actual measurements|garment measurements|measurements of the (product|garment|item)|laid flat|flat measurements/i;
 const FLAT_HEADER = /pit to pit|p2p|width|laid flat|flat|across|1\/2/i;
 const FLAT_CONTEXT = /pit to pit|p2p|laid flat|flat|across|1\/2/i;
 const AROUND = /around|circumference/i;
@@ -105,7 +114,13 @@ export function chartFromTable(t: PageTable): { chart: ReaderChart<Sourced> } | 
 
   const values = (cols: typeof columns) => cols.flatMap((c) => sizeRows.map((r) => tidy(r[c.j] ?? ''))).filter(Boolean);
   const printed = columns.some((c) => c.unit === 'cm') ? 'cm' : columns.some((c) => c.unit === 'in') ? 'in' : null;
-  const unit = printed ?? unitOfContext(t.context) ?? unitOfValues(values(columns));
+  const around = unitOfContext(t.context);
+  const printedValues = values(columns);
+  const unit =
+    printed ??
+    (around === 'both'
+      ? (unitOfValues(printedValues) ?? (printedValues.some((v) => FRACTION.test(v)) ? 'in' : null))
+      : (around ?? unitOfValues(printedValues)));
   if (!unit) return skip('unit unknown');
   // One unit only: a column in the other unit is left out, never mixed into a row.
   const kept: typeof columns = [];
@@ -127,7 +142,8 @@ export function chartFromTable(t: PageTable): { chart: ReaderChart<Sourced> } | 
 
   const keys = new Set(kept.map((c) => c.key));
   const allHeaders = headers.join(' ');
-  const kind = BODY.test(`${t.context} ${allHeaders}`) || (keys.has('bust') && keys.has('hips') && !keys.has('length')) ? 'body' : 'garment';
+  const words = `${t.context} ${allHeaders}`;
+  const kind = !GARMENT.test(words) && (BODY.test(words) || (keys.has('bust') && keys.has('hips') && !keys.has('length'))) ? 'body' : 'garment';
   const girthHeaders = kept.filter((c) => c.key === 'chest' || c.key === 'bust').map((c) => c.header).join(' ');
   const girth =
     kind === 'body' || AROUND.test(`${girthHeaders} ${t.context}`)

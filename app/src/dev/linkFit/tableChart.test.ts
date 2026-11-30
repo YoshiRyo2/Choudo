@@ -137,6 +137,45 @@ describe('chartFromTable', () => {
   });
 });
 
+/** Uniqlo's real drawer (captured 30 Nov 2026): tabs "Product Size / Body Size", a "CM IN" toggle showing inches. */
+const DRAWER_TAIL = ' Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previous purchases On-Model Product Length Guide';
+const UNIQLO_DRAWER: PageTable = {
+  where: 'size-guide',
+  context: `Product Size Body Size The dimensions shown below are the actual measurements of the product.${DRAWER_TAIL}`,
+  cells: [
+    ['Size', 'Length (back)', 'Shoulder width (seam to seam)', 'Chest', 'Sleeve Length (center back)'],
+    ['XXS', '22 ¾', '13 ½', '15', '12 ¾'],
+    ['M', '25', '14 ¾', '18', '14'],
+    ['XXL', '27 ¼', '16 ¼', '21 ¾', '15 ½'],
+  ],
+};
+const UNIQLO_BODY: PageTable = {
+  where: 'size-guide',
+  context: `Product Size Body Size The dimensions shown below are body size measurements that correspond with a product's size.${DRAWER_TAIL}`,
+  cells: [
+    ['Size', 'Bust', 'Waist', 'Hip'],
+    ['XXS', '29 ½ - 32 29 ½ to 32', '22 ½ - 24 ¾ 22 ½ to 24 ¾', '32 ¾ - 35 32 ¾ to 35'],
+    ['XXL', '41 ¼ - 43 ¾ 41 ¼ to 43 ¾', '34 ¼ - 36 ½ 34 ¼ to 36 ½', '44 ½ - 46 ¾ 44 ½ to 46 ¾'],
+  ],
+};
+
+describe("Uniqlo's real size-guide drawer", () => {
+  it("reads the product's actual measurements as a garment chart, though the tabs say Body Size", () => {
+    expect(chartOf(UNIQLO_DRAWER).kind).toBe('garment');
+    expect(chartOf(UNIQLO_BODY).kind).toBe('body');
+  });
+
+  it('reads inches when a "CM IN" toggle names both units and the values are fractions', () => {
+    expect(chartOf(UNIQLO_DRAWER).unit).toBe('in');
+    expect(chartOf(UNIQLO_BODY).unit).toBe('in');
+  });
+
+  it('never guesses when both units are named and nothing in the values says which', () => {
+    const plain: PageTable = { ...UNIQLO_DRAWER, cells: [UNIQLO_DRAWER.cells[0]!, ['S', '61', '43', '48', '41'], ['M', '64', '45', '51', '42']] };
+    expect(chartFromTable(plain)).toEqual({ skip: { where: 'size-guide', reason: 'unit unknown' } });
+  });
+});
+
 describe('bestChart', () => {
   const BODY_ON_PAGE: PageTable = {
     where: 'page',
