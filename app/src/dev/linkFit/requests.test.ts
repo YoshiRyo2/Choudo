@@ -34,6 +34,12 @@ describe('checkRequest', () => {
     expect(checkRequest('log', { entry: 'x' }).ok).toBe(false);
   });
 
+  it('refuses a log entry carrying anything but the run-log fields', () => {
+    const r = checkRequest('log', { entry: { result: 'looked right', heightCm: 170 } });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('heightCm');
+  });
+
   it('lists the allowed keys per route', () => {
     expect(ALLOWED_KEYS).toEqual({ read: ['url'], photo: ['url', 'photoUrl'], log: ['entry'], 'answer-key': ['url'] });
   });

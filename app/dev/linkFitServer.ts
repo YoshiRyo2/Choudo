@@ -9,12 +9,12 @@
  */
 
 import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, extname, join } from 'node:path';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
-import type { PhotoReply, ReadReply } from '../src/dev/linkFit/replies';
+import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply } from '../src/dev/linkFit/replies';
 import type { CheckedRead } from '../src/dev/linkFit/types';
 import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 
@@ -27,6 +27,51 @@ type OpenPage = typeof import('./linkFit/openPage');
 type ReadPage = typeof import('./linkFit/readPage');
 type CutOutModule = typeof import('./linkFit/cutOut');
 type FilePath = typeof import('../src/dev/linkFit/filePath');
+type AnswerKey = typeof import('./linkFit/answerKey');
+
+const RUNS = 'runs.jsonl';
+
+/** One line per run in app/photo-sources/link-fit/runs.jsonl (entries were checked: run-log fields only, no body). */
+async function appendRun(root: string, entry: RunEntry) {
+  await mkdir(join(root, LINK_FIT_DIR), { recursive: true });
+  await appendFile(join(root, LINK_FIT_DIR, RUNS), `${JSON.stringify(entry)}\n`);
+}
+
+function failedRun(link: string, reply: Extract<ReadReply, { ok: false }>): RunEntry {
+  let site = link;
+  try {
+    site = new URL(link).hostname.replace(/^www\./, '');
+  } catch {
+    /* keep the link */
+  }
+  return {
+    at: new Date().toISOString(),
+    url: link,
+    brand: site,
+    found: reply.reason === 'blocked' ? 'blocked' : reply.reason === 'not-a-product' ? 'not-a-product' : 'error',
+    shape: 'none',
+    photo: 'none',
+    blocked: reply.reason === 'blocked',
+    result: 'auto',
+    note: reply.message,
+    answerKeyMismatches: null,
+  };
+}
+
+async function readRuns(root: string): Promise<RunEntry[]> {
+  const file = join(root, LINK_FIT_DIR, RUNS);
+  if (!existsSync(file)) return [];
+  return (await readFile(file, 'utf8'))
+    .split('\n')
+    .filter(Boolean)
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line) as RunEntry];
+      } catch {
+        return [];
+      }
+    });
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   '.png': 'image/png',
@@ -138,7 +183,42 @@ export function linkFitDevServer(): Plugin {
         if (req.method === 'POST' && /^\/__dev\/link-fit\/read(\?|$)/.test(url)) {
           const fresh = new URL(url, 'http://localhost').searchParams.get('fresh') === '1';
           checkedBody(server, 'read', req, res)
-            .then((body) => body && readLink(server, root, body.url as string, fresh, apiKey).then((reply) => send(res, 200, reply)))
+            .then(async (body) => {
+              if (!body) return;
+              const link = body.url as string;
+              const reply = await readLink(server, root, link, fresh, apiKey).catch(
+                (e: unknown): ReadReply => ({ ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }),
+              );
+              send(res, 200, reply);
+              // A read that never reached a product logs itself; Ryo logs the rest from the page.
+              if (!reply.ok && reply.reason !== 'no-key') await appendRun(root, failedRun(link, reply)).catch(() => {});
+            })
+            .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
+          return;
+        }
+        if (req.method === 'POST' && url === '/__dev/link-fit/log') {
+          checkedBody(server, 'log', req, res)
+            .then(async (body) => {
+              if (!body) return;
+              await appendRun(root, body.entry as RunEntry);
+              send(res, 200, { ok: true });
+            })
+            .catch((e: unknown) => send(res, 500, { ok: false, reason: 'error', message: String(e) }));
+          return;
+        }
+        if (req.method === 'GET' && url === '/__dev/link-fit/log') {
+          readRuns(root)
+            .then((runs) => send(res, 200, { ok: true, runs } satisfies RunLogReply))
+            .catch((e: unknown) => send(res, 500, { ok: false, reason: 'error', message: String(e) }));
+          return;
+        }
+        if (req.method === 'POST' && url === '/__dev/link-fit/answer-key') {
+          checkedBody(server, 'answer-key', req, res)
+            .then(async (body) => {
+              if (!body) return;
+              const { handReaderGarment } = (await server.ssrLoadModule('/dev/linkFit/answerKey.ts')) as AnswerKey;
+              send(res, 200, { ok: true, garment: await handReaderGarment(body.url as string) } satisfies AnswerKeyReply);
+            })
             .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
           return;
         }

@@ -3,7 +3,8 @@ import '../../ui/test/dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReadReply } from './replies';
-import { bodyRead } from './testReads';
+import { garmentSeed } from './toGarment';
+import { bodyRead, garmentRead } from './testReads';
 
 const api = vi.hoisted(() => ({
   readLink: vi.fn(),
@@ -92,5 +93,31 @@ describe('LinkFitPage', () => {
     paste('https://shop.example/p/jeans');
     expect(await screen.findByText('Tops only in this test.')).toBeTruthy();
     expect(screen.queryByRole('figure')).toBeNull();
+  });
+
+  it('checks a Uniqlo link against Choudo\'s own reader', async () => {
+    const url = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
+    const read = garmentRead({ brand: 'Uniqlo' });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [] } satisfies ReadReply);
+    const same = garmentSeed(read, { url, capturedOn: '2026-11-30', colourName: 'Black' });
+    api.answerKey.mockResolvedValue({ ok: true, garment: same });
+    render(<LinkFitPage />);
+    paste(url);
+    fireEvent.click(await screen.findByRole('button', { name: "Check against Choudo's reader" }));
+    expect(await screen.findByText("Matches Uniqlo's own reader")).toBeTruthy();
+    expect(api.answerKey).toHaveBeenCalledWith(url);
+  });
+
+  it('offers no answer key for other shops, and shows the run log', async () => {
+    api.runLog.mockResolvedValue({
+      ok: true,
+      runs: [{ at: '2026-11-30T10:00:00Z', url: 'https://www.zara.com/x', brand: 'zara.com', found: 'blocked', shape: 'none', photo: 'none', blocked: true, result: 'auto', note: 'Blocked by zara.com', answerKeyMismatches: null }],
+    });
+    api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [] } satisfies ReadReply);
+    render(<LinkFitPage />);
+    expect(await screen.findByRole('cell', { name: 'zara.com' })).toBeTruthy();
+    paste('https://us.princesspolly.com/products/tee');
+    await screen.findByText("Estimated from Princess Polly's body chart");
+    expect(screen.queryByRole('button', { name: "Check against Choudo's reader" })).toBeNull();
   });
 });

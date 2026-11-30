@@ -4,6 +4,8 @@
  * never leaves the laptop, so any other key is refused, by name.
  */
 
+import { RUN_ENTRY_KEYS } from './replies';
+
 export type Route = 'read' | 'photo' | 'log' | 'answer-key';
 
 export const ALLOWED_KEYS: Record<Route, readonly string[]> = {
@@ -40,6 +42,10 @@ export function checkRequest(
   }
   if (route === 'log' && (typeof record.entry !== 'object' || record.entry === null || Array.isArray(record.entry))) {
     return { ok: false, error: 'entry must be an object' };
+  }
+  if (route === 'log') {
+    const extraInEntry = Object.keys(record.entry as object).filter((k) => !(RUN_ENTRY_KEYS as readonly string[]).includes(k));
+    if (extraInEntry.length) return { ok: false, error: `Not a run-log field: ${extraInEntry.join(', ')}` };
   }
   return { ok: true, body: record };
 }
