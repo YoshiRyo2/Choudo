@@ -19,6 +19,11 @@ export function looksBlocked(capture: { status: number; title: string; text: str
   return BLOCKED_WORDS.test(`${capture.title}\n${capture.text}`) && capture.text.trim().length < SHORT_PAGE;
 }
 
+/** A navigation error that means the shop dropped or refused the browser (Akamai-style), not a broken link. */
+export function blockedError(message: string): boolean {
+  return /ERR_HTTP2_PROTOCOL_ERROR|ERR_CONNECTION_(RESET|REFUSED|CLOSED)|ERR_EMPTY_RESPONSE|ERR_BLOCKED_BY_RESPONSE/i.test(message);
+}
+
 /** The shop as its host ("uniqlo.com"), for messages written before the page is read. */
 export function siteName(url: string): string {
   try {

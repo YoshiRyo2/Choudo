@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ALLOWED_KEYS, checkRequest } from './requests';
+import { ALLOWED_KEYS, checkRequest, isLoopback } from './requests';
+
+describe('isLoopback', () => {
+  it('lets only this laptop in', () => {
+    for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) expect(isLoopback(a)).toBe(true);
+    for (const a of ['192.168.1.20', '::ffff:192.168.1.20', '10.0.0.5', undefined]) expect(isLoopback(a)).toBe(false);
+  });
+});
 
 describe('checkRequest', () => {
   it('accepts a read with just a link', () => {

@@ -120,4 +120,35 @@ describe('LinkFitPage', () => {
     await screen.findByText("Estimated from Princess Polly's body chart");
     expect(screen.queryByRole('button', { name: "Check against Choudo's reader" })).toBeNull();
   });
+
+  it('keeps the photo after "Read again"', async () => {
+    const read = bodyRead({
+      photos: [{ url: 'https://img.example/flat.jpg', shows: 'shirt-alone', view: 'front', colour: 'Black' }],
+      colours: [{ name: 'Black', photoUrls: ['https://img.example/flat.jpg'] }],
+    });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [] } satisfies ReadReply);
+    api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+    render(<LinkFitPage />);
+    paste('https://us.princesspolly.com/products/tee');
+    expect(await screen.findByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Read again' }));
+    expect(await screen.findByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+    expect(api.cutOut).toHaveBeenCalledTimes(2);
+  });
+
+  it('says "Tops only in this test." for a non-top with no chart', async () => {
+    api.readLink.mockResolvedValue({ ok: true, read: bodyRead({ isTop: false, chart: null }), photos: [] } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://shop.example/p/jeans');
+    expect(await screen.findByText('Tops only in this test.')).toBeTruthy();
+    expect(screen.queryByText('No size chart found on this page.')).toBeNull();
+  });
+
+  it('says when the sizes sold do not match the chart', async () => {
+    api.readLink.mockResolvedValue({ ok: true, read: bodyRead({ sizesSold: ['Small', 'Large'] }), photos: [] } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://us.princesspolly.com/products/tee');
+    expect(await screen.findByText("Sizes sold didn't match the chart's labels, so every chart size is drawn.")).toBeTruthy();
+    expect(screen.getByRole('figure', { name: 'Size M' })).toBeTruthy();
+  });
 });

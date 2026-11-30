@@ -36,11 +36,23 @@ export const linkFitId = (url: string) => `linkfit-${hash8(url)}`;
 
 const label = (s: string) => s.trim().toUpperCase();
 
-/** The chart's rows, only the sizes sold when the page says which, in chart order. */
+/**
+ * The chart's rows, only the sizes sold when the page says which, in chart order.
+ * When no size sold matches a chart label ("Small" vs "S", letters vs numbers), every
+ * chart size: drawing nothing would hide the chart (soldSizesMatch tells the page).
+ */
 function soldRows<T extends { size: string }>(rows: T[], sizesSold: string[] | null): T[] {
   if (!sizesSold?.length) return rows;
   const sold = new Set(sizesSold.map(label));
-  return rows.filter((r) => sold.has(label(r.size)));
+  const kept = rows.filter((r) => sold.has(label(r.size)));
+  return kept.length ? kept : rows;
+}
+
+/** False when the page lists sizes sold and none of them is a chart label. */
+export function soldSizesMatch(read: CheckedRead): boolean {
+  if (!read.sizesSold?.length || !read.chart) return true;
+  const sold = new Set(read.sizesSold.map(label));
+  return read.chart.rows.some((r) => sold.has(label(r.size)));
 }
 
 function garmentType(read: CheckedRead): GarmentType {

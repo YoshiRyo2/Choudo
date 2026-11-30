@@ -16,6 +16,7 @@ import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
 import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply } from '../src/dev/linkFit/replies';
 import type { CheckedRead } from '../src/dev/linkFit/types';
+import { isLoopback } from '../src/dev/linkFit/requests';
 import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 
 // Adapters and app modules are loaded through Vite at request time (ssrLoadModule),
@@ -135,14 +136,21 @@ function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
 
 /** Open the link, check it isn't a bot wall, have Claude read it, check every number's source. */
 async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean, apiKey: string | undefined): Promise<ReadReply> {
-  const { looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
+  const { blockedError, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const dir = cacheDir(root, url);
   const saved = join(dir, 'read.json');
   if (!fresh && existsSync(saved)) return { ok: true, ...(JSON.parse(await readFile(saved, 'utf8')) as { read: CheckedRead; photos: string[] }) };
   if (!apiKey) return { ok: false, reason: 'no-key', message: NO_KEY };
 
   const { openProductPage } = (await server.ssrLoadModule('/dev/linkFit/openPage.ts')) as OpenPage;
-  const capture = await oneAtATime(() => openProductPage(url, join(root, LINK_FIT_DIR, '.profile')));
+  let capture: Awaited<ReturnType<OpenPage['openProductPage']>>;
+  try {
+    capture = await oneAtATime(() => openProductPage(url, join(root, LINK_FIT_DIR, '.profile')));
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    if (blockedError(message)) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
+    throw e;
+  }
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
   if (capture.sizeGuide) await writeFile(join(dir, 'size-guide.txt'), capture.sizeGuide.text);
@@ -176,6 +184,9 @@ export function linkFitDevServer(): Plugin {
 
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? '';
+        if (/^\/(__)?dev\/link-fit(\/|\?|$)/.test(url) && !isLoopback(req.socket.remoteAddress)) {
+          return send(res, 403, { ok: false, reason: 'error', message: 'The link-fit test page is for this laptop only.' });
+        }
         if (req.method === 'GET' && /^\/dev\/link-fit\/?(\?|$)/.test(url)) {
           req.url = url.replace(/^\/dev\/link-fit\/?/, '/dev/link-fit.html');
           return next();

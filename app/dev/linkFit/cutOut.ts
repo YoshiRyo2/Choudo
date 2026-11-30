@@ -40,7 +40,8 @@ const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 async function download(url: string): Promise<Buffer> {
-  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'image/*' }, redirect: 'follow' });
+  // A stalled image host would hold the one-at-a-time queue, and every later read, forever.
+  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'image/*' }, redirect: 'follow', signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`The photo answered ${res.status}`);
   const type = res.headers.get('content-type') ?? '';
   if (!type.startsWith('image/')) throw new Error(`Not an image (${type || 'no content type'})`);

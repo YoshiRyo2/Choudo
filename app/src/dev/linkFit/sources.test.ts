@@ -22,6 +22,11 @@ describe('parseMeasure', () => {
     expect(parseMeasure('32½—33½')).toEqual({ value: 33, range: [32.5, 33.5] });
   });
 
+  it('reads a decimal comma as a decimal point', () => {
+    expect(parseMeasure('46,5')).toEqual({ value: 46.5, range: null });
+    expect(parseMeasure('86,5 - 90,5')).toEqual({ value: 88.5, range: [86.5, 90.5] });
+  });
+
   it('is null for anything that is not a number', () => {
     expect(parseMeasure('M')).toBeNull();
     expect(parseMeasure('')).toBeNull();
@@ -73,6 +78,21 @@ describe('checkSources', () => {
   it('drops a value whose snippet does not contain it', () => {
     const r = checkSources(read({ M: { length: text('29', 'Body length: S 27, M 28') } }), PAGE);
     expect(r.dropped).toEqual([{ size: 'M', key: 'length', raw: '29', reason: 'not-in-page' }]);
+  });
+
+  it('drops a value that is only part of a number in its snippet', () => {
+    const r = checkSources(read({ S: { chest: text('19', 'S 19 1/2') } }), PAGE);
+    expect(r.dropped).toEqual([{ size: 'S', key: 'chest', raw: '19', reason: 'not-in-page' }]);
+    const p = checkSources(read({ M: { chest: text('20', 'M   20 ½') } }), PAGE);
+    expect(p.dropped).toEqual([{ size: 'M', key: 'chest', raw: '20', reason: 'not-in-page' }]);
+  });
+
+  it('keeps fit words only when their snippet is in the page', () => {
+    const r = checkSources(
+      { ...read({}), fitWords: [text('Relaxed fit', 'Relaxed fit'), text('Body length', 'body length: S 27'), { raw: 'slim', source: 'slim', from: 'image' }] },
+      PAGE,
+    );
+    expect(r.fitWords.map((w) => w.raw)).toEqual(['Body length', 'slim']);
   });
 
   it('drops a value with no source', () => {

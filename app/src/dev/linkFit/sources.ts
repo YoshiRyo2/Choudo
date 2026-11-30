@@ -11,16 +11,17 @@ const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '
 const FRACTION_CHARS = Object.keys(FRACTIONS).join('');
 
 /** One number: "19", "19.5", "19 1/2", "19½", "½". */
-const NUMBER = `(?:\\d+/\\d+|\\d+(?:\\.\\d+)?(?:\\s*(?:\\d+/\\d+|[${FRACTION_CHARS}]))?|[${FRACTION_CHARS}])`;
+const NUMBER = `(?:\\d+/\\d+|\\d+(?:[.,]\\d+)?(?:\\s*(?:\\d+/\\d+|[${FRACTION_CHARS}]))?|[${FRACTION_CHARS}])`;
 const SINGLE = new RegExp(`^(${NUMBER})`);
 const RANGE = new RegExp(`^(${NUMBER})\\s*[-–—]\\s*(${NUMBER})`);
 
 function numberOf(text: string): number {
   let total = 0;
   let rest = text.trim();
-  const whole = /^(\d+(?:\.\d+)?)(?!\s*\/|\d)/.exec(rest);
+  // A decimal comma ("46,5", European charts) is a decimal point.
+  const whole = /^(\d+(?:[.,]\d+)?)(?!\s*\/|\d)/.exec(rest);
   if (whole) {
-    total += Number(whole[1]);
+    total += Number(whole[1]!.replace(',', '.'));
     rest = rest.slice(whole[0].length).trim();
   }
   const slash = /^(\d+)\/(\d+)$/.exec(rest);
@@ -48,14 +49,25 @@ export function parseMeasure(raw: string): { value: number; range: [number, numb
 
 /** Lower case, every run of whitespace one space. */
 const squash = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-/** Lower case, no whitespace at all ("20 ½" and "20½" match). */
-const tight = (s: string) => s.toLowerCase().replace(/\s+/g, '');
+/** squash, with "20 ½" written "20½" and "34 - 35" written "34-35", so either spelling matches. */
+const numeric = (s: string) => squash(s).replace(/(\d)\s+([½¼¾⅓⅔])/g, '$1$2').replace(/\s*([-–—])\s*/g, '$1');
+
+/**
+ * The value appears in its snippet as a whole number, not as part of one: "19" is
+ * not in "19 1/2", "20" not in "20½", "46" not in "46,5" (but is in "S 46, M 48").
+ */
+function snippetHasValue(source: string, raw: string): boolean {
+  const value = numeric(raw).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<!\\d|\\d[.,/])${value}(?![\\d½¼¾⅓⅔]|[.,/]\\d|\\s\\d+/\\d)`).test(numeric(source));
+}
 
 /** The read with only the values that pass, and the rest listed in `dropped`. */
 export function checkSources(read: ReaderOutput, pageText: string): CheckedRead {
   const dropped: CheckedRead['dropped'] = [];
-  if (!read.chart) return { ...read, chart: null, dropped };
   const page = squash(pageText);
+  // Fit words set an estimate's ease, so they're held to the same rule: their snippet must be in the page.
+  const fitWords = read.fitWords.filter((w) => w.from === 'image' || (w.source.trim() !== '' && page.includes(squash(w.source))));
+  if (!read.chart) return { ...read, fitWords, chart: null, dropped };
   const rows: { size: string; values: Partial<Record<ChartKey, CheckedValue>> }[] = [];
   for (const row of read.chart.rows) {
     const values: Partial<Record<ChartKey, CheckedValue>> = {};
@@ -72,7 +84,7 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
         drop('not-a-number');
         continue;
       }
-      if (v.from === 'text' && (!page.includes(squash(v.source)) || !tight(v.source).includes(tight(v.raw)))) {
+      if (v.from === 'text' && (!page.includes(squash(v.source)) || !snippetHasValue(v.source, v.raw))) {
         drop('not-in-page');
         continue;
       }
@@ -80,5 +92,5 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
     }
     if (Object.keys(values).length) rows.push({ size: row.size, values });
   }
-  return { ...read, chart: { ...read.chart, rows }, dropped };
+  return { ...read, fitWords, chart: { ...read.chart, rows }, dropped };
 }

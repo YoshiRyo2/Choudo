@@ -6,6 +6,14 @@
 
 import { RUN_ENTRY_KEYS } from './replies';
 
+/**
+ * Only this laptop may use the link-fit routes: the dev server listens on the LAN
+ * (server.host, for phones), and these routes spend the API key and drive Chromium.
+ */
+export function isLoopback(address: string | undefined): boolean {
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
+
 export type Route = 'read' | 'photo' | 'log' | 'answer-key';
 
 export const ALLOWED_KEYS: Record<Route, readonly string[]> = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksBlocked, siteName } from './readerPrompt';
+import { blockedError, looksBlocked, siteName } from './readerPrompt';
 
 const longProduct = `Crew Neck T-Shirt. ${'Soft cotton jersey, a regular fit with a ribbed crew neck. '.repeat(20)} Size guide. Footer: protected by reCAPTCHA.`;
 
@@ -21,6 +21,15 @@ describe('looksBlocked', () => {
 
   it('is false for an ordinary short page with no blocking words', () => {
     expect(looksBlocked({ status: 200, title: 'Tee', text: 'Tee. $20.' })).toBe(false);
+  });
+});
+
+describe('blockedError', () => {
+  it('reads a dropped or refused connection as a block', () => {
+    expect(blockedError('page.goto: net::ERR_HTTP2_PROTOCOL_ERROR at https://www.zara.com/x')).toBe(true);
+    expect(blockedError('net::ERR_CONNECTION_RESET')).toBe(true);
+    expect(blockedError('net::ERR_NAME_NOT_RESOLVED')).toBe(false);
+    expect(blockedError('Timeout 30000ms exceeded.')).toBe(false);
   });
 });
 

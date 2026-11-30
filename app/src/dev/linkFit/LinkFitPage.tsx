@@ -17,7 +17,7 @@ import { PointEditor } from './PointEditor';
 import { NO_PHOTO_RATIOS, photoRatios, ratioCheck, ratioWarning } from './proportions';
 import { siteName } from './readerPrompt';
 import { RUN_RESULTS, type PhotoReply, type ReadReply, type RunEntry, type RunResult } from './replies';
-import { estimatedSeed, garmentSeed } from './toGarment';
+import { estimatedSeed, garmentSeed, soldSizesMatch, TOPS_ONLY } from './toGarment';
 import type { ChartKey, CheckedRead } from './types';
 import { CHART_KEYS } from './types';
 
@@ -98,6 +98,7 @@ export function LinkFitPage() {
     setCut(null);
     setPoints(null);
     setMismatches(null);
+    setPhotoUrl(null);
     setReadFor(url);
     try {
       const r = await api.readLink(url, fresh);
@@ -140,7 +141,9 @@ export function LinkFitPage() {
   const photoPoints = cutOk && completePoints(points) ? points : null;
 
   const built = useMemo((): Built | null => {
-    if (!read || !read.chart) return null;
+    if (!read) return null;
+    if (!read.isTop) return { error: TOPS_ONLY };
+    if (!read.chart) return null;
     const ctx = { url: readFor, capturedOn: today(), colourName: colour };
     const ratios = photoPoints ? photoRatios(photoPoints, sleeveOf(read)) : NO_PHOTO_RATIOS;
     const seed: SeedGarment | { error: string } = read.chart.kind === 'body' ? estimatedSeed(read, ratios, ctx) : garmentSeed(read, ctx);
@@ -200,7 +203,10 @@ export function LinkFitPage() {
             <h2>
               {read.brand} · {read.name}
             </h2>
-            {!read.chart && <p className="linkfit-error">No size chart found on this page.</p>}
+            {read.isTop && !read.chart && <p className="linkfit-error">No size chart found on this page.</p>}
+            {read.chart && !soldSizesMatch(read) && (
+              <p className="linkfit-warn">Sizes sold didn&apos;t match the chart&apos;s labels, so every chart size is drawn.</p>
+            )}
             {built && 'seed' in built && <p className="linkfit-shape">{shapeLabel(built.seed)}</p>}
             {built && 'error' in built && <p className="linkfit-error">{built.error}</p>}
             {read.chart && <ChartTable read={read} />}

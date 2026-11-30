@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readyFetchedGarment } from '@choudo/core/domain/links';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
 import { NO_PHOTO_RATIOS } from './proportions';
-import { estimatedSeed, garmentSeed } from './toGarment';
+import { estimatedSeed, garmentSeed, soldSizesMatch } from './toGarment';
 import { bodyRead, garmentRead, v } from './testReads';
 
 const ctx = { url: 'https://brand.example/products/crew-tee', capturedOn: '2026-11-30', colourName: 'Black' };
@@ -49,6 +49,15 @@ describe('garmentSeed', () => {
   it('draws only the sizes sold, in chart order', () => {
     expect(ok(garmentSeed(garmentRead({ sizesSold: [' l', 'S', 'm '] }), ctx)).sizes.map((s) => s.label)).toEqual(['S', 'M', 'L']);
     expect(ok(garmentSeed(garmentRead(), ctx)).sizes).toHaveLength(5);
+  });
+
+  it('draws every chart size when no size sold matches the chart\'s labels', () => {
+    const read = garmentRead({ sizesSold: ['Small', 'Medium'] });
+    expect(ok(garmentSeed(read, ctx)).sizes).toHaveLength(5);
+    expect(soldSizesMatch(read)).toBe(false);
+    expect(soldSizesMatch(garmentRead({ sizesSold: ['S'] }))).toBe(true);
+    expect(soldSizesMatch(garmentRead())).toBe(true);
+    expect(ok(estimatedSeed(bodyRead({ sizesSold: ['0', '2', '4'] }), NO_PHOTO_RATIOS, ctx)).sizes).toHaveLength(3);
   });
 
   it('is the same id for the same link', () => {
