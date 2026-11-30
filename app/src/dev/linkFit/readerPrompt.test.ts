@@ -17,6 +17,11 @@ describe('READER_SCHEMA', () => {
     walk(READER_SCHEMA, 'schema');
     expect(open).toEqual([]);
   });
+
+  it('keeps "or null" unions to the chart alone, so the API can compile it (a union per chart value was "too large")', () => {
+    const unions = JSON.stringify(READER_SCHEMA).split('"anyOf"').length - 1;
+    expect(unions).toBe(1);
+  });
 });
 
 describe('readerInstructions', () => {
@@ -28,29 +33,54 @@ describe('readerInstructions', () => {
 });
 
 describe('normaliseRead', () => {
-  it('drops null chart values so a missing measurement is absent', () => {
+  const page = {
+    found: 'product',
+    brand: 'B',
+    name: 'N',
+    isTop: true,
+    garmentType: 'tee',
+    sleeve: 'short',
+    neckline: 'unknown',
+    colours: [],
+    photos: [],
+    sizesSold: [],
+    fitWords: [],
+  };
+  const chart = { kind: 'garment', unit: 'cm', girth: 'flat', lengthFrom: 'hps', sleeveFrom: 'unknown' };
+  const cell = (size: string, measurement: string, raw: string) => ({ size, measurement, raw, source: `${size} ${raw}`, from: 'text' });
+
+  it('groups chart cells into one row per size, in the order the sizes first appear', () => {
     const read = normaliseRead({
-      found: 'product',
-      brand: 'B',
-      name: 'N',
-      isTop: true,
-      garmentType: 'tee',
-      sleeve: 'short',
-      neckline: null,
-      colours: [],
-      photos: [],
-      sizesSold: null,
-      fitWords: [],
-      chart: {
-        kind: 'garment',
-        unit: 'cm',
-        girth: 'flat',
-        lengthFrom: 'hps',
-        sleeveFrom: 'unknown',
-        rows: [{ size: 'M', values: { chest: { raw: '50', source: 'M 50', from: 'text' }, waist: null } }],
-      },
+      ...page,
+      chart: { ...chart, cells: [cell('S', 'chest', '48'), cell('M', 'chest', '50'), cell('S', 'length', '66'), cell('M', 'length', '68')] },
     });
-    expect(read.chart!.rows[0]!.values).toEqual({ chest: { raw: '50', source: 'M 50', from: 'text' } });
+    expect(read.chart!.rows).toEqual([
+      { size: 'S', values: { chest: { raw: '48', source: 'S 48', from: 'text' }, length: { raw: '66', source: 'S 66', from: 'text' } } },
+      { size: 'M', values: { chest: { raw: '50', source: 'M 50', from: 'text' }, length: { raw: '68', source: 'M 68', from: 'text' } } },
+    ]);
+    expect(read.chart!.kind).toBe('garment');
+    expect(read.chart).not.toHaveProperty('cells');
+  });
+
+  it('leaves out cells for a measurement it does not know or with no number', () => {
+    const read = normaliseRead({ ...page, chart: { ...chart, cells: [cell('M', 'inseam', '30'), cell('M', 'chest', ''), cell('M', 'length', '68')] } });
+    expect(read.chart!.rows).toEqual([{ size: 'M', values: { length: { raw: '68', source: 'M 68', from: 'text' } } }]);
+  });
+
+  it('reads "unknown", an empty colour and no sizes as null', () => {
+    const read = normaliseRead({
+      ...page,
+      garmentType: 'unknown',
+      sleeve: 'unknown',
+      photos: [{ url: 'https://x/p.jpg', shows: 'worn', view: 'front', colour: '' }],
+      chart: null,
+    });
+    expect(read.garmentType).toBeNull();
+    expect(read.sleeve).toBeNull();
+    expect(read.neckline).toBeNull();
+    expect(read.sizesSold).toBeNull();
+    expect(read.photos[0]!.colour).toBeNull();
+    expect(read.chart).toBeNull();
   });
 
   it('turns an unknown garment type into null', () => {
