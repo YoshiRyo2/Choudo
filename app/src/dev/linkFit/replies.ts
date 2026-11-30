@@ -14,7 +14,14 @@ export type PhotoReply =
   | { ok: true; src: string; w: number; h: number; landmarks: Landmarks | null }
   | { ok: false; reason: 'error'; message: string };
 
-export type AnswerKeyReply = { ok: true; garment: SeedGarment | null } | { ok: false; reason: 'error'; message: string };
+/**
+ * The answer key: Choudo's own Uniqlo / Zara reader (garment, null for other shops)
+ * and what the generic code reader (tables, JSON-LD; no brand reader) made of the same
+ * page (codeRead, null when it found no product), with the tables it skipped.
+ */
+export type AnswerKeyReply =
+  | { ok: true; garment: SeedGarment | null; codeRead: CheckedRead | null; skipped: TableSkip[] }
+  | { ok: false; reason: 'error'; message: string };
 
 export const RUN_RESULTS = ['looked right', 'points off', 'cut-out off', 'shape off', 'other'] as const;
 export type RunResult = (typeof RUN_RESULTS)[number];

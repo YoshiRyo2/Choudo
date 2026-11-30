@@ -379,7 +379,7 @@ export function LinkFitPage() {
             </section>
           )}
 
-          {built && 'seed' in built && <AnswerKey url={readFor} seed={built.seed} onResult={setMismatches} />}
+          <AnswerKey url={readFor} colour={colour} onResult={setMismatches} />
 
           <LogRun
             read={read}
@@ -557,41 +557,53 @@ function LogRun({ read, url, shape, photo, readBy, mismatches, onLogged }: LogRu
   );
 }
 
-/** Uniqlo US and Zara US links: Choudo's own reader is the answer key. */
-function AnswerKey({ url, seed, onResult }: { url: string; seed: SeedGarment; onResult: (n: number | null) => void }) {
+type AnswerState = { rows: SizeMismatch[] } | { message: string } | null;
+
+/**
+ * Uniqlo US and Zara US links: Choudo's own reader is the answer key for the generic
+ * code reader (the page's tables and JSON-LD, no brand reader), so Ryo sees how well
+ * it would read a brand that has no reader of its own.
+ */
+function AnswerKey({ url, colour, onResult }: { url: string; colour: string | null; onResult: (n: number | null) => void }) {
   const link = parseProductLink(url);
-  const [state, setState] = useState<{ rows: SizeMismatch[] } | { message: string } | null>(null);
+  const [state, setState] = useState<AnswerState>(null);
   const [busy, setBusy] = useState(false);
   if (!link || link.brand === 'unknown') return null;
   const brand = link.brand === 'uniqlo' ? 'Uniqlo' : 'Zara';
+  const versus = `Code reader vs Choudo's ${brand} reader`;
+  const check = () => {
+    setBusy(true);
+    api
+      .answerKey(url)
+      .then((r): AnswerState => {
+        if (!r.ok) return { message: r.message };
+        if (!r.garment) return { message: `No answer key for this ${brand} link.` };
+        if (!r.codeRead?.chart) {
+          const why = r.skipped.map((t) => `${t.where === 'size-guide' ? 'size guide table' : 'page table'}: ${t.reason}`).join('; ');
+          return { message: `The code reader found no size chart${why ? ` (${why})` : ''}.` };
+        }
+        const seed = garmentSeed({ ...r.codeRead, isTop: true }, { url, capturedOn: today(), colourName: colour });
+        if ('error' in seed) return { message: `The code reader's chart: ${seed.error}` };
+        const rows = compareSizes(seed, r.garment);
+        onResult(rows.length);
+        return { rows };
+      })
+      .catch((e: unknown): AnswerState => ({ message: String(e) }))
+      .then((next) => setState(next))
+      .finally(() => setBusy(false));
+  };
   return (
     <section className="linkfit-answer">
       <h2>Answer key</h2>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          api
-            .answerKey(url)
-            .then((r) => {
-              if (!r.ok) return setState({ message: r.message });
-              if (!r.garment) return setState({ message: `No answer key for this ${brand} link.` });
-              const rows = compareSizes(seed, r.garment);
-              setState({ rows });
-              onResult(rows.length);
-            })
-            .catch((e: unknown) => setState({ message: String(e) }))
-            .finally(() => setBusy(false));
-        }}
-      >
+      <button type="button" disabled={busy} onClick={check}>
         Check against Choudo&apos;s reader
       </button>
+      {busy && <p className="linkfit-status">Opening the page for the code reader… (up to a minute)</p>}
       {state && 'message' in state && <p className="linkfit-error">{state.message}</p>}
-      {state && 'rows' in state && state.rows.length === 0 && <p className="linkfit-shape">Matches {brand}&apos;s own reader</p>}
+      {state && 'rows' in state && state.rows.length === 0 && <p className="linkfit-shape">{versus}: matches</p>}
       {state && 'rows' in state && state.rows.length > 0 && (
         <table className="linkfit-chart">
-          <caption>Differs from {brand}&apos;s own reader (cm, girths flat): this page vs Choudo</caption>
+          <caption>{versus} (cm, girths flat): code vs Choudo</caption>
           <tbody>
             {state.rows.map((r, i) => (
               <tr key={i}>

@@ -18,6 +18,9 @@ import type { Route } from '../src/dev/linkFit/requests';
 import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply } from '../src/dev/linkFit/replies';
 import type { PhotoShows } from '../src/dev/linkFit/photoTags';
 import type { RawRead } from '../src/dev/linkFit/recheck';
+import type { CodeCapture } from '../src/dev/linkFit/readLinkOrder';
+import type { TableSkip } from '../src/dev/linkFit/tableChart';
+import type { CheckedRead } from '../src/dev/linkFit/types';
 import { isLoopback } from '../src/dev/linkFit/requests';
 import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 
@@ -271,6 +274,37 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   return saveAndCheck(server, dir, saved);
 }
 
+/** What code reads off the page alone (no brand reader): the saved capture in the link's folder, else the page opened now. */
+async function codeRead(server: ViteDevServer, root: string, url: string): Promise<{ read: CheckedRead | null; skipped: TableSkip[] }> {
+  const { looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
+  const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
+  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
+  const dir = cacheDir(root, url);
+  const at = (f: string) => join(dir, f);
+  let data: CodeCapture;
+  if (existsSync(at('page-data.json')) && existsSync(at('page.txt'))) {
+    const saved = JSON.parse(await readFile(at('page-data.json'), 'utf8')) as Omit<CodeCapture, 'text'>;
+    const page = (await readFile(at('page.txt'), 'utf8')).split('\n').slice(4).join('\n');
+    const guide = existsSync(at('size-guide.txt')) ? await readFile(at('size-guide.txt'), 'utf8') : '';
+    data = { ...saved, text: `${page}\n${guide}` };
+  } else {
+    const { openProductPage } = (await server.ssrLoadModule('/dev/linkFit/openPage.ts')) as OpenPage;
+    const capture = await oneAtATime(() => openProductPage(url, join(root, LINK_FIT_DIR, '.profile')));
+    await mkdir(dir, { recursive: true });
+    await writeFile(at('page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
+    if (capture.sizeGuide) await writeFile(at('size-guide.txt'), capture.sizeGuide.text);
+    await writeFile(at('page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
+    if (looksBlocked(capture)) throw new Error(`Blocked by ${siteName(url)}`);
+    data = { tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify, text: `${capture.text}\n${capture.sizeGuide?.text ?? ''}` };
+  }
+  const plan = planRead(data, null);
+  const raw = mergeRead(plan.parts);
+  if (!raw.name && !raw.chart) return { read: null, skipped: plan.skipped };
+  const read = recheck({ raw, checkText: `${data.text}\n${tableText(data.tables)}`, photos: [], readBy: 'code', localModel: 'not-needed' });
+  return { read, skipped: plan.skipped };
+}
+
 export function linkFitDevServer(): Plugin {
   return {
     name: 'choudo-link-fit-dev',
@@ -327,7 +361,11 @@ export function linkFitDevServer(): Plugin {
             .then(async (body) => {
               if (!body) return;
               const { handReaderGarment } = (await server.ssrLoadModule('/dev/linkFit/answerKey.ts')) as AnswerKey;
-              send(res, 200, { ok: true, garment: await handReaderGarment(body.url as string) } satisfies AnswerKeyReply);
+              const link = body.url as string;
+              const garment = await handReaderGarment(link);
+              // Other shops have no answer key, so the page isn't opened for them.
+              const code = garment ? await codeRead(server, root, link) : { read: null, skipped: [] };
+              send(res, 200, { ok: true, garment, codeRead: code.read, skipped: code.skipped } satisfies AnswerKeyReply);
             })
             .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
           return;

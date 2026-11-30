@@ -2,7 +2,8 @@
 import '../../ui/test/dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReadReply } from './replies';
+import type { SeedGarment } from '@choudo/core/domain/garments/types';
+import type { AnswerKeyReply, ReadReply } from './replies';
 import { garmentSeed } from './toGarment';
 import { bodyRead, garmentRead } from './testReads';
 
@@ -95,17 +96,34 @@ describe('LinkFitPage', () => {
     expect(screen.queryByRole('figure')).toBeNull();
   });
 
-  it('checks a Uniqlo link against Choudo\'s own reader', async () => {
+  it("checks the generic code reader against Choudo's Uniqlo reader", async () => {
     const url = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
-    const read = garmentRead({ brand: 'Uniqlo' });
+    const read = garmentRead({ brand: 'Uniqlo', readBy: 'uniqlo' });
     api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
-    const same = garmentSeed(read, { url, capturedOn: '2026-11-30', colourName: 'Black' });
-    api.answerKey.mockResolvedValue({ ok: true, garment: same });
+    const same = garmentSeed(read, { url, capturedOn: '2026-11-30', colourName: 'Black' }) as SeedGarment;
+    api.answerKey.mockResolvedValue({ ok: true, garment: same, codeRead: garmentRead({ brand: 'Uniqlo', readBy: 'code' }), skipped: [] } satisfies AnswerKeyReply);
     render(<LinkFitPage />);
     paste(url);
     fireEvent.click(await screen.findByRole('button', { name: "Check against Choudo's reader" }));
-    expect(await screen.findByText("Matches Uniqlo's own reader")).toBeTruthy();
+    expect(await screen.findByText("Code reader vs Choudo's Uniqlo reader: matches")).toBeTruthy();
     expect(api.answerKey).toHaveBeenCalledWith(url);
+  });
+
+  it("lists where the code reader differs, or that it found no chart", async () => {
+    const url = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
+    const read = garmentRead({ brand: 'Uniqlo' });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    const choudo = garmentSeed(read, { url, capturedOn: '2026-11-30', colourName: 'Black' }) as SeedGarment;
+    const base = garmentRead();
+    const off = { ...base, chart: { ...base.chart!, rows: base.chart!.rows.map((r) => ({ ...r, values: { ...r.values, chest: { ...r.values.chest!, value: r.values.chest!.value + 2 } } })) } };
+    api.answerKey.mockResolvedValueOnce({ ok: true, garment: choudo, codeRead: off, skipped: [] } satisfies AnswerKeyReply);
+    render(<LinkFitPage />);
+    paste(url);
+    fireEvent.click(await screen.findByRole('button', { name: "Check against Choudo's reader" }));
+    expect(await screen.findByText(/Code reader vs Choudo's Uniqlo reader \(cm, girths flat\)/)).toBeTruthy();
+    api.answerKey.mockResolvedValueOnce({ ok: true, garment: choudo, codeRead: null, skipped: [{ where: 'size-guide', reason: 'unit unknown' }] } satisfies AnswerKeyReply);
+    fireEvent.click(screen.getByRole('button', { name: "Check against Choudo's reader" }));
+    expect(await screen.findByText('The code reader found no size chart (size guide table: unit unknown).')).toBeTruthy();
   });
 
   it('offers no answer key for other shops, and shows the run log', async () => {
