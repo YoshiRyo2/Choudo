@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import { bestChart, chartFromTable, type PageTable } from './tableChart';
+
+const chartOf = (t: PageTable) => {
+  const r = chartFromTable(t);
+  if (!('chart' in r)) throw new Error(`skipped: ${r.skip.reason}`);
+  return r.chart;
+};
+
+/** Uniqlo's drawer: sizes as rows, every measurement in cm and in inches. */
+const UNIQLO: PageTable = {
+  where: 'size-guide',
+  context: 'Product measurements',
+  cells: [
+    ['Size', 'Length (back)', 'Length (back)', 'Shoulder width', 'Shoulder width', 'Chest', 'Chest', 'Sleeve Length (center back)', 'Sleeve Length (center back)'],
+    ['', 'cm', 'in', 'cm', 'in', 'cm', 'in', 'cm', 'in'],
+    ['S', '64', '25 1/4', '43', '17', '48', '19', '41', '16 1/4'],
+    ['M', '66', '26', '45', '17 3/4', '50', '19 3/4', '42', '16 1/2'],
+    ['L', '68', '26 3/4', '47', '18 1/2', '53', '21', '43', '17'],
+  ],
+};
+
+describe('chartFromTable', () => {
+  it('reads a table with sizes as rows and both units in cm only', () => {
+    const chart = chartOf(UNIQLO);
+    expect(chart).toMatchObject({ kind: 'garment', unit: 'cm', girth: 'unknown', lengthFrom: 'center_back', sleeveFrom: 'center_back_to_cuff' });
+    expect(chart.rows.map((r) => r.size)).toEqual(['S', 'M', 'L']);
+    expect(chart.rows[1]!.values).toEqual({
+      length: { raw: '66', source: 'size guide table › M › Length (back) cm', from: 'data' },
+      shoulder: { raw: '45', source: 'size guide table › M › Shoulder width cm', from: 'data' },
+      chest: { raw: '50', source: 'size guide table › M › Chest cm', from: 'data' },
+      sleeve: { raw: '42', source: 'size guide table › M › Sleeve Length (center back) cm', from: 'data' },
+    });
+  });
+
+  it('reads cm when the units are rows, never a mix', () => {
+    const chart = chartOf({
+      where: 'page',
+      context: 'Garment measurements',
+      cells: [
+        ['', 'S', 'M'],
+        ['Chest (cm)', '96', '100'],
+        ['Chest (in)', '37 3/4', '39 1/4'],
+        ['Length (in)', '27', '28'],
+        ['Length (cm)', '68', '71'],
+      ],
+    });
+    expect(chart.unit).toBe('cm');
+    expect(chart.rows[0]!.values).toEqual({
+      chest: { raw: '96', source: 'page table › S › Chest (cm)', from: 'data' },
+      length: { raw: '68', source: 'page table › S › Length (cm)', from: 'data' },
+    });
+  });
+
+  it('reads a body chart with sizes as columns the same as rows', () => {
+    const chart = chartOf({
+      where: 'size-guide',
+      context: 'Body measurements',
+      cells: [
+        ['Size', 'US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12'],
+        ['Bust (in)', '31', '32', '33', '34', '35.5', '37', '38.5'],
+        ['Waist (in)', '24', '25', '26', '27', '28.5', '30', '31.5'],
+        ['Hips (in)', '34', '35', '36', '37', '38.5', '40', '41.5'],
+      ],
+    });
+    expect(chart).toMatchObject({ kind: 'body', unit: 'in', girth: 'circumference', lengthFrom: 'unknown', sleeveFrom: 'unknown' });
+    expect(chart.rows.map((r) => r.size)).toEqual(['US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12']);
+    expect(chart.rows[4]!.values.bust).toEqual({ raw: '35.5', source: 'size guide table › US 8 › Bust (in)', from: 'data' });
+    expect(Object.keys(chart.rows[0]!.values)).toEqual(['bust', 'waist', 'hips']);
+  });
+
+  const PIT: PageTable = {
+    where: 'page',
+    context: 'Measurements (inches)',
+    cells: [
+      ['Size', 'Pit to pit', 'Length'],
+      ['S', '20', '28'],
+      ['M', '21', '29'],
+      ['L', '22', '30'],
+    ],
+  };
+
+  it('reads a pit-to-pit table as a flat garment chart', () => {
+    const chart = chartOf(PIT);
+    expect(chart).toMatchObject({ kind: 'garment', unit: 'in', girth: 'flat', lengthFrom: 'unknown' });
+    expect(chart.rows[2]!.values.chest).toEqual({ raw: '22', source: 'page table › L › Pit to pit', from: 'data' });
+  });
+
+  it('never guesses a unit: the same table with no unit anywhere is skipped', () => {
+    expect(chartFromTable({ ...PIT, context: 'Measurements' })).toEqual({ skip: { where: 'page', reason: 'unit unknown' } });
+  });
+
+  it('reads a unit printed in every value', () => {
+    const chart = chartOf({ ...PIT, context: 'Measurements', cells: PIT.cells.map((row, i) => (i === 0 ? row : row.map((c, j) => (j ? `${c}"` : c)))) });
+    expect(chart.unit).toBe('in');
+  });
+
+  it('skips a table with no sizes', () => {
+    expect(
+      chartFromTable({
+        where: 'page',
+        context: 'Shipping',
+        cells: [
+          ['Method', 'Cost', 'Days'],
+          ['Standard', '$5', '5-7'],
+          ['Express', '$15', '2'],
+        ],
+      }),
+    ).toEqual({ skip: { where: 'page', reason: 'not-a-size-chart' } });
+  });
+
+  it('skips a table of sizes with no measurement it knows', () => {
+    expect(
+      chartFromTable({
+        where: 'size-guide',
+        context: 'International sizes (cm)',
+        cells: [
+          ['US', 'UK', 'EU'],
+          ['S', '8', '36'],
+          ['M', '10', '38'],
+        ],
+      }),
+    ).toEqual({ skip: { where: 'size-guide', reason: 'no measurements' } });
+  });
+
+  it('reads length from the high point of the shoulder and a sleeve from the shoulder', () => {
+    const chart = chartOf({
+      where: 'page',
+      context: 'cm',
+      cells: [
+        ['Size', 'Chest width', 'Body length (HPS)', 'Sleeve from shoulder'],
+        ['S', '50', '70', '20'],
+        ['M', '52', '72', '21'],
+      ],
+    });
+    expect(chart).toMatchObject({ girth: 'flat', lengthFrom: 'hps', sleeveFrom: 'shoulder_to_cuff' });
+  });
+});
+
+describe('bestChart', () => {
+  const BODY_ON_PAGE: PageTable = {
+    where: 'page',
+    context: 'Body measurements (cm)',
+    cells: [
+      ['Size', 'Bust', 'Waist', 'Hips'],
+      ['XS', '80', '62', '86'],
+      ['S', '84', '66', '90'],
+      ['M', '88', '70', '94'],
+      ['L', '92', '74', '98'],
+    ],
+  };
+  const SHIPPING: PageTable = { where: 'page', context: '', cells: [['Method', 'Cost'], ['Standard', '$5']] };
+
+  it("picks the size guide's garment chart over a body chart on the page", () => {
+    const { chart, skipped } = bestChart([SHIPPING, BODY_ON_PAGE, UNIQLO]);
+    expect(chart!.kind).toBe('garment');
+    expect(chart!.rows[0]!.values.chest!.source).toBe('size guide table › S › Chest cm');
+    expect(skipped).toEqual([{ where: 'page', reason: 'not-a-size-chart' }]);
+  });
+
+  it('picks a garment chart over a body chart in the same place', () => {
+    const garment: PageTable = { ...UNIQLO, where: 'page' };
+    expect(bestChart([BODY_ON_PAGE, garment]).chart!.kind).toBe('garment');
+  });
+
+  it('is null with nothing readable, every table listed as skipped', () => {
+    expect(bestChart([SHIPPING])).toEqual({ chart: null, skipped: [{ where: 'page', reason: 'not-a-size-chart' }] });
+  });
+});
