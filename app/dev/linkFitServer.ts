@@ -8,10 +8,10 @@
  * photo URLs and a run-log entry only, never the body's measurements.
  */
 
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
 import type { CheckedRead } from '../src/dev/linkFit/types';
@@ -24,6 +24,21 @@ type ReaderPrompt = typeof import('../src/dev/linkFit/readerPrompt');
 type Sources = typeof import('../src/dev/linkFit/sources');
 type OpenPage = typeof import('./linkFit/openPage');
 type ReadPage = typeof import('./linkFit/readPage');
+type CutOutModule = typeof import('./linkFit/cutOut');
+type FilePath = typeof import('../src/dev/linkFit/filePath');
+
+export type PhotoReply =
+  | { ok: true; src: string; w: number; h: number; landmarks: import('../src/dev/landmarks/suggest').Landmarks | null }
+  | { ok: false; reason: 'error'; message: string };
+
+const CONTENT_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+};
 
 export type ReadReply =
   | { ok: true; read: CheckedRead; photos: string[] }
@@ -131,6 +146,33 @@ export function linkFitDevServer(): Plugin {
           checkedBody(server, 'read', req, res)
             .then((body) => body && readLink(server, root, body.url as string, fresh, apiKey).then((reply) => send(res, 200, reply)))
             .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
+          return;
+        }
+        if (req.method === 'POST' && url === '/__dev/link-fit/photo') {
+          checkedBody(server, 'photo', req, res)
+            .then(async (body) => {
+              if (!body) return;
+              const { cutOutPhoto } = (await server.ssrLoadModule('/dev/linkFit/cutOut.ts')) as CutOutModule;
+              const dir = cacheDir(root, body.url as string, body.photoUrl as string);
+              const cut = await oneAtATime(() => cutOutPhoto(body.photoUrl as string, dir, root, (p) => server.ssrLoadModule(p)));
+              const reply: PhotoReply = { ok: true, src: `/__dev/link-fit/files/${basename(dir)}/${cut.file}`, w: cut.w, h: cut.h, landmarks: cut.landmarks };
+              send(res, 200, reply);
+            })
+            .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
+          return;
+        }
+        if (req.method === 'GET' && url.startsWith('/__dev/link-fit/files/')) {
+          server
+            .ssrLoadModule('/src/dev/linkFit/filePath.ts')
+            .then((mod) => {
+              const { safeFilePath } = mod as FilePath;
+              const file = safeFilePath(join(root, LINK_FIT_DIR), url.slice('/__dev/link-fit/files/'.length).split('?')[0]!);
+              if (!file || !existsSync(file)) return send(res, 404, { ok: false, reason: 'error', message: 'Not found' });
+              res.statusCode = 200;
+              res.setHeader('Content-Type', CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream');
+              createReadStream(file).pipe(res);
+            })
+            .catch((e: unknown) => send(res, 500, { ok: false, reason: 'error', message: String(e) }));
           return;
         }
         next();
