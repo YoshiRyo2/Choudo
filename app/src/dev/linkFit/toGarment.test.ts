@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { readyFetchedGarment } from '@choudo/core/domain/links';
+import type { SeedGarment } from '@choudo/core/domain/garments/types';
+import { NO_PHOTO_RATIOS } from './proportions';
+import { estimatedSeed, garmentSeed } from './toGarment';
+import { bodyRead, garmentRead, v } from './testReads';
+
+const ctx = { url: 'https://brand.example/products/crew-tee', capturedOn: '2026-11-30', colourName: 'Black' };
+
+function ok(r: SeedGarment | { error: string }): SeedGarment {
+  if ('error' in r) throw new Error(r.error);
+  return r;
+}
+
+const valueOf = (m: SeedGarment['sizes'][number]['measurements'][string & keyof SeedGarment['sizes'][number]['measurements']]) =>
+  typeof m === 'number' ? m : m?.value;
+
+describe('garmentSeed', () => {
+  it('keeps an inch, flat chart as printed, so core converts once', () => {
+    const g = ok(garmentSeed(garmentRead(), ctx));
+    expect(g.chart.unit).toBe('in');
+    expect(g.chart.girth).toBe('flat');
+    expect(g.chart.definitions).toEqual({ length: 'hps' });
+    expect(g.source).toMatchObject({ placeholder: false, tier: 'D', url: ctx.url, capturedOn: '2026-11-30' });
+    expect(g.source.notes).toBe("Garment measurements read from Brand's page (link-fit test).");
+    expect(g.category).toBe('top');
+    expect(g.id).toMatch(/^linkfit-[0-9a-f]{8}$/);
+    const ready = readyFetchedGarment(g);
+    expect(ready).not.toBeNull();
+    // 18 in flat, doubled, in cm.
+    expect(ready!.sizes[0]!.measurements.chest).toBeCloseTo(18 * 2 * 2.54);
+  });
+
+  it('keeps a circumference chart as circumference', () => {
+    const read = garmentRead();
+    const g = ok(garmentSeed({ ...read, chart: { ...read.chart!, girth: 'circumference', unit: 'cm' } }, ctx));
+    expect(g.chart.girth).toBe('circumference');
+  });
+
+  it('copies a known sleeve definition, and treats bust as chest', () => {
+    const read = garmentRead({ sleeve: 'long', garmentType: 'long-sleeve-tee' });
+    const rows = [{ size: 'M', values: { bust: v(20), length: v(28), sleeve: v(24) } }];
+    const g = ok(garmentSeed({ ...read, chart: { ...read.chart!, sleeveFrom: 'shoulder_to_cuff', rows } }, ctx));
+    expect(g.chart.definitions).toEqual({ length: 'hps', sleeve: 'shoulder_to_cuff' });
+    expect(g.sizes).toEqual([{ label: 'M', measurements: { chest: 20, length: 28, sleeve: 24 } }]);
+    expect(readyFetchedGarment(g)).not.toBeNull();
+  });
+
+  it('draws only the sizes sold, in chart order', () => {
+    expect(ok(garmentSeed(garmentRead({ sizesSold: [' l', 'S', 'm '] }), ctx)).sizes.map((s) => s.label)).toEqual(['S', 'M', 'L']);
+    expect(ok(garmentSeed(garmentRead(), ctx)).sizes).toHaveLength(5);
+  });
+
+  it('is the same id for the same link', () => {
+    expect(ok(garmentSeed(garmentRead(), ctx)).id).toBe(ok(garmentSeed(garmentRead(), ctx)).id);
+    expect(ok(garmentSeed(garmentRead(), { ...ctx, url: 'https://brand.example/other' })).id).not.toBe(ok(garmentSeed(garmentRead(), ctx)).id);
+  });
+
+  it('refuses a body chart and a non-top', () => {
+    expect(garmentSeed(bodyRead(), ctx)).toHaveProperty('error');
+    expect(garmentSeed(garmentRead({ isTop: false }), ctx)).toEqual({ error: 'Tops only in this test.' });
+  });
+
+  it('refuses a read with no usable sizes', () => {
+    const read = garmentRead();
+    expect(garmentSeed({ ...read, chart: { ...read.chart!, rows: [{ size: 'M', values: { chest: v(20) } }] } }, ctx)).toHaveProperty('error');
+  });
+});
+
+describe('estimatedSeed', () => {
+  it('adds the fit words\' ease to the bust midpoint, and the photo\'s length', () => {
+    const g = ok(estimatedSeed(bodyRead({ fitWords: [{ raw: 'Relaxed fit', source: 'Relaxed fit', from: 'text' }] }), { lengthToChestFlat: 1.3, sleeveToChestFlat: null }, ctx));
+    const m = g.sizes.find((s) => s.label === 'M')!.measurements;
+    expect(valueOf(m.chest)).toBeCloseTo(34.5 * 2.54 + 8, 1);
+    expect(valueOf(m.length)).toBeCloseTo(((34.5 * 2.54 + 8) / 2) * 1.3, 1);
+    expect(m.sleeve).toBeUndefined();
+    expect(g.fitIntent).toBe('relaxed');
+    expect(g.source.tier).toBe('F');
+    expect(g.source.notes).toBe("Estimated from Princess Polly's body chart and the photo's proportions (link-fit test).");
+    expect(g.chart).toEqual({ unit: 'cm', girth: 'circumference', definitions: { length: 'hps', sleeve: 'shoulder_to_cuff' } });
+    expect(readyFetchedGarment(g)).not.toBeNull();
+  });
+
+  it('gives a long sleeve its photo ratio', () => {
+    const g = ok(estimatedSeed(bodyRead({ sleeve: 'long', garmentType: 'long-sleeve-tee' }), { lengthToChestFlat: 1.3, sleeveToChestFlat: 1.4 }, ctx));
+    const m = g.sizes[0]!.measurements;
+    expect(valueOf(m.sleeve)).toBeCloseTo((valueOf(m.chest)! / 2) * 1.4, 1);
+    expect(readyFetchedGarment(g)).not.toBeNull();
+  });
+
+  it('gives no sleeve without a photo, and still makes a garment', () => {
+    const g = ok(estimatedSeed(bodyRead({ sleeve: 'long', garmentType: 'long-sleeve-tee' }), NO_PHOTO_RATIOS, ctx));
+    expect(g.sizes.every((s) => s.measurements.sleeve === undefined)).toBe(true);
+    expect(readyFetchedGarment(g)).not.toBeNull();
+  });
+
+  it('refuses a garment chart and a non-top', () => {
+    expect(estimatedSeed(garmentRead(), NO_PHOTO_RATIOS, ctx)).toHaveProperty('error');
+    expect(estimatedSeed(bodyRead({ isTop: false }), NO_PHOTO_RATIOS, ctx)).toEqual({ error: 'Tops only in this test.' });
+  });
+});

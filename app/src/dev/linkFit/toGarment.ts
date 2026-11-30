@@ -1,0 +1,164 @@
+/**
+ * A checked read as a seed garment: a garment chart copied as printed (tier D,
+ * core converts units and flat widths once), or a body chart turned into an
+ * estimate (tier F): bust + the fit's ease, length and sleeve from the photo's
+ * proportions. Tops only.
+ */
+
+import { fitRules } from '@choudo/core/domain/fit';
+import { categorySpec, isGarmentType } from '@choudo/core/domain/garments';
+import type { GarmentType, MeasuredValue, MeasurementKey, SeedGarment, SeedSize } from '@choudo/core/domain/garments/types';
+import { colorHex, FETCHED_COLOR } from '@choudo/core/domain/links';
+import { inToCm } from '@choudo/core/domain/units';
+import { fitIntentFromWords, type PhotoRatios } from './proportions';
+import type { ChartKey, CheckedRead, CheckedValue } from './types';
+
+export interface GarmentContext {
+  url: string;
+  /** ISO date the page was read. */
+  capturedOn: string;
+  colourName: string | null;
+}
+
+export const TOPS_ONLY = 'Tops only in this test.';
+
+/** FNV-1a, 32 bits, as 8 hex characters: a stable id for a link. */
+function hash8(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+export const linkFitId = (url: string) => `linkfit-${hash8(url)}`;
+
+const label = (s: string) => s.trim().toUpperCase();
+
+/** The chart's rows, only the sizes sold when the page says which, in chart order. */
+function soldRows<T extends { size: string }>(rows: T[], sizesSold: string[] | null): T[] {
+  if (!sizesSold?.length) return rows;
+  const sold = new Set(sizesSold.map(label));
+  return rows.filter((r) => sold.has(label(r.size)));
+}
+
+function garmentType(read: CheckedRead): GarmentType {
+  if (read.garmentType && isGarmentType(read.garmentType)) return read.garmentType;
+  return read.sleeve === 'long' ? 'long-sleeve-tee' : 'tee';
+}
+
+/** Short unless the read or the type says long. */
+function sleeveOf(read: CheckedRead, type: GarmentType): 'short' | 'long' {
+  return read.sleeve ?? (type === 'long-sleeve-tee' ? 'long' : 'short');
+}
+
+/** Everything both kinds share, or the reason it isn't a top. */
+function base(read: CheckedRead, ctx: GarmentContext): Omit<SeedGarment, 'chart' | 'sizes' | 'source'> | { error: string } {
+  const type = garmentType(read);
+  if (!read.isTop || categorySpec({ type }).category !== 'top') return { error: TOPS_ONLY };
+  const { template } = categorySpec({ type });
+  return {
+    id: linkFitId(ctx.url),
+    brand: read.brand,
+    name: read.name,
+    category: 'top',
+    type,
+    sizing: 'unisex',
+    color: ctx.colourName ? colorHex(ctx.colourName) : FETCHED_COLOR,
+    sleeve: sleeveOf(read, type),
+    ...(read.neckline && (template === 'tee' || template === 'shirt') ? { neckline: read.neckline } : {}),
+    stretch: 'none',
+    stretchAssumed: true,
+    fitIntent: fitIntentFromWords(read.fitWords.map((w) => w.raw)),
+  };
+}
+
+/** Which chart keys go to which seed measurement on a top (bust is the chest). */
+const GARMENT_KEYS: [MeasurementKey, ChartKey[]][] = [
+  ['chest', ['chest', 'bust']],
+  ['length', ['length']],
+  ['sleeve', ['sleeve']],
+  ['shoulder', ['shoulder']],
+];
+
+const pick = (values: Partial<Record<ChartKey, CheckedValue>>, keys: ChartKey[]) =>
+  keys.map((k) => values[k]).find((x) => x !== undefined);
+
+/** A garment chart, as printed: tier D. */
+export function garmentSeed(read: CheckedRead, ctx: GarmentContext): SeedGarment | { error: string } {
+  const common = base(read, ctx);
+  if ('error' in common) return common;
+  const chart = read.chart;
+  if (!chart || chart.kind !== 'garment') return { error: 'No garment measurements on this page.' };
+  const sizes: SeedSize[] = [];
+  for (const row of soldRows(chart.rows, read.sizesSold)) {
+    const measurements: SeedSize['measurements'] = {};
+    for (const [key, from] of GARMENT_KEYS) {
+      const value = pick(row.values, from);
+      if (!value) continue;
+      measurements[key] = value.range
+        ? ({ value: value.value, origin: 'chart', how: `midpoint of ${value.range[0]}–${value.range[1]}` } satisfies MeasuredValue)
+        : value.value;
+    }
+    // Core needs a top's chest and length in every size; a size without them can't be drawn.
+    if (measurements.chest !== undefined && measurements.length !== undefined) sizes.push({ label: row.size, measurements });
+  }
+  if (!sizes.length) return { error: 'No size has both a chest and a length.' };
+  return {
+    ...common,
+    chart: {
+      unit: chart.unit,
+      girth: chart.girth,
+      definitions: { length: chart.lengthFrom, ...(chart.sleeveFrom !== 'unknown' ? { sleeve: chart.sleeveFrom } : {}) },
+    },
+    sizes,
+    source: {
+      placeholder: false,
+      tier: 'D',
+      url: ctx.url,
+      capturedOn: ctx.capturedOn,
+      notes: `Garment measurements read from ${read.brand}'s page (link-fit test).`,
+    },
+  };
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** A body chart turned into garment numbers: tier F, every value marked estimated. */
+export function estimatedSeed(read: CheckedRead, ratios: PhotoRatios, ctx: GarmentContext): SeedGarment | { error: string } {
+  const common = base(read, ctx);
+  if ('error' in common) return common;
+  const chart = read.chart;
+  if (!chart || chart.kind !== 'body') return { error: 'No body chart on this page.' };
+  const ease = fitRules.INTENT_EASE[common.fitIntent].easeCm;
+  const toCm = (n: number) => (chart.unit === 'in' ? inToCm(n) : n);
+  const sizes: SeedSize[] = [];
+  for (const row of soldRows(chart.rows, read.sizesSold)) {
+    const bust = pick(row.values, ['bust', 'chest']);
+    if (!bust) continue;
+    const printed = bust.range ? `midpoint of ${bust.range[0]}–${bust.range[1]} ${chart.unit}` : `${bust.value} ${chart.unit}`;
+    const chest = toCm(bust.value) + ease;
+    const measurements: SeedSize['measurements'] = {
+      chest: { value: round1(chest), origin: 'estimated', how: `body bust ${printed} + ${ease} cm ${common.fitIntent} ease` },
+      length: { value: round1((chest / 2) * ratios.lengthToChestFlat), origin: 'estimated', how: `chest flat × ${ratios.lengthToChestFlat.toFixed(2)} (photo's proportions)` },
+    };
+    if (ratios.sleeveToChestFlat !== null && common.sleeve === 'long') {
+      measurements.sleeve = { value: round1((chest / 2) * ratios.sleeveToChestFlat), origin: 'estimated', how: `chest flat × ${ratios.sleeveToChestFlat.toFixed(2)} (photo's proportions)` };
+    }
+    sizes.push({ label: row.size, measurements });
+  }
+  if (!sizes.length) return { error: 'No size has a bust in the body chart.' };
+  return {
+    ...common,
+    chart: { unit: 'cm', girth: 'circumference', definitions: { length: 'hps', sleeve: 'shoulder_to_cuff' } },
+    sizes,
+    source: {
+      placeholder: false,
+      tier: 'F',
+      url: ctx.url,
+      capturedOn: ctx.capturedOn,
+      notes: `Estimated from ${read.brand}'s body chart and the photo's proportions (link-fit test).`,
+    },
+  };
+}
