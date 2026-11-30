@@ -6,9 +6,21 @@ import type { CheckedRead } from './types';
 
 const same = (a: string | null, b: string | null) => a === null || b === null || a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** The reader's shirt-alone photo of this colour, front first; null when there's none. */
-export function pickPhoto(read: CheckedRead, colour: string | null): string | null {
-  const alone = read.photos.filter((p) => p.shows === 'shirt-alone' && same(p.colour, colour));
+/** Ryo's own marks: photo URL → the shirt by itself or worn. Kept in localStorage (alone.v1). */
+export type PhotoMarks = Record<string, 'shirt-alone' | 'worn'>;
+export const MARKS_KEY = 'choudo.linkfit.alone.v1';
+
+/** What a photo shows: Ryo's mark first (either way), then the read's tag; untagged is "other". */
+export function photoTag(read: CheckedRead, url: string, marks: PhotoMarks): 'shirt-alone' | 'worn' | 'other' {
+  return marks[url] ?? read.photos.find((p) => p.url === url)?.shows ?? 'other';
+}
+
+/** A shirt-alone photo of this colour (by mark or tag), front first; null when there's none. Never a worn or untagged one. */
+export function pickPhoto(read: CheckedRead, colour: string | null, marks: PhotoMarks = {}): string | null {
+  const byColour = new Map<string, { url: string; view: string; colour: string | null }>();
+  for (const p of read.photos) if (same(p.colour, colour)) byColour.set(p.url, p);
+  for (const c of read.colours) if (colour === null || same(c.name, colour)) for (const url of c.photoUrls) if (!byColour.has(url)) byColour.set(url, { url, view: 'other', colour: c.name });
+  const alone = [...byColour.values()].filter((p) => photoTag(read, p.url, marks) === 'shirt-alone');
   return (alone.find((p) => p.view === 'front') ?? alone[0])?.url ?? null;
 }
 

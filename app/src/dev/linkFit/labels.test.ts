@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import { blockedText, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, photoCredit, shapeLabel } from './labels';
+import { blockedText, LOCAL_MODEL_OFF, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel } from './labels';
 
 const withTier = (tier: 'D' | 'F', brand: string) => ({ brand, source: { placeholder: false, tier } }) as unknown as SeedGarment;
 
@@ -19,5 +19,19 @@ describe('labels', () => {
     expect(NO_FLAT_PHOTO).toBe('No shirt-alone photo for this colour (step b will redraw one).');
     expect(NO_PHOTO_LENGTH).toBe('Length estimated without a photo; no sleeve estimate.');
     expect(NOT_A_PRODUCT).toBe("Couldn't find a product on this page");
+  });
+
+  it('says who read the page, exactly', () => {
+    expect(readByLabel('code')).toBe('Read by code');
+    expect(readByLabel('uniqlo')).toBe("Read by Choudo's Uniqlo reader");
+    expect(readByLabel('zara')).toBe("Read by Choudo's Zara reader");
+    expect(readByLabel('local-model')).toBe('Read by the local model');
+    expect(readByLabel('claude-saved')).toBe('Read by Claude (saved before the free reader)');
+  });
+
+  it('keeps the free-reader lines word for word', () => {
+    expect(LOCAL_MODEL_OFF).toBe("Local model off (Ollama isn't running)");
+    expect(NOT_ALONE_PHOTO).toBe("This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).");
+    expect(NO_CHART).toBe('No size chart found on this page.');
   });
 });

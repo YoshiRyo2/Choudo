@@ -1,6 +1,7 @@
 /** Every fixed line the link-fit page shows. */
 
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
+import type { ReadBy } from './types';
 
 export function shapeLabel(garment: Pick<SeedGarment, 'brand' | 'source'>): string {
   return garment.source.tier === 'F' ? `Estimated from ${garment.brand}'s body chart` : `Measured by ${garment.brand}`;
@@ -13,3 +14,16 @@ export const NO_FLAT_PHOTO = 'No shirt-alone photo for this colour (step b will 
 export const NO_PHOTO_LENGTH = 'Length estimated without a photo; no sleeve estimate.';
 export const NOT_A_PRODUCT = "Couldn't find a product on this page";
 export const RATIO_WARNING = "The photo's proportions don't match any size: check the points or the photo.";
+
+const READ_BY_LABEL: Record<ReadBy, string> = {
+  code: 'Read by code',
+  uniqlo: "Read by Choudo's Uniqlo reader",
+  zara: "Read by Choudo's Zara reader",
+  'local-model': 'Read by the local model',
+  'claude-saved': 'Read by Claude (saved before the free reader)',
+};
+export const readByLabel = (by: ReadBy) => READ_BY_LABEL[by];
+
+export const LOCAL_MODEL_OFF = "Local model off (Ollama isn't running)";
+export const NOT_ALONE_PHOTO = "This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).";
+export const NO_CHART = 'No size chart found on this page.';

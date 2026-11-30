@@ -1,8 +1,9 @@
 /**
  * Dev-server only (`npm run dev`): the link-fit test page at /dev/link-fit and its
  * endpoints. `apply: 'serve'` keeps all of this out of `npm run build`; the page
- * (dev/link-fit.html) isn't a build input. Playwright, the Anthropic SDK, onnx and
- * sharp are loaded inside the handlers only, so vite.config.ts stays plain Node.
+ * (dev/link-fit.html) isn't a build input. Playwright, onnx and sharp are loaded
+ * inside the handlers only, so vite.config.ts stays plain Node. Pages are read by
+ * plain code (Choudo's brand readers, Shopify's JSON, JSON-LD, tables); no paid AI.
  *
  * Every request body goes through checkRequest (src/dev/linkFit/requests.ts): links,
  * photo URLs and a run-log entry only, never the body's measurements.
@@ -15,20 +16,28 @@ import { basename, extname, join } from 'node:path';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
 import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply } from '../src/dev/linkFit/replies';
+import type { PhotoShows } from '../src/dev/linkFit/photoTags';
+import type { RawRead } from '../src/dev/linkFit/recheck';
+import type { CodeCapture } from '../src/dev/linkFit/readLinkOrder';
+import type { TableSkip } from '../src/dev/linkFit/tableChart';
 import type { CheckedRead } from '../src/dev/linkFit/types';
 import { isLoopback } from '../src/dev/linkFit/requests';
 import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 
 // Adapters and app modules are loaded through Vite at request time (ssrLoadModule),
-// not imported here, so the config stays plain Node and Playwright / the SDK load only when used.
+// not imported here, so the config stays plain Node and Playwright loads only when used.
 type Requests = typeof import('../src/dev/linkFit/requests');
 type ReaderPrompt = typeof import('../src/dev/linkFit/readerPrompt');
-type Sources = typeof import('../src/dev/linkFit/sources');
+type Recheck = typeof import('../src/dev/linkFit/recheck');
 type OpenPage = typeof import('./linkFit/openPage');
-type ReadPage = typeof import('./linkFit/readPage');
+type BrandReads = typeof import('../src/dev/linkFit/brandReads');
+type MergeRead = typeof import('../src/dev/linkFit/mergeRead');
+type ReadLinkOrder = typeof import('../src/dev/linkFit/readLinkOrder');
+type Links = typeof import('@choudo/core/domain/links');
 type CutOutModule = typeof import('./linkFit/cutOut');
 type FilePath = typeof import('../src/dev/linkFit/filePath');
 type AnswerKey = typeof import('./linkFit/answerKey');
+type LocalModel = typeof import('./linkFit/localModel');
 
 const RUNS = 'runs.jsonl';
 
@@ -56,6 +65,7 @@ function failedRun(link: string, reply: Extract<ReadReply, { ok: false }>): RunE
     result: 'auto',
     note: reply.message,
     answerKeyMismatches: null,
+    readBy: null,
   };
 }
 
@@ -83,8 +93,6 @@ const CONTENT_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-
-export const NO_KEY = 'Add ANTHROPIC_API_KEY to app/.env.local';
 
 export function send(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
@@ -134,13 +142,102 @@ function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** Open the link, check it isn't a bot wall, have Claude read it, check every number's source. */
-async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean, apiKey: string | undefined): Promise<ReadReply> {
+/** A read saved in this link's folder, checked again now: raw.json, else an old Claude read (reader-output.json). */
+async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply | null> {
+  const { recheck, rawFromOldCache } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
+  const at = (f: string) => join(dir, f);
+  let saved: RawRead | null = null;
+  if (existsSync(at('raw.json'))) saved = JSON.parse(await readFile(at('raw.json'), 'utf8')) as RawRead;
+  else if (existsSync(at('reader-output.json')) && existsSync(at('page.txt'))) {
+    const old = existsSync(at('read.json')) ? (JSON.parse(await readFile(at('read.json'), 'utf8')) as { photos?: string[] }) : {};
+    saved = rawFromOldCache(
+      JSON.parse(await readFile(at('reader-output.json'), 'utf8')),
+      await readFile(at('page.txt'), 'utf8'),
+      existsSync(at('size-guide.txt')) ? await readFile(at('size-guide.txt'), 'utf8') : null,
+      old.photos ?? [],
+    );
+  }
+  if (!saved) return null;
+  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel };
+}
+
+const httpsOnly = (urls: string[]) => [...new Set(urls)].filter((u) => u.startsWith('https://'));
+
+/** Save the raw read in the link's folder and answer with it checked. */
+async function saveAndCheck(server: ViteDevServer, dir: string, saved: RawRead): Promise<ReadReply> {
+  const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'raw.json'), JSON.stringify(saved, null, 2));
+  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel };
+}
+
+/** Choudo's own Uniqlo / Zara reader for the link, or null (another shop, or the reader couldn't read it). */
+async function brandRead(server: ViteDevServer, url: string): Promise<RawRead | null> {
+  const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
+  const link = parseProductLink(url);
+  if (!link || link.brand === 'unknown') return null;
+  const { uniqloJson, zaraJson } = (await server.ssrLoadModule('/dev/linkFit/answerKey.ts')) as AnswerKey;
+  const { fromUniqlo, fromZara } = (await server.ssrLoadModule('/src/dev/linkFit/brandReads.ts')) as BrandReads;
+  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  try {
+    let part;
+    if (link.brand === 'uniqlo') {
+      const { chart, details } = await uniqloJson(link);
+      part = fromUniqlo(details, chart, url);
+    } else {
+      const json = await zaraJson(link);
+      part = json ? fromZara(json.search, json.guide, url) : {};
+    }
+    if (!part.chart || !part.name) return null;
+    const raw = mergeRead([{ by: link.brand, part }]);
+    const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls)]);
+    return { raw, checkText: '', photos, readBy: link.brand, localModel: 'not-needed', skipped: [] };
+  } catch {
+    // The brand didn't answer: read its page like any other shop's.
+    return null;
+  }
+}
+
+/** Every table's cells, one row a line: data values name their cell, so the text is kept for the record. */
+const tableText = (tables: { cells: string[][] }[]) => tables.map((t) => t.cells.map((row) => row.join('\t')).join('\n')).join('\n\n');
+
+/**
+ * Photos code left untagged ("other"), then the page's other photos, tagged by the
+ * local model when it's up: shirt by itself, worn, or other. Tags are kept in the
+ * link's folder (photo-tags.json) and reused; a tag never overrides a reader's.
+ */
+async function withPhotoTags(server: ViteDevServer, dir: string, saved: RawRead, model: string): Promise<RawRead> {
+  const { ollamaUp, tagPhotos, MAX_TAGGED_PHOTOS } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
+  const file = join(dir, 'photo-tags.json');
+  const kept: Record<string, PhotoShows> = existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as Record<string, PhotoShows>) : {};
+  const known = new Set(saved.raw.photos.filter((p) => p.shows !== 'other').map((p) => p.url));
+  const wanted = [...saved.raw.photos.filter((p) => p.shows === 'other').map((p) => p.url), ...saved.photos].filter((u, i, all) => !known.has(u) && all.indexOf(u) === i).slice(0, MAX_TAGGED_PHOTOS);
+  const missing = wanted.filter((u) => !(u in kept));
+  if (missing.length && (await ollamaUp(model))) {
+    Object.assign(kept, await tagPhotos(missing, model));
+    await mkdir(dir, { recursive: true });
+    await writeFile(file, JSON.stringify(kept, null, 2));
+  }
+  const photos = saved.raw.photos.map((p) => (p.shows === 'other' && kept[p.url] ? { ...p, shows: kept[p.url]! } : p));
+  const listed = new Set(photos.map((p) => p.url));
+  for (const url of wanted) if (!listed.has(url) && kept[url] && kept[url] !== 'other') photos.push({ url, shows: kept[url]!, view: 'other', colour: null });
+  return { ...saved, raw: { ...saved.raw, photos } };
+}
+
+/**
+ * Read a link for free: Choudo's own Uniqlo / Zara reader when it's theirs; else
+ * open the page, check it isn't a bot wall, and read its data by code. The raw read
+ * is saved and checked again every time it's opened.
+ */
+async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean, model: string): Promise<ReadReply> {
   const { blockedError, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const dir = cacheDir(root, url);
-  const saved = join(dir, 'read.json');
-  if (!fresh && existsSync(saved)) return { ok: true, ...(JSON.parse(await readFile(saved, 'utf8')) as { read: CheckedRead; photos: string[] }) };
-  if (!apiKey) return { ok: false, reason: 'no-key', message: NO_KEY };
+  if (!fresh) {
+    const saved = await savedRead(server, dir);
+    if (saved) return saved;
+  }
+  const brand = await brandRead(server, url);
+  if (brand) return saveAndCheck(server, dir, await withPhotoTags(server, dir, brand, model));
 
   const { openProductPage } = (await server.ssrLoadModule('/dev/linkFit/openPage.ts')) as OpenPage;
   let capture: Awaited<ReturnType<OpenPage['openProductPage']>>;
@@ -154,22 +251,58 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
   if (capture.sizeGuide) await writeFile(join(dir, 'size-guide.txt'), capture.sizeGuide.text);
+  await writeFile(join(dir, 'page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
   await Promise.all(capture.screenshots.map((png, i) => writeFile(join(dir, `page-${i + 1}.png`), png)));
-  // Don't pay to read a captcha.
   if (looksBlocked(capture)) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
 
-  const { readProduct } = (await server.ssrLoadModule('/dev/linkFit/readPage.ts')) as ReadPage;
-  const { checkSources } = (await server.ssrLoadModule('/src/dev/linkFit/sources.ts')) as Sources;
-  const raw = await readProduct(capture, apiKey);
-  await writeFile(join(dir, 'reader-output.json'), JSON.stringify(raw, null, 2));
-  if (raw.found === 'blocked') return { ok: false, reason: 'blocked', message: `Blocked by ${raw.brand || siteName(url)}` };
+  const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
+  const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
+  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  const plan = planRead(capture, parseProductLink(url));
+  let localModel: RawRead['localModel'] = 'not-needed';
+  const parts = [...plan.parts];
+  if (plan.needsModel) {
+    const { ollamaUp, localRead } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
+    localModel = (await ollamaUp(model)) ? 'used' : 'off';
+    if (localModel === 'used') parts.push({ by: 'local-model', part: await localRead(capture, model) });
+  }
+  const raw = mergeRead(parts);
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
-  const read = checkSources(raw, `${capture.text}\n${capture.sizeGuide?.text ?? ''}`);
-  const photos = [...new Set([...read.photos.map((p) => p.url), ...read.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls])].filter((u) =>
-    u.startsWith('https://'),
-  );
-  await writeFile(saved, JSON.stringify({ read, photos }, null, 2));
-  return { ok: true, read, photos };
+  const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]);
+  const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;
+  const saved = await withPhotoTags(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, skipped: plan.skipped }, model);
+  return saveAndCheck(server, dir, saved);
+}
+
+/** What code reads off the page alone (no brand reader): the saved capture in the link's folder, else the page opened now. */
+async function codeRead(server: ViteDevServer, root: string, url: string): Promise<{ read: CheckedRead | null; skipped: TableSkip[] }> {
+  const { looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
+  const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
+  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
+  const dir = cacheDir(root, url);
+  const at = (f: string) => join(dir, f);
+  let data: CodeCapture;
+  if (existsSync(at('page-data.json')) && existsSync(at('page.txt'))) {
+    const saved = JSON.parse(await readFile(at('page-data.json'), 'utf8')) as Omit<CodeCapture, 'text'>;
+    const page = (await readFile(at('page.txt'), 'utf8')).split('\n').slice(4).join('\n');
+    const guide = existsSync(at('size-guide.txt')) ? await readFile(at('size-guide.txt'), 'utf8') : '';
+    data = { ...saved, text: `${page}\n${guide}` };
+  } else {
+    const { openProductPage } = (await server.ssrLoadModule('/dev/linkFit/openPage.ts')) as OpenPage;
+    const capture = await oneAtATime(() => openProductPage(url, join(root, LINK_FIT_DIR, '.profile')));
+    await mkdir(dir, { recursive: true });
+    await writeFile(at('page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
+    if (capture.sizeGuide) await writeFile(at('size-guide.txt'), capture.sizeGuide.text);
+    await writeFile(at('page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
+    if (looksBlocked(capture)) throw new Error(`Blocked by ${siteName(url)}`);
+    data = { tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify, text: `${capture.text}\n${capture.sizeGuide?.text ?? ''}` };
+  }
+  const plan = planRead(data, null);
+  const raw = mergeRead(plan.parts);
+  if (!raw.name && !raw.chart) return { read: null, skipped: plan.skipped };
+  const read = recheck({ raw, checkText: `${data.text}\n${tableText(data.tables)}`, photos: [], readBy: 'code', localModel: 'not-needed' });
+  return { read, skipped: plan.skipped };
 }
 
 export function linkFitDevServer(): Plugin {
@@ -178,9 +311,9 @@ export function linkFitDevServer(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const root = server.config.root;
-      // Read from app/.env.local by the server only; never a VITE_ name, so no page ever sees it.
-      const env = loadEnv(server.config.mode, root, 'ANTHROPIC_');
-      const apiKey = env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY;
+      // The local model's name, from app/.env.local; read by the server only (never a VITE_ name).
+      const env = loadEnv(server.config.mode, root, 'LINKFIT_');
+      const model = env.LINKFIT_OLLAMA_MODEL || process.env.LINKFIT_OLLAMA_MODEL || 'qwen2.5vl:7b';
 
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? '';
@@ -197,12 +330,12 @@ export function linkFitDevServer(): Plugin {
             .then(async (body) => {
               if (!body) return;
               const link = body.url as string;
-              const reply = await readLink(server, root, link, fresh, apiKey).catch(
+              const reply = await readLink(server, root, link, fresh, model).catch(
                 (e: unknown): ReadReply => ({ ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }),
               );
               send(res, 200, reply);
               // A read that never reached a product logs itself; Ryo logs the rest from the page.
-              if (!reply.ok && reply.reason !== 'no-key') await appendRun(root, failedRun(link, reply)).catch(() => {});
+              if (!reply.ok) await appendRun(root, failedRun(link, reply)).catch(() => {});
             })
             .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
           return;
@@ -228,7 +361,11 @@ export function linkFitDevServer(): Plugin {
             .then(async (body) => {
               if (!body) return;
               const { handReaderGarment } = (await server.ssrLoadModule('/dev/linkFit/answerKey.ts')) as AnswerKey;
-              send(res, 200, { ok: true, garment: await handReaderGarment(body.url as string) } satisfies AnswerKeyReply);
+              const link = body.url as string;
+              const garment = await handReaderGarment(link);
+              // Other shops have no answer key, so the page isn't opened for them.
+              const code = garment ? await codeRead(server, root, link) : { read: null, skipped: [] };
+              send(res, 200, { ok: true, garment, codeRead: code.read, skipped: code.skipped } satisfies AnswerKeyReply);
             })
             .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
           return;

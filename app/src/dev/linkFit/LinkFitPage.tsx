@@ -10,15 +10,27 @@ import { isStoredBody, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import { Mannequin } from '../../ui/components/Mannequin/Mannequin';
 import type { Landmarks } from '../landmarks/suggest';
 import * as api from './api';
-import { completePoints, fallbackPoints, galleryFor, pickPhoto } from './gallery';
+import { completePoints, fallbackPoints, galleryFor, MARKS_KEY, photoTag, pickPhoto, type PhotoMarks } from './gallery';
 import { compareSizes, type SizeMismatch } from './compare';
-import { blockedText, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, photoCredit, RATIO_WARNING, shapeLabel } from './labels';
+import {
+  blockedText,
+  LOCAL_MODEL_OFF,
+  NO_CHART,
+  NO_FLAT_PHOTO,
+  NO_PHOTO_LENGTH,
+  NOT_A_PRODUCT,
+  NOT_ALONE_PHOTO,
+  photoCredit,
+  RATIO_WARNING,
+  readByLabel,
+  shapeLabel,
+} from './labels';
 import { PointEditor } from './PointEditor';
 import { NO_PHOTO_RATIOS, photoRatios, ratioCheck, ratioWarning } from './proportions';
 import { siteName } from './readerPrompt';
 import { RUN_RESULTS, type PhotoReply, type ReadReply, type RunEntry, type RunResult } from './replies';
 import { estimatedSeed, garmentSeed, soldSizesMatch, TOPS_ONLY } from './toGarment';
-import type { ChartKey, CheckedRead } from './types';
+import type { ChartKey, CheckedRead, ReadBy } from './types';
 import { CHART_KEYS } from './types';
 
 /**
@@ -58,6 +70,23 @@ function savePoints(src: string, points: Landmarks) {
   }
 }
 
+function loadMarks(): PhotoMarks {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(MARKS_KEY) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as PhotoMarks) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveMarks(marks: PhotoMarks) {
+  try {
+    localStorage.setItem(MARKS_KEY, JSON.stringify(marks));
+  } catch {
+    /* private window: the mark just isn't kept */
+  }
+}
+
 type Built = { error: string } | { seed: SeedGarment; garment: Garment; ratioRows: { size: string; chartRatio: number; diff: number }[] };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -77,6 +106,9 @@ export function LinkFitPage() {
   const [body, setBody] = useState<BodyInput>(storedBody);
   const [runs, setRuns] = useState<RunEntry[]>([]);
   const [mismatches, setMismatches] = useState<number | null>(null);
+  const [marks, setMarks] = useState<PhotoMarks>(loadMarks);
+  /** A photo that isn't the shirt by itself, warped this once because Ryo said so. */
+  const [forced, setForced] = useState<string | null>(null);
 
   const refreshRuns = () =>
     api
@@ -99,6 +131,7 @@ export function LinkFitPage() {
     setPoints(null);
     setMismatches(null);
     setPhotoUrl(null);
+    setForced(null);
     setReadFor(url);
     try {
       const r = await api.readLink(url, fresh);
@@ -106,7 +139,7 @@ export function LinkFitPage() {
       if (r.ok) {
         const first = r.read.colours[0]?.name ?? null;
         setColour(first);
-        setPhotoUrl(pickPhoto(r.read, first));
+        setPhotoUrl(pickPhoto(r.read, first, marks));
       }
     } catch (e) {
       setFailed(`The dev server didn't answer: ${e instanceof Error ? e.message : String(e)}`);
@@ -116,11 +149,15 @@ export function LinkFitPage() {
     }
   }
 
+  // Only the shirt by itself is warped: by the read's tag or Ryo's mark, or forced once.
+  const tag = read && photoUrl ? photoTag(read, photoUrl, marks) : null;
+  const warpable = photoUrl !== null && (tag === 'shirt-alone' || forced === photoUrl);
+
   // Cut out the chosen photo (the server caches it).
   useEffect(() => {
     setCut(null);
     setPoints(null);
-    if (!photoUrl || !readFor) return;
+    if (!photoUrl || !readFor || !warpable) return;
     let live = true;
     setCutting(true);
     api
@@ -135,7 +172,7 @@ export function LinkFitPage() {
     return () => {
       live = false;
     };
-  }, [photoUrl, readFor]);
+  }, [photoUrl, readFor, warpable]);
 
   const cutOk = cut?.ok ? cut : null;
   const photoPoints = cutOk && completePoints(points) ? points : null;
@@ -159,12 +196,18 @@ export function LinkFitPage() {
   }, [read, readFor, colour, cutOk, photoPoints]);
 
   const model = useMemo(() => estimateBody(body), [body]);
-  const hasFlat = read ? pickPhoto(read, colour) !== null : false;
+  const hasFlat = read ? pickPhoto(read, colour, marks) !== null : false;
+  const readBy: ReadBy | null = read?.chart?.readBy ?? read?.readBy ?? null;
+  const markAlone = (url: string) => {
+    const next = { ...marks, [url]: 'shirt-alone' as const };
+    setMarks(next);
+    saveMarks(next);
+  };
 
   return (
     <main className="linkfit">
       <h1>Link-fit test</h1>
-      <p className="linkfit-note">Dev only. The link goes to the brand and to Claude; your body stays on this laptop.</p>
+      <p className="linkfit-note">Dev only. The link goes to the brand; your body stays on this laptop.</p>
       <form
         className="linkfit-link"
         onSubmit={(e) => {
@@ -203,13 +246,36 @@ export function LinkFitPage() {
             <h2>
               {read.brand} · {read.name}
             </h2>
-            {read.isTop && !read.chart && <p className="linkfit-error">No size chart found on this page.</p>}
+            {read.isTop && !read.chart && <p className="linkfit-error">{NO_CHART}</p>}
+            {reply?.ok && reply.localModel === 'off' && <p className="linkfit-warn">{LOCAL_MODEL_OFF}</p>}
             {read.chart && !soldSizesMatch(read) && (
               <p className="linkfit-warn">Sizes sold didn&apos;t match the chart&apos;s labels, so every chart size is drawn.</p>
             )}
-            {built && 'seed' in built && <p className="linkfit-shape">{shapeLabel(built.seed)}</p>}
+            {built && 'seed' in built && (
+              <p className="linkfit-shape">
+                <span>{shapeLabel(built.seed)}</span>
+                {readBy && (
+                  <>
+                    {' · '}
+                    <span>{readByLabel(readBy)}</span>
+                  </>
+                )}
+              </p>
+            )}
             {built && 'error' in built && <p className="linkfit-error">{built.error}</p>}
             {read.chart && <ChartTable read={read} />}
+            {reply?.ok && reply.skipped.length > 0 && (
+              <details className="linkfit-dropped" open={!read.chart}>
+                <summary>Tables not read as a size chart ({reply.skipped.length})</summary>
+                <ul>
+                  {reply.skipped.map((t, i) => (
+                    <li key={i}>
+                      {t.where === 'size-guide' ? 'size guide table' : 'page table'}: {t.reason}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </section>
 
           <section className="linkfit-photos">
@@ -223,7 +289,7 @@ export function LinkFitPage() {
                     aria-pressed={c.name === colour}
                     onClick={() => {
                       setColour(c.name);
-                      setPhotoUrl(pickPhoto(read, c.name));
+                      setPhotoUrl(pickPhoto(read, c.name, marks));
                     }}
                   >
                     {c.name}
@@ -237,12 +303,23 @@ export function LinkFitPage() {
               <button type="button" aria-pressed={photoUrl === null} onClick={() => setPhotoUrl(null)}>
                 No photo
               </button>
-              {galleryFor(read, reply?.ok ? reply.photos : [], colour).map((u) => (
-                <button key={u} type="button" aria-pressed={u === photoUrl} onClick={() => setPhotoUrl(u)}>
+              {galleryFor(read, reply?.ok ? reply.photos : [], colour).map((u, i) => (
+                <button key={u} type="button" aria-label={`Photo ${i + 1}`} aria-pressed={u === photoUrl} onClick={() => setPhotoUrl(u)}>
                   <img src={u} alt="" loading="lazy" referrerPolicy="no-referrer" />
                 </button>
               ))}
             </div>
+            {photoUrl && !warpable && (
+              <div className="linkfit-not-alone">
+                <p className="linkfit-warn">{NOT_ALONE_PHOTO}</p>
+                <button type="button" onClick={() => markAlone(photoUrl)}>
+                  This is the shirt by itself
+                </button>
+                <button type="button" onClick={() => setForced(photoUrl)}>
+                  Warp it anyway
+                </button>
+              </div>
+            )}
             {cutting && <p className="linkfit-status">Cutting out the photo…</p>}
             {cut && !cut.ok && <p className="linkfit-error">Cut-out failed: {cut.message}</p>}
             {cutOk && points && (
@@ -302,13 +379,14 @@ export function LinkFitPage() {
             </section>
           )}
 
-          {built && 'seed' in built && <AnswerKey url={readFor} seed={built.seed} onResult={setMismatches} />}
+          <AnswerKey url={readFor} colour={colour} onResult={setMismatches} />
 
           <LogRun
             read={read}
             url={readFor}
             shape={built && 'seed' in built ? (built.seed.source.tier === 'F' ? 'estimated' : 'real') : 'none'}
-            photo={photoPoints ? 'shirt-alone' : 'none'}
+            photo={photoPoints ? (tag === 'shirt-alone' ? 'shirt-alone' : 'forced') : 'none'}
+            readBy={read.readBy ?? null}
             mismatches={mismatches}
             onLogged={() => void refreshRuns()}
           />
@@ -428,12 +506,13 @@ interface LogRunProps {
   read: CheckedRead;
   url: string;
   shape: 'real' | 'estimated' | 'none';
-  photo: 'shirt-alone' | 'none';
+  photo: RunEntry['photo'];
+  readBy: ReadBy | null;
   mismatches: number | null;
   onLogged: () => void;
 }
 
-function LogRun({ read, url, shape, photo, mismatches, onLogged }: LogRunProps) {
+function LogRun({ read, url, shape, photo, readBy, mismatches, onLogged }: LogRunProps) {
   const [result, setResult] = useState<RunResult>('looked right');
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<string | null>(null);
@@ -462,6 +541,7 @@ function LogRun({ read, url, shape, photo, mismatches, onLogged }: LogRunProps) 
               result,
               note,
               answerKeyMismatches: mismatches,
+              readBy,
             })
             .then((r) => {
               setStatus(r.ok ? 'Logged.' : 'Not logged.');
@@ -477,41 +557,53 @@ function LogRun({ read, url, shape, photo, mismatches, onLogged }: LogRunProps) 
   );
 }
 
-/** Uniqlo US and Zara US links: Choudo's own reader is the answer key. */
-function AnswerKey({ url, seed, onResult }: { url: string; seed: SeedGarment; onResult: (n: number | null) => void }) {
+type AnswerState = { rows: SizeMismatch[] } | { message: string } | null;
+
+/**
+ * Uniqlo US and Zara US links: Choudo's own reader is the answer key for the generic
+ * code reader (the page's tables and JSON-LD, no brand reader), so Ryo sees how well
+ * it would read a brand that has no reader of its own.
+ */
+function AnswerKey({ url, colour, onResult }: { url: string; colour: string | null; onResult: (n: number | null) => void }) {
   const link = parseProductLink(url);
-  const [state, setState] = useState<{ rows: SizeMismatch[] } | { message: string } | null>(null);
+  const [state, setState] = useState<AnswerState>(null);
   const [busy, setBusy] = useState(false);
   if (!link || link.brand === 'unknown') return null;
   const brand = link.brand === 'uniqlo' ? 'Uniqlo' : 'Zara';
+  const versus = `Code reader vs Choudo's ${brand} reader`;
+  const check = () => {
+    setBusy(true);
+    api
+      .answerKey(url)
+      .then((r): AnswerState => {
+        if (!r.ok) return { message: r.message };
+        if (!r.garment) return { message: `No answer key for this ${brand} link.` };
+        if (!r.codeRead?.chart) {
+          const why = r.skipped.map((t) => `${t.where === 'size-guide' ? 'size guide table' : 'page table'}: ${t.reason}`).join('; ');
+          return { message: `The code reader found no size chart${why ? ` (${why})` : ''}.` };
+        }
+        const seed = garmentSeed({ ...r.codeRead, isTop: true }, { url, capturedOn: today(), colourName: colour });
+        if ('error' in seed) return { message: `The code reader's chart: ${seed.error}` };
+        const rows = compareSizes(seed, r.garment);
+        onResult(rows.length);
+        return { rows };
+      })
+      .catch((e: unknown): AnswerState => ({ message: String(e) }))
+      .then((next) => setState(next))
+      .finally(() => setBusy(false));
+  };
   return (
     <section className="linkfit-answer">
       <h2>Answer key</h2>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          api
-            .answerKey(url)
-            .then((r) => {
-              if (!r.ok) return setState({ message: r.message });
-              if (!r.garment) return setState({ message: `No answer key for this ${brand} link.` });
-              const rows = compareSizes(seed, r.garment);
-              setState({ rows });
-              onResult(rows.length);
-            })
-            .catch((e: unknown) => setState({ message: String(e) }))
-            .finally(() => setBusy(false));
-        }}
-      >
+      <button type="button" disabled={busy} onClick={check}>
         Check against Choudo&apos;s reader
       </button>
+      {busy && <p className="linkfit-status">Opening the page for the code reader… (up to a minute)</p>}
       {state && 'message' in state && <p className="linkfit-error">{state.message}</p>}
-      {state && 'rows' in state && state.rows.length === 0 && <p className="linkfit-shape">Matches {brand}&apos;s own reader</p>}
+      {state && 'rows' in state && state.rows.length === 0 && <p className="linkfit-shape">{versus}: matches</p>}
       {state && 'rows' in state && state.rows.length > 0 && (
         <table className="linkfit-chart">
-          <caption>Differs from {brand}&apos;s own reader (cm, girths flat): this page vs Choudo</caption>
+          <caption>{versus} (cm, girths flat): code vs Choudo</caption>
           <tbody>
             {state.rows.map((r, i) => (
               <tr key={i}>
@@ -543,6 +635,7 @@ function RunLog({ runs }: { runs: RunEntry[] }) {
             <th>Photo</th>
             <th>Result</th>
             <th>Answer key</th>
+            <th>Read by</th>
             <th>Note</th>
           </tr>
         </thead>
@@ -556,6 +649,7 @@ function RunLog({ runs }: { runs: RunEntry[] }) {
               <td>{r.photo}</td>
               <td>{r.result}</td>
               <td>{r.answerKeyMismatches === null ? '–' : r.answerKeyMismatches === 0 ? 'matches' : `${r.answerKeyMismatches} off`}</td>
+              <td>{r.readBy ?? '–'}</td>
               <td>{r.note}</td>
             </tr>
           ))}

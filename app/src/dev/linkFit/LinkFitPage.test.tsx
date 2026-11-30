@@ -2,7 +2,8 @@
 import '../../ui/test/dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReadReply } from './replies';
+import type { SeedGarment } from '@choudo/core/domain/garments/types';
+import type { AnswerKeyReply, ReadReply } from './replies';
 import { garmentSeed } from './toGarment';
 import { bodyRead, garmentRead } from './testReads';
 
@@ -51,7 +52,7 @@ describe('LinkFitPage', () => {
       photos: [{ url: 'https://img.example/flat.jpg', shows: 'shirt-alone', view: 'front', colour: 'Black' }],
       colours: [{ name: 'Black', photoUrls: ['https://img.example/flat.jpg'] }],
     });
-    api.readLink.mockResolvedValue({ ok: true, read, photos: ['https://img.example/flat.jpg'] } satisfies ReadReply);
+    api.readLink.mockResolvedValue({ ok: true, read, photos: ['https://img.example/flat.jpg'], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
     api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
     render(<LinkFitPage />);
     paste('https://us.princesspolly.com/products/tee');
@@ -63,7 +64,7 @@ describe('LinkFitPage', () => {
   });
 
   it('says when there is no shirt-alone photo, and still draws the sizes', async () => {
-    api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [] } satisfies ReadReply);
+    api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
     render(<LinkFitPage />);
     paste('https://us.princesspolly.com/products/tee');
     expect(await screen.findByText('No shirt-alone photo for this colour (step b will redraw one).')).toBeTruthy();
@@ -88,24 +89,41 @@ describe('LinkFitPage', () => {
   });
 
   it('ends a non-top with "Tops only in this test."', async () => {
-    api.readLink.mockResolvedValue({ ok: true, read: bodyRead({ isTop: false }), photos: [] } satisfies ReadReply);
+    api.readLink.mockResolvedValue({ ok: true, read: bodyRead({ isTop: false }), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
     render(<LinkFitPage />);
     paste('https://shop.example/p/jeans');
     expect(await screen.findByText('Tops only in this test.')).toBeTruthy();
     expect(screen.queryByRole('figure')).toBeNull();
   });
 
-  it('checks a Uniqlo link against Choudo\'s own reader', async () => {
+  it("checks the generic code reader against Choudo's Uniqlo reader", async () => {
     const url = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
-    const read = garmentRead({ brand: 'Uniqlo' });
-    api.readLink.mockResolvedValue({ ok: true, read, photos: [] } satisfies ReadReply);
-    const same = garmentSeed(read, { url, capturedOn: '2026-11-30', colourName: 'Black' });
-    api.answerKey.mockResolvedValue({ ok: true, garment: same });
+    const read = garmentRead({ brand: 'Uniqlo', readBy: 'uniqlo' });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    const same = garmentSeed(read, { url, capturedOn: '2026-11-30', colourName: 'Black' }) as SeedGarment;
+    api.answerKey.mockResolvedValue({ ok: true, garment: same, codeRead: garmentRead({ brand: 'Uniqlo', readBy: 'code' }), skipped: [] } satisfies AnswerKeyReply);
     render(<LinkFitPage />);
     paste(url);
     fireEvent.click(await screen.findByRole('button', { name: "Check against Choudo's reader" }));
-    expect(await screen.findByText("Matches Uniqlo's own reader")).toBeTruthy();
+    expect(await screen.findByText("Code reader vs Choudo's Uniqlo reader: matches")).toBeTruthy();
     expect(api.answerKey).toHaveBeenCalledWith(url);
+  });
+
+  it("lists where the code reader differs, or that it found no chart", async () => {
+    const url = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
+    const read = garmentRead({ brand: 'Uniqlo' });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    const choudo = garmentSeed(read, { url, capturedOn: '2026-11-30', colourName: 'Black' }) as SeedGarment;
+    const base = garmentRead();
+    const off = { ...base, chart: { ...base.chart!, rows: base.chart!.rows.map((r) => ({ ...r, values: { ...r.values, chest: { ...r.values.chest!, value: r.values.chest!.value + 2 } } })) } };
+    api.answerKey.mockResolvedValueOnce({ ok: true, garment: choudo, codeRead: off, skipped: [] } satisfies AnswerKeyReply);
+    render(<LinkFitPage />);
+    paste(url);
+    fireEvent.click(await screen.findByRole('button', { name: "Check against Choudo's reader" }));
+    expect(await screen.findByText(/Code reader vs Choudo's Uniqlo reader \(cm, girths flat\)/)).toBeTruthy();
+    api.answerKey.mockResolvedValueOnce({ ok: true, garment: choudo, codeRead: null, skipped: [{ where: 'size-guide', reason: 'unit unknown' }] } satisfies AnswerKeyReply);
+    fireEvent.click(screen.getByRole('button', { name: "Check against Choudo's reader" }));
+    expect(await screen.findByText('The code reader found no size chart (size guide table: unit unknown).')).toBeTruthy();
   });
 
   it('offers no answer key for other shops, and shows the run log', async () => {
@@ -113,7 +131,7 @@ describe('LinkFitPage', () => {
       ok: true,
       runs: [{ at: '2026-11-30T10:00:00Z', url: 'https://www.zara.com/x', brand: 'zara.com', found: 'blocked', shape: 'none', photo: 'none', blocked: true, result: 'auto', note: 'Blocked by zara.com', answerKeyMismatches: null }],
     });
-    api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [] } satisfies ReadReply);
+    api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
     render(<LinkFitPage />);
     expect(await screen.findByRole('cell', { name: 'zara.com' })).toBeTruthy();
     paste('https://us.princesspolly.com/products/tee');
@@ -126,7 +144,7 @@ describe('LinkFitPage', () => {
       photos: [{ url: 'https://img.example/flat.jpg', shows: 'shirt-alone', view: 'front', colour: 'Black' }],
       colours: [{ name: 'Black', photoUrls: ['https://img.example/flat.jpg'] }],
     });
-    api.readLink.mockResolvedValue({ ok: true, read, photos: [] } satisfies ReadReply);
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
     api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
     render(<LinkFitPage />);
     paste('https://us.princesspolly.com/products/tee');
@@ -137,7 +155,7 @@ describe('LinkFitPage', () => {
   });
 
   it('says "Tops only in this test." for a non-top with no chart', async () => {
-    api.readLink.mockResolvedValue({ ok: true, read: bodyRead({ isTop: false, chart: null }), photos: [] } satisfies ReadReply);
+    api.readLink.mockResolvedValue({ ok: true, read: bodyRead({ isTop: false, chart: null }), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
     render(<LinkFitPage />);
     paste('https://shop.example/p/jeans');
     expect(await screen.findByText('Tops only in this test.')).toBeTruthy();
@@ -145,7 +163,7 @@ describe('LinkFitPage', () => {
   });
 
   it('says when the sizes sold do not match the chart', async () => {
-    api.readLink.mockResolvedValue({ ok: true, read: bodyRead({ sizesSold: ['Small', 'Large'] }), photos: [] } satisfies ReadReply);
+    api.readLink.mockResolvedValue({ ok: true, read: bodyRead({ sizesSold: ['Small', 'Large'] }), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
     render(<LinkFitPage />);
     paste('https://us.princesspolly.com/products/tee');
     expect(await screen.findByText("Sizes sold didn't match the chart's labels, so every chart size is drawn.")).toBeTruthy();
@@ -155,9 +173,91 @@ describe('LinkFitPage', () => {
   it('says when code read the chest as flat because the page did not say', async () => {
     const base = garmentRead();
     const read = { ...base, chart: { ...base.chart!, girthInferred: 'every chest is under 65 cm' } };
-    api.readLink.mockResolvedValue({ ok: true, read, photos: [] } satisfies ReadReply);
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
     render(<LinkFitPage />);
     paste('https://example.com/products/tee');
     expect(await screen.findByText(/girth flat \(worked out by code: every chest is under 65 cm\)/)).toBeTruthy();
+  });
+
+  it("never warps a worn photo unless Ryo says so, and logs it as forced", async () => {
+    const read = bodyRead({
+      photos: [{ url: 'https://img.example/worn.jpg', shows: 'worn', view: 'front', colour: 'Black' }],
+      colours: [{ name: 'Black', photoUrls: ['https://img.example/worn.jpg'] }],
+      readBy: 'code',
+    });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+    api.logRun.mockResolvedValue({ ok: true });
+    render(<LinkFitPage />);
+    paste('https://us.princesspolly.com/products/tee');
+    fireEvent.click(await screen.findByRole('button', { name: 'Photo 1' }));
+    expect(await screen.findByText("This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).")).toBeTruthy();
+    expect(api.cutOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Warp it anyway' }));
+    expect(await screen.findByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+    expect(api.cutOut).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Log this run' }));
+    await vi.waitFor(() => expect(api.logRun).toHaveBeenCalled());
+    expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'forced', readBy: 'code' });
+  });
+
+  it('remembers a photo Ryo marks as the shirt by itself, and warps it', async () => {
+    const read = bodyRead({
+      photos: [{ url: 'https://img.example/worn.jpg', shows: 'worn', view: 'front', colour: 'Black' }],
+      colours: [{ name: 'Black', photoUrls: ['https://img.example/worn.jpg'] }],
+    });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+    render(<LinkFitPage />);
+    paste('https://us.princesspolly.com/products/tee');
+    fireEvent.click(await screen.findByRole('button', { name: 'Photo 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'This is the shirt by itself' }));
+    expect(await screen.findByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('choudo.linkfit.alone.v1')!)).toEqual({ 'https://img.example/worn.jpg': 'shirt-alone' });
+  });
+
+  it('says who read the page, which tables it skipped, and when the local model is off', async () => {
+    const base = garmentRead({ readBy: 'code' });
+    const read = { ...base, chart: { ...base.chart!, readBy: 'code' as const } };
+    api.readLink.mockResolvedValue({
+      ok: true,
+      read,
+      photos: [],
+      skipped: [{ where: 'size-guide', reason: 'unit unknown' }],
+      localModel: 'off',
+    } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://example.com/products/tee');
+    expect(await screen.findByText('Read by code')).toBeTruthy();
+    expect(screen.getByText("Local model off (Ollama isn't running)")).toBeTruthy();
+    expect(screen.getByText('size guide table: unit unknown')).toBeTruthy();
+  });
+
+  it('says there is no size chart and lists the table it skipped', async () => {
+    api.readLink.mockResolvedValue({
+      ok: true,
+      read: garmentRead({ chart: null }),
+      photos: [],
+      skipped: [{ where: 'page', reason: 'unit unknown' }],
+      localModel: 'off',
+    } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://example.com/products/tee');
+    expect(await screen.findByText('No size chart found on this page.')).toBeTruthy();
+    expect(screen.getByText('page table: unit unknown')).toBeTruthy();
+  });
+
+  it('draws old run-log lines that have no reader', async () => {
+    api.runLog.mockResolvedValue({
+      ok: true,
+      runs: [
+        { at: '2026-11-30T10:00:00Z', url: 'https://x', brand: 'old.com', found: 'product', shape: 'real', photo: 'none', blocked: false, result: 'auto', note: '', answerKeyMismatches: null },
+        { at: '2026-11-30T11:00:00Z', url: 'https://y', brand: 'new.com', found: 'product', shape: 'real', photo: 'forced', blocked: false, result: 'auto', note: '', answerKeyMismatches: null, readBy: 'local-model' },
+      ],
+    });
+    render(<LinkFitPage />);
+    expect(await screen.findByRole('cell', { name: 'old.com' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'local-model' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'forced' })).toBeTruthy();
   });
 });

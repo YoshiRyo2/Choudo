@@ -1,0 +1,62 @@
+/**
+ * What code can read off a captured page, in order: Shopify's product JSON, the
+ * JSON-LD Product, the best size-chart table, and what the name says. The server
+ * puts Choudo's brand readers before these and asks the local model only when
+ * code found no chart or no name.
+ */
+
+import type { ProductLink } from '@choudo/core/domain/links';
+import { mergeRead, type ReadPart } from './mergeRead';
+import { fromJsonLd, fromShopify, textFacts } from './productData';
+import { bestChart, type PageTable, type TableSkip } from './tableChart';
+import type { ReadBy } from './types';
+
+/** The parts of a page capture code reads (openPage.ts's PageCapture has them all). */
+export interface CodeCapture {
+  tables: PageTable[];
+  jsonLd: unknown[];
+  shopify: unknown | null;
+  text: string;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Breadcrumb names and the shop's product type: what the page files the product under. */
+function filedUnder(capture: CodeCapture): string {
+  const words: string[] = [];
+  const shop = isObject(capture.shopify) && isObject(capture.shopify.product) ? capture.shopify.product : capture.shopify;
+  if (isObject(shop) && typeof shop.type === 'string') words.push(shop.type);
+  if (isObject(shop) && typeof shop.product_type === 'string') words.push(shop.product_type);
+  const walk = (n: unknown) => {
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (!isObject(n)) return;
+    if ([n['@type']].flat().includes('BreadcrumbList')) {
+      for (const el of [n.itemListElement].flat()) {
+        const name = isObject(el) ? (el.name ?? (isObject(el.item) ? el.item.name : undefined)) : undefined;
+        if (typeof name === 'string') words.push(name);
+      }
+    }
+    if (n['@graph']) walk(n['@graph']);
+  };
+  walk(capture.jsonLd);
+  return words.join(' / ');
+}
+
+export function planRead(
+  capture: CodeCapture,
+  link: ProductLink | null,
+): { parts: { by: ReadBy; part: ReadPart }[]; needsModel: boolean; skipped: TableSkip[] } {
+  const parts: { by: ReadBy; part: ReadPart }[] = [];
+  if (capture.shopify) parts.push({ by: 'code', part: fromShopify(capture.shopify, link && 'url' in link ? link.url : '') });
+  parts.push({ by: 'code', part: fromJsonLd(capture.jsonLd) });
+  const { chart, skipped } = bestChart(capture.tables);
+  if (chart) parts.push({ by: 'code', part: { chart } });
+  const name = mergeRead(parts).name;
+  const facts = textFacts(name, filedUnder(capture));
+  // Only what the text says: an undecided name leaves top-or-not to the local model.
+  if (facts.garmentType !== null) parts.push({ by: 'code', part: facts });
+  else if (facts.sleeve) parts.push({ by: 'code', part: { sleeve: facts.sleeve } });
+  const kept = parts.filter((p) => Object.keys(p.part).length > 0);
+  const merged = mergeRead(kept);
+  return { parts: kept, needsModel: !merged.chart || !merged.name, skipped };
+}

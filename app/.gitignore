@@ -21,5 +21,5 @@ dist
 # Background-removal model weights, downloaded by npm run photos.
 /.models/
 
-# Local secrets (the link-fit test page's ANTHROPIC_API_KEY). Never committed.
+# Local settings (app/.env.local, e.g. the link-fit page's LINKFIT_OLLAMA_MODEL). Never committed.
 .env.local

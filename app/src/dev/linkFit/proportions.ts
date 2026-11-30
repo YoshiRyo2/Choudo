@@ -53,7 +53,8 @@ export function ratioWarning(rows: { diff: number }[]): boolean {
   return rows.length > 0 && rows.every((r) => Math.abs(r.diff) > RATIO_TOLERANCE);
 }
 
-const INTENT_WORDS: [FitIntent, RegExp][] = [
+/** A brand's fit words, by the fit intent they mean (productData.ts reads a description's with the same list). */
+export const INTENT_WORDS: [FitIntent, RegExp][] = [
   ['oversized', /\b(oversized?|boxy)\b/i],
   ['relaxed', /\b(relaxed|loose|easy)\b/i],
   ['slim', /\b(slim|fitted|skinny|baby tee|bodycon|tight)\b/i],

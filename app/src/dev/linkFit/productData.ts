@@ -1,0 +1,220 @@
+/**
+ * A product page's own data, read by plain code: Shopify's product JSON, JSON-LD
+ * (schema.org Product / ProductGroup), the description's lines, and what the name
+ * says about the garment. Each returns only what it found.
+ */
+
+import type { GarmentType } from '@choudo/core/domain/garments/types';
+import type { ReadPart } from './mergeRead';
+import { INTENT_WORDS } from './proportions';
+import { keyOf } from './tableChart';
+import type { ChartKey, ReaderOutput, Sourced } from './types';
+
+type Json = Record<string, unknown>;
+const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const unique = <T>(xs: T[]) => [...new Set(xs)];
+
+/** An image link as https ("//cdn…" made https), or null. */
+function https(u: unknown): string | null {
+  const s = text(u) ?? (isObject(u) ? (text(u.src) ?? text(u.url) ?? text(u.contentUrl)) : null);
+  if (!s) return null;
+  const abs = s.startsWith('//') ? `https:${s}` : s;
+  return abs.startsWith('https://') ? abs : null;
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", '#39': "'", nbsp: ' ', lt: '<', gt: '>', '#34': '"', rdquo: '”', ldquo: '“' };
+
+/** A description's HTML as plain lines. */
+function htmlText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|li|div|h\d|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(#?\w+);/g, (m, e: string) => ENTITIES[e.toLowerCase()] ?? m);
+}
+
+const FIT_WORDS = [...INTENT_WORDS.map(([, re]) => re), /\b(cropped|longline)\b/i];
+const MEASURE_LINE =
+  /^([A-Za-z][A-Za-z ()/-]*?)\s*[:\-–]?\s*(\d+(?:[.,]\d+)?(?:\s+\d\/\d|[½¼¾])?)\s*(cm|centimet\w*|inches|inch|in\.?|"|″)?$/i;
+
+/** Measurement lines ("Length: 22"", "Pit to pit: 20 cm") and fit words in a description, each sourced to its line. */
+export function descriptionLines(description: string): {
+  fitWords: Sourced[];
+  oneSizeValues: Partial<Record<ChartKey, Sourced>>;
+  unit: 'cm' | 'in' | null;
+} {
+  const lines = unique(
+    description
+      .split(/\n|•/)
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter(Boolean),
+  );
+  const source = (line: string) => `description › "${line}"`;
+  const fitWords: Sourced[] = lines.filter((l) => FIT_WORDS.some((re) => re.test(l))).map((l) => ({ raw: l, source: source(l), from: 'data' }));
+  const measured = lines.flatMap((line) => {
+    const m = MEASURE_LINE.exec(line);
+    const key = m ? keyOf(m[1]!) : null;
+    if (!m || !key || !m[3]) return [];
+    return [{ key, raw: m[2]!, line, unit: /^c/i.test(m[3]) ? ('cm' as const) : ('in' as const) }];
+  });
+  // One unit, never mixed: cm when both are printed; a line with no unit is never read.
+  const unit = measured.some((m) => m.unit === 'cm') ? 'cm' : measured.length ? 'in' : null;
+  const oneSizeValues: Partial<Record<ChartKey, Sourced>> = {};
+  for (const m of measured) if (m.unit === unit && !oneSizeValues[m.key]) oneSizeValues[m.key] = { raw: m.raw, source: source(m.line), from: 'data' };
+  return { fitWords, oneSizeValues, unit };
+}
+
+/** A description's fit words and one-size numbers as a part. */
+function describe(html: unknown): ReadPart {
+  const d = text(html);
+  if (!d) return {};
+  const { fitWords, oneSizeValues, unit } = descriptionLines(htmlText(d));
+  return { ...(fitWords.length ? { fitWords } : {}), ...(unit ? { oneSize: { unit, values: oneSizeValues } } : {}) };
+}
+
+type Photo = ReaderOutput['photos'][number];
+
+/** Shopify's /products/<handle>.js (or .json) product. */
+export function fromShopify(product: unknown, pageUrl: string): ReadPart {
+  void pageUrl;
+  const p = isObject(product) && isObject(product.product) ? product.product : product;
+  if (!isObject(p)) return {};
+  const options = list(p.options).map((o, i) => ({ name: (typeof o === 'string' ? o : isObject(o) ? text(o.name) : null) ?? '', position: isObject(o) && typeof o.position === 'number' ? o.position : i + 1, values: isObject(o) ? list(o.values).map(text).filter((v) => v !== null) : [] }));
+  const variants = list(p.variants).filter(isObject);
+  const valueOf = (v: Json, position: number) => text(v[`option${position}`]);
+  const sizeOption = options.find((o) => /^size$/i.test(o.name));
+  const colourOption = options.find((o) => /^colou?r$/i.test(o.name));
+
+  const part: ReadPart = { ...describe(p.description ?? p.body_html) };
+  const name = text(p.title);
+  const brand = text(p.vendor);
+  if (name) part.name = name;
+  if (brand) part.brand = brand;
+  if (sizeOption) {
+    const values = sizeOption.values.length ? sizeOption.values : unique(variants.map((v) => valueOf(v, sizeOption.position)).filter((v) => v !== null));
+    const sold = values.filter((s) => variants.some((v) => valueOf(v, sizeOption.position) === s && v.available !== false));
+    if (sold.length) part.sizesSold = sold;
+  }
+
+  const colourOfImage = new Map<string, string>();
+  const colours: ReaderOutput['colours'] = [];
+  if (colourOption) {
+    for (const c of colourOption.values) {
+      const photoUrls = unique(variants.filter((v) => valueOf(v, colourOption.position) === c).map((v) => https(v.featured_image)).filter((u) => u !== null));
+      photoUrls.forEach((u) => colourOfImage.set(u, c));
+      colours.push({ name: c, photoUrls });
+    }
+  }
+  const urls = unique([...list(p.images).map(https), ...variants.map((v) => https(v.featured_image))].filter((u) => u !== null));
+  // A product sold in one colour: every product photo is of it.
+  if (colours.length === 1) {
+    colours[0]!.photoUrls = unique([...colours[0]!.photoUrls, ...urls]);
+    urls.forEach((u) => colourOfImage.set(u, colours[0]!.name));
+  }
+  if (colours.length) part.colours = colours;
+  const photos: Photo[] = urls.map((url) => ({ url, shows: 'other', view: 'other', colour: colourOfImage.get(url) ?? null }));
+  if (photos.length) part.photos = photos;
+  return part;
+}
+
+const typesOf = (n: Json) => list(n['@type']).map(String);
+
+/** Every node in the page's JSON-LD, @graph and arrays flattened. */
+function nodesOf(nodes: unknown[]): Json[] {
+  const out: Json[] = [];
+  const walk = (n: unknown) => {
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (!isObject(n)) return;
+    out.push(n);
+    list(n['@graph']).forEach(walk);
+  };
+  nodes.forEach(walk);
+  return out;
+}
+
+const OUT_OF_STOCK = /OutOfStock|SoldOut|Discontinued/i;
+const inStock = (offerish: unknown) => list(offerish).every((o) => !isObject(o) || !OUT_OF_STOCK.test(String(o.availability ?? '')));
+
+/** The first schema.org Product (or ProductGroup) in the page's JSON-LD. */
+export function fromJsonLd(nodes: unknown[]): ReadPart {
+  const product = nodesOf(nodes).find((n) => typesOf(n).some((t) => t === 'Product' || t === 'ProductGroup'));
+  if (!product) return {};
+  const part: ReadPart = { ...describe(product.description) };
+  const name = text(product.name);
+  const brand = text(product.brand) ?? (isObject(product.brand) ? text(product.brand.name) : null);
+  if (name) part.name = name;
+  if (brand) part.brand = brand;
+
+  // Sizes and colours from the variants, else from the offers.
+  const variants = list(product.hasVariant).filter(isObject);
+  const items = variants.length
+    ? variants.map((v) => ({ size: text(v.size), colour: text(v.color), image: list(v.image).map(https).filter((u) => u !== null), available: inStock(v.offers) }))
+    : list(product.offers)
+        .filter(isObject)
+        .map((o) => ({ size: text(o.size), colour: text(o.color), image: [] as string[], available: inStock(o) }));
+  const sizes = unique(items.filter((i) => i.available && i.size).map((i) => i.size!));
+  if (sizes.length) part.sizesSold = sizes;
+  const colours = unique(items.map((i) => i.colour).filter((c) => c !== null)).map((c) => ({
+    name: c,
+    photoUrls: unique(items.filter((i) => i.colour === c).flatMap((i) => i.image)),
+  }));
+  if (colours.length) part.colours = colours;
+  const colourOf = new Map(colours.flatMap((c) => c.photoUrls.map((u) => [u, c.name] as const)));
+  const urls = unique([...list(product.image).map(https), ...items.flatMap((i) => i.image)].filter((u) => u !== null));
+  if (urls.length) part.photos = urls.map((url) => ({ url, shows: 'other', view: 'other', colour: colourOf.get(url) ?? null }));
+  return part;
+}
+
+const NOT_TOPS: [RegExp, GarmentType][] = [
+  [/\bdress(es)?\b/i, 'dress'],
+  [/\bskirts?\b/i, 'skirt'],
+  [/\bjeans?\b/i, 'jeans'],
+  [/\bleggings?\b/i, 'leggings'],
+  [/\bshorts\b/i, 'shorts'],
+  [/\b(pants?|trousers?)\b/i, 'trousers'],
+];
+/** Tops, most specific first: a "polo shirt" is a polo, a "t-shirt" a tee. */
+const TOPS: [RegExp, GarmentType][] = [
+  [/\bpolo\b/i, 'polo'],
+  [/\b(hoodie|hooded)\b/i, 'hoodie'],
+  [/\bsweatshirt\b/i, 'sweatshirt'],
+  [/\bcardigan\b/i, 'cardigan'],
+  [/\b(sweater|jumper|pullover|knit)\b/i, 'sweater'],
+  [/\b(jacket|blazer|shacket)\b/i, 'jacket'],
+  [/\bcoat\b/i, 'coat'],
+  [/\b(blouse|button[- ]?(up|down)|(?<!t-)shirt)\b/i, 'button-up'],
+  [/\b(tee|t-shirt|tshirt|tops?|tank|cami|crop)\b/i, 'tee'],
+];
+
+/** Where the last match of any of these is in the text, or -1. */
+function lastAt(s: string, table: [RegExp, GarmentType][]): number {
+  return Math.max(-1, ...table.flatMap(([re]) => [...s.matchAll(new RegExp(re.source, 'gi'))].map((m) => m.index)));
+}
+
+/** One text's answer, or null when it names no garment ("Shirt Dress" is a dress: the last word decides). */
+function factsOf(s: string): { isTop: boolean; garmentType: GarmentType } | null {
+  const top = lastAt(s, TOPS);
+  const notTop = lastAt(s, NOT_TOPS);
+  if (top < 0 && notTop < 0) return null;
+  if (notTop > top) return { isTop: false, garmentType: NOT_TOPS.find(([re]) => re.test(s))![1] };
+  return { isTop: true, garmentType: TOPS.find(([re]) => re.test(s))![1] };
+}
+
+function sleeveOf(s: string): 'short' | 'long' | null {
+  if (/long[- ]sleeve|\bls\b/i.test(s)) return 'long';
+  if (/short[- ]sleeve|\btee\b|t-shirt/i.test(s)) return 'short';
+  return null;
+}
+
+/**
+ * What the product's name (else other text: breadcrumbs, the shop's product type)
+ * says: a top or not, which garment type, which sleeve. garmentType null = it doesn't say.
+ */
+export function textFacts(name: string, other: string): Pick<ReaderOutput, 'isTop' | 'garmentType' | 'sleeve'> {
+  const facts = factsOf(name) ?? factsOf(other);
+  const sleeve = sleeveOf(name) ?? sleeveOf(other);
+  const type = facts?.garmentType === 'tee' && sleeve === 'long' ? 'long-sleeve-tee' : (facts?.garmentType ?? null);
+  return { isTop: facts?.isTop ?? false, garmentType: type, sleeve };
+}

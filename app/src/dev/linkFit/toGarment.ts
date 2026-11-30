@@ -34,7 +34,8 @@ function hash8(text: string): string {
 
 export const linkFitId = (url: string) => `linkfit-${hash8(url)}`;
 
-const label = (s: string) => s.trim().toUpperCase();
+/** A size label to match on: case and a region before it aside ("US 0" is the chart's "0"). */
+const label = (s: string) => s.trim().toUpperCase().replace(/^(US|UK|EU|AU)\s+/, '');
 
 /**
  * The chart's rows, only the sizes sold when the page says which, in chart order.

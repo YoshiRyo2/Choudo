@@ -44,6 +44,7 @@ describe('api', () => {
       result: 'looked right',
       note: '',
       answerKeyMismatches: null,
+      readBy: 'code',
     });
     const routes = ['photo', 'answer-key', 'log'] as const;
     calls.forEach((c, i) => {

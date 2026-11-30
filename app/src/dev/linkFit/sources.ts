@@ -1,8 +1,10 @@
 /**
- * Every number Claude reads off a product page is checked here, in plain code,
+ * Every number a reader takes off a product page is checked here, in plain code,
  * before it's used: it must parse as a number and, when it came from the page's
  * text, its quoted snippet must really be in that text and contain it. Anything
- * else is dropped and listed as dropped, never guessed.
+ * else is dropped and listed as dropped, never guessed. A value code read from the
+ * page's data (from: 'data') or a model read from an image has no snippet to find,
+ * but still needs a non-empty source.
  */
 
 import { GIRTH_METHOD_LIMITS } from '@choudo/core/domain/garments/verifyRules';
@@ -67,7 +69,8 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
   const dropped: CheckedRead['dropped'] = [];
   const page = squash(pageText);
   // Fit words set an estimate's ease, so they're held to the same rule: their snippet must be in the page.
-  const fitWords = read.fitWords.filter((w) => w.from === 'image' || (w.source.trim() !== '' && page.includes(squash(w.source))));
+  // Data and image words have no page snippet to find; they still need a source.
+  const fitWords = read.fitWords.filter((w) => w.source.trim() !== '' && (w.from !== 'text' || page.includes(squash(w.source))));
   if (!read.chart) return { ...read, fitWords, chart: null, dropped };
   const rows: { size: string; values: Partial<Record<ChartKey, CheckedValue>> }[] = [];
   for (const row of read.chart.rows) {

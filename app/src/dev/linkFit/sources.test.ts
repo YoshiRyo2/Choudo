@@ -105,6 +105,21 @@ describe('checkSources', () => {
     expect(r.chart!.rows[0]!.values.chest).toEqual({ value: 50, range: null, source: 'chart image: S chest 50', from: 'image' });
   });
 
+  it('keeps a value read from data (a table or JSON) without the text test', () => {
+    const r = checkSources(read({ S: { chest: { raw: '50', source: 'size guide table › S › Chest', from: 'data' } } }), PAGE);
+    expect(r.chart!.rows[0]!.values.chest).toEqual({ value: 50, range: null, source: 'size guide table › S › Chest', from: 'data' });
+  });
+
+  it('drops a data value with an empty source', () => {
+    const r = checkSources(read({ S: { chest: { raw: '50', source: '', from: 'data' } } }), PAGE);
+    expect(r.dropped).toEqual([{ size: 'S', key: 'chest', raw: '50', reason: 'no-source' }]);
+  });
+
+  it('keeps data fit words with a source, without the text test', () => {
+    const r = checkSources({ ...read({}), fitWords: [{ raw: 'Relaxed fit', source: 'description › "Relaxed fit"', from: 'data' }] }, PAGE);
+    expect(r.fitWords.map((w) => w.raw)).toEqual(['Relaxed fit']);
+  });
+
   it('drops a value that is not a number', () => {
     const r = checkSources(read({ M: { chest: text('M', 'M   20 ½') } }), PAGE);
     expect(r.dropped).toEqual([{ size: 'M', key: 'chest', raw: 'M', reason: 'not-a-number' }]);

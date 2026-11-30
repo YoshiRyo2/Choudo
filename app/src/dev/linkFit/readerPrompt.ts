@@ -1,5 +1,5 @@
 /**
- * What Claude is asked when it reads a product page: the instructions, the JSON
+ * What a model is asked when it reads a product page (the local model, the backup): the instructions, the JSON
  * schema its answer must match (structured outputs), and the plain-code checks
  * around it (a blocked page is never sent; a read is tidied before it's checked).
  */

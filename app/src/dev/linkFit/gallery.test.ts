@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOP_LANDMARKS } from '@choudo/core/domain/garments/types';
-import { completePoints, fallbackPoints, galleryFor, pickPhoto } from './gallery';
+import { completePoints, fallbackPoints, galleryFor, photoTag, pickPhoto } from './gallery';
 import { garmentRead } from './testReads';
 
 const read = garmentRead({
@@ -33,6 +33,30 @@ describe('pickPhoto', () => {
   it('counts a photo with no colour for any colour', () => {
     const plain = { ...read, photos: [{ url: 'https://i/flat.jpg', shows: 'shirt-alone' as const, view: 'front' as const, colour: null }] };
     expect(pickPhoto(plain, 'White')).toBe('https://i/flat.jpg');
+  });
+});
+
+describe('photoTag', () => {
+  it("takes Ryo's mark over the read's tag, both ways", () => {
+    expect(photoTag(read, 'https://i/black-worn.jpg', {})).toBe('worn');
+    expect(photoTag(read, 'https://i/black-worn.jpg', { 'https://i/black-worn.jpg': 'shirt-alone' })).toBe('shirt-alone');
+    expect(photoTag(read, 'https://i/black-flat.jpg', { 'https://i/black-flat.jpg': 'worn' })).toBe('worn');
+  });
+
+  it('is other for a photo the read never tagged', () => {
+    expect(photoTag(read, 'https://i/black-1.jpg', {})).toBe('other');
+  });
+});
+
+describe('pickPhoto and marks', () => {
+  it('never picks a worn or untagged photo', () => {
+    const noFlat = { ...read, photos: read.photos.filter((p) => p.shows !== 'shirt-alone') };
+    expect(pickPhoto(noFlat, 'Black')).toBeNull();
+  });
+
+  it('picks a photo marked as the shirt by itself, and never one marked worn', () => {
+    expect(pickPhoto(read, 'White', { 'https://i/white-worn.jpg': 'shirt-alone' })).toBe('https://i/white-worn.jpg');
+    expect(pickPhoto(read, 'Black', { 'https://i/black-flat.jpg': 'worn', 'https://i/black-back.jpg': 'worn' })).toBeNull();
   });
 });
 

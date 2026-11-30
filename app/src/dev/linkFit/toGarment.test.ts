@@ -60,6 +60,16 @@ describe('garmentSeed', () => {
     expect(ok(estimatedSeed(bodyRead({ sizesSold: ['0', '2', '4'] }), NO_PHOTO_RATIOS, ctx)).sizes).toHaveLength(3);
   });
 
+  it('matches a size sold with a region before it ("US 0") to the chart\'s "0"', () => {
+    const chart = bodyRead().chart!;
+    const read = bodyRead({
+      chart: { ...chart, rows: ['0', '2', '4', '14'].map((size, i) => ({ size, values: { bust: { ...chart.rows[0]!.values.bust!, value: 32 + i * 2 } } })) },
+      sizesSold: ['US 0', 'US 2', 'US 4'],
+    });
+    expect(soldSizesMatch(read)).toBe(true);
+    expect(ok(estimatedSeed(read, NO_PHOTO_RATIOS, ctx)).sizes.map((s) => s.label)).toEqual(['0', '2', '4']);
+  });
+
   it('is the same id for the same link', () => {
     expect(ok(garmentSeed(garmentRead(), ctx)).id).toBe(ok(garmentSeed(garmentRead(), ctx)).id);
     expect(ok(garmentSeed(garmentRead(), { ...ctx, url: 'https://brand.example/other' })).id).not.toBe(ok(garmentSeed(garmentRead(), ctx)).id);
