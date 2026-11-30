@@ -15,7 +15,7 @@ import { basename, extname, join } from 'node:path';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
 import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply } from '../src/dev/linkFit/replies';
-import type { CheckedRead } from '../src/dev/linkFit/types';
+import type { RawRead } from '../src/dev/linkFit/recheck';
 import { isLoopback } from '../src/dev/linkFit/requests';
 import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 
@@ -23,7 +23,7 @@ import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 // not imported here, so the config stays plain Node and Playwright / the SDK load only when used.
 type Requests = typeof import('../src/dev/linkFit/requests');
 type ReaderPrompt = typeof import('../src/dev/linkFit/readerPrompt');
-type Sources = typeof import('../src/dev/linkFit/sources');
+type Recheck = typeof import('../src/dev/linkFit/recheck');
 type OpenPage = typeof import('./linkFit/openPage');
 type ReadPage = typeof import('./linkFit/readPage');
 type CutOutModule = typeof import('./linkFit/cutOut');
@@ -134,12 +134,33 @@ function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** Open the link, check it isn't a bot wall, have Claude read it, check every number's source. */
+/** A read saved in this link's folder, checked again now: raw.json, else an old Claude read (reader-output.json). */
+async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply | null> {
+  const { recheck, rawFromOldCache } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
+  const at = (f: string) => join(dir, f);
+  let saved: RawRead | null = null;
+  if (existsSync(at('raw.json'))) saved = JSON.parse(await readFile(at('raw.json'), 'utf8')) as RawRead;
+  else if (existsSync(at('reader-output.json')) && existsSync(at('page.txt'))) {
+    const old = existsSync(at('read.json')) ? (JSON.parse(await readFile(at('read.json'), 'utf8')) as { photos?: string[] }) : {};
+    saved = rawFromOldCache(
+      JSON.parse(await readFile(at('reader-output.json'), 'utf8')),
+      await readFile(at('page.txt'), 'utf8'),
+      existsSync(at('size-guide.txt')) ? await readFile(at('size-guide.txt'), 'utf8') : null,
+      old.photos ?? [],
+    );
+  }
+  if (!saved) return null;
+  return { ok: true, read: recheck(saved), photos: saved.photos };
+}
+
+/** Open the link, check it isn't a bot wall, have Claude read it, save it raw, check every number's source. */
 async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean, apiKey: string | undefined): Promise<ReadReply> {
   const { blockedError, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const dir = cacheDir(root, url);
-  const saved = join(dir, 'read.json');
-  if (!fresh && existsSync(saved)) return { ok: true, ...(JSON.parse(await readFile(saved, 'utf8')) as { read: CheckedRead; photos: string[] }) };
+  if (!fresh) {
+    const saved = await savedRead(server, dir);
+    if (saved) return saved;
+  }
   if (!apiKey) return { ok: false, reason: 'no-key', message: NO_KEY };
 
   const { openProductPage } = (await server.ssrLoadModule('/dev/linkFit/openPage.ts')) as OpenPage;
@@ -159,17 +180,17 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   if (looksBlocked(capture)) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
 
   const { readProduct } = (await server.ssrLoadModule('/dev/linkFit/readPage.ts')) as ReadPage;
-  const { checkSources } = (await server.ssrLoadModule('/src/dev/linkFit/sources.ts')) as Sources;
+  const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
   const raw = await readProduct(capture, apiKey);
   await writeFile(join(dir, 'reader-output.json'), JSON.stringify(raw, null, 2));
   if (raw.found === 'blocked') return { ok: false, reason: 'blocked', message: `Blocked by ${raw.brand || siteName(url)}` };
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
-  const read = checkSources(raw, `${capture.text}\n${capture.sizeGuide?.text ?? ''}`);
-  const photos = [...new Set([...read.photos.map((p) => p.url), ...read.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls])].filter((u) =>
+  const photos = [...new Set([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls])].filter((u) =>
     u.startsWith('https://'),
   );
-  await writeFile(saved, JSON.stringify({ read, photos }, null, 2));
-  return { ok: true, read, photos };
+  const saved: RawRead = { raw, checkText: `${capture.text}\n${capture.sizeGuide?.text ?? ''}`, photos, readBy: 'claude-saved', localModel: 'not-needed' };
+  await writeFile(join(dir, 'raw.json'), JSON.stringify(saved, null, 2));
+  return { ok: true, read: recheck(saved), photos };
 }
 
 export function linkFitDevServer(): Plugin {
