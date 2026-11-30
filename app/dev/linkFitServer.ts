@@ -14,6 +14,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, extname, join } from 'node:path';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
+import type { PhotoReply, ReadReply } from '../src/dev/linkFit/replies';
 import type { CheckedRead } from '../src/dev/linkFit/types';
 import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 
@@ -27,10 +28,6 @@ type ReadPage = typeof import('./linkFit/readPage');
 type CutOutModule = typeof import('./linkFit/cutOut');
 type FilePath = typeof import('../src/dev/linkFit/filePath');
 
-export type PhotoReply =
-  | { ok: true; src: string; w: number; h: number; landmarks: import('../src/dev/landmarks/suggest').Landmarks | null }
-  | { ok: false; reason: 'error'; message: string };
-
 const CONTENT_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -40,9 +37,6 @@ const CONTENT_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-export type ReadReply =
-  | { ok: true; read: CheckedRead; photos: string[] }
-  | { ok: false; reason: 'blocked' | 'not-a-product' | 'no-key' | 'error'; message: string };
 
 export const NO_KEY = 'Add ANTHROPIC_API_KEY to app/.env.local';
 

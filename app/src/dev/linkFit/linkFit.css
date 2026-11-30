@@ -10,3 +10,32 @@
 .linkfit-link { display: flex; gap: 8px; }
 .linkfit-link input { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; }
 .linkfit-link button { padding: 10px 16px; font: inherit; }
+.linkfit h2 { margin: 24px 0 8px; font-size: 1.1rem; }
+.linkfit-status { opacity: 0.7; }
+.linkfit-error { color: var(--tight, #b3261e); font-weight: 700; }
+.linkfit-warn { color: var(--loose, #8a5a00); }
+.linkfit-shape { font-weight: 700; }
+.linkfit-meta { opacity: 0.75; font-size: 0.9rem; }
+.linkfit-chart { border-collapse: collapse; }
+.linkfit-chart th, .linkfit-chart td { border: 1px solid var(--line, #ddd); padding: 4px 8px; text-align: left; vertical-align: top; }
+.linkfit-chart small { display: block; opacity: 0.7; }
+.linkfit-chart q { display: block; max-width: 280px; font-size: 0.8rem; opacity: 0.8; }
+.linkfit-chips, .linkfit-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.linkfit-chips button[aria-pressed='true'], .linkfit-thumbs button[aria-pressed='true'] { outline: 3px solid var(--ink, #222); }
+.linkfit-thumbs button { padding: 0; min-width: 64px; min-height: 64px; background: var(--surface, #fff); border: 1px solid var(--line, #ddd); }
+.linkfit-thumbs img { width: 72px; height: 96px; object-fit: cover; display: block; }
+.linkfit-points { max-width: 420px; }
+.linkfit-points svg { width: 100%; height: auto; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; touch-action: none; }
+.linkfit-point { fill: #e53935; stroke: #fff; stroke-width: 2px; cursor: grab; }
+.linkfit-point--active { fill: #1e88e5; cursor: grabbing; }
+.linkfit-body { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.linkfit-body label { display: flex; flex-direction: column; font-size: 0.85rem; }
+.linkfit-body input, .linkfit-body select { width: 110px; padding: 6px; font: inherit; }
+.linkfit-sizes { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.linkfit-sizes figure { margin: 0; width: 200px; }
+.linkfit-frame { height: 360px; }
+.linkfit-sizes figcaption { font-size: 0.85rem; }
+.linkfit-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: var(--surface, #f3f3f3); font-size: 0.75rem; }
+.linkfit-original img { width: 200px; height: 360px; object-fit: contain; background: #f6f6f6; }
+.linkfit-log { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 24px; }
+.linkfit-log h2 { width: 100%; }

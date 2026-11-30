@@ -1,16 +1,160 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import type { BodyType } from '@choudo/core/domain/body/types';
+import { fitGarment } from '@choudo/core/domain/fit';
+import { templateOf } from '@choudo/core/domain/garments';
+import type { Garment, SeedGarment } from '@choudo/core/domain/garments/types';
+import { readyFetchedGarment } from '@choudo/core/domain/links';
+import { GRADE_BADGE, summarize } from '@choudo/core/ui-logic/fitText';
+import { isStoredBody, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
+import { Mannequin } from '../../ui/components/Mannequin/Mannequin';
+import type { Landmarks } from '../landmarks/suggest';
+import * as api from './api';
+import { completePoints, fallbackPoints, galleryFor, pickPhoto } from './gallery';
+import { blockedText, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, photoCredit, RATIO_WARNING, shapeLabel } from './labels';
+import { PointEditor } from './PointEditor';
+import { NO_PHOTO_RATIOS, photoRatios, ratioCheck, ratioWarning } from './proportions';
+import { siteName } from './readerPrompt';
+import { RUN_RESULTS, type PhotoReply, type ReadReply, type RunResult } from './replies';
+import { estimatedSeed, garmentSeed } from './toGarment';
+import type { ChartKey, CheckedRead } from './types';
+import { CHART_KEYS } from './types';
 
 /**
  * Dev only (/dev/link-fit): paste a top's product link from almost any brand and see
- * its own photo on the mannequin at every size sold. Never built.
+ * its own photo on the mannequin at every size sold, its shape from the brand's
+ * numbers (or estimated from its body chart, and labelled so). Never built.
+ * The body entered here stays in this page: the server only ever gets links.
  */
+
+const DEFAULT_BODY: BodyInput = { heightCm: 165, weightKg: 60, bodyType: 'womens' };
+
+function storedBody(): BodyInput {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(STORAGE_KEYS.body) ?? 'null');
+    return v && isStoredBody(v) ? v : DEFAULT_BODY;
+  } catch {
+    return DEFAULT_BODY;
+  }
+}
+
+const pointsStoreKey = (src: string) => `choudo.linkfit.points.${src.split('/').slice(-2, -1)[0] ?? src}`;
+
+function loadPoints(src: string): Landmarks | null {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(pointsStoreKey(src)) ?? 'null');
+    return completePoints(v as Partial<Landmarks>) ? (v as Landmarks) : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePoints(src: string, points: Landmarks) {
+  try {
+    localStorage.setItem(pointsStoreKey(src), JSON.stringify(points));
+  } catch {
+    /* private window: the points just aren't kept */
+  }
+}
+
+type Built = { error: string } | { seed: SeedGarment; garment: Garment; ratioRows: { size: string; chartRatio: number; diff: number }[] };
+
+const today = () => new Date().toISOString().slice(0, 10);
+const sleeveOf = (read: CheckedRead) => (read.sleeve === 'long' || (!read.sleeve && read.garmentType === 'long-sleeve-tee') ? 'long' : 'short');
+
 export function LinkFitPage() {
   const [link, setLink] = useState('');
+  const [readFor, setReadFor] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [reply, setReply] = useState<ReadReply | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [colour, setColour] = useState<string | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [cut, setCut] = useState<PhotoReply | null>(null);
+  const [cutting, setCutting] = useState(false);
+  const [points, setPoints] = useState<Landmarks | null>(null);
+  const [body, setBody] = useState<BodyInput>(storedBody);
+
+  const read = reply?.ok ? reply.read : null;
+
+  async function submit(fresh = false) {
+    const url = link.trim();
+    if (!url) return;
+    setLoading(true);
+    setFailed(null);
+    setReply(null);
+    setCut(null);
+    setPoints(null);
+    setReadFor(url);
+    try {
+      const r = await api.readLink(url, fresh);
+      setReply(r);
+      if (r.ok) {
+        const first = r.read.colours[0]?.name ?? null;
+        setColour(first);
+        setPhotoUrl(pickPhoto(r.read, first));
+      }
+    } catch (e) {
+      setFailed(`The dev server didn't answer: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Cut out the chosen photo (the server caches it).
+  useEffect(() => {
+    setCut(null);
+    setPoints(null);
+    if (!photoUrl || !readFor) return;
+    let live = true;
+    setCutting(true);
+    api
+      .cutOut(readFor, photoUrl)
+      .then((c) => {
+        if (!live) return;
+        setCut(c);
+        if (c.ok) setPoints(loadPoints(c.src) ?? c.landmarks ?? fallbackPoints(c.w, c.h));
+      })
+      .catch((e: unknown) => live && setCut({ ok: false, reason: 'error', message: String(e) }))
+      .finally(() => live && setCutting(false));
+    return () => {
+      live = false;
+    };
+  }, [photoUrl, readFor]);
+
+  const cutOk = cut?.ok ? cut : null;
+  const photoPoints = cutOk && completePoints(points) ? points : null;
+
+  const built = useMemo((): Built | null => {
+    if (!read || !read.chart) return null;
+    const ctx = { url: readFor, capturedOn: today(), colourName: colour };
+    const ratios = photoPoints ? photoRatios(photoPoints, sleeveOf(read)) : NO_PHOTO_RATIOS;
+    const seed: SeedGarment | { error: string } = read.chart.kind === 'body' ? estimatedSeed(read, ratios, ctx) : garmentSeed(read, ctx);
+    if ('error' in seed) return { error: seed.error };
+    const ready = readyFetchedGarment(seed);
+    if (!ready) return { error: "Core didn't accept this garment (npm run data:check rules)." };
+    const garment: Garment =
+      cutOk && photoPoints
+        ? { ...ready, image: { file: cutOk.src.replace(/^\//, ''), licence: 'local-only', photographedSize: null, landmarks: photoPoints } }
+        : ready;
+    const ratioRows = photoPoints ? ratioCheck(photoRatios(photoPoints, sleeveOf(read)), seed) : [];
+    return { seed, garment, ratioRows };
+  }, [read, readFor, colour, cutOk, photoPoints]);
+
+  const model = useMemo(() => estimateBody(body), [body]);
+  const hasFlat = read ? pickPhoto(read, colour) !== null : false;
+
   return (
     <main className="linkfit">
       <h1>Link-fit test</h1>
       <p className="linkfit-note">Dev only. The link goes to the brand and to Claude; your body stays on this laptop.</p>
-      <form className="linkfit-link" onSubmit={(e) => e.preventDefault()}>
+      <form
+        className="linkfit-link"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
         <input
           type="url"
           aria-label="Product link"
@@ -18,8 +162,278 @@ export function LinkFitPage() {
           value={link}
           onChange={(e) => setLink(e.target.value)}
         />
-        <button type="submit">Read</button>
+        <button type="submit" disabled={loading}>
+          Read
+        </button>
+        {reply && (
+          <button type="button" disabled={loading} onClick={() => void submit(true)}>
+            Read again
+          </button>
+        )}
       </form>
+
+      {loading && <p className="linkfit-status">Opening the page and reading it… (up to a minute)</p>}
+      {failed && <p className="linkfit-error">{failed}</p>}
+      {reply && !reply.ok && (
+        <p className="linkfit-error">
+          {reply.reason === 'blocked' ? blockedText(siteName(readFor)) : reply.reason === 'not-a-product' ? NOT_A_PRODUCT : reply.message}
+        </p>
+      )}
+
+      {read && (
+        <>
+          <section className="linkfit-summary">
+            <h2>
+              {read.brand} · {read.name}
+            </h2>
+            {!read.chart && <p className="linkfit-error">No size chart found on this page.</p>}
+            {built && 'seed' in built && <p className="linkfit-shape">{shapeLabel(built.seed)}</p>}
+            {built && 'error' in built && <p className="linkfit-error">{built.error}</p>}
+            {read.chart && <ChartTable read={read} />}
+          </section>
+
+          <section className="linkfit-photos">
+            <h2>Photo</h2>
+            {read.colours.length > 0 && (
+              <div className="linkfit-chips" role="group" aria-label="Colour">
+                {read.colours.map((c) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    aria-pressed={c.name === colour}
+                    onClick={() => {
+                      setColour(c.name);
+                      setPhotoUrl(pickPhoto(read, c.name));
+                    }}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!hasFlat && <p className="linkfit-warn">{NO_FLAT_PHOTO}</p>}
+            {read.chart?.kind === 'body' && !photoPoints && <p className="linkfit-warn">{NO_PHOTO_LENGTH}</p>}
+            <div className="linkfit-thumbs">
+              <button type="button" aria-pressed={photoUrl === null} onClick={() => setPhotoUrl(null)}>
+                No photo
+              </button>
+              {galleryFor(read, reply?.ok ? reply.photos : [], colour).map((u) => (
+                <button key={u} type="button" aria-pressed={u === photoUrl} onClick={() => setPhotoUrl(u)}>
+                  <img src={u} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                </button>
+              ))}
+            </div>
+            {cutting && <p className="linkfit-status">Cutting out the photo…</p>}
+            {cut && !cut.ok && <p className="linkfit-error">Cut-out failed: {cut.message}</p>}
+            {cutOk && points && (
+              <PointEditor
+                src={cutOk.src}
+                w={cutOk.w}
+                h={cutOk.h}
+                points={points}
+                onChange={(p) => {
+                  setPoints(p);
+                  savePoints(cutOk.src, p);
+                }}
+                onReset={() => {
+                  const guess = cutOk.landmarks ?? fallbackPoints(cutOk.w, cutOk.h);
+                  setPoints(guess);
+                  savePoints(cutOk.src, guess);
+                }}
+              />
+            )}
+          </section>
+
+          <BodyControls body={body} onChange={setBody} />
+
+          {built && 'garment' in built && (
+            <section className="linkfit-stage">
+              <h2>Every size</h2>
+              <div className="linkfit-sizes">
+                {built.garment.sizes.map((size) => {
+                  const fit = fitGarment(model, built.garment, size.label);
+                  return (
+                    <figure key={size.label} aria-label={`Size ${size.label}`}>
+                      <div className="linkfit-frame">
+                        <Mannequin
+                          body={model.measurements}
+                          top={{ garment: built.garment, sizeLabel: size.label, fit }}
+                          showFit
+                          photos="all"
+                          frame="body"
+                          showHeightTape={false}
+                        />
+                      </div>
+                      <figcaption>
+                        <strong>{size.label}</strong> {summarize(fit, templateOf(built.garment)).headline}
+                        <span className="linkfit-badge">{GRADE_BADGE[built.garment.grade]}</span>
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+                {photoUrl && (
+                  <figure className="linkfit-original">
+                    <img src={photoUrl} alt={`${read.brand}'s photo`} referrerPolicy="no-referrer" />
+                    <figcaption>{photoCredit(read.brand)}</figcaption>
+                  </figure>
+                )}
+              </div>
+              {built.ratioRows.length > 0 && <RatioRows rows={built.ratioRows} />}
+            </section>
+          )}
+
+          <LogRun
+            read={read}
+            url={readFor}
+            shape={built && 'seed' in built ? (built.seed.source.tier === 'F' ? 'estimated' : 'real') : 'none'}
+            photo={photoPoints ? 'shirt-alone' : 'none'}
+          />
+        </>
+      )}
     </main>
+  );
+}
+
+function ChartTable({ read }: { read: CheckedRead }) {
+  const chart = read.chart!;
+  const keys = CHART_KEYS.filter((k) => chart.rows.some((r) => r.values[k]));
+  return (
+    <>
+      <p className="linkfit-meta">
+        {chart.kind === 'garment' ? 'Garment chart' : 'Body chart'} · {chart.unit} · girth {chart.girth} · length from {chart.lengthFrom} · sleeve
+        from {chart.sleeveFrom}
+        {read.sizesSold ? ` · sold in ${read.sizesSold.join(', ')}` : ' · sizes sold not shown'}
+      </p>
+      <table className="linkfit-chart">
+        <thead>
+          <tr>
+            <th>Size</th>
+            {keys.map((k) => (
+              <th key={k}>{k}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {chart.rows.map((row) => (
+            <tr key={row.size}>
+              <th>{row.size}</th>
+              {keys.map((k: ChartKey) => {
+                const v = row.values[k];
+                if (!v) return <td key={k}>–</td>;
+                return (
+                  <td key={k} title={v.source}>
+                    <details>
+                      <summary>
+                        {v.value}
+                        {v.range && <small> midpoint of {v.range[0]}–{v.range[1]}</small>}
+                        {v.from === 'image' && <small> read from an image</small>}
+                      </summary>
+                      <q>{v.source}</q>
+                    </details>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {read.dropped.length > 0 && (
+        <details className="linkfit-dropped">
+          <summary>Dropped ({read.dropped.length}): not used, never guessed</summary>
+          <ul>
+            {read.dropped.map((d, i) => (
+              <li key={i}>
+                {d.size} {d.key} “{d.raw}”: {d.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}
+
+function RatioRows({ rows }: { rows: { size: string; chartRatio: number; diff: number }[] }) {
+  return (
+    <div className="linkfit-ratios">
+      <p>
+        Photo vs chart (length ÷ flat chest):{' '}
+        {rows.map((r) => `${r.size} ${r.diff >= 0 ? '+' : ''}${Math.round(r.diff * 100)}%`).join(' · ')}
+      </p>
+      {ratioWarning(rows) && <p className="linkfit-warn">{RATIO_WARNING}</p>}
+    </div>
+  );
+}
+
+function BodyControls({ body, onChange }: { body: BodyInput; onChange: (b: BodyInput) => void }) {
+  const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+  const override = (key: 'chestCm' | 'waistCm' | 'hipsCm', v: string) => {
+    const overrides = { ...body.overrides, [key]: num(v) };
+    if (overrides[key] === undefined) delete overrides[key];
+    onChange({ ...body, overrides });
+  };
+  return (
+    <section className="linkfit-body">
+      <h2>Body (stays on this page)</h2>
+      <label>
+        Height cm <input type="number" value={body.heightCm} onChange={(e) => onChange({ ...body, heightCm: Number(e.target.value) || body.heightCm })} />
+      </label>
+      <label>
+        Weight kg <input type="number" value={body.weightKg} onChange={(e) => onChange({ ...body, weightKg: Number(e.target.value) || body.weightKg })} />
+      </label>
+      <label>
+        Body type{' '}
+        <select value={body.bodyType} onChange={(e) => onChange({ ...body, bodyType: e.target.value as BodyType })}>
+          <option value="womens">women’s</option>
+          <option value="mens">men’s</option>
+        </select>
+      </label>
+      {(['chestCm', 'waistCm', 'hipsCm'] as const).map((k) => (
+        <label key={k}>
+          {k.replace('Cm', '')} cm <input type="number" placeholder="optional" value={body.overrides?.[k] ?? ''} onChange={(e) => override(k, e.target.value)} />
+        </label>
+      ))}
+    </section>
+  );
+}
+
+function LogRun({ read, url, shape, photo }: { read: CheckedRead; url: string; shape: 'real' | 'estimated' | 'none'; photo: 'shirt-alone' | 'none' }) {
+  const [result, setResult] = useState<RunResult>('looked right');
+  const [note, setNote] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
+  return (
+    <section className="linkfit-log">
+      <h2>Log this run</h2>
+      <select aria-label="Result" value={result} onChange={(e) => setResult(e.target.value as RunResult)}>
+        {RUN_RESULTS.map((r) => (
+          <option key={r}>{r}</option>
+        ))}
+      </select>
+      <input aria-label="Note" placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+      <button
+        type="button"
+        onClick={() => {
+          setStatus('Saving…');
+          api
+            .logRun({
+              at: new Date().toISOString(),
+              url,
+              brand: read.brand,
+              found: read.found,
+              shape,
+              photo,
+              blocked: false,
+              result,
+              note,
+              answerKeyMismatches: null,
+            })
+            .then((r) => setStatus(r.ok ? 'Logged.' : 'Not logged.'))
+            .catch(() => setStatus('Not logged.'));
+        }}
+      >
+        Log this run
+      </button>
+      {status && <span className="linkfit-status"> {status}</span>}
+    </section>
   );
 }
