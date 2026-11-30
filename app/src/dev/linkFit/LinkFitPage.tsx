@@ -326,7 +326,8 @@ function ChartTable({ read }: { read: CheckedRead }) {
   return (
     <>
       <p className="linkfit-meta">
-        {chart.kind === 'garment' ? 'Garment chart' : 'Body chart'} · {chart.unit} · girth {chart.girth} · length from {chart.lengthFrom} · sleeve
+        {chart.kind === 'garment' ? 'Garment chart' : 'Body chart'} · {chart.unit} · girth {chart.girth}
+        {chart.girthInferred ? ` (worked out by code: ${chart.girthInferred})` : ''} · length from {chart.lengthFrom} · sleeve
         from {chart.sleeveFrom}
         {read.sizesSold ? ` · sold in ${read.sizesSold.join(', ')}` : ' · sizes sold not shown'}
       </p>

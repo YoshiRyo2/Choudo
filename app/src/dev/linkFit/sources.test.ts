@@ -121,3 +121,43 @@ describe('checkSources', () => {
     expect(r.dropped).toEqual([]);
   });
 });
+
+describe('checkSources, a chest that does not say flat or around', () => {
+  const GUIDE = 'Size\tLength (back)\tChest\nS\t24 ¼\t17\nM\t25\t18\nXXL\t27 ¼\t21 ¾\nBig\t30\t26';
+  const unknownGirth = (r: ReaderOutput, kind: 'garment' | 'body' = 'garment', unit: 'in' | 'cm' = 'in'): ReaderOutput => ({
+    ...r,
+    chart: { ...r.chart!, girth: 'unknown', kind, unit },
+  });
+
+  it('reads it as flat when every chest is too small to go round anyone (under 65 cm), and says code decided', () => {
+    const r = checkSources(unknownGirth(read({ S: { chest: text('17', 'S\t24 ¼\t17') }, XXL: { chest: text('21 ¾', 'XXL\t27 ¼\t21 ¾') } })), GUIDE);
+    expect(r.chart!.girth).toBe('flat');
+    expect(r.chart!.girthInferred).toContain('65 cm');
+  });
+
+  it('leaves it unknown when any chest could go round a body', () => {
+    // 26 in = 66 cm
+    const r = checkSources(unknownGirth(read({ S: { chest: text('17', 'S\t24 ¼\t17') }, Big: { chest: text('26', 'Big\t30\t26') } })), GUIDE);
+    expect(r.chart!.girth).toBe('unknown');
+    expect(r.chart!.girthInferred).toBeUndefined();
+  });
+
+  it('converts cm charts too, and counts a bust as a chest', () => {
+    const page = 'Bust S 44 M 46';
+    const r = checkSources(unknownGirth(read({ S: { bust: text('44', 'S 44') }, M: { bust: text('46', 'M 46') } }), 'garment', 'cm'), page);
+    expect(r.chart!.girth).toBe('flat');
+  });
+
+  it('never infers it on a body chart, or with no chest at all', () => {
+    const body = checkSources(unknownGirth(read({ S: { chest: text('17', 'S\t24 ¼\t17') } }), 'body'), GUIDE);
+    expect(body.chart!.girth).toBe('unknown');
+    const noChest = checkSources(unknownGirth(read({ S: { length: text('24 ¼', 'S\t24 ¼\t17') } })), GUIDE);
+    expect(noChest.chart!.girth).toBe('unknown');
+  });
+
+  it('leaves a girth the page gave alone', () => {
+    const r = checkSources(read({ S: { chest: text('19 1/2', 'S 19 1/2') } }), PAGE);
+    expect(r.chart!.girth).toBe('flat');
+    expect(r.chart!.girthInferred).toBeUndefined();
+  });
+});

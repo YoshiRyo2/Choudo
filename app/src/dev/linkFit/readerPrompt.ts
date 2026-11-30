@@ -99,7 +99,7 @@ Rules:
 - chart.kind: "garment" only if the numbers describe the garment itself (words like "garment measurements", "product measurements", "laid flat", "body length", "pit to pit"); a chart of the wearer's bust / chest / waist / hips to pick a size is "body". If unsure, "body".
 - chart.girth: "flat" for half-widths ("pit to pit", "width", "laid flat", "chest width", "1/2 chest"); "circumference" for measurements "around" and for every body chart; "unknown" if the page doesn't say.
 - chart.unit: the chart's unit as printed. If the page shows both, use the one the numbers you copied are in.
-- chart.lengthFrom: "hps" (high point of shoulder / from the shoulder by the collar), "center_back" (centre back neck), else "unknown". chart.sleeveFrom likewise, else "unknown".
+- chart.lengthFrom: "hps" (high point of shoulder / from the shoulder by the collar), "center_back" (centre back neck, or a length labelled "back" / "back length"), else "unknown". chart.sleeveFrom likewise, else "unknown".
 - Put "bust" in bust and "chest" in chest. A top's length is "length".
 - sizesSold: the size buttons the product is sold in, as labelled; [] if the page doesn't show them.
 - garmentType, sleeve, neckline: "unknown" when the page doesn't say.
