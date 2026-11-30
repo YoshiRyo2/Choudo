@@ -7,8 +7,8 @@
 export const REQUIRED_PAGES = ['privacy.html', 'support.html'];
 
 /**
- * Text only Test mode shows (it exists under npm run dev only): none of it may reach a built
- * script. The measured-garment form and the fit-test panel.
+ * Text only Test mode and the dev pages show (they exist under npm run dev only): none of it
+ * may reach a built script. The measured-garment form, the fit-test panel and /dev/link-fit.
  */
 export const DEV_ONLY_TEXT = [
   'Add a measured garment',
@@ -17,6 +17,10 @@ export const DEV_ONLY_TEXT = [
   'Armpit seam to armpit seam',
   'Measured flat by hand in a fit-test session',
   'Download CSV',
+  // The link-fit test page (/dev/link-fit, dev/linkFitServer.ts).
+  'Link-fit test',
+  'Estimated from',
+  'Blocked by',
 ];
 
 /** Link-preview tags index.html must have (`name` or `property`), each with content. */

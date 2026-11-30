@@ -656,6 +656,21 @@ Test mode exists only under `npm run dev`; the live site never has it.
 5. **Start next tester** clears the body, fit style and fit reference (measured garments and results
    stay), so each tester enters their own body.
 
+## Link-fit test page (laptop only, `npm run dev`)
+A private experiment, never on the live site or the phone: `/dev/link-fit` reads almost any brand's
+product link for a top and draws that shirt's own photo on the mannequin at every size sold
+(plan: `docs/superpowers/plans/2026-11-30-link-fit-test-step-a.md`).
+- Setup once: put `ANTHROPIC_API_KEY=...` in `app/.env.local` (git-ignored; never a `VITE_` name, so
+  Vite never hands it to a page), then `cd app && npm run link-fit:setup` (Playwright's Chromium).
+- `dev/linkFitServer.ts` (Vite `apply: 'serve'`) opens the link in Chromium on the laptop, asks Claude
+  to read it, and checks every number against its quoted snippet in plain code (`src/dev/linkFit/`).
+  Requests to `/__dev/link-fit/*` carry only links, photo URLs and a run-log entry
+  (`requests.ts` refuses any other key): the body never leaves the laptop.
+- Pages, photos, cut-outs, reads and `runs.jsonl` go under `app/photo-sources/link-fit/`, never committed.
+  A garment chart is tier D ("Measured by <brand>"); a body chart is an estimate, tier F
+  ("Estimated from <brand>'s body chart"). Fetched garments here never enter seed.json or the app.
+- dist:check's `DEV_ONLY_TEXT` holds the page's text, so a build that ships it fails.
+
 ## Deploy (GitHub Pages)
 - Every push to `main` runs `.github/workflows/deploy-pages.yml` from the repo root: install,
   `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://yoshiryo2.github.io/Choudo/.
