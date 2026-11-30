@@ -1,8 +1,9 @@
 /**
  * Dev-server only (`npm run dev`): the link-fit test page at /dev/link-fit and its
  * endpoints. `apply: 'serve'` keeps all of this out of `npm run build`; the page
- * (dev/link-fit.html) isn't a build input. Playwright, the Anthropic SDK, onnx and
- * sharp are loaded inside the handlers only, so vite.config.ts stays plain Node.
+ * (dev/link-fit.html) isn't a build input. Playwright, onnx and sharp are loaded
+ * inside the handlers only, so vite.config.ts stays plain Node. Pages are read by
+ * plain code (Choudo's brand readers, Shopify's JSON, JSON-LD, tables); no paid AI.
  *
  * Every request body goes through checkRequest (src/dev/linkFit/requests.ts): links,
  * photo URLs and a run-log entry only, never the body's measurements.
@@ -12,7 +13,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, extname, join } from 'node:path';
-import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
+import type { Plugin, ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
 import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply } from '../src/dev/linkFit/replies';
 import type { RawRead } from '../src/dev/linkFit/recheck';
@@ -20,12 +21,15 @@ import { isLoopback } from '../src/dev/linkFit/requests';
 import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 
 // Adapters and app modules are loaded through Vite at request time (ssrLoadModule),
-// not imported here, so the config stays plain Node and Playwright / the SDK load only when used.
+// not imported here, so the config stays plain Node and Playwright loads only when used.
 type Requests = typeof import('../src/dev/linkFit/requests');
 type ReaderPrompt = typeof import('../src/dev/linkFit/readerPrompt');
 type Recheck = typeof import('../src/dev/linkFit/recheck');
 type OpenPage = typeof import('./linkFit/openPage');
-type ReadPage = typeof import('./linkFit/readPage');
+type BrandReads = typeof import('../src/dev/linkFit/brandReads');
+type MergeRead = typeof import('../src/dev/linkFit/mergeRead');
+type ReadLinkOrder = typeof import('../src/dev/linkFit/readLinkOrder');
+type Links = typeof import('@choudo/core/domain/links');
 type CutOutModule = typeof import('./linkFit/cutOut');
 type FilePath = typeof import('../src/dev/linkFit/filePath');
 type AnswerKey = typeof import('./linkFit/answerKey');
@@ -83,8 +87,6 @@ const CONTENT_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-
-export const NO_KEY = 'Add ANTHROPIC_API_KEY to app/.env.local';
 
 export function send(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
@@ -150,18 +152,63 @@ async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply 
     );
   }
   if (!saved) return null;
-  return { ok: true, read: recheck(saved), photos: saved.photos };
+  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel };
 }
 
-/** Open the link, check it isn't a bot wall, have Claude read it, save it raw, check every number's source. */
-async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean, apiKey: string | undefined): Promise<ReadReply> {
+const httpsOnly = (urls: string[]) => [...new Set(urls)].filter((u) => u.startsWith('https://'));
+
+/** Save the raw read in the link's folder and answer with it checked. */
+async function saveAndCheck(server: ViteDevServer, dir: string, saved: RawRead): Promise<ReadReply> {
+  const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'raw.json'), JSON.stringify(saved, null, 2));
+  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel };
+}
+
+/** Choudo's own Uniqlo / Zara reader for the link, or null (another shop, or the reader couldn't read it). */
+async function brandRead(server: ViteDevServer, url: string): Promise<RawRead | null> {
+  const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
+  const link = parseProductLink(url);
+  if (!link || link.brand === 'unknown') return null;
+  const { uniqloJson, zaraJson } = (await server.ssrLoadModule('/dev/linkFit/answerKey.ts')) as AnswerKey;
+  const { fromUniqlo, fromZara } = (await server.ssrLoadModule('/src/dev/linkFit/brandReads.ts')) as BrandReads;
+  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  try {
+    let part;
+    if (link.brand === 'uniqlo') {
+      const { chart, details } = await uniqloJson(link);
+      part = fromUniqlo(details, chart, url);
+    } else {
+      const json = await zaraJson(link);
+      part = json ? fromZara(json.search, json.guide, url) : {};
+    }
+    if (!part.chart || !part.name) return null;
+    const raw = mergeRead([{ by: link.brand, part }]);
+    const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls)]);
+    return { raw, checkText: '', photos, readBy: link.brand, localModel: 'not-needed', skipped: [] };
+  } catch {
+    // The brand didn't answer: read its page like any other shop's.
+    return null;
+  }
+}
+
+/** Every table's cells, one row a line: data values name their cell, so the text is kept for the record. */
+const tableText = (tables: { cells: string[][] }[]) => tables.map((t) => t.cells.map((row) => row.join('\t')).join('\n')).join('\n\n');
+
+/**
+ * Read a link for free: Choudo's own Uniqlo / Zara reader when it's theirs; else
+ * open the page, check it isn't a bot wall, and read its data by code. The raw read
+ * is saved and checked again every time it's opened.
+ */
+async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean): Promise<ReadReply> {
   const { blockedError, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const dir = cacheDir(root, url);
   if (!fresh) {
     const saved = await savedRead(server, dir);
     if (saved) return saved;
   }
-  if (!apiKey) return { ok: false, reason: 'no-key', message: NO_KEY };
+  const brand = await brandRead(server, url);
+  if (brand) return saveAndCheck(server, dir, brand);
 
   const { openProductPage } = (await server.ssrLoadModule('/dev/linkFit/openPage.ts')) as OpenPage;
   let capture: Awaited<ReturnType<OpenPage['openProductPage']>>;
@@ -175,22 +222,20 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
   if (capture.sizeGuide) await writeFile(join(dir, 'size-guide.txt'), capture.sizeGuide.text);
+  await writeFile(join(dir, 'page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
   await Promise.all(capture.screenshots.map((png, i) => writeFile(join(dir, `page-${i + 1}.png`), png)));
-  // Don't pay to read a captcha.
   if (looksBlocked(capture)) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
 
-  const { readProduct } = (await server.ssrLoadModule('/dev/linkFit/readPage.ts')) as ReadPage;
-  const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
-  const raw = await readProduct(capture, apiKey);
-  await writeFile(join(dir, 'reader-output.json'), JSON.stringify(raw, null, 2));
-  if (raw.found === 'blocked') return { ok: false, reason: 'blocked', message: `Blocked by ${raw.brand || siteName(url)}` };
+  const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
+  const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
+  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  const plan = planRead(capture, parseProductLink(url));
+  const localModel: RawRead['localModel'] = plan.needsModel ? 'off' : 'not-needed';
+  const raw = mergeRead(plan.parts);
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
-  const photos = [...new Set([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls])].filter((u) =>
-    u.startsWith('https://'),
-  );
-  const saved: RawRead = { raw, checkText: `${capture.text}\n${capture.sizeGuide?.text ?? ''}`, photos, readBy: 'claude-saved', localModel: 'not-needed' };
-  await writeFile(join(dir, 'raw.json'), JSON.stringify(saved, null, 2));
-  return { ok: true, read: recheck(saved), photos };
+  const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]);
+  const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;
+  return saveAndCheck(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, skipped: plan.skipped });
 }
 
 export function linkFitDevServer(): Plugin {
@@ -199,9 +244,6 @@ export function linkFitDevServer(): Plugin {
     apply: 'serve',
     configureServer(server) {
       const root = server.config.root;
-      // Read from app/.env.local by the server only; never a VITE_ name, so no page ever sees it.
-      const env = loadEnv(server.config.mode, root, 'ANTHROPIC_');
-      const apiKey = env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY;
 
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? '';
@@ -218,12 +260,12 @@ export function linkFitDevServer(): Plugin {
             .then(async (body) => {
               if (!body) return;
               const link = body.url as string;
-              const reply = await readLink(server, root, link, fresh, apiKey).catch(
+              const reply = await readLink(server, root, link, fresh).catch(
                 (e: unknown): ReadReply => ({ ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }),
               );
               send(res, 200, reply);
               // A read that never reached a product logs itself; Ryo logs the rest from the page.
-              if (!reply.ok && reply.reason !== 'no-key') await appendRun(root, failedRun(link, reply)).catch(() => {});
+              if (!reply.ok) await appendRun(root, failedRun(link, reply)).catch(() => {});
             })
             .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
           return;

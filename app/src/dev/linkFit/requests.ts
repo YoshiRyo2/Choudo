@@ -8,7 +8,7 @@ import { RUN_ENTRY_KEYS, RUN_RESULTS, type RunEntry } from './replies';
 
 /**
  * Only this laptop may use the link-fit routes: the dev server listens on the LAN
- * (server.host, for phones), and these routes spend the API key and drive Chromium.
+ * (server.host, for phones), and these routes drive Chromium and the local model.
  */
 export function isLoopback(address: string | undefined): boolean {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';

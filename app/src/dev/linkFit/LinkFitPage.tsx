@@ -164,7 +164,7 @@ export function LinkFitPage() {
   return (
     <main className="linkfit">
       <h1>Link-fit test</h1>
-      <p className="linkfit-note">Dev only. The link goes to the brand and to Claude; your body stays on this laptop.</p>
+      <p className="linkfit-note">Dev only. The link goes to the brand; your body stays on this laptop.</p>
       <form
         className="linkfit-link"
         onSubmit={(e) => {

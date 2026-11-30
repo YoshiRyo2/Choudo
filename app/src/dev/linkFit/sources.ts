@@ -1,5 +1,5 @@
 /**
- * Every number Claude reads off a product page is checked here, in plain code,
+ * Every number a reader takes off a product page is checked here, in plain code,
  * before it's used: it must parse as a number and, when it came from the page's
  * text, its quoted snippet must really be in that text and contain it. Anything
  * else is dropped and listed as dropped, never guessed. A value code read from the

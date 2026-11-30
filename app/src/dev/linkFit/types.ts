@@ -1,5 +1,5 @@
 /**
- * The shapes of a product page's read (what Claude returns) and of the same read
+ * The shapes of a product page's read (what the readers return) and of the same read
  * after every number has been checked against its source (sources.ts).
  */
 

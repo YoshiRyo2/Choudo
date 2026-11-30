@@ -7,6 +7,7 @@
 
 import { normaliseRead } from './readerPrompt';
 import { checkSources } from './sources';
+import type { TableSkip } from './tableChart';
 import type { CheckedRead, ReadBy, ReaderOutput } from './types';
 
 export interface RawRead {
@@ -16,6 +17,8 @@ export interface RawRead {
   photos: string[];
   readBy: ReadBy;
   localModel: 'used' | 'off' | 'not-needed';
+  /** Tables on the page that weren't read as a size chart, and why. */
+  skipped?: TableSkip[];
 }
 
 export function recheck(saved: RawRead): CheckedRead {

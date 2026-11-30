@@ -2,11 +2,13 @@
 
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
 import type { Landmarks } from '../landmarks/suggest';
+import type { RawRead } from './recheck';
+import type { TableSkip } from './tableChart';
 import type { CheckedRead } from './types';
 
 export type ReadReply =
-  | { ok: true; read: CheckedRead; photos: string[] }
-  | { ok: false; reason: 'blocked' | 'not-a-product' | 'no-key' | 'error'; message: string };
+  | { ok: true; read: CheckedRead; photos: string[]; skipped: TableSkip[]; localModel: RawRead['localModel'] }
+  | { ok: false; reason: 'blocked' | 'not-a-product' | 'error'; message: string };
 
 export type PhotoReply =
   | { ok: true; src: string; w: number; h: number; landmarks: Landmarks | null }

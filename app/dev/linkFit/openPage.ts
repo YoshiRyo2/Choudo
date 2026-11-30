@@ -1,14 +1,17 @@
 /**
  * Opens a product link in Chromium on this laptop (Playwright) and captures what a
  * reader needs: the page's text, screenshots, the size guide if a control opens
- * one, and every product image URL. Cookie banners get the privacy-preserving
+ * one, every product image URL, and the data code reads: every table (the page's
+ * and the size guide's), the JSON-LD and, on a Shopify shop, its product JSON. Cookie banners get the privacy-preserving
  * answer (reject / necessary only) when one is offered. Loaded only by the dev
  * server's handlers; Playwright is imported inside the function.
  */
 
 import type { BrowserContext, Page } from 'playwright';
+import type { CodeCapture } from '../../src/dev/linkFit/readLinkOrder';
+import type { PageTable } from '../../src/dev/linkFit/tableChart';
 
-export interface PageCapture {
+export interface PageCapture extends CodeCapture {
   finalUrl: string;
   status: number;
   title: string;
@@ -106,6 +109,86 @@ async function imageUrls(page: Page): Promise<string[]> {
 }
 
 /**
+ * Every table under `rootSelector` (and every role="table" grid) as rows of cell
+ * texts, a spanned cell repeated in each column it covers, with the nearest caption
+ * or heading and the text around it (at most 300 characters).
+ */
+async function tablesIn(page: Page, rootSelector: string, where: PageTable['where']): Promise<PageTable[]> {
+  const raw = await page.evaluate((selector) => {
+    const tidy = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+    const textOf = (el: Element) => tidy((el as HTMLElement).innerText ?? el.textContent);
+    const grids: { cells: string[][]; context: string }[] = [];
+    const context = (table: Element) => {
+      const parts: string[] = [];
+      const caption = table.querySelector('caption');
+      if (caption) parts.push(textOf(caption));
+      let node: Element | null = table;
+      for (let level = 0; node && level < 4 && parts.join(' ').length < 300; level++) {
+        const before = node.previousElementSibling;
+        const after = node.nextElementSibling;
+        if (before) parts.push(textOf(before).slice(-200));
+        if (after && !after.querySelector('table')) parts.push(textOf(after).slice(0, 100));
+        node = node.parentElement;
+      }
+      return tidy(parts.filter(Boolean).join(' · ')).slice(0, 300);
+    };
+    for (const root of Array.from(document.querySelectorAll(selector))) {
+      for (const table of Array.from(root.querySelectorAll('table'))) {
+        const grid: string[][] = [];
+        Array.from(table.rows).forEach((row, r) => {
+          let c = 0;
+          for (const cell of Array.from(row.cells)) {
+            while (grid[r]?.[c] !== undefined) c++;
+            for (let dr = 0; dr < Math.max(1, cell.rowSpan); dr++) {
+              for (let dc = 0; dc < Math.max(1, cell.colSpan); dc++) {
+                (grid[r + dr] ??= [])[c + dc] = textOf(cell);
+              }
+            }
+            c += Math.max(1, cell.colSpan);
+          }
+        });
+        grids.push({ cells: grid.map((row) => Array.from(row, (x) => x ?? '')), context: context(table) });
+      }
+      for (const table of Array.from(root.querySelectorAll('[role="table"], [role="grid"]'))) {
+        if (table.tagName === 'TABLE') continue;
+        const rows = Array.from(table.querySelectorAll('[role="row"]')).map((row) =>
+          Array.from(row.querySelectorAll('[role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"]')).map(textOf),
+        );
+        if (rows.length) grids.push({ cells: rows, context: context(table) });
+      }
+    }
+    return grids.filter((g) => g.cells.some((row) => row.some(Boolean)));
+  }, rootSelector);
+  return raw.map((t) => ({ ...t, where }));
+}
+
+/** Every JSON-LD block on the page, parsed (a bad block is left out). */
+async function jsonLdOf(page: Page): Promise<unknown[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('script[type="application/ld+json"]')).flatMap((s) => {
+      try {
+        return [JSON.parse(s.textContent ?? '') as unknown];
+      } catch {
+        return [];
+      }
+    }),
+  );
+}
+
+/** On a Shopify shop, the product's own JSON (<product path>.js), else null. */
+async function shopifyProduct(page: Page): Promise<unknown | null> {
+  return page.evaluate(async () => {
+    if (!(window as unknown as { Shopify?: unknown }).Shopify || !/\/products\//.test(location.pathname)) return null;
+    try {
+      const res = await fetch(`${location.pathname.replace(/\/$/, '')}.js`, { headers: { Accept: 'application/json' } });
+      return res.ok ? ((await res.json()) as unknown) : null;
+    } catch {
+      return null;
+    }
+  });
+}
+
+/**
  * Mark the overlay a size-guide click opened: a visible dialog, drawer, modal,
  * flyout or pop-up with numbers in it (the one with the most text, short of the
  * whole page). Shops rarely use role="dialog" (Uniqlo's is a drawer).
@@ -134,7 +217,9 @@ async function markOverlay(page: Page): Promise<boolean> {
 }
 
 /** Click the first visible size-guide control and capture what it opens: a pop-up page, a dialog, or the page itself. */
-async function openSizeGuide(page: Page, context: BrowserContext): Promise<PageCapture['sizeGuide']> {
+type GuideCapture = { text: string; screenshots: Buffer[]; tables: PageTable[] };
+
+async function openSizeGuide(page: Page, context: BrowserContext): Promise<GuideCapture | null> {
   const controls = page.locator('a, button, [role="button"], summary').filter({ hasText: SIZE_GUIDE });
   for (const el of (await controls.all()).slice(0, 12)) {
     if (!(await el.isVisible().catch(() => false))) continue;
@@ -146,8 +231,9 @@ async function openSizeGuide(page: Page, context: BrowserContext): Promise<PageC
       await settle(opened, 10_000);
       const text = await opened.innerText('body').catch(() => '');
       const shots = await slices(opened);
+      const tables = await tablesIn(opened, 'body', 'size-guide').catch(() => []);
       await opened.close().catch(() => {});
-      return { text, screenshots: shots };
+      return { text, screenshots: shots, tables };
     }
     await page.waitForTimeout(2500);
     if (await markOverlay(page)) {
@@ -155,18 +241,26 @@ async function openSizeGuide(page: Page, context: BrowserContext): Promise<PageC
       const shot = () => guide.screenshot({ type: 'png' }).catch(() => page.screenshot({ type: 'png' }));
       const text = await guide.innerText().catch(() => '');
       const screenshots = [await shot()];
+      const tables = await tablesIn(page, '[data-linkfit-guide]', 'size-guide').catch(() => []);
       // Many guides open on the body chart; the garment's own measurements are a tab away.
       const tab = guide.getByText(GARMENT_TAB).first();
       if (await tab.isVisible().catch(() => false)) {
         await tab.click({ timeout: 3000 }).catch(() => {});
         await page.waitForTimeout(1500);
         const garmentText = await guide.innerText().catch(() => '');
-        if (garmentText !== text) return { text: `${text}\n\n${garmentText}`, screenshots: [...screenshots, await shot()] };
+        if (garmentText !== text) {
+          const garmentTables = await tablesIn(page, '[data-linkfit-guide]', 'size-guide').catch(() => []);
+          return { text: `${text}\n\n${garmentText}`, screenshots: [...screenshots, await shot()], tables: [...tables, ...garmentTables] };
+        }
       }
-      return { text, screenshots };
+      return { text, screenshots, tables };
     }
     if (page.url() !== before) await settle(page, 10_000);
-    return { text: await page.innerText('body').catch(() => ''), screenshots: [await page.screenshot({ type: 'png' })] };
+    return {
+      text: await page.innerText('body').catch(() => ''),
+      screenshots: [await page.screenshot({ type: 'png' })],
+      tables: await tablesIn(page, 'body', 'size-guide').catch(() => []),
+    };
   }
   return null;
 }
@@ -194,8 +288,22 @@ export async function openProductPage(url: string, profileDir: string): Promise<
     const text = await page.innerText('body').catch(() => '');
     const images = await imageUrls(page).catch(() => []);
     const screenshots = await slices(page);
-    const sizeGuide = status < 400 ? await openSizeGuide(page, context).catch(() => null) : null;
-    return { finalUrl: page.url(), status, title, text, screenshots, sizeGuide, imageUrls: images };
+    const pageTables = await tablesIn(page, 'body', 'page').catch(() => []);
+    const jsonLd = await jsonLdOf(page).catch(() => []);
+    const shopify = await shopifyProduct(page).catch(() => null);
+    const guide = status < 400 ? await openSizeGuide(page, context).catch(() => null) : null;
+    return {
+      finalUrl: page.url(),
+      status,
+      title,
+      text,
+      screenshots,
+      sizeGuide: guide ? { text: guide.text, screenshots: guide.screenshots } : null,
+      imageUrls: images,
+      tables: [...pageTables, ...(guide?.tables ?? [])],
+      jsonLd,
+      shopify,
+    };
   } finally {
     await context.close().catch(() => {});
   }
