@@ -226,11 +226,13 @@ const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text
 
 /**
  * Why this size, in the chart's own terms: "Your hips are in their M, your waist is in their S, so M."
- * The deciding measurement first; "both" / "all in their M" when they agree.
+ * The deciding measurement first; "both" / "all in their M" when they agree. A measurement left out
+ * (an estimated waist) gets its own sentence after: "Your waist is estimated, so it isn’t used. …"
  */
 export function bodyChartWhy(answer: BodyChartAnswer, bodyType: BodyType): string {
   const deciding = answer.kind === 'size' ? answer.deciding : undefined;
-  const ordered = [...answer.places].sort((a, b) => Number(b.measure === deciding) - Number(a.measure === deciding));
+  const used = answer.places.filter((p) => !p.unused);
+  const ordered = [...used].sort((a, b) => Number(b.measure === deciding) - Number(a.measure === deciding));
   const verb = (m: BodyMeasure) => (m === 'hips' ? 'are' : 'is');
   const groups = new Map<string, MeasurePlace[]>();
   for (const p of ordered) groups.set(placeWords(p.place), [...(groups.get(placeWords(p.place)) ?? []), p]);
@@ -240,9 +242,26 @@ export function bodyChartWhy(answer: BodyChartAnswer, bodyType: BodyType): strin
       ? `your ${listWords(ps.map((p) => measureName(p.measure, bodyType)), 'and')} are ${ps.length === 2 ? 'both' : 'all'} ${words}`
       : `your ${measureName(ps[0]!.measure, bodyType)} ${verb(ps[0]!.measure)} ${words}`,
   );
-  const between = answer.places.some((p) => p.place.at === 'between');
+  const between = used.some((p) => p.place.at === 'between');
   const so = answer.kind === 'size' && !answer.loose && (groups.size > 1 || between) ? `, so ${answer.size}` : '';
-  return `${capitalise(parts.join(', '))}${so}.`;
+  const leftOut = answer.places
+    .filter((p) => p.unused)
+    .map((p) => {
+      const name = measureName(p.measure, bodyType);
+      return ` Your ${name} is estimated, so it isn’t used. Add your ${name} to count it.`;
+    });
+  return `${capitalise(parts.join(', '))}${so}.${leftOut.join('')}`;
+}
+
+/** The size a measurement's place counts toward on the sizes row (none above the chart). */
+export const countsToward = (place: ChartPlace): string | null =>
+  place.at === 'in' ? place.size : place.at === 'between' ? place.upper : place.at === 'below' ? place.smallest : null;
+
+/** The marks under one size on the sizes row: "bust", "hips"; "waist (not used)" for one left out. */
+export function bodyChartMarks(answer: BodyChartAnswer, size: string, bodyType: BodyType): string[] {
+  return answer.places
+    .filter((p) => countsToward(p.place) === size)
+    .map((p) => `${measureName(p.measure, bodyType)}${p.unused ? ' (not used)' : ''}`);
 }
 
 /** Under the answer when the size is the smallest the piece comes in but the body needs smaller. */
@@ -271,6 +290,7 @@ export function bodyChartBody(model: BodyModel): { cm: Record<BodyMeasure, numbe
 /**
  * How far to trust a body-chart answer: at most fair (a body chart isn't the piece's own
  * measurements); a rough guess when a measurement it used is estimated from height and weight.
+ * "Add your measurement" shows then, and when an estimated measurement was left out.
  */
 export function bodyChartTrust(
   chart: Pick<BodyChart, 'name' | 'store'>,
@@ -279,9 +299,13 @@ export function bodyChartTrust(
   bodyType: BodyType,
 ): { level: 'fair' | 'rough'; line: string; basis: string | null; action: string | null } {
   const { basis } = bodyChartText(chart);
-  const used = answer.places.map((p) => p.measure).filter((m) => estimated.includes(m));
-  if (used.length === 0) return { level: 'fair', line: `Fair confidence: ${basis.charAt(0).toLowerCase()}${basis.slice(1)}`, basis: null, action: null };
+  const used = answer.places.filter((p) => !p.unused).map((p) => p.measure).filter((m) => estimated.includes(m));
+  const action = 'Add your measurement';
+  if (used.length === 0) {
+    const line = `Fair confidence: ${basis.charAt(0).toLowerCase()}${basis.slice(1)}`;
+    return { level: 'fair', line, basis: null, action: answer.places.some((p) => p.unused) ? action : null };
+  }
   const names = listWords(used.map((m) => measureName(m, bodyType)), 'and');
   const verb = used.length > 1 || used[0] === 'hips' ? 'are' : 'is';
-  return { level: 'rough', line: `Rough guess: your ${names} ${verb} estimated from height and weight.`, basis, action: 'Add your measurement' };
+  return { level: 'rough', line: `Rough guess: your ${names} ${verb} estimated from height and weight.`, basis, action };
 }

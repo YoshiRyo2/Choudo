@@ -1,7 +1,8 @@
 /**
  * Body-chart mode: a size from a brand's body chart (bodyCharts.ts) and the body's own bust / waist /
  * hips, for a pasted link (parse.ts parseBodyChartLink). No garment measurements, so no fit engine:
- * each measurement finds its size on the chart and the largest one wins. Pure.
+ * each measurement finds its size on the chart and the largest one wins, except an estimated waist
+ * (see bodyChartAnswer). Pure.
  */
 
 import { chartSizesCm, soldSizes, type BodyChart, type BodyMeasure } from './bodyCharts';
@@ -67,6 +68,8 @@ export interface MeasurePlace {
   measure: BodyMeasure;
   cm: number;
   place: ChartPlace;
+  /** Shown, but left out of the answer: a waist estimated from height and weight. */
+  unused?: true;
 }
 
 export type BodyChartAnswer =
@@ -123,12 +126,17 @@ function placeOn(ranges: readonly (readonly [number, number])[], labels: readonl
 /**
  * The size to buy by the chart: each measurement the kind needs finds its size, and the largest wins
  * (only sizes this piece is sold in; the handle picks the range). Null without a measurement to use.
+ *
+ * An estimated waist (in `estimated`) never decides: estimateBody's waist is at the navel, lower and
+ * larger than the natural waist brand charts list, so it would push dresses and bottoms a size or two
+ * up. It stays in `places`, marked `unused`. Only when nothing else is left does it still count.
  */
 export function bodyChartAnswer(
   chart: Pick<BodyChart, 'sizes' | 'ranges'>,
   handle: string,
   kind: PieceKind,
   body: Partial<Record<BodyMeasure, number>>,
+  estimated: readonly BodyMeasure[] = [],
 ): BodyChartAnswer | null {
   const labels = chart.sizes.map((s) => s.label);
   const found = MEASURES_FOR[kind].flatMap((measure) => {
@@ -136,9 +144,13 @@ export function bodyChartAnswer(
     return cm === undefined ? [] : [{ measure, cm, ...placeOn(measureRanges(chart, measure), labels, cm) }];
   });
   if (found.length === 0) return null;
-  const places = found.map(({ measure, cm, place }) => ({ measure, cm, place }));
+  const leaveOut = (m: BodyMeasure) => m === 'waist' && estimated.includes('waist');
+  const deciding = found.some((f) => !leaveOut(f.measure)) ? found.filter((f) => !leaveOut(f.measure)) : found;
+  const places: MeasurePlace[] = found.map(({ measure, cm, place }) =>
+    deciding.some((f) => f.measure === measure) ? { measure, cm, place } : { measure, cm, place, unused: true },
+  );
 
-  const decider = found.reduce((best, f) => (f.index > best.index ? f : best));
+  const decider = deciding.reduce((best, f) => (f.index > best.index ? f : best));
   const range = soldSizes(chart, handle);
   const sold = range.sizes.map((s) => labels.indexOf(s)).filter((i) => i >= 0);
   const [first, last] = [Math.min(...sold), Math.max(...sold)];

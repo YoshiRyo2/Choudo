@@ -87,8 +87,10 @@ test('an Edikted style code: asks what kind of piece; a rough guess from height 
 
   await fireEvent.press(card().getByRole('button', { name: 'Bottoms' }));
   expect(answer().getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
+  // The estimated waist isn't used, so only the hips count toward the guess.
+  expect(answer().getByText(/Your waist is estimated, so it isn’t used\. Add your waist to count it\.$/)).toBeTruthy();
   expect(screen.getByTestId('body-chart-trust')).toHaveTextContent(
-    'Rough guess: your waist and hips are estimated from height and weight. Add your measurement',
+    'Rough guess: your hips are estimated from height and weight. Add your measurement',
   );
   expect(answer().getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
   expect(card().getByRole('button', { name: 'Not bottoms?' })).toBeTruthy();
