@@ -34,7 +34,8 @@ const KEY_WORDS: [RegExp, ChartKey | null][] = [
   [/length/i, 'length'],
 ];
 
-function keyOf(header: string): ChartKey | null {
+/** The chart key a header or a description's label names, or null. */
+export function keyOf(header: string): ChartKey | null {
   return KEY_WORDS.find(([words]) => words.test(header))?.[1] ?? null;
 }
 

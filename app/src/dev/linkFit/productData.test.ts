@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { descriptionLines, fromJsonLd, fromShopify, textFacts } from './productData';
+
+const SHOPIFY = {
+  title: 'Boxy Crew Tee',
+  vendor: 'Small Label',
+  type: 'T-Shirts',
+  options: [
+    { name: 'Colour', position: 1, values: ['Black', 'Cream'] },
+    { name: 'Size', position: 2, values: ['S', 'M', 'L'] },
+  ],
+  images: ['//cdn.shopify.com/black-front.jpg', '//cdn.shopify.com/cream-front.jpg', '//cdn.shopify.com/model.jpg'],
+  variants: [
+    { option1: 'Black', option2: 'S', available: true, featured_image: { src: '//cdn.shopify.com/black-front.jpg' } },
+    { option1: 'Black', option2: 'M', available: true, featured_image: { src: '//cdn.shopify.com/black-front.jpg' } },
+    { option1: 'Black', option2: 'L', available: false, featured_image: { src: '//cdn.shopify.com/black-front.jpg' } },
+    { option1: 'Cream', option2: 'S', available: true, featured_image: { src: '//cdn.shopify.com/cream-front.jpg' } },
+    { option1: 'Cream', option2: 'L', available: false, featured_image: null },
+  ],
+  description: '<p>Our everyday tee.</p><ul><li>Relaxed fit</li><li>Length: 22"</li><li>100% cotton</li></ul>',
+};
+
+describe('fromShopify', () => {
+  const part = fromShopify(SHOPIFY, 'https://shop.example/products/boxy-crew-tee');
+
+  it('reads the name, the brand and the sizes still sold', () => {
+    expect(part.name).toBe('Boxy Crew Tee');
+    expect(part.brand).toBe('Small Label');
+    expect(part.sizesSold).toEqual(['S', 'M']);
+  });
+
+  it('reads each colour with its photos, and every photo with its colour (https)', () => {
+    expect(part.colours).toEqual([
+      { name: 'Black', photoUrls: ['https://cdn.shopify.com/black-front.jpg'] },
+      { name: 'Cream', photoUrls: ['https://cdn.shopify.com/cream-front.jpg'] },
+    ]);
+    expect(part.photos).toEqual([
+      { url: 'https://cdn.shopify.com/black-front.jpg', shows: 'other', view: 'other', colour: 'Black' },
+      { url: 'https://cdn.shopify.com/cream-front.jpg', shows: 'other', view: 'other', colour: 'Cream' },
+      { url: 'https://cdn.shopify.com/model.jpg', shows: 'other', view: 'other', colour: null },
+    ]);
+  });
+
+  it("reads the description's fit words, sourced", () => {
+    expect(part.fitWords).toEqual([{ raw: 'Relaxed fit', source: 'description › "Relaxed fit"', from: 'data' }]);
+  });
+});
+
+describe('fromJsonLd', () => {
+  it('reads the first Product: name, brand, images, sizes and colours from its offers', () => {
+    const part = fromJsonLd([
+      { '@type': 'BreadcrumbList', itemListElement: [] },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: 'Ribbed Tank',
+        brand: { '@type': 'Brand', name: 'Shop Co' },
+        image: ['https://img.example/1.jpg', 'https://img.example/2.jpg'],
+        offers: [
+          { '@type': 'Offer', size: 'XS', color: 'White', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', size: 'S', color: 'White', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', size: 'M', color: 'White', availability: 'https://schema.org/OutOfStock' },
+        ],
+      },
+    ]);
+    expect(part.name).toBe('Ribbed Tank');
+    expect(part.brand).toBe('Shop Co');
+    expect(part.sizesSold).toEqual(['XS', 'S']);
+    expect(part.colours).toEqual([{ name: 'White', photoUrls: [] }]);
+    expect(part.photos!.map((p) => p.url)).toEqual(['https://img.example/1.jpg', 'https://img.example/2.jpg']);
+  });
+
+  it('reads a ProductGroup inside an @graph, its variants giving sizes, colours and photos', () => {
+    const part = fromJsonLd([
+      {
+        '@graph': [
+          {
+            '@type': 'ProductGroup',
+            name: 'Polo',
+            brand: 'Label',
+            hasVariant: [
+              { '@type': 'Product', size: 'S', color: 'Navy', image: 'https://img.example/navy.jpg' },
+              { '@type': 'Product', size: 'M', color: 'Navy', image: 'https://img.example/navy.jpg' },
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(part.name).toBe('Polo');
+    expect(part.brand).toBe('Label');
+    expect(part.sizesSold).toEqual(['S', 'M']);
+    expect(part.colours).toEqual([{ name: 'Navy', photoUrls: ['https://img.example/navy.jpg'] }]);
+  });
+
+  it('is empty with no Product', () => {
+    expect(fromJsonLd([{ '@type': 'Organization', name: 'Shop' }])).toEqual({});
+  });
+});
+
+describe('descriptionLines', () => {
+  it('reads one-size measurements with their unit and line', () => {
+    const r = descriptionLines('Bust 16 in\nLength: 22"\nPit to pit: 20 in\nMade in Portugal');
+    expect(r.unit).toBe('in');
+    expect(r.oneSizeValues).toEqual({
+      bust: { raw: '16', source: 'description › "Bust 16 in"', from: 'data' },
+      length: { raw: '22', source: 'description › "Length: 22""', from: 'data' },
+      chest: { raw: '20', source: 'description › "Pit to pit: 20 in"', from: 'data' },
+    });
+  });
+
+  it('reads cm, and never a number with no unit anywhere', () => {
+    expect(descriptionLines('Pit to pit: 50 cm').unit).toBe('cm');
+    expect(descriptionLines('Length 70')).toEqual({ fitWords: [], oneSizeValues: {}, unit: null });
+  });
+
+  it('reads fit words, cropped and longline too', () => {
+    expect(descriptionLines('Cropped, boxy shape\nLongline cut').fitWords.map((w) => w.raw)).toEqual(['Cropped, boxy shape', 'Longline cut']);
+  });
+});
+
+describe('textFacts', () => {
+  it('reads a top, its sleeve and its type from the name', () => {
+    expect(textFacts('Oversized Long Sleeve Polo Shirt', '')).toEqual({ isTop: true, garmentType: 'polo', sleeve: 'long' });
+    expect(textFacts('Short Sleeve Crew Tee', '')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
+    expect(textFacts('Merino Hoodie', '')).toEqual({ isTop: true, garmentType: 'hoodie', sleeve: null });
+  });
+
+  it('knows a dress or pants are not tops', () => {
+    expect(textFacts('Midi Dress', '')).toMatchObject({ isTop: false, garmentType: 'dress' });
+    expect(textFacts('Wide Leg Pants', '')).toMatchObject({ isTop: false, garmentType: 'trousers' });
+  });
+
+  it('uses the other text only when the name says nothing', () => {
+    expect(textFacts('The Everyday', 'Home / Women / Tops')).toMatchObject({ isTop: true, garmentType: 'tee' });
+    expect(textFacts('The Everyday', '')).toEqual({ isTop: false, garmentType: null, sleeve: null });
+  });
+});
