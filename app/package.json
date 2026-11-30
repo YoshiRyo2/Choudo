@@ -16,7 +16,8 @@
     "fit:report": "node scripts/fit-report.mjs",
     "photos": "node scripts/garment-photos.mjs",
     "icons": "node scripts/app-icons.mjs",
-    "og-image": "node scripts/og-image.mjs"
+    "og-image": "node scripts/og-image.mjs",
+    "link-fit:setup": "playwright install chromium"
   },
   "dependencies": {
     "@choudo/core": "*",
@@ -25,6 +26,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
@@ -34,6 +36,7 @@
     "jsdom": "^26.1.0",
     "onnxruntime-node": "^1.31.1",
     "opentype.js": "^1.3.4",
+    "playwright": "^1.65.1",
     "sharp": "^0.35.5",
     "typescript": "^5.9.3",
     "vite": "^8.3.8",

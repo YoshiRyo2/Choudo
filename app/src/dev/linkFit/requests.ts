@@ -1,0 +1,59 @@
+/**
+ * What the link-fit page may send its dev server (dev/linkFitServer.ts): links,
+ * photo URLs and a run-log entry, nothing else. The body (height, weight, chest…)
+ * never leaves the laptop, so any other key is refused, by name.
+ */
+
+import { RUN_ENTRY_KEYS } from './replies';
+
+/**
+ * Only this laptop may use the link-fit routes: the dev server listens on the LAN
+ * (server.host, for phones), and these routes spend the API key and drive Chromium.
+ */
+export function isLoopback(address: string | undefined): boolean {
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
+
+export type Route = 'read' | 'photo' | 'log' | 'answer-key';
+
+export const ALLOWED_KEYS: Record<Route, readonly string[]> = {
+  read: ['url'],
+  photo: ['url', 'photoUrl'],
+  log: ['entry'],
+  'answer-key': ['url'],
+};
+
+/** Keys whose value must be an https link. */
+const LINK_KEYS = new Set(['url', 'photoUrl']);
+
+function isHttps(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function checkRequest(
+  route: Route,
+  body: unknown,
+): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return { ok: false, error: 'Expected a JSON object' };
+  const record = body as Record<string, unknown>;
+  const allowed = ALLOWED_KEYS[route];
+  const extra = Object.keys(record).filter((k) => !allowed.includes(k));
+  if (extra.length) return { ok: false, error: `Not sent to the server: ${extra.join(', ')}` };
+  for (const key of allowed) {
+    if (!(key in record)) return { ok: false, error: `Missing ${key}` };
+    if (LINK_KEYS.has(key) && !isHttps(record[key])) return { ok: false, error: `${key} must be an https link` };
+  }
+  if (route === 'log' && (typeof record.entry !== 'object' || record.entry === null || Array.isArray(record.entry))) {
+    return { ok: false, error: 'entry must be an object' };
+  }
+  if (route === 'log') {
+    const extraInEntry = Object.keys(record.entry as object).filter((k) => !(RUN_ENTRY_KEYS as readonly string[]).includes(k));
+    if (extraInEntry.length) return { ok: false, error: `Not a run-log field: ${extraInEntry.join(', ')}` };
+  }
+  return { ok: true, body: record };
+}
