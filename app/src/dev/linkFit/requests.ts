@@ -5,6 +5,7 @@
  */
 
 import { RUN_ENTRY_KEYS, RUN_RESULTS, type RunEntry } from './replies';
+import { READ_BY } from './types';
 
 /**
  * Only this laptop may use the link-fit routes: the dev server listens on the LAN
@@ -45,11 +46,12 @@ const RUN_ENTRY_CHECKS: Record<keyof RunEntry, (v: unknown) => boolean> = {
   brand: isString,
   found: oneOf(['product', 'not-a-product', 'blocked', 'error']),
   shape: oneOf(['real', 'estimated', 'none']),
-  photo: oneOf(['shirt-alone', 'none']),
+  photo: oneOf(['shirt-alone', 'forced', 'none']),
   blocked: (v) => typeof v === 'boolean',
   result: oneOf([...RUN_RESULTS, 'auto']),
   note: isString,
   answerKeyMismatches: (v) => v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0),
+  readBy: (v) => v === null || oneOf(READ_BY)(v),
 };
 
 export function checkRequest(

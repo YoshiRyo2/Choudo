@@ -47,12 +47,20 @@ describe('checkRequest', () => {
     result: 'looked right',
     note: '',
     answerKeyMismatches: null,
+    readBy: 'code',
   };
 
   it('takes a whole run-log entry as an object', () => {
     expect(checkRequest('log', { entry }).ok).toBe(true);
     expect(checkRequest('log', { entry: { ...entry, answerKeyMismatches: 2 } }).ok).toBe(true);
     expect(checkRequest('log', { entry: 'x' }).ok).toBe(false);
+  });
+
+  it('takes a forced photo and who read the page (or nobody)', () => {
+    expect(checkRequest('log', { entry: { ...entry, photo: 'forced' } }).ok).toBe(true);
+    expect(checkRequest('log', { entry: { ...entry, readBy: 'local-model' } }).ok).toBe(true);
+    expect(checkRequest('log', { entry: { ...entry, readBy: null } }).ok).toBe(true);
+    expect(checkRequest('log', { entry: { ...entry, readBy: 'gpt' } }).ok).toBe(false);
   });
 
   it('refuses a log entry missing a field, so the run log never draws a broken row', () => {

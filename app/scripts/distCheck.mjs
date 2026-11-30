@@ -21,6 +21,9 @@ export const DEV_ONLY_TEXT = [
   'Link-fit test',
   'Estimated from',
   'Blocked by',
+  'Warp it anyway',
+  'This is the shirt by itself',
+  'Ollama',
 ];
 
 /** Link-preview tags index.html must have (`name` or `property`), each with content. */

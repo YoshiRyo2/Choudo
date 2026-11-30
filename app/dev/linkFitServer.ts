@@ -62,6 +62,7 @@ function failedRun(link: string, reply: Extract<ReadReply, { ok: false }>): RunE
     result: 'auto',
     note: reply.message,
     answerKeyMismatches: null,
+    readBy: null,
   };
 }
 

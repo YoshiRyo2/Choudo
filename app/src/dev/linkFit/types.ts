@@ -22,6 +22,7 @@ export type SourceKind = 'text' | 'image' | 'data';
 
 /** Who read a page: code (tables, JSON), Choudo's own brand readers, the local model, or Claude before the free reader. */
 export type ReadBy = 'code' | 'uniqlo' | 'zara' | 'local-model' | 'claude-saved';
+export const READ_BY: readonly ReadBy[] = ['code', 'uniqlo', 'zara', 'local-model', 'claude-saved'];
 
 export type ChartKey = 'chest' | 'waist' | 'hips' | 'length' | 'sleeve' | 'shoulder' | 'bust';
 export const CHART_KEYS: readonly ChartKey[] = ['chest', 'bust', 'waist', 'hips', 'length', 'sleeve', 'shoulder'];
