@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import '../../ui/test/dom';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
 import type { AnswerKeyReply, ReadReply, TagsReply } from './replies';
 import { garmentSeed } from './toGarment';
@@ -382,5 +383,29 @@ describe('LinkFitPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log this run' }));
     await vi.waitFor(() => expect(api.logRun).toHaveBeenCalled());
     expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'colour-unconfirmed' });
+  });
+
+  describe('while reading, and the body', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('counts the seconds a read has been out', async () => {
+      vi.useFakeTimers();
+      api.readLink.mockReturnValue(new Promise(() => {}));
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(screen.getByText('Reading… 3 s')).toBeTruthy();
+    });
+
+    it('shows a stored height and weight to one decimal', async () => {
+      localStorage.setItem(STORAGE_KEYS.body, JSON.stringify({ heightCm: 172.72, weightKg: 68.0388555, bodyType: 'womens' }));
+      api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(((await screen.findByLabelText('Weight kg')) as HTMLInputElement).value).toBe('68');
+      expect((screen.getByLabelText('Height cm') as HTMLInputElement).value).toBe('172.7');
+    });
   });
 });

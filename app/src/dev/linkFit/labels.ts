@@ -44,6 +44,9 @@ const DROPPED_REASON_LABEL: Record<DropReason, string> = {
 /** Why a value was left out, in words (the dropped list on the page). */
 export const droppedReasonLabel = (reason: DropReason) => DROPPED_REASON_LABEL[reason];
 
+export const NOT_RUNNING = "The link-fit reader isn't running on this dev server. Stop every npm run dev, start one, and reload.";
+export const noReply = (status: number) => `The dev server answered ${status} without a reply.`;
+export const readingFor = (seconds: number) => `Reading… ${seconds} s`;
 export const LOCAL_MODEL_OFF = "Local model off (Ollama isn't running)";
 export const taggingLeft = (n: number) => `Tagging photos… ${n} left`;
 export const PHOTOS_TAGGED = 'Photos tagged';

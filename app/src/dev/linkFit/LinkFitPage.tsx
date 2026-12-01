@@ -15,6 +15,7 @@ import { compareSizes, type SizeMismatch } from './compare';
 import {
   blockedText,
   LOCAL_MODEL_OFF,
+  readingFor,
   PHOTOS_TAGGED,
   taggingLeft,
   localModelFailed,
@@ -119,6 +120,8 @@ export function LinkFitPage() {
   /** A photo that isn't the shirt by itself, warped this once because Ryo said so. */
   const [forced, setForced] = useState<string | null>(null);
   /** The last photo-tags reply for this read (the tags route, asked again until done). */
+  /** Seconds the read has been out, counted while it is. */
+  const [seconds, setSeconds] = useState(0);
   const [tagged, setTagged] = useState<Extract<TagsReply, { ok: true }> | null>(null);
   /** Ryo chose a photo or a colour: tags arriving later don't change the photo. */
   const [chose, setChose] = useState(false);
@@ -166,6 +169,13 @@ export function LinkFitPage() {
       void refreshRuns();
     }
   }
+
+  useEffect(() => {
+    if (!loading) return;
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
 
   // After a read, ask for photo tags a few at a time until none are left, the local
   // model is off, or a call makes no progress. A new read or a changed link stops it.
@@ -282,7 +292,7 @@ export function LinkFitPage() {
         )}
       </form>
 
-      {loading && <p className="linkfit-status">Opening the page and reading it… (a minute or two; a few more when the local model reads it)</p>}
+      {loading && <p className="linkfit-status">{readingFor(seconds)}</p>}
       {failed && <p className="linkfit-error">{failed}</p>}
       {reply && !reply.ok && (
         <p className="linkfit-error">
@@ -577,6 +587,9 @@ function RatioRows({ rows }: { rows: { size: string; chartRatio: number; diff: n
   );
 }
 
+/** A stored body may hold a pound-converted weight (68.0388555 kg): shown to one decimal. */
+const oneDecimal = (x: number) => Math.round(x * 10) / 10;
+
 function BodyControls({ body, onChange }: { body: BodyInput; onChange: (b: BodyInput) => void }) {
   const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
   const override = (key: 'chestCm' | 'waistCm' | 'hipsCm', v: string) => {
@@ -588,10 +601,10 @@ function BodyControls({ body, onChange }: { body: BodyInput; onChange: (b: BodyI
     <section className="linkfit-body">
       <h2>Body (stays on this page)</h2>
       <label>
-        Height cm <input type="number" value={body.heightCm} onChange={(e) => onChange({ ...body, heightCm: Number(e.target.value) || body.heightCm })} />
+        Height cm <input type="number" value={oneDecimal(body.heightCm)} onChange={(e) => onChange({ ...body, heightCm: Number(e.target.value) || body.heightCm })} />
       </label>
       <label>
-        Weight kg <input type="number" value={body.weightKg} onChange={(e) => onChange({ ...body, weightKg: Number(e.target.value) || body.weightKg })} />
+        Weight kg <input type="number" value={oneDecimal(body.weightKg)} onChange={(e) => onChange({ ...body, weightKg: Number(e.target.value) || body.weightKg })} />
       </label>
       <label>
         Body type{' '}
