@@ -672,6 +672,8 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
   again on each load (`recheck.ts`), so a fix to the checks costs nothing; older Claude reads still open.
   Requests to `/__dev/link-fit/*` carry only links, photo URLs and a run-log entry
   (`requests.ts` refuses any other key): the body never leaves the laptop.
+- A shop that blocks headless Chromium (Zara's Akamai) is opened once more in a window on the laptop
+  (`openPage.ts`); `LINKFIT_HEADED=1` always shows the window, `LINKFIT_HEADED=0` never does.
 - Pages, photos, cut-outs, reads and `runs.jsonl` go under `app/photo-sources/link-fit/`, never committed.
   A garment chart is tier D ("Measured by <brand>"); a body chart is an estimate, tier F
   ("Estimated from <brand>'s body chart"). Fetched garments here never enter seed.json or the app.
