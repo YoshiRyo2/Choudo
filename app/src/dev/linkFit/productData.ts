@@ -35,7 +35,8 @@ function htmlText(html: string): string {
     .replace(/&(#?\w+);/g, (m, e: string) => ENTITIES[e.toLowerCase()] ?? m);
 }
 
-const FIT_WORDS = [...INTENT_WORDS.map(([, re]) => re), /\b(cropped|longline)\b/i];
+/** Words that say how a garment fits, in a description line or a product name. */
+export const FIT_WORDS = [...INTENT_WORDS.map(([, re]) => re), /\b(cropped|longline)\b/i];
 
 const NUM = String.raw`\d+(?:[.,]\d+)?(?:\s+\d\/\d|[½¼¾])?`;
 const UNIT = String.raw`cm|centimet\w*|inches|inch|in\.?|"|″`;

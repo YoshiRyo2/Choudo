@@ -112,3 +112,20 @@ describe('mergeRead, a sold-out one-size top (Brandy Melville Ava)', () => {
     expect(r.chart!.rows[0]!.values.bust?.raw).toBe('39');
   });
 });
+
+describe('mergeRead, fit words', () => {
+  const word = (raw: string) => ({ raw, source: `description › "${raw}"`, from: 'data' as const });
+
+  it("keeps every code part's fit words, each once", () => {
+    const r = mergeRead([
+      { by: 'code', part: { fitWords: [word('Relaxed fit')] } },
+      { by: 'code', part: { fitWords: [word('Boxy Tee'), word('Relaxed fit')] } },
+    ]);
+    expect(r.fitWords.map((w) => w.raw)).toEqual(['Relaxed fit', 'Boxy Tee']);
+  });
+
+  it("takes the local model's fit words only when code found none", () => {
+    expect(mergeRead([{ by: 'code', part: { fitWords: [word('Slim fit')] } }, { by: 'local-model', part: { fitWords: [word('Oversized')] } }]).fitWords.map((w) => w.raw)).toEqual(['Slim fit']);
+    expect(mergeRead([{ by: 'code', part: {} }, { by: 'local-model', part: { fitWords: [word('Oversized')] } }]).fitWords.map((w) => w.raw)).toEqual(['Oversized']);
+  });
+});
