@@ -86,6 +86,30 @@ describe('garmentSeed', () => {
   });
 });
 
+describe('sleeveless tops', () => {
+  it('builds a halter, a cami and a strapless top as a sleeveless tee core accepts', () => {
+    for (const neckline of ['halter', 'cami', 'strapless'] as const) {
+      const g = ok(garmentSeed(garmentRead({ sleeve: 'none', neckline }), ctx));
+      expect(g).toMatchObject({ type: 'tee', sleeve: 'none', neckline });
+      expect(readyFetchedGarment(g), neckline).not.toBeNull();
+    }
+  });
+
+  it('draws sleeve "none" alone as a cami, and a sleeveless neckline as sleeveless whatever the sleeve says', () => {
+    expect(ok(garmentSeed(garmentRead({ sleeve: 'none', neckline: null }), ctx))).toMatchObject({ sleeve: 'none', neckline: 'cami' });
+    const long = garmentRead({ sleeve: 'long', garmentType: 'long-sleeve-tee', neckline: 'strapless' });
+    expect(ok(garmentSeed(long, ctx))).toMatchObject({ type: 'tee', sleeve: 'none', neckline: 'strapless' });
+  });
+
+  it('keeps sleeves on a shirt or a knit, and tees as they were', () => {
+    const shirt = ok(garmentSeed(garmentRead({ garmentType: 'button-up', sleeve: 'none', neckline: 'halter' }), ctx));
+    expect(shirt).toMatchObject({ type: 'button-up', sleeve: 'short' });
+    expect(shirt.neckline).toBeUndefined();
+    expect(ok(garmentSeed(garmentRead({ neckline: 'v' }), ctx))).toMatchObject({ type: 'tee', sleeve: 'short', neckline: 'v' });
+    expect(ok(garmentSeed(garmentRead({ sleeve: null, garmentType: 'long-sleeve-tee' }), ctx))).toMatchObject({ sleeve: 'long' });
+  });
+});
+
 describe('estimatedSeed', () => {
   it('adds the fit words\' ease to the bust midpoint, and the photo\'s length', () => {
     const g = ok(estimatedSeed(bodyRead({ fitWords: [{ raw: 'Relaxed fit', source: 'Relaxed fit', from: 'text' }] }), { lengthToChestFlat: 1.3, sleeveToChestFlat: null }, ctx));

@@ -59,7 +59,7 @@ export const READER_SCHEMA = object({
   name: str,
   isTop: { type: 'boolean', description: 'A top worn on the upper body: tee, shirt, polo, blouse, knit, hoodie.' },
   garmentType: { type: 'string', enum: [...GARMENT_TYPES, 'unknown'] },
-  sleeve: { type: 'string', enum: ['short', 'long', 'unknown'] },
+  sleeve: { type: 'string', enum: ['short', 'long', 'none', 'unknown'] },
   neckline: { type: 'string', enum: [...NECKLINES, 'unknown'] },
   colours: { type: 'array', items: object({ name: str, photoUrls: { type: 'array', items: str } }) },
   photos: {
@@ -127,7 +127,7 @@ Rules:
 - chart.lengthFrom: "hps" (high point of shoulder / from the shoulder by the collar), "center_back" (centre back neck, or a length labelled "back" / "back length"), else "unknown". chart.sleeveFrom likewise, else "unknown".
 - Put "bust" in bust and "chest" in chest. A top's length is "length".
 - sizesSold: the size buttons the product is sold in, as labelled; [] if the page doesn't show them.
-- garmentType, sleeve, neckline: "unknown" when the page doesn't say.
+- garmentType, sleeve, neckline: "unknown" when the page doesn't say. A halter, cami or strapless top: sleeve "none" and that neckline.
 - fitWords: the page's own words about the fit ("Relaxed fit", "oversized", "slim"), each with its snippet.
 - photos: every product photo URL you can see, with what it shows: "shirt-alone" for the garment by itself (flat lay or ghost mannequin), "worn" on a model; which view; and its colour name when the page says ("" when it doesn't).
 - colours: each colour name with its photo URLs.`;
@@ -173,7 +173,7 @@ export function normaliseRead(raw: unknown): ReaderOutput {
     name: typeof r.name === 'string' ? r.name : '',
     isTop: r.isTop === true,
     garmentType: typeof r.garmentType === 'string' && isGarmentType(r.garmentType) ? r.garmentType : null,
-    sleeve: pickEnum(r.sleeve, ['short', 'long'] as const),
+    sleeve: pickEnum(r.sleeve, ['short', 'long', 'none'] as const),
     neckline: pickEnum<Neckline>(r.neckline, NECKLINES),
     colours: arr(r.colours),
     photos: arr<ReaderOutput['photos'][number]>(r.photos).map((p) => ({ ...p, colour: p.colour || null })),

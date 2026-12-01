@@ -7,7 +7,7 @@
 
 import { fitRules } from '@choudo/core/domain/fit';
 import { categorySpec, isGarmentType } from '@choudo/core/domain/garments';
-import type { GarmentType, MeasuredValue, MeasurementKey, SeedGarment, SeedSize } from '@choudo/core/domain/garments/types';
+import { isSleevelessNeckline, type GarmentType, type MeasuredValue, type MeasurementKey, type SeedGarment, type SeedSize } from '@choudo/core/domain/garments/types';
 import { colorHex, FETCHED_COLOR } from '@choudo/core/domain/links';
 import { inToCm } from '@choudo/core/domain/units';
 import { fitIntentFromWords, type PhotoRatios } from './proportions';
@@ -61,26 +61,34 @@ function garmentType(read: CheckedRead): GarmentType {
   return read.sleeve === 'long' ? 'long-sleeve-tee' : 'tee';
 }
 
-/** Short unless the read or the type says long. */
-function sleeveOf(read: CheckedRead, type: GarmentType): 'short' | 'long' {
-  return read.sleeve ?? (type === 'long-sleeve-tee' ? 'long' : 'short');
+/**
+ * The sleeve and neckline as drawn. A tee-like top is sleeveless when the read says
+ * sleeve "none" or gives a sleeveless neckline (sleeve "none" alone is drawn as a
+ * cami); it is then a tee. Otherwise short unless the read or the type says long.
+ */
+function cutOf(read: CheckedRead, type: GarmentType): Pick<SeedGarment, 'type' | 'sleeve' | 'neckline'> {
+  const { template } = categorySpec({ type });
+  if (template === 'tee' && (read.sleeve === 'none' || isSleevelessNeckline(read.neckline ?? undefined))) {
+    return { type: 'tee', sleeve: 'none', neckline: isSleevelessNeckline(read.neckline ?? undefined) ? read.neckline! : 'cami' };
+  }
+  const sleeve = read.sleeve === 'short' || read.sleeve === 'long' ? read.sleeve : type === 'long-sleeve-tee' ? 'long' : 'short';
+  const neckline = read.neckline && !isSleevelessNeckline(read.neckline) && (template === 'tee' || template === 'shirt') ? read.neckline : null;
+  return { type, sleeve, ...(neckline ? { neckline } : {}) };
 }
 
 /** Everything both kinds share, or the reason it isn't a top. */
 function base(read: CheckedRead, ctx: GarmentContext): Omit<SeedGarment, 'chart' | 'sizes' | 'source'> | { error: string } {
   const type = garmentType(read);
   if (!read.isTop || categorySpec({ type }).category !== 'top') return { error: TOPS_ONLY };
-  const { template } = categorySpec({ type });
+  const cut = cutOf(read, type);
   return {
     id: linkFitId(ctx.url),
     brand: read.brand,
     name: read.name,
     category: 'top',
-    type,
     sizing: 'unisex',
     color: ctx.colourName ? colorHex(ctx.colourName) : FETCHED_COLOR,
-    sleeve: sleeveOf(read, type),
-    ...(read.neckline && (template === 'tee' || template === 'shirt') ? { neckline: read.neckline } : {}),
+    ...cut,
     stretch: 'none',
     stretchAssumed: true,
     fitIntent: fitIntentFromWords(read.fitWords.map((w) => w.raw)),

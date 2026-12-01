@@ -4,7 +4,7 @@
  * says about the garment. Each returns only what it found.
  */
 
-import type { GarmentType } from '@choudo/core/domain/garments/types';
+import type { GarmentType, SleevelessNeckline } from '@choudo/core/domain/garments/types';
 import type { ReadPart } from './mergeRead';
 import { INTENT_WORDS } from './proportions';
 import { keyOf } from './tableChart';
@@ -70,8 +70,9 @@ export function descriptionLines(description: string): {
 function describe(html: unknown): ReadPart {
   const d = text(html);
   if (!d) return {};
-  const { fitWords, oneSizeValues, unit } = descriptionLines(htmlText(d));
-  return { ...(fitWords.length ? { fitWords } : {}), ...(unit ? { oneSize: { unit, values: oneSizeValues } } : {}) };
+  const description = htmlText(d);
+  const { fitWords, oneSizeValues, unit } = descriptionLines(description);
+  return { description, ...(fitWords.length ? { fitWords } : {}), ...(unit ? { oneSize: { unit, values: oneSizeValues } } : {}) };
 }
 
 type Photo = ReaderOutput['photos'][number];
@@ -198,8 +199,19 @@ const TOPS: [RegExp, GarmentType][] = [
   [/\b(jacket|blazer|shacket)\b/i, 'jacket'],
   [/\bcoat\b/i, 'coat'],
   [/\b(blouse|button[- ]?(up|down)|(?<!t-)shirt)\b/i, 'button-up'],
-  [/\b(tee|t-shirt|tshirt|tops?|tank|cami|crop)\b/i, 'tee'],
+  [/\b(tee|t-shirt|tshirt|tops?|tank|cami|camisole|halter(neck)?|bandeau|crop)\b/i, 'tee'],
 ];
+
+/**
+ * Sleeveless styles, first match wins: a "strapless bra" to wear under a cami
+ * isn't a strapless top. A plain "tank" or "sleeveless" stays a tee for now.
+ */
+const SLEEVELESS: [RegExp, SleevelessNeckline][] = [
+  [/\bstrapless\b(?!\s+bras?\b)|\btube\s+tops?\b|\bbandeau\b(?!\s+bras?\b)/i, 'strapless'],
+  [/\bhalter/i, 'halter'],
+  [/\b(cami|camisole|spaghetti[- ]straps?|strappy)\b/i, 'cami'],
+];
+const styleOf = (s: string): SleevelessNeckline | null => SLEEVELESS.find(([re]) => re.test(s))?.[1] ?? null;
 
 /** Where the last match of any of these is in the text, or -1. */
 function lastAt(s: string, table: [RegExp, GarmentType][]): number {
@@ -224,10 +236,18 @@ function sleeveOf(s: string): 'short' | 'long' | null {
 /**
  * What the product's name (else other text: breadcrumbs, the shop's product type)
  * says: a top or not, which garment type, which sleeve. garmentType null = it doesn't say.
+ * A tee is sleeveless (sleeve "none" and a halter, cami or strapless neckline) when its
+ * name says so, or its other text or description does and its name doesn't name a sleeve.
  */
-export function textFacts(name: string, other: string): Pick<ReaderOutput, 'isTop' | 'garmentType' | 'sleeve'> {
+export function textFacts(
+  name: string,
+  other: string,
+  description = '',
+): Pick<ReaderOutput, 'isTop' | 'garmentType' | 'sleeve'> & Partial<Pick<ReaderOutput, 'neckline'>> {
   const facts = factsOf(name) ?? factsOf(other);
   const sleeve = sleeveOf(name) ?? sleeveOf(other);
+  const style = facts?.garmentType === 'tee' ? (styleOf(name) ?? (sleeveOf(name) ? null : (styleOf(other) ?? styleOf(description)))) : null;
+  if (style) return { isTop: true, garmentType: 'tee', sleeve: 'none', neckline: style };
   const type = facts?.garmentType === 'tee' && sleeve === 'long' ? 'long-sleeve-tee' : (facts?.garmentType ?? null);
   return { isTop: facts?.isTop ?? false, garmentType: type, sleeve };
 }

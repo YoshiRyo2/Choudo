@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import { blockedText, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel } from './labels';
+import { blockedText, cutLabel, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel } from './labels';
 
 const withTier = (tier: 'D' | 'F', brand: string) => ({ brand, source: { placeholder: false, tier } }) as unknown as SeedGarment;
 
@@ -8,6 +8,12 @@ describe('labels', () => {
   it('says where the shape came from, exactly', () => {
     expect(shapeLabel(withTier('D', 'Uniqlo'))).toBe('Measured by Uniqlo');
     expect(shapeLabel(withTier('F', 'Princess Polly'))).toBe("Estimated from Princess Polly's body chart");
+  });
+
+  it('says what the garment is drawn as', () => {
+    expect(cutLabel({ type: 'tee', sleeve: 'short' })).toBe('Tee, short sleeves');
+    expect(cutLabel({ type: 'long-sleeve-tee', sleeve: 'long', neckline: 'v' })).toBe('Long sleeve tee, long sleeves, v neck');
+    expect(cutLabel({ type: 'tee', sleeve: 'none', neckline: 'halter' })).toBe('Tee, halter, no sleeves');
   });
 
   it('credits the photo and names a block, exactly', () => {

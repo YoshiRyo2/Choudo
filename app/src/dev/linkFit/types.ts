@@ -3,7 +3,7 @@
  * after every number has been checked against its source (sources.ts).
  */
 
-import type { GarmentType, GirthMethod, LengthDefinition, Neckline, SleeveDefinition } from '@choudo/core/domain/garments/types';
+import type { GarmentType, GirthMethod, LengthDefinition, Neckline, Sleeve, SleeveDefinition } from '@choudo/core/domain/garments/types';
 
 /** A value as the page prints it, with the snippet it was copied from. */
 export interface Sourced {
@@ -45,7 +45,8 @@ export interface ReaderOutput {
   name: string;
   isTop: boolean;
   garmentType: GarmentType | null;
-  sleeve: 'short' | 'long' | null;
+  /** none: sleeveless (a halter, cami or strapless top). */
+  sleeve: Sleeve | null;
   neckline: Neckline | null;
   colours: { name: string; photoUrls: string[] }[];
   photos: { url: string; shows: 'shirt-alone' | 'worn' | 'other'; view: 'front' | 'back' | 'other'; colour: string | null }[];

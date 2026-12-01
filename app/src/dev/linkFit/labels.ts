@@ -7,6 +7,15 @@ export function shapeLabel(garment: Pick<SeedGarment, 'brand' | 'source'>): stri
   return garment.source.tier === 'F' ? `Estimated from ${garment.brand}'s body chart` : `Measured by ${garment.brand}`;
 }
 
+/** What the garment is drawn as: "Tee, short sleeves", "Tee, halter, no sleeves". */
+export function cutLabel(garment: Pick<SeedGarment, 'type' | 'sleeve' | 'neckline'>): string {
+  const type = garment.type[0]!.toUpperCase() + garment.type.slice(1).replace(/-/g, ' ');
+  if (garment.sleeve === 'none') return `${type}, ${garment.neckline ?? 'cami'}, no sleeves`;
+  return `${type}, ${garment.sleeve ?? 'short'} sleeves${garment.neckline ? `, ${garment.neckline} neck` : ''}`;
+}
+
+export const NO_SLEEVELESS_PHOTO = "Sleeveless tops are drawn in colour for now: the photo's points assume sleeves.";
+
 export const photoCredit = (brand: string) => `Photo: ${brand}, shown unchanged`;
 export const blockedText = (brand: string) => `Blocked by ${brand}`;
 

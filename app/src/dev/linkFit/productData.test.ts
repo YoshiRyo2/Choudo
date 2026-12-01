@@ -146,6 +146,32 @@ describe('textFacts', () => {
     expect(textFacts('Wide Leg Pants', '')).toMatchObject({ isTop: false, garmentType: 'trousers' });
   });
 
+  it('reads a halter, a cami and a strapless top as a sleeveless tee', () => {
+    const sleeveless = (neckline: string) => ({ isTop: true, garmentType: 'tee', sleeve: 'none', neckline });
+    expect(textFacts('Kaia Halter Neck Top', '')).toEqual(sleeveless('halter'));
+    expect(textFacts('Satin Cami', '')).toEqual(sleeveless('cami'));
+    expect(textFacts('Lace Trim Camisole Top', '')).toEqual(sleeveless('cami'));
+    expect(textFacts('Ruched Strapless Top', '')).toEqual(sleeveless('strapless'));
+    expect(textFacts('Ribbed Tube Top', '')).toEqual(sleeveless('strapless'));
+    expect(textFacts('Bandeau', 'Tops')).toEqual(sleeveless('strapless'));
+  });
+
+  it("reads the style from the description when the name doesn't say", () => {
+    const halter = 'Tie neck halter top. Open back. Ring detail. Model wears a size S.';
+    expect(textFacts('Betsey Ring Detail Tie Neck Top', 'Tops', halter)).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'none', neckline: 'halter' });
+    expect(textFacts('Mila Top', '', 'Adjustable spaghetti straps, fully lined')).toMatchObject({ sleeve: 'none', neckline: 'cami' });
+    expect(textFacts('Rae Top', '', 'Strapless with silicone grip at the top edge')).toMatchObject({ sleeve: 'none', neckline: 'strapless' });
+  });
+
+  it('keeps tees, long sleeves and other tops as they were', () => {
+    // A strapless bra to wear under it doesn't make it strapless; a sleeve in the name beats the description.
+    expect(textFacts('Satin Cami', '', 'Wear with a strapless bra')).toMatchObject({ neckline: 'cami' });
+    expect(textFacts('Boxy Tee', '', 'Wear with a strapless bra.')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
+    expect(textFacts('Long Sleeve Top', '', 'Layer it under a cami')).toEqual({ isTop: true, garmentType: 'long-sleeve-tee', sleeve: 'long' });
+    expect(textFacts('Oxford Shirt', '', 'Layer it over a cami')).toEqual({ isTop: true, garmentType: 'button-up', sleeve: null });
+    expect(textFacts('Halter Neck Midi Dress', '')).toMatchObject({ isTop: false, garmentType: 'dress' });
+  });
+
   it('uses the other text only when the name says nothing', () => {
     expect(textFacts('The Everyday', 'Home / Women / Tops')).toMatchObject({ isTop: true, garmentType: 'tee' });
     expect(textFacts('The Everyday', '')).toEqual({ isTop: false, garmentType: null, sleeve: null });
