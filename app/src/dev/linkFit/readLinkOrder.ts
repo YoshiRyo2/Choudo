@@ -11,12 +11,20 @@ import { FIT_WORDS, fromJsonLd, fromShopify, singleSizeMeasures, textFacts } fro
 import { bestChart, type PageTable, type TableSkip } from './tableChart';
 import type { GarmentSample, ReadBy, Sourced } from './types';
 
+/** A control clicked looking for the size guide: its text, and whether what it opened was kept as the guide. */
+export interface SizeGuideTry {
+  text: string;
+  kept: boolean;
+}
+
 /** The parts of a page capture code reads (openPage.ts's PageCapture has them all). */
 export interface CodeCapture {
   tables: PageTable[];
   jsonLd: unknown[];
   shopify: unknown | null;
   text: string;
+  /** Every control clicked looking for the size guide (none saved before 1 Dec). */
+  sizeGuideTried?: SizeGuideTry[];
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

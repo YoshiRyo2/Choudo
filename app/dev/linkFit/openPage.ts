@@ -1,7 +1,7 @@
 /**
  * Opens a product link in Chromium on this laptop (Playwright) and captures what a
  * reader needs: the page's text, screenshots, the size guide if a control opens
- * one, every product image URL, and the data code reads: every table (the page's
+ * one (and which controls it tried), every product image URL, and the data code reads: every table (the page's
  * and the size guide's), the JSON-LD and, on a Shopify shop, its product JSON. Cookie banners get the privacy-preserving
  * answer (reject / necessary only) when one is offered. Loaded only by the dev
  * server's handlers; Playwright is imported inside the function.
@@ -10,8 +10,9 @@
 import type { BrowserContext, Locator, Page } from 'playwright';
 import { productImages } from '../../src/dev/linkFit/pageImages';
 import { blockedError, hasProductData, looksBlocked } from '../../src/dev/linkFit/readerPrompt';
+import { sectionsToOpen, type SectionControl } from '../../src/dev/linkFit/sections';
 import { looksLikeSizeGuide, rankSizeGuideControls } from '../../src/dev/linkFit/sizeGuide';
-import type { CodeCapture } from '../../src/dev/linkFit/readLinkOrder';
+import type { CodeCapture, SizeGuideTry } from '../../src/dev/linkFit/readLinkOrder';
 import type { PageTable } from '../../src/dev/linkFit/tableChart';
 
 export interface PageCapture extends CodeCapture {
@@ -22,6 +23,7 @@ export interface PageCapture extends CodeCapture {
   screenshots: Buffer[];
   sizeGuide: { text: string; screenshots: Buffer[] } | null;
   imageUrls: string[];
+  sizeGuideTried: SizeGuideTry[];
 }
 
 const VIEWPORT = { width: 1366, height: 900 };
@@ -57,6 +59,32 @@ async function dismissCookies(page: Page) {
       return;
     }
   }
+}
+
+/**
+ * Open the page's closed sections ("Details", "Size & Fit") so their measurements are
+ * in its text: sectionsToOpen picks <summary>s and aria-expanded="false" controls with a
+ * section's label, never one in a link. A click that fails is ignored.
+ */
+async function openSections(page: Page) {
+  const candidates = await page.locator('summary, button[aria-expanded], [role="button"][aria-expanded]').all();
+  const controls = await Promise.all(
+    candidates.map((el) =>
+      el
+        .evaluate(
+          (n): SectionControl => ({
+            tag: n.tagName,
+            text: (n as HTMLElement).innerText ?? n.textContent ?? '',
+            expanded: n.getAttribute('aria-expanded'),
+            href: n.closest('a[href]')?.getAttribute('href') ?? null,
+          }),
+        )
+        .catch((): SectionControl => ({ tag: '', text: '', expanded: null, href: null })),
+    ),
+  );
+  const chosen = sectionsToOpen(controls);
+  for (const i of chosen) await candidates[i]!.click({ timeout: 3000 }).catch(() => {});
+  if (chosen.length) await page.waitForTimeout(500);
 }
 
 /** The page, top to bottom, in up to MAX_SLICES viewport-sized PNGs. */
@@ -322,8 +350,9 @@ async function openWith(page: Page, context: BrowserContext, el: Locator): Promi
  * The size guide: the page's controls that may open one, best-named first
  * (rankSizeGuideControls), at most MAX_GUIDE_TRIES clicked. What a click opened is
  * kept only when it reads like a size guide; else it's closed and the next is tried.
+ * `tried` lists every control that opened something, and whether it was kept.
  */
-async function openSizeGuide(page: Page, context: BrowserContext): Promise<GuideCapture | null> {
+async function openSizeGuide(page: Page, context: BrowserContext, tried: SizeGuideTry[]): Promise<GuideCapture | null> {
   const controls = (await page.locator('a, button, [role="button"], summary').filter({ hasText: SIZE_GUIDE }).all()).slice(0, MAX_CONTROLS);
   const texts = await Promise.all(controls.map((el) => el.innerText({ timeout: 1000 }).catch(() => '')));
   let tries = 0;
@@ -334,7 +363,9 @@ async function openSizeGuide(page: Page, context: BrowserContext): Promise<Guide
     tries++;
     const opened = await openWith(page, context, el);
     if (!opened) continue;
-    if (looksLikeSizeGuide(opened.capture.text)) return opened.capture;
+    const kept = looksLikeSizeGuide(opened.capture.text);
+    tried.push({ text: texts[i]!.replace(/\s+/g, ' ').trim(), kept });
+    if (kept) return opened.capture;
     await opened.close();
   }
   return null;
@@ -373,6 +404,8 @@ async function capturePage(url: string, profileDir: string, headless: boolean): 
     const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     await settle(page);
     await dismissCookies(page);
+    // Before the text: a garment's measurements are often in a closed "Details" or "Size & Fit".
+    await openSections(page).catch(() => {});
     const status = response?.status() ?? 0;
     const title = await page.title().catch(() => '');
     const text = await page.innerText('body').catch(() => '');
@@ -383,7 +416,8 @@ async function capturePage(url: string, profileDir: string, headless: boolean): 
     const shopify = await shopifyProduct(page).catch(() => null);
     // Before the size guide: opening it may leave for another page (Princess Polly's /pages/sizing).
     const finalUrl = page.url();
-    const guide = status < 400 ? await openSizeGuide(page, context).catch(() => null) : null;
+    const sizeGuideTried: SizeGuideTry[] = [];
+    const guide = status < 400 ? await openSizeGuide(page, context, sizeGuideTried).catch(() => null) : null;
     return {
       finalUrl,
       status,
@@ -392,6 +426,7 @@ async function capturePage(url: string, profileDir: string, headless: boolean): 
       screenshots,
       sizeGuide: guide ? { text: guide.text, screenshots: guide.screenshots } : null,
       imageUrls: images,
+      sizeGuideTried,
       tables: [...pageTables, ...(guide?.tables ?? [])],
       jsonLd,
       shopify,

@@ -19,6 +19,7 @@ export const DEV_ONLY_TEXT = [
   'Download CSV',
   // The link-fit test page (/dev/link-fit, dev/linkFitServer.ts).
   'Link-fit test',
+  'Size-guide buttons tried',
   'Estimated from',
   'Blocked by',
   'Warp it anyway',

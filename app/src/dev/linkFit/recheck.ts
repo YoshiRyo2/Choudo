@@ -7,6 +7,7 @@
 
 import { normaliseRead } from './readerPrompt';
 import { checkSources } from './sources';
+import type { SizeGuideTry } from './readLinkOrder';
 import type { TableSkip } from './tableChart';
 import type { CheckedRead, ReadBy, ReaderOutput } from './types';
 
@@ -21,6 +22,8 @@ export interface RawRead {
   localModelError?: string;
   /** Tables on the page that weren't read as a size chart, and why. */
   skipped?: TableSkip[];
+  /** The controls clicked looking for the size guide. */
+  sizeGuideTried?: SizeGuideTry[];
 }
 
 export function recheck(saved: RawRead): CheckedRead {
