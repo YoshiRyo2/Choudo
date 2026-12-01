@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestChart, chartFromTable, type PageTable } from './tableChart';
+import { bestChart, chartFromTable, twinUnits, type PageTable } from './tableChart';
 
 const chartOf = (t: PageTable) => {
   const r = chartFromTable(t);
@@ -204,5 +204,36 @@ describe('bestChart', () => {
 
   it('is null with nothing readable, every table listed as skipped', () => {
     expect(bestChart([SHIPPING])).toEqual({ chart: null, skipped: [{ where: 'page', reason: 'not-a-size-chart' }] });
+  });
+});
+
+describe("Edikted's chart printed twice under an in / cm toggle", () => {
+  const header = ['Size', 'Bust', 'Waist', 'Hip'];
+  const inches: PageTable = {
+    where: 'page',
+    context: 'Measurement unit in cm',
+    cells: [header, ['XS', '31.5–32.5', '24–25', '33–34.5'], ['S', '32.5–34', '25–27', '35–36.5'], ['M', '34–35.5', '27.5–29.5', '37–38.5']],
+  };
+  const cm: PageTable = {
+    where: 'page',
+    context: 'Size Bust Waist Hip XS 31.5–32.5 24–25 33–34.5',
+    cells: [header, ['XS', '80–82.5', '61–63.5', '83.8–87.6'], ['S', '82.5–86.4', '63.5–68.6', '88.9–92.7'], ['M', '86.4–90.2', '69.8–74.9', '94–97.8']],
+  };
+
+  it('finds the units from the two tables (2.54 apart) and reads the cm one', () => {
+    expect(twinUnits([inches, cm])).toEqual(new Map([[0, 'in'], [1, 'cm']]));
+    const { chart, skipped } = bestChart([inches, cm]);
+    expect(skipped).toEqual([]);
+    expect(chart?.unit).toBe('cm');
+    expect(chart?.rows[0]?.values.bust?.raw).toBe('80–82.5');
+  });
+
+  it('still skips one such table alone as unit unknown', () => {
+    expect(bestChart([cm]).skipped).toEqual([{ where: 'page', reason: 'unit unknown' }]);
+  });
+
+  it("doesn't pair two tables of different charts", () => {
+    const other: PageTable = { ...cm, cells: cm.cells.map((r, i) => (i === 0 ? r : [r[0]!, '90', '70', '95'])) };
+    expect(twinUnits([inches, other]).size).toBe(0);
   });
 });

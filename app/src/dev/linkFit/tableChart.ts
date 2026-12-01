@@ -1,6 +1,7 @@
 /**
  * Size charts read from a page's tables, in plain code: sizes as rows or as
- * columns, one unit only (cm when both are printed), never a guessed unit. Every
+ * columns, one unit only (cm when both are printed, or the same table twice in
+ * inches and cm), never a guessed unit. Every
  * value is copied as printed, with a source naming its table, size and header.
  */
 
@@ -98,8 +99,42 @@ function asRows(cells: string[][]) {
   return { headers, sizeRows };
 }
 
-/** One table as a size chart, or why it isn't one. */
-export function chartFromTable(t: PageTable): { chart: ReaderChart<Sourced> } | { skip: TableSkip } {
+const numbersIn = (cell: string) => (cell.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+const CM_PER_IN = 2.54;
+
+/**
+ * Units for tables printed twice, once in inches and once in cm (an "in / cm" toggle,
+ * Edikted's chart): two tables with the same header row and size column whose every
+ * number is 2.54 times the other's. The larger is cm, the smaller inches. Index → unit.
+ */
+export function twinUnits(tables: PageTable[]): Map<number, 'cm' | 'in'> {
+  const units = new Map<number, 'cm' | 'in'>();
+  const shape = (t: PageTable) => JSON.stringify([t.cells[0]?.map(tidy), t.cells.map((r) => tidy(r[0] ?? ''))]);
+  for (let i = 0; i < tables.length; i++) {
+    for (let j = i + 1; j < tables.length; j++) {
+      const [a, b] = [tables[i]!, tables[j]!];
+      if (shape(a) !== shape(b)) continue;
+      const pairs: [number, number][] = [];
+      let sameCount = true;
+      a.cells.forEach((row, r) =>
+        row.forEach((cell, c) => {
+          const [x, y] = [numbersIn(cell), numbersIn(b.cells[r]?.[c] ?? '')];
+          if (x.length !== y.length) sameCount = false;
+          x.forEach((n, k) => pairs.push([n, y[k]!]));
+        }),
+      );
+      const measured = pairs.filter(([x, y]) => x > 0 && y > 0);
+      if (!sameCount || measured.length < 4) continue;
+      const near = (ratio: number) => measured.every(([x, y]) => Math.abs(y / x - ratio) <= 0.1);
+      if (near(CM_PER_IN)) units.set(i, 'in').set(j, 'cm');
+      else if (near(1 / CM_PER_IN)) units.set(i, 'cm').set(j, 'in');
+    }
+  }
+  return units;
+}
+
+/** One table as a size chart, or why it isn't one; `twinUnit` is the unit twinUnits found for it. */
+export function chartFromTable(t: PageTable, twinUnit?: 'cm' | 'in'): { chart: ReaderChart<Sourced> } | { skip: TableSkip } {
   const skip = (reason: TableSkip['reason']) => ({ skip: { where: t.where, reason } });
   const byRows = asRows(t.cells);
   const byColumns = asRows(transpose(t.cells));
@@ -118,6 +153,7 @@ export function chartFromTable(t: PageTable): { chart: ReaderChart<Sourced> } | 
   const printedValues = values(columns);
   const unit =
     printed ??
+    twinUnit ??
     (around === 'both'
       ? (unitOfValues(printedValues) ?? (printedValues.some((v) => FRACTION.test(v)) ? 'in' : null))
       : (around ?? unitOfValues(printedValues)));
@@ -161,15 +197,17 @@ export function chartFromTable(t: PageTable): { chart: ReaderChart<Sourced> } | 
 export function bestChart(tables: PageTable[]): { chart: ReaderChart<Sourced> | null; skipped: TableSkip[] } {
   const charts: { chart: ReaderChart<Sourced>; where: PageTable['where'] }[] = [];
   const skipped: TableSkip[] = [];
-  for (const t of tables) {
-    const r = chartFromTable(t);
+  const twins = twinUnits(tables);
+  for (const [i, t] of tables.entries()) {
+    const r = chartFromTable(t, twins.get(i));
     if ('chart' in r) charts.push({ chart: r.chart, where: t.where });
     else skipped.push(r.skip);
   }
-  const rank = (c: (typeof charts)[number]) => [c.where === 'size-guide' ? 0 : 1, c.chart.kind === 'garment' ? 0 : 1, -c.chart.rows.length];
+  // Then cm before inches: the same chart in both is read as printed in cm.
+  const rank = (c: (typeof charts)[number]) => [c.where === 'size-guide' ? 0 : 1, c.chart.kind === 'garment' ? 0 : 1, -c.chart.rows.length, c.chart.unit === 'cm' ? 0 : 1];
   charts.sort((a, b) => {
     const [ra, rb] = [rank(a), rank(b)];
-    return ra[0]! - rb[0]! || ra[1]! - rb[1]! || ra[2]! - rb[2]!;
+    return ra[0]! - rb[0]! || ra[1]! - rb[1]! || ra[2]! - rb[2]! || ra[3]! - rb[3]!;
   });
   return { chart: charts[0]?.chart ?? null, skipped };
 }

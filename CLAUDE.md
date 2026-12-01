@@ -664,7 +664,7 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
 - `dev/linkFitServer.ts` (Vite `apply: 'serve'`) reads a link for free: Choudo's own Uniqlo / Zara reader
   for theirs (`brandReads.ts`), else it opens the page in Chromium on the laptop and code reads its
   Shopify product JSON, JSON-LD, size-chart tables (`tableChart.ts`: sizes as rows or columns, cm when
-  both units are printed, never a guessed unit) and description lines (`productData.ts`, `readLinkOrder.ts`,
+  both units are printed or the chart is printed twice, in inches and in cm, never a guessed unit) and description lines (`productData.ts`, `readLinkOrder.ts`,
   merged by `mergeRead.ts`). Only when code finds no chart or no name, the optional local model (Ollama,
   `brew install ollama` or the installer, then `ollama pull qwen2.5vl:7b`; `LINKFIT_OLLAMA_MODEL` in
   `app/.env.local` picks another) reads the screenshots and text, and tags photos as the shirt by itself or
