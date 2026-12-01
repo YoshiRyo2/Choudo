@@ -52,7 +52,8 @@ export function planRead(
   const { chart, skipped } = bestChart(capture.tables);
   if (chart) parts.push({ by: 'code', part: { chart } });
   const name = mergeRead(parts).name;
-  const facts = textFacts(name, filedUnder(capture));
+  const description = parts.map((p) => p.part.description).find((d) => d) ?? '';
+  const facts = textFacts(name, filedUnder(capture), description);
   // Only what the text says: an undecided name leaves top-or-not to the local model.
   if (facts.garmentType !== null) parts.push({ by: 'code', part: facts });
   else if (facts.sleeve) parts.push({ by: 'code', part: { sleeve: facts.sleeve } });

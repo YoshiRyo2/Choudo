@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { estimateBody } from '../../../../domain/body';
-import { findGarment, NECKLINES, type Garment, type Neckline } from '../../../../domain/garments';
+import { findGarment, SLEEVED_NECKLINES as NECKLINES, type Garment, type Neckline } from '../../../../domain/garments';
 import { bodyGeometry } from '../geometry';
 import { topShape } from '../topShape';
 

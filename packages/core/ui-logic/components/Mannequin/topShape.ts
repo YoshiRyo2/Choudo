@@ -15,6 +15,8 @@
  *    up a little at the sides.
  *  - Below the sleeves the arm is drawn again on top of the shirt body, because a
  *    relaxed arm hangs in front of the shirt's side seam.
+ *  - A sleeveless top (`sleeve: 'none'`) has no sleeves: its top edge comes from
+ *    its neckline (sleeveless.ts) and the whole arm hangs in front of it.
  *
  * Knits (hoodies, sweatshirts) are the same shape with knit details on the
  * surface: a rib hem band gathered to the chart's hem band, rib cuffs gathered
@@ -27,8 +29,17 @@
 
 import type { BodyMeasurements } from '../../../domain/body';
 import { hpsLengthCm, sleeveFromShoulderPointCm } from '../../../domain/fit/tops';
-import { girthKnown, templateOf, type Garment, type Neckline, type SizeMeasurements, type TopLandmarkName } from '../../../domain/garments';
+import {
+  girthKnown,
+  isSleevelessNeckline,
+  templateOf,
+  type Garment,
+  type SizeMeasurements,
+  type SleevedNeckline,
+  type TopLandmarkName,
+} from '../../../domain/garments';
 import { SLEEVE_STRIPS, type SleeveEdges } from './photoWarp';
+import { sleevelessTop } from './sleeveless';
 import type { View } from './view';
 import {
   bodyHalfAt,
@@ -120,7 +131,7 @@ interface NeckOpening {
 }
 
 /** The opening for a neckline. Crew is exactly the shape every top had before necklines. */
-function neckOpening(g: BodyGeometry, neckline: Neckline, crewCollar: Pt, crewCentre: Pt): NeckOpening {
+function neckOpening(g: BodyGeometry, neckline: SleevedNeckline, crewCollar: Pt, crewCentre: Pt): NeckOpening {
   const down = (share: number) => g.y.neckBase + share * (g.y.armpit - g.y.neckBase);
   switch (neckline) {
     case 'crew':
@@ -170,6 +181,7 @@ function neckOpening(g: BodyGeometry, neckline: Neckline, crewCollar: Pt, crewCe
 
 export interface TopShape {
   body: string;
+  /** Drawn over the arms. A sleeveless top has none: a cami's straps, else empty paths. */
   sleeves: [string, string];
   /** The arm below each sleeve, drawn over the shirt body. */
   arms: [string, string];
@@ -284,6 +296,7 @@ export function topShape(
   };
 
   const long = garment.sleeve === 'long';
+  const sleeveless = garment.sleeve === 'none';
 
   // The armhole deepens as the shoulder drops; short sleeves keep some length below it.
   const shortSleeveEnd = g.arm.elbowCm - ELBOW_GAP_CM;
@@ -365,11 +378,13 @@ export function topShape(
   const necklineDip = ['button-up', 'polo', 'jacket', 'coat'].includes(garment.type) ? 1.5 : 3.5;
   // The centre of the neckline: the front's dips; the back's sits just under the neck base.
   const neckCentre: Pt = { x: 0, y: g.y.neckBase + (view === 'back' ? BACK_NECKLINE_DIP_CM : necklineDip) };
-  // Necklines are front details: the back is always drawn as it was.
-  const opening = neckOpening(g, view === 'back' ? 'crew' : (garment.neckline ?? 'crew'), crewCollar, neckCentre);
-  const collar = opening.collar;
+  // Necklines are front details: the back is always drawn as it was. A sleeveless top's edge is drawn on both.
+  const neckline = garment.neckline && !isSleevelessNeckline(garment.neckline) ? garment.neckline : 'crew';
+  const opening = neckOpening(g, view === 'back' ? 'crew' : neckline, crewCollar, neckCentre);
+  const bare = sleeveless ? sleevelessTop(g, isSleevelessNeckline(garment.neckline) ? garment.neckline : 'cami', sideHalf) : null;
+  const collar = bare ? bare.collar : opening.collar;
   // The side seam starts at the armpit and falls straight; the sleeve covers the join.
-  const underarm: Pt = { x: sideHalf, y: underY };
+  const underarm: Pt = bare ? bare.underarm : { x: sideHalf, y: underY };
   // A rib band gathers to the chart's hem band, stretched onto the body where it's
   // smaller than the body; it never stands out past the sweatshirt above it.
   // Without a hem band on the chart it's drawn at the body's own width.
@@ -380,13 +395,17 @@ export function topShape(
   const hem: Pt = knit
     ? { x: bandHalf, y: hemY, corner: true }
     : { x: hemAt?.half ?? sideAt(hemY, flare) + 0.2, y: hemY - hemLift, corner: true };
-  const right: Pt[] = [
-    collar,
-    // Just outside the body's shoulder curve, so the shoulder line never dips into it.
-    { x: g.half.shoulder - 1, y: g.y.shoulder - 0.3 },
-    { ...seam, corner: false },
-    underarm,
-  ];
+  const right: Pt[] = bare
+    ? [...bare.top]
+    : [
+        collar,
+        // Just outside the body's shoulder curve, so the shoulder line never dips into it.
+        { x: g.half.shoulder - 1, y: g.y.shoulder - 0.3 },
+        { ...seam, corner: false },
+        underarm,
+      ];
+  // Where the side seam starts in `right`.
+  const sideFrom = right.length - 1;
   const sides: Pt[] = [
     { x: sideHalf, y: Math.max(g.y.chest, underarm.y + 3) },
     { x: waistHalf, y: g.y.waist },
@@ -403,7 +422,7 @@ export function topShape(
   right.push(hem, { x: hem.x * 0.55, y: hemY - hemLift * 0.15 });
 
   const left = [...right].reverse().map((p) => ({ ...p, x: -p.x }));
-  const body = smoothPath([...right, { x: 0, y: hemY }, ...left, ...opening.across], true);
+  const body = smoothPath([...right, { x: 0, y: hemY }, ...left, ...(bare ? bare.across : opening.across)], true);
 
   // ----- folds and strain -----
   // Spare width falls into a few soft vertical folds of uneven length, hanging
@@ -450,7 +469,8 @@ export function topShape(
 
   // ----- the arm below the sleeve -----
   const sleeveEndT = sEnd / arm.len;
-  const forearm = limbPath(g.arm, Math.min(sleeveEndT - 0.04, 1.02), 1.1, 0, 0);
+  // With no sleeve the whole arm hangs in front of the top.
+  const forearm = limbPath(g.arm, sleeveless ? 0 : Math.min(sleeveEndT - 0.04, 1.02), 1.1, 0, 0);
 
   // ----- knit details: rib hem band and cuffs, hood -----
   const mirrorPt = (p: Pt): Pt => ({ x: -p.x, y: p.y });
@@ -541,6 +561,54 @@ export function topShape(
   };
   const mirrorEdges = (e: SleeveEdges): SleeveEdges => ({ outer: e.outer.map(mirrorPt), inner: e.inner.map(mirrorPt) });
 
+  if (bare) {
+    // No sleeve: every sleeve point is the underarm, and the seam is the body's own shoulder point.
+    const none: SleeveEdges = { outer: steps.map(() => underarm), inner: steps.map(() => underarm) };
+    return {
+      body,
+      sleeves: bare.strap ? [bare.strap, mirrorPath(bare.strap)] : ['', ''],
+      arms: [forearm, mirrorPath(forearm)],
+      folds: mirrorAll(folds),
+      strain: mirrorAll(strain),
+      markers: {
+        chest: { x: sideHalf, y: g.y.chest },
+        waist: { x: waistHalf, y: g.y.waist },
+        length: { x: hem.x, y: hemY },
+      },
+      ...(bare.lines.length ? { neck: { lines: bare.lines, buttons: [] } } : {}),
+      landmarks: {
+        collarRight: collar,
+        collarLeft: mirrorPt(collar),
+        neckFront: { x: 0, y: bare.centre.y },
+        shoulderRight: bare.shoulder,
+        shoulderLeft: mirrorPt(bare.shoulder),
+        armpitRight: underarm,
+        armpitLeft: mirrorPt(underarm),
+        hemRight: hem,
+        hemLeft: mirrorPt(hem),
+        sleeveOuterRight: underarm,
+        sleeveOuterLeft: mirrorPt(underarm),
+        sleeveInnerRight: underarm,
+        sleeveInnerLeft: mirrorPt(underarm),
+      },
+      sleeveArmpits: { right: underarm, left: mirrorPt(underarm) },
+      sleeveEdges: { right: none, left: mirrorEdges(none) },
+      right: {
+        seam: { x: g.half.shoulder, y: g.y.shoulder },
+        underarm,
+        hem,
+        sleeveOuterMid: underarm,
+        sleeveOuterEnd: underarm,
+        sleeveInnerEnd: underarm,
+        sideSeam: right.slice(sideFrom, right.length - 1),
+        bodyHalfAtSleeveMid: sideHalf,
+        sleeveEndCm: 0,
+        sleeveEndT: 0,
+      },
+      approximate,
+    };
+  }
+
   return {
     body,
     sleeves: [sleeve, mirrorPath(sleeve)],
@@ -583,8 +651,8 @@ export function topShape(
       sleeveOuterMid: outerMid,
       sleeveOuterEnd: outerEnd,
       sleeveInnerEnd: innerEnd,
-      sideSeam: right.slice(3, right.length - 1),
-      bodyHalfAtSleeveMid: xAt(right.slice(3), outerMid.y),
+      sideSeam: right.slice(sideFrom, right.length - 1),
+      bodyHalfAtSleeveMid: xAt(right.slice(sideFrom), outerMid.y),
       sleeveEndCm: sEnd,
       sleeveEndT,
     },

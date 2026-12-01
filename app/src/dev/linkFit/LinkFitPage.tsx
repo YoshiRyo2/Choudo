@@ -25,6 +25,8 @@ import {
   RATIO_WARNING,
   readByLabel,
   shapeLabel,
+  cutLabel,
+  NO_SLEEVELESS_PHOTO,
 } from './labels';
 import { PointEditor } from './PointEditor';
 import { NO_PHOTO_RATIOS, photoRatios, ratioCheck, ratioWarning } from './proportions';
@@ -188,8 +190,9 @@ export function LinkFitPage() {
     if ('error' in seed) return { error: seed.error };
     const ready = readyFetchedGarment(seed);
     if (!ready) return { error: "Core didn't accept this garment (npm run data:check rules)." };
+    // A sleeveless top isn't warped yet: a photo's points always include the sleeve corners.
     const garment: Garment =
-      cutOk && photoPoints
+      cutOk && photoPoints && ready.sleeve !== 'none'
         ? { ...ready, image: { file: cutOk.src.replace(/^\//, ''), licence: 'local-only', photographedSize: null, landmarks: photoPoints } }
         : ready;
     const ratioRows = photoPoints ? ratioCheck(photoRatios(photoPoints, sleeveOf(read)), seed) : [];
@@ -256,6 +259,8 @@ export function LinkFitPage() {
             {built && 'seed' in built && (
               <p className="linkfit-shape">
                 <span>{shapeLabel(built.seed)}</span>
+                {' · '}
+                <span>{cutLabel(built.seed)}</span>
                 {readBy && (
                   <>
                     {' · '}
@@ -265,6 +270,7 @@ export function LinkFitPage() {
               </p>
             )}
             {built && 'error' in built && <p className="linkfit-error">{built.error}</p>}
+            {built && 'seed' in built && built.seed.sleeve === 'none' && <p className="linkfit-note">{NO_SLEEVELESS_PHOTO}</p>}
             {read.chart && <ChartTable read={read} />}
             {reply?.ok && reply.skipped.length > 0 && (
               <details className="linkfit-dropped" open={!read.chart}>

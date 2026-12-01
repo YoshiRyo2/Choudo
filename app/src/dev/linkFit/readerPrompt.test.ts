@@ -86,6 +86,12 @@ describe('normaliseRead', () => {
     expect(read.chart!.rows).toEqual([{ size: 'M', values: { length: { raw: '68', source: 'M 68', from: 'text' } } }]);
   });
 
+  it('keeps a sleeveless read: sleeve "none" and its neckline', () => {
+    const read = normaliseRead({ ...page, sleeve: 'none', neckline: 'halter', chart: null });
+    expect(read.sleeve).toBe('none');
+    expect(read.neckline).toBe('halter');
+  });
+
   it('reads "unknown", an empty colour and no sizes as null', () => {
     const read = normaliseRead({
       ...page,

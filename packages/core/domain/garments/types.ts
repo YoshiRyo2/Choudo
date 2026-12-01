@@ -123,9 +123,23 @@ export const DEFINITION_VALUES: { [K in DefinitionName]-?: readonly NonNullable<
  * scoop (wider and deeper), mock (a short band up the neck), henley (crew + a short
  * button placket), boat (wide and shallow, out towards the shoulders). Drawing only:
  * the fit engine never reads it.
+ *
+ * The sleeveless ones also shape the top edge, front and back, and only go with
+ * `sleeve: 'none'`: halter (straps up to the neck), cami (thin straps over the
+ * shoulders), strapless (straight across, under the arms).
  */
-export type Neckline = 'crew' | 'v' | 'scoop' | 'mock' | 'henley' | 'boat';
-export const NECKLINES: readonly Neckline[] = ['crew', 'v', 'scoop', 'mock', 'henley', 'boat'];
+export type SleevedNeckline = 'crew' | 'v' | 'scoop' | 'mock' | 'henley' | 'boat';
+export type SleevelessNeckline = 'halter' | 'cami' | 'strapless';
+export type Neckline = SleevedNeckline | SleevelessNeckline;
+export const SLEEVED_NECKLINES: readonly SleevedNeckline[] = ['crew', 'v', 'scoop', 'mock', 'henley', 'boat'];
+export const SLEEVELESS_NECKLINES: readonly SleevelessNeckline[] = ['halter', 'cami', 'strapless'];
+export const NECKLINES: readonly Neckline[] = [...SLEEVED_NECKLINES, ...SLEEVELESS_NECKLINES];
+export const isSleevelessNeckline = (n: Neckline | undefined): n is SleevelessNeckline =>
+  n !== undefined && (SLEEVELESS_NECKLINES as readonly Neckline[]).includes(n);
+
+/** A top's sleeve; none only on a tee with a sleeveless neckline. */
+export type Sleeve = 'short' | 'long' | 'none';
+export const SLEEVES: readonly Sleeve[] = ['short', 'long', 'none'];
 
 /** How the brand means the garment to sit. Used to judge whether its ease is plausible. */
 export type FitIntent = 'slim' | 'regular' | 'relaxed' | 'oversized';
@@ -405,8 +419,8 @@ interface GarmentBase {
   backImage?: GarmentImage;
   /** Main colour, used to draw the garment on the mannequin. */
   color: string;
-  /** Tops only. */
-  sleeve?: 'short' | 'long';
+  /** Tops only. none: a sleeveless tee, with a halter, cami or strapless neckline. */
+  sleeve?: Sleeve;
   /** Tees and shirts: how the neckline is drawn. Unset = crew (every seed row so far). */
   neckline?: Neckline;
   stretch: Stretch;

@@ -39,6 +39,12 @@ describe('planRead', () => {
     expect(plan.parts.find((p) => p.part.garmentType)?.part).toMatchObject({ isTop: true, garmentType: 'tee', sleeve: 'short' });
   });
 
+  it("reads a sleeveless style from the product's description", () => {
+    const top = { ...SHOPIFY, title: 'Betsey Ring Detail Tie Neck Top', body_html: '<p>Halter neckline</p><ul><li>Ring detail</li></ul>' };
+    const plan = planRead({ tables: [GUIDE], jsonLd: [], shopify: top, text: '' }, null);
+    expect(plan.parts.find((p) => p.part.garmentType)?.part).toMatchObject({ isTop: true, garmentType: 'tee', sleeve: 'none', neckline: 'halter' });
+  });
+
   it('needs the model when there is no chart', () => {
     const plan = planRead({ tables: [], jsonLd: [{ '@type': 'Product', name: 'Ribbed Tank' }], shopify: null, text: 'Ribbed Tank' }, null);
     expect(plan.needsModel).toBe(true);

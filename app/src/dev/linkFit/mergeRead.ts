@@ -10,6 +10,8 @@ import type { ChartKey, ReadBy, ReaderChart, ReaderOutput, Sourced } from './typ
 export type ReadPart = Partial<Omit<ReaderOutput, 'found'>> & {
   /** One-size numbers from the description ("Length: 22""), used only when nothing better is found. */
   oneSize?: { unit: 'cm' | 'in'; values: Partial<Record<ChartKey, Sourced>> };
+  /** The product description as plain text, for textFacts; never merged. */
+  description?: string;
 };
 
 const RANK: Record<ReadBy, number> = { uniqlo: 0, zara: 0, code: 1, 'claude-saved': 1, 'local-model': 2 };
