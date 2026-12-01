@@ -45,6 +45,8 @@ async function download(url: string): Promise<Buffer> {
   if (!res.ok) throw new Error(`The photo answered ${res.status}`);
   const type = res.headers.get('content-type') ?? '';
   if (!type.startsWith('image/')) throw new Error(`Not an image (${type || 'no content type'})`);
+  // An SVG or GIF is an icon or an animation (a review star, a flag), never a garment photo.
+  if (/svg|gif/i.test(type)) throw new Error(`Not a photo (${type})`);
   if (Number(res.headers.get('content-length') ?? 0) > MAX_BYTES) throw new Error('The photo is over 15 MB');
   const bytes = Buffer.from(await res.arrayBuffer());
   if (bytes.length > MAX_BYTES) throw new Error('The photo is over 15 MB');

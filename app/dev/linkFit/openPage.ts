@@ -8,6 +8,7 @@
  */
 
 import type { BrowserContext, Page } from 'playwright';
+import { productImages } from '../../src/dev/linkFit/pageImages';
 import type { CodeCapture } from '../../src/dev/linkFit/readLinkOrder';
 import type { PageTable } from '../../src/dev/linkFit/tableChart';
 
@@ -64,20 +65,21 @@ async function slices(page: Page): Promise<Buffer[]> {
   return shots;
 }
 
-/** Product image URLs: each img's largest source, and JSON-LD `image`. https only, deduplicated. */
+/** Product image URLs: each img's largest source, and JSON-LD `image`, sorted and trimmed by productImages. https only. */
 async function imageUrls(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const out = new Set<string>();
-    const add = (u: unknown) => {
+  const found = await page.evaluate(() => {
+    const out: { url: string; width: number; height: number; fromJsonLd: boolean }[] = [];
+    const add = (u: unknown, width: number, height: number, fromJsonLd: boolean) => {
       if (typeof u !== 'string' || !u) return;
       try {
         const abs = new URL(u, location.href);
-        if (abs.protocol === 'https:') out.add(abs.href);
+        if (abs.protocol === 'https:') out.push({ url: abs.href, width, height, fromJsonLd });
       } catch {
         /* not a URL */
       }
     };
     for (const img of Array.from(document.images)) {
+      const [w, h] = [img.naturalWidth, img.naturalHeight];
       const set = img.getAttribute('srcset') ?? img.getAttribute('data-srcset');
       if (set) {
         const best = set
@@ -85,16 +87,16 @@ async function imageUrls(page: Page): Promise<string[]> {
           .map((s) => s.trim().split(/\s+/))
           .map(([u, w]) => ({ u, w: parseFloat(w ?? '1') || 1 }))
           .sort((a, b) => b.w - a.w)[0];
-        add(best?.u);
-      } else add(img.currentSrc || img.src || img.getAttribute('data-src'));
+        add(best?.u, w, h, false);
+      } else add(img.currentSrc || img.src || img.getAttribute('data-src'), w, h, false);
     }
     const walk = (node: unknown) => {
       if (!node || typeof node !== 'object') return;
       const n = node as Record<string, unknown>;
       const image = n.image;
-      if (typeof image === 'string') add(image);
-      else if (Array.isArray(image)) image.forEach((i) => add(typeof i === 'string' ? i : (i as Record<string, unknown>)?.url));
-      else if (image && typeof image === 'object') add((image as Record<string, unknown>).url);
+      if (typeof image === 'string') add(image, 0, 0, true);
+      else if (Array.isArray(image)) image.forEach((i) => add(typeof i === 'string' ? i : (i as Record<string, unknown>)?.url, 0, 0, true));
+      else if (image && typeof image === 'object') add((image as Record<string, unknown>).url, 0, 0, true);
       Object.values(n).forEach((v) => (Array.isArray(v) ? v.forEach(walk) : typeof v === 'object' && walk(v)));
     };
     for (const s of Array.from(document.querySelectorAll('script[type="application/ld+json"]'))) {
@@ -104,8 +106,9 @@ async function imageUrls(page: Page): Promise<string[]> {
         /* bad JSON-LD */
       }
     }
-    return [...out].slice(0, 80);
+    return out;
   });
+  return productImages(found);
 }
 
 /**
