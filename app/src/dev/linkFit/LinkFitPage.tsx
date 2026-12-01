@@ -584,7 +584,8 @@ function AnswerKey({ url, colour, onResult }: { url: string; colour: string | nu
           const why = r.skipped.map((t) => `${t.where === 'size-guide' ? 'size guide table' : 'page table'}: ${t.reason}`).join('; ');
           return { message: `The code reader found no size chart${why ? ` (${why})` : ''}.` };
         }
-        const seed = garmentSeed({ ...r.codeRead, isTop: true }, { url, capturedOn: today(), colourName: colour });
+        // The chart against the chart: every row, even a size out of stock today (Zara's S).
+        const seed = garmentSeed({ ...r.codeRead, isTop: true, sizesSold: null }, { url, capturedOn: today(), colourName: colour });
         if ('error' in seed) return { message: `The code reader's chart: ${seed.error}` };
         const rows = compareSizes(seed, r.garment);
         onResult(rows.length);
