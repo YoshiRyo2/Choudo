@@ -18,6 +18,11 @@ const NUMBER = `(?:\\d+/\\d+|\\d+(?:[.,]\\d+)?(?:\\s*(?:\\d+/\\d+|[${FRACTION_CH
 const SINGLE = new RegExp(`^(${NUMBER})`);
 const RANGE = new RegExp(`^(${NUMBER})\\s*[-–—]\\s*(${NUMBER})`);
 
+/** Every number printed in a text, each read as parseMeasure reads one: "25 ¾" → 25.75, "86 - 90" → 86 and 90. */
+export function numbersIn(text: string): number[] {
+  return (text.match(new RegExp(NUMBER, 'g')) ?? []).map(numberOf);
+}
+
 function numberOf(text: string): number {
   let total = 0;
   let rest = text.trim();

@@ -52,7 +52,7 @@ describe('planRead', () => {
   });
 
   it('needs the model when there is no name, and reports a table it could not read', () => {
-    const noUnit: PageTable = { ...GUIDE, context: 'Garment measurements', cells: [['Size', 'Chest', 'Length'], ['S', '50', '70'], ['M', '52', '72']] };
+    const noUnit: PageTable = { ...GUIDE, context: 'Garment measurements', cells: [['Size', 'Chest', 'Length'], ['S', '50', '38.5'], ['M', '52', '39']] };
     const plan = planRead({ tables: [noUnit], jsonLd: [], shopify: null, text: '' }, null);
     expect(plan.needsModel).toBe(true);
     expect(plan.skipped).toEqual([{ where: 'size-guide', reason: 'unit unknown' }]);

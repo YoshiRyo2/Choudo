@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bestChart, chartFromTable, twinUnits, type PageTable } from './tableChart';
+import { bestChart, chartFromTable, twinUnits, unitByMagnitude, type PageTable } from './tableChart';
+import uniqloTables from './__fixtures__/uniqlo-E482766-tables.json';
 
 const chartOf = (t: PageTable) => {
   const r = chartFromTable(t);
@@ -86,8 +87,13 @@ describe('chartFromTable', () => {
     expect(chart.rows[2]!.values.chest).toEqual({ raw: '22', source: 'page table › L › Pit to pit', from: 'data' });
   });
 
-  it('never guesses a unit: the same table with no unit anywhere is skipped', () => {
-    expect(chartFromTable({ ...PIT, context: 'Measurements' })).toEqual({ skip: { where: 'page', reason: 'unit unknown' } });
+  it('reads the same table with no unit anywhere as inches from its lengths (28–30 is no cm length)', () => {
+    expect(chartOf({ ...PIT, context: 'Measurements' }).unit).toBe('in');
+  });
+
+  it('never guesses a unit: no unit anywhere and lengths of 38–40, which could be either, is skipped', () => {
+    const between: PageTable = { ...PIT, context: 'Measurements', cells: [PIT.cells[0]!, ['S', '20', '38.5'], ['M', '21', '39'], ['L', '22', '39.5']] };
+    expect(chartFromTable(between)).toEqual({ skip: { where: 'page', reason: 'unit unknown' } });
   });
 
   it('reads a unit printed in every value', () => {
@@ -170,9 +176,15 @@ describe("Uniqlo's real size-guide drawer", () => {
     expect(chartOf(UNIQLO_BODY).unit).toBe('in');
   });
 
-  it('never guesses when both units are named and nothing in the values says which', () => {
+  it('reads cm from the lengths when both units are named and the values are plain numbers', () => {
     const plain: PageTable = { ...UNIQLO_DRAWER, cells: [UNIQLO_DRAWER.cells[0]!, ['S', '61', '43', '48', '41'], ['M', '64', '45', '51', '42']] };
-    expect(chartFromTable(plain)).toEqual({ skip: { where: 'size-guide', reason: 'unit unknown' } });
+    expect(chartOf(plain).unit).toBe('cm');
+  });
+
+  it('never guesses when both units are named and the numbers could be either', () => {
+    // No length; a flat chest of 48–51 cm could as well be a 48–51 in circumference.
+    const noLength: PageTable = { ...UNIQLO_DRAWER, cells: [['Size', 'Shoulder width', 'Chest'], ['S', '43', '48'], ['M', '45', '51']] };
+    expect(chartFromTable(noLength)).toEqual({ skip: { where: 'size-guide', reason: 'unit unknown' } });
   });
 });
 
@@ -228,8 +240,9 @@ describe("Edikted's chart printed twice under an in / cm toggle", () => {
     expect(chart?.rows[0]?.values.bust?.raw).toBe('80–82.5');
   });
 
-  it('still skips one such table alone as unit unknown', () => {
-    expect(bestChart([cm]).skipped).toEqual([{ where: 'page', reason: 'unit unknown' }]);
+  it('reads one such table alone by its magnitude: busts of 80 and up are cm, of 31–36 inches', () => {
+    expect(bestChart([cm]).chart?.unit).toBe('cm');
+    expect(bestChart([inches]).chart?.unit).toBe('in');
   });
 
   it('pairs tables whose sizes are numbers (only the measurements are compared)', () => {
@@ -257,8 +270,8 @@ describe("Zara's US size guide, opened on IN and then switched to CM", () => {
     cells: [head, ['Chest', '46', '48', '50'], ['Front length', '58', '60', '62'], ['Sleeve length', '19', '19.5', '20'], ['Back width', '42.5', '43.5', '44.5'], ['Arm circumference', '14.5', '15.5', '16.5']],
   };
 
-  it('is unit unknown in inches alone (no guessing)', () => {
-    expect(bestChart([inches]).chart).toBeNull();
+  it('reads inches alone from the lengths (22.8–24.4 is no cm length)', () => {
+    expect(bestChart([inches]).chart?.unit).toBe('in');
   });
 
   it('reads the cm table, flat, once both are captured', () => {
@@ -267,5 +280,59 @@ describe("Zara's US size guide, opened on IN and then switched to CM", () => {
     expect(chart?.unit).toBe('cm');
     expect(chart?.girth).toBe('flat');
     expect(chart?.rows.map((r) => [r.size, r.values.chest?.raw])).toEqual([['S', '46'], ['M', '48'], ['L', '50']]);
+  });
+});
+
+describe("Uniqlo E482766's CM / IN size guide (1 Dec re-run)", () => {
+  const [inchPage, inchGuide, cmGuide] = uniqloTables.inchAndCm as PageTable[];
+  const cmOnly = uniqloTables.cmOnly as PageTable[];
+
+  it('pairs the inch table (25 ¾, 14 ¾, 18 ¾…) with its cm twin (65.5, 37.5, 47.5…)', () => {
+    expect(twinUnits([inchGuide!, cmGuide!])).toEqual(new Map([[0, 'in'], [1, 'cm']]));
+  });
+
+  it('reads the cm-only table under a "CM IN" toggle as cm', () => {
+    expect(cmOnly[0]!.context).toContain('CM IN');
+    const chart = chartOf(cmOnly[0]!);
+    expect(chart.unit).toBe('cm');
+    expect(chart.rows[0]).toMatchObject({ size: 'XXS', values: { chest: { raw: '47.5' } } });
+  });
+
+  it('picks a cm garment chart from the inch, inch, cm tables', () => {
+    const { chart, skipped } = bestChart([inchPage!, inchGuide!, cmGuide!]);
+    expect(skipped).toEqual([]);
+    expect(chart).toMatchObject({ kind: 'garment', unit: 'cm' });
+    expect(chart!.rows[0]!.values.chest!.raw).toBe('47.5');
+  });
+});
+
+describe('unitByMagnitude', () => {
+  const rows = (key: 'bust' | 'length' | 'chest', values: number[]) => values.map((v) => ({ values: { [key]: v } }));
+
+  it('reads a plus-size body chart in inches (busts 44–60) as inches, never cm', () => {
+    expect(unitByMagnitude('body', rows('bust', [44, 48, 52, 56, 60]))).toBe('in');
+  });
+
+  it('reads a body chart with busts of 80–140 as cm', () => {
+    expect(unitByMagnitude('body', rows('bust', [80, 100, 120, 140]))).toBe('cm');
+  });
+
+  it('gives no unit for busts of 58–70, which could be either', () => {
+    expect(unitByMagnitude('body', rows('bust', [58, 62, 66, 70]))).toBeNull();
+  });
+
+  it('reads garment lengths of 20–30 as inches and of 65–80 as cm', () => {
+    expect(unitByMagnitude('garment', rows('length', [20, 25, 30]))).toBe('in');
+    expect(unitByMagnitude('garment', rows('length', [65, 72, 80]))).toBe('cm');
+  });
+
+  it('reads a garment without length from its chest only when no inch chart could print it', () => {
+    expect(unitByMagnitude('garment', rows('chest', [18, 20, 24]))).toBe('in');
+    expect(unitByMagnitude('garment', rows('chest', [92, 100, 108]))).toBe('cm');
+    expect(unitByMagnitude('garment', rows('chest', [46, 50, 54]))).toBeNull();
+  });
+
+  it('gives no unit with no numbers', () => {
+    expect(unitByMagnitude('garment', [])).toBeNull();
   });
 });

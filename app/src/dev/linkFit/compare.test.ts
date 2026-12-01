@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
 import { compareSizes } from './compare';
 import fixture from './__fixtures__/uniqlo-E482766.json';
+import uniqloTables from './__fixtures__/uniqlo-E482766-tables.json';
 import { mergeRead } from './mergeRead';
 import { planRead, type CodeCapture } from './readLinkOrder';
 import { recheck } from './recheck';
@@ -88,6 +89,26 @@ describe('the answer key on Uniqlo E482766 (a cm chart that never says flat)', (
     const tables = capture.tables.map((t) => t.cells.map((r) => r.join('\t')).join('\n')).join('\n\n');
     const code = recheck({ raw: mergeRead(planRead(capture, null).parts), checkText: `${capture.text}\n${tables}`, photos: [], readBy: 'code', localModel: 'not-needed' });
     expect(code.chart!.girth).toBe('flat');
+    const uniqlo = recheck({
+      raw: mergeRead([{ by: 'uniqlo', part: { chart: fixture.uniqloChart as ReaderChart<Sourced> } }]),
+      checkText: '',
+      photos: [],
+      readBy: 'uniqlo',
+      localModel: 'not-needed',
+    });
+    const a = garmentSeed({ ...code, ...facts }, ctx);
+    const b = garmentSeed({ ...uniqlo, ...facts }, ctx);
+    if ('error' in a || 'error' in b) throw new Error('error' in a ? a.error : (b as { error: string }).error);
+    expect(compareSizes(a, b)).toEqual([]);
+  });
+
+  it.each([
+    ['inch, inch and cm tables', uniqloTables.inchAndCm],
+    ['cm-only tables under a CM IN toggle', uniqloTables.cmOnly],
+  ])('the code read from the %s is cm and matches the Uniqlo reader', (_, tables) => {
+    const capture = { ...(fixture.capture as CodeCapture), tables: tables as CodeCapture['tables'] };
+    const code = recheck({ raw: mergeRead(planRead(capture, null).parts), checkText: capture.text, photos: [], readBy: 'code', localModel: 'not-needed' });
+    expect(code.chart?.unit).toBe('cm');
     const uniqlo = recheck({
       raw: mergeRead([{ by: 'uniqlo', part: { chart: fixture.uniqloChart as ReaderChart<Sourced> } }]),
       checkText: '',

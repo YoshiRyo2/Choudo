@@ -1,0 +1,352 @@
+{
+ "_note": "Trimmed from app/photo-sources/link-fit (Uniqlo E482766, 1 Dec 2026 re-run): 69cdf53300e044e6 tables 4-6 (inch page table, inch size-guide table, cm size-guide table) and e99d4717c057a02f tables 4-5 (cm only, both under a CM IN toggle). Context cut to 200 chars. Text only.",
+ "inchAndCm": [
+  {
+   "cells": [
+    [
+     "Size",
+     "Length (back)",
+     "Shoulder width (seam to seam)",
+     "Chest",
+     "Sleeve Length (center back)"
+    ],
+    [
+     "XXS",
+     "25 ¾",
+     "14 ¾",
+     "18 ¾",
+     "31"
+    ],
+    [
+     "XS",
+     "26 ½",
+     "15 ¼",
+     "20",
+     "31 ¾"
+    ],
+    [
+     "S",
+     "27 ¾",
+     "16",
+     "21",
+     "32 ¾"
+    ],
+    [
+     "M",
+     "29",
+     "16 ½",
+     "22 ¼",
+     "33 ¾"
+    ],
+    [
+     "L",
+     "30",
+     "17 ¼",
+     "23 ¾",
+     "34 ¾"
+    ],
+    [
+     "XL",
+     "31",
+     "18",
+     "25 ½",
+     "35"
+    ],
+    [
+     "XXL",
+     "31",
+     "19",
+     "26 ½",
+     "35 ½"
+    ],
+    [
+     "3XL",
+     "32",
+     "19 ¾",
+     "28 ¼",
+     "35 ¾"
+    ]
+   ],
+   "context": "Product Size Body Size The dimensions shown below are the actual measurements of the product. Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previou",
+   "where": "page"
+  },
+  {
+   "cells": [
+    [
+     "Size",
+     "Length (back)",
+     "Shoulder width (seam to seam)",
+     "Chest",
+     "Sleeve Length (center back)"
+    ],
+    [
+     "XXS",
+     "25 ¾",
+     "14 ¾",
+     "18 ¾",
+     "31"
+    ],
+    [
+     "XS",
+     "26 ½",
+     "15 ¼",
+     "20",
+     "31 ¾"
+    ],
+    [
+     "S",
+     "27 ¾",
+     "16",
+     "21",
+     "32 ¾"
+    ],
+    [
+     "M",
+     "29",
+     "16 ½",
+     "22 ¼",
+     "33 ¾"
+    ],
+    [
+     "L",
+     "30",
+     "17 ¼",
+     "23 ¾",
+     "34 ¾"
+    ],
+    [
+     "XL",
+     "31",
+     "18",
+     "25 ½",
+     "35"
+    ],
+    [
+     "XXL",
+     "31",
+     "19",
+     "26 ½",
+     "35 ½"
+    ],
+    [
+     "3XL",
+     "32",
+     "19 ¾",
+     "28 ¼",
+     "35 ¾"
+    ]
+   ],
+   "context": "Product Size Body Size The dimensions shown below are the actual measurements of the product. Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previou",
+   "where": "size-guide"
+  },
+  {
+   "cells": [
+    [
+     "Size",
+     "Length (back)",
+     "Shoulder width (seam to seam)",
+     "Chest",
+     "Sleeve Length (center back)"
+    ],
+    [
+     "XXS",
+     "65.5",
+     "37.5",
+     "47.5",
+     "79"
+    ],
+    [
+     "XS",
+     "67.5",
+     "39",
+     "50.5",
+     "80.5"
+    ],
+    [
+     "S",
+     "70.5",
+     "40.5",
+     "53.5",
+     "83"
+    ],
+    [
+     "M",
+     "73.5",
+     "42",
+     "56.5",
+     "85.5"
+    ],
+    [
+     "L",
+     "76.5",
+     "44",
+     "60.5",
+     "88"
+    ],
+    [
+     "XL",
+     "78.5",
+     "46",
+     "64.5",
+     "89"
+    ],
+    [
+     "XXL",
+     "79",
+     "48",
+     "67.5",
+     "90"
+    ],
+    [
+     "3XL",
+     "81",
+     "50",
+     "71.5",
+     "91"
+    ]
+   ],
+   "context": "Product Size Body Size The dimensions shown below are the actual measurements of the product. Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previou",
+   "where": "size-guide"
+  }
+ ],
+ "cmOnly": [
+  {
+   "cells": [
+    [
+     "Size",
+     "Length (back)",
+     "Shoulder width (seam to seam)",
+     "Chest",
+     "Sleeve Length (center back)"
+    ],
+    [
+     "XXS",
+     "65.5",
+     "37.5",
+     "47.5",
+     "79"
+    ],
+    [
+     "XS",
+     "67.5",
+     "39",
+     "50.5",
+     "80.5"
+    ],
+    [
+     "S",
+     "70.5",
+     "40.5",
+     "53.5",
+     "83"
+    ],
+    [
+     "M",
+     "73.5",
+     "42",
+     "56.5",
+     "85.5"
+    ],
+    [
+     "L",
+     "76.5",
+     "44",
+     "60.5",
+     "88"
+    ],
+    [
+     "XL",
+     "78.5",
+     "46",
+     "64.5",
+     "89"
+    ],
+    [
+     "XXL",
+     "79",
+     "48",
+     "67.5",
+     "90"
+    ],
+    [
+     "3XL",
+     "81",
+     "50",
+     "71.5",
+     "91"
+    ]
+   ],
+   "context": "Product Size Body Size The dimensions shown below are the actual measurements of the product. Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previou",
+   "where": "page"
+  },
+  {
+   "cells": [
+    [
+     "Size",
+     "Length (back)",
+     "Shoulder width (seam to seam)",
+     "Chest",
+     "Sleeve Length (center back)"
+    ],
+    [
+     "XXS",
+     "65.5",
+     "37.5",
+     "47.5",
+     "79"
+    ],
+    [
+     "XS",
+     "67.5",
+     "39",
+     "50.5",
+     "80.5"
+    ],
+    [
+     "S",
+     "70.5",
+     "40.5",
+     "53.5",
+     "83"
+    ],
+    [
+     "M",
+     "73.5",
+     "42",
+     "56.5",
+     "85.5"
+    ],
+    [
+     "L",
+     "76.5",
+     "44",
+     "60.5",
+     "88"
+    ],
+    [
+     "XL",
+     "78.5",
+     "46",
+     "64.5",
+     "89"
+    ],
+    [
+     "XXL",
+     "79",
+     "48",
+     "67.5",
+     "90"
+    ],
+    [
+     "3XL",
+     "81",
+     "50",
+     "71.5",
+     "91"
+    ]
+   ],
+   "context": "Product Size Body Size The dimensions shown below are the actual measurements of the product. Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previou",
+   "where": "size-guide"
+  }
+ ]
+}
