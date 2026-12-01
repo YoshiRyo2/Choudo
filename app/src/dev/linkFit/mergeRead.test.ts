@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeRead, type ReadPart } from './mergeRead';
+import brandy from './__fixtures__/brandy-ava-shopify.json';
+import { fromShopify } from './productData';
 import type { ReaderChart, Sourced } from './types';
 
 const chart = (source: string): ReaderChart<Sourced> => ({
@@ -96,5 +98,17 @@ describe('mergeRead', () => {
       expect(r.chart!.kind).toBe('body');
       expect(r.garmentSample).toEqual(sample);
     });
+  });
+});
+
+describe('mergeRead, a sold-out one-size top (Brandy Melville Ava)', () => {
+  it("makes the description's one-size numbers a one-row cm garment chart", () => {
+    const part = fromShopify(brandy.shopify, 'https://us.brandymelville.com/products/ava-stay-weird-top');
+    const r = mergeRead([{ by: 'code', part }]);
+    expect(r.chart).toMatchObject({ kind: 'garment', unit: 'cm' });
+    expect(r.chart!.rows).toHaveLength(1);
+    expect(r.chart!.rows[0]!.size).toBe('XS/S');
+    expect(r.chart!.rows[0]!.values.length?.raw).toBe('52');
+    expect(r.chart!.rows[0]!.values.bust?.raw).toBe('39');
   });
 });

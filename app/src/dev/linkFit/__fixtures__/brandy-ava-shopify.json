@@ -1,0 +1,152 @@
+{
+ "_note": "Trimmed from app/photo-sources/link-fit/ae57dd89e8c7f78f/page-data.json (Brandy Melville Ava Stay Weird Top, 1 Dec 2026 re-run): the Shopify product, images and media cut to one. Its one size, XS/S, is sold out.",
+ "shopify": {
+  "id": 7758501478609,
+  "title": "Ava Stay Weird Top",
+  "handle": "ava-stay-weird-top",
+  "description": "<p>Soft, lightweight cotton top with a Stay Weird graphic, raw hem sleeves, and neckline.<br><strong>Fabrics: </strong>100% cotton<br><strong>Measurements: </strong>20.5\" (52cm) length, 15.5\" (39cm) bust<br><strong>Made in:</strong> Italy</p>",
+  "published_at": "2026-07-03T15:41:05-05:00",
+  "created_at": "2026-06-16T12:02:09-05:00",
+  "vendor": "Brandy Melville",
+  "type": "Graphic",
+  "tags": [
+   "100% Cotton",
+   "100% Cotton Graphic",
+   "100% cotton shirt",
+   "100% cotton top",
+   "Ava",
+   "Ava Stay Weird Top",
+   "clothing",
+   "Cotton",
+   "Cotton Graphic",
+   "cotton graphics",
+   "cozy graphic",
+   "cropped fit graphics top",
+   "Cropped Fitted Graphic",
+   "cropped graphic",
+   "cropped graphics",
+   "graphic",
+   "Graphic shirt",
+   "Graphic Shirts",
+   "Graphic Short Sleeve",
+   "graphic short sleeve tee",
+   "graphic t shirt",
+   "Graphic T Shirts",
+   "graphics",
+   "graphics shirt",
+   "MLA931A-1452S162T86000",
+   "Stay Weird",
+   "Stay Weird Graphic",
+   "Stay Weird Graphic Top",
+   "White Graphic",
+   "White Graphic Top"
+  ],
+  "price": 2000,
+  "price_min": 2000,
+  "price_max": 2000,
+  "available": false,
+  "price_varies": false,
+  "compare_at_price": null,
+  "compare_at_price_min": 0,
+  "compare_at_price_max": 0,
+  "compare_at_price_varies": false,
+  "variants": [
+   {
+    "id": 43154453463249,
+    "title": "White / XS/S",
+    "option1": "White",
+    "option2": "XS/S",
+    "option3": null,
+    "sku": "MLA931A-1452S162T86000",
+    "requires_shipping": true,
+    "taxable": true,
+    "featured_image": {
+     "id": 35477779874001,
+     "product_id": 7758501478609,
+     "position": 1,
+     "created_at": "2026-07-31T11:15:23-05:00",
+     "updated_at": "2026-07-31T12:11:00-05:00",
+     "alt": "White / XS/S",
+     "width": 1000,
+     "height": 1500,
+     "src": "https://cdn.shopify.com/s/files/1/0455/9827/7796/files/MLA931A-1452S162T86000-7.jpg?v=1785517860",
+     "variant_ids": [
+      43154453463249
+     ]
+    },
+    "available": false,
+    "name": "Ava Stay Weird Top - White / XS/S",
+    "public_title": "White / XS/S",
+    "options": [
+     "White",
+     "XS/S"
+    ],
+    "price": 2000,
+    "weight": 14288,
+    "compare_at_price": null,
+    "inventory_management": "shopify",
+    "barcode": null,
+    "featured_media": {
+     "alt": "White / XS/S",
+     "id": 26838160343249,
+     "position": 1,
+     "preview_image": {
+      "aspect_ratio": 0.667,
+      "height": 1500,
+      "width": 1000,
+      "src": "https://cdn.shopify.com/s/files/1/0455/9827/7796/files/MLA931A-1452S162T86000-7.jpg?v=1785517860"
+     }
+    },
+    "quantity_rule": {
+     "min": 1,
+     "max": null,
+     "increment": 1
+    },
+    "quantity_price_breaks": [],
+    "requires_selling_plan": false,
+    "selling_plan_allocations": []
+   }
+  ],
+  "images": [
+   "//cdn.shopify.com/s/files/1/0455/9827/7796/files/MLA931A-1452S162T86000-7.jpg?v=1785517860"
+  ],
+  "featured_image": "//cdn.shopify.com/s/files/1/0455/9827/7796/files/MLA931A-1452S162T86000-7.jpg?v=1785517860",
+  "options": [
+   {
+    "name": "Color",
+    "position": 1,
+    "values": [
+     "White"
+    ]
+   },
+   {
+    "name": "Size",
+    "position": 2,
+    "values": [
+     "XS/S"
+    ]
+   }
+  ],
+  "url": "/products/ava-stay-weird-top",
+  "media": [
+   {
+    "alt": "White / XS/S",
+    "id": 26838160343249,
+    "position": 1,
+    "preview_image": {
+     "aspect_ratio": 0.667,
+     "height": 1500,
+     "width": 1000,
+     "src": "https://cdn.shopify.com/s/files/1/0455/9827/7796/files/MLA931A-1452S162T86000-7.jpg?v=1785517860"
+    },
+    "aspect_ratio": 0.667,
+    "height": 1500,
+    "media_type": "image",
+    "src": "https://cdn.shopify.com/s/files/1/0455/9827/7796/files/MLA931A-1452S162T86000-7.jpg?v=1785517860",
+    "width": 1000
+   }
+  ],
+  "requires_selling_plan": false,
+  "selling_plan_groups": []
+ }
+}
