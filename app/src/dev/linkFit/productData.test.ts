@@ -119,6 +119,12 @@ describe('fromJsonLd', () => {
     expect(fromJsonLd([product, group]).photos?.map((p) => p.url)).toEqual(['https://img.example/a.jpg', 'https://img.example/b.jpg', 'https://img.example/look.jpg']);
   });
 
+  it("never adds another product's images (a related or recommended product on the page)", () => {
+    const group = { '@type': 'ProductGroup', name: 'So Sweet Baby T Shirt', image: ['https://img.example/a.jpg'], hasVariant: [{ '@type': 'Product', size: 'S' }] };
+    const related = { '@type': 'Product', name: 'Ribbed Tank', image: 'https://img.example/other.jpg' };
+    expect(fromJsonLd([group, related]).photos?.map((p) => p.url)).toEqual(['https://img.example/a.jpg']);
+  });
+
   it('is empty with no Product', () => {
     expect(fromJsonLd([{ '@type': 'Organization', name: 'Shop' }])).toEqual({});
   });

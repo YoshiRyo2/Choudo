@@ -298,7 +298,10 @@ export function fromJsonLd(nodes: unknown[]): ReadPart {
   }));
   if (colours.length) part.colours = colours;
   const colourOf = new Map(colours.flatMap((c) => c.photoUrls.map((u) => [u, c.name] as const)));
-  const others = products.filter((n) => n !== product).flatMap((n) => list(n.image).map(https));
+  // Another entry for the same product (Edikted's one-look Product beside its ProductGroup) adds its images;
+  // a related or recommended product on the page never does.
+  const sameName = (n: Json) => (text(n.name) ?? '').toLowerCase() === (text(product.name) ?? '').toLowerCase() && text(n.name) !== null;
+  const others = products.filter((n) => n !== product && sameName(n)).flatMap((n) => list(n.image).map(https));
   const urls = unique([...list(product.image).map(https), ...items.flatMap((i) => i.image), ...others].filter((u) => u !== null));
   if (urls.length) part.photos = urls.map((url) => ({ url, shows: 'other', view: 'other', colour: colourOf.get(url) ?? null }));
   return part;
