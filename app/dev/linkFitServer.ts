@@ -235,7 +235,7 @@ async function tagMore(server: ViteDevServer, root: string, url: string, model: 
  * is saved and checked again every time it's opened.
  */
 async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean): Promise<ReadReply> {
-  const { blockedError, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
+  const { blockedError, hasProductData, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const dir = cacheDir(root, url);
   if (!fresh) {
     const saved = await savedRead(server, dir);
@@ -261,7 +261,7 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   if (capture.sizeGuide) await writeFile(join(dir, 'size-guide.txt'), capture.sizeGuide.text);
   await writeFile(join(dir, 'page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
   await Promise.all(capture.screenshots.map((png, i) => writeFile(join(dir, `page-${i + 1}.png`), png)));
-  if (looksBlocked(capture)) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
+  if (looksBlocked({ ...capture, hasProductData: hasProductData(capture) })) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
 
   const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
   const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
@@ -281,7 +281,7 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
 
 /** What code reads off the page alone (no brand reader): the saved capture in the link's folder, else the page opened now. */
 async function codeRead(server: ViteDevServer, root: string, url: string): Promise<{ read: CheckedRead | null; skipped: TableSkip[] }> {
-  const { looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
+  const { hasProductData, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
   const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
   const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
@@ -300,7 +300,7 @@ async function codeRead(server: ViteDevServer, root: string, url: string): Promi
     await writeFile(at('page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
     if (capture.sizeGuide) await writeFile(at('size-guide.txt'), capture.sizeGuide.text);
     await writeFile(at('page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
-    if (looksBlocked(capture)) throw new Error(`Blocked by ${siteName(url)}`);
+    if (looksBlocked({ ...capture, hasProductData: hasProductData(capture) })) throw new Error(`Blocked by ${siteName(url)}`);
     data = { tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify, text: `${capture.text}\n${capture.sizeGuide?.text ?? ''}` };
   }
   const plan = planRead(data, null);
