@@ -43,6 +43,8 @@ const DROPPED_REASON_LABEL: Record<DropReason, string> = {
 export const droppedReasonLabel = (reason: DropReason) => DROPPED_REASON_LABEL[reason];
 
 export const LOCAL_MODEL_OFF = "Local model off (Ollama isn't running)";
+export const taggingLeft = (n: number) => `Tagging photos… ${n} left`;
+export const PHOTOS_TAGGED = 'Photos tagged';
 export const localModelFailed = (why: string | undefined) => `Local model failed${why ? ` (${why})` : ''}, so this is what code read alone.`;
 export const NOT_ALONE_PHOTO = "This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).";
 export const NO_CHART = 'No size chart found on this page.';

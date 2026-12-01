@@ -24,6 +24,8 @@ export const DEV_ONLY_TEXT = [
   'Warp it anyway',
   'This is the shirt by itself',
   'Ollama',
+  'Tagging photos…',
+  'Photos tagged',
 ];
 
 /** Link-preview tags index.html must have (`name` or `property`), each with content. */

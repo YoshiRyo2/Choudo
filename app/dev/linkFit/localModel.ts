@@ -1,8 +1,8 @@
 /**
  * The optional local model: Ollama on this laptop (127.0.0.1:11434), free, nothing
  * leaves the laptop. It gets only page screenshots, page text and product photos,
- * never the body. Used only when code can't read a page (no chart or no name), and
- * to tag product photos code left untagged. Loaded by the dev server's handlers.
+ * never the body. It only tags product photos code left untagged (the tags route);
+ * its page read (localRead) is no longer called: every chart number comes from code. Loaded by the dev server's handlers.
  */
 
 import { chatRequest, finishedAnswer, modelListed, parsePhotoTag, PHOTO_TAG_SCHEMA, photoTagPrompt, toReadPart, worthTagging, type PhotoShows } from '../../src/dev/linkFit/photoTags';
@@ -13,7 +13,6 @@ import type { PageCapture } from './openPage';
 export const OLLAMA = 'http://127.0.0.1:11434';
 const MAX_TEXT = 20_000;
 const MAX_IMAGES = 4;
-export const MAX_TAGGED_PHOTOS = 12;
 /** A page read's answer: a 20-size chart of three measurements is about 3,000 tokens. */
 const READ_MAX_TOKENS = 4096;
 /** A 7B model on an M2 writes about 15 tokens a second: 4,096 is under 5 minutes, plus reading the screenshots. */
@@ -68,10 +67,10 @@ async function photoPng(url: string): Promise<Buffer | null> {
   return image.resize(768, 768, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
 }
 
-/** Up to MAX_TAGGED_PHOTOS photos tagged, one chat each; a photo that fails to load or read is "other". */
+/** These photos tagged, one chat each; a photo that fails to load or read is "other". The tags route sends a few at a time. */
 export async function tagPhotos(urls: string[], model: string): Promise<Record<string, PhotoShows>> {
   const tags: Record<string, PhotoShows> = {};
-  for (const url of urls.slice(0, MAX_TAGGED_PHOTOS)) {
+  for (const url of urls) {
     try {
       const png = await photoPng(url);
       tags[url] = png ? parsePhotoTag(await chat(model, photoTagPrompt(), 'What does this photo show?', [png], PHOTO_TAG_SCHEMA, TAG_MAX_TOKENS, TAG_TIMEOUT_MS)) : 'other';

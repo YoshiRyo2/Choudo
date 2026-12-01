@@ -3,7 +3,7 @@ import '../../ui/test/dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import type { AnswerKeyReply, ReadReply } from './replies';
+import type { AnswerKeyReply, ReadReply, TagsReply } from './replies';
 import { garmentSeed } from './toGarment';
 import { bodyRead, garmentRead } from './testReads';
 
@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   logRun: vi.fn(),
   answerKey: vi.fn(),
   runLog: vi.fn(),
+  tags: vi.fn(),
 }));
 vi.mock('./api', () => api);
 
@@ -44,6 +45,7 @@ beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset());
   api.runLog.mockResolvedValue({ ok: true, runs: [] });
   api.answerKey.mockResolvedValue({ ok: true, garment: null });
+  api.tags.mockResolvedValue({ ok: true, tags: {}, pending: 0, localModel: 'used' } satisfies TagsReply);
 });
 
 describe('LinkFitPage', () => {
@@ -286,5 +288,61 @@ describe('LinkFitPage', () => {
     expect(await screen.findByRole('cell', { name: 'old.com' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'local-model' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'forced' })).toBeTruthy();
+  });
+
+  describe('photo tags, after the read', () => {
+    const PHOTO = 'https://img.example/a.jpg';
+    const readReply = (): ReadReply => ({ ok: true, read: bodyRead({ photos: [], colours: [] }), photos: [PHOTO, 'https://img.example/b.jpg'], skipped: [], localModel: 'not-needed' });
+
+    it('asks for tags until none are left, then says the photos are tagged', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags
+        .mockResolvedValueOnce({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply)
+        .mockResolvedValueOnce({ ok: true, tags: { [PHOTO]: 'worn', 'https://img.example/b.jpg': 'other' }, pending: 0, localModel: 'used' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText('Photos tagged')).toBeTruthy();
+      expect(api.tags).toHaveBeenCalledTimes(2);
+      expect(api.tags).toHaveBeenCalledWith('https://us.princesspolly.com/products/tee');
+    });
+
+    it('shows how many are left while it tags', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValueOnce({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply).mockReturnValueOnce(new Promise(() => {}));
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText('Tagging photos… 2 left')).toBeTruthy();
+    });
+
+    it('asks once and stops when the local model is off', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValue({ ok: true, tags: {}, pending: 5, localModel: 'off' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText("Local model off (Ollama isn't running)")).toBeTruthy();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(api.tags).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops when a call makes no progress', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValue({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      await vi.waitFor(() => expect(api.tags).toHaveBeenCalledTimes(2));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(api.tags).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets a tagged page photo be warped as the shirt by itself', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValue({ ok: true, tags: { [PHOTO]: 'shirt-alone' }, pending: 0, localModel: 'used' } satisfies TagsReply);
+      api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      await screen.findByText('Photos tagged');
+      expect(await screen.findByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+      expect(api.cutOut).toHaveBeenCalledWith('https://us.princesspolly.com/products/tee', PHOTO);
+    });
   });
 });

@@ -2,6 +2,7 @@
 
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
 import type { Landmarks } from '../landmarks/suggest';
+import type { PhotoShows } from './photoTags';
 import type { RawRead } from './recheck';
 import type { TableSkip } from './tableChart';
 import type { CheckedRead, ReadBy } from './types';
@@ -9,6 +10,14 @@ import type { CheckedRead, ReadBy } from './types';
 export type ReadReply =
   | { ok: true; read: CheckedRead; photos: string[]; skipped: TableSkip[]; localModel: RawRead['localModel']; localModelError?: string }
   | { ok: false; reason: 'blocked' | 'not-a-product' | 'error'; message: string };
+
+/**
+ * Photo tags, after the read: every tag kept for the link so far, how many photos are
+ * still to tag, and whether the local model was up for this call.
+ */
+export type TagsReply =
+  | { ok: true; tags: Record<string, PhotoShows>; pending: number; localModel: 'used' | 'off' }
+  | { ok: false; reason: 'error'; message: string };
 
 export type PhotoReply =
   | { ok: true; src: string; w: number; h: number; landmarks: Landmarks | null }

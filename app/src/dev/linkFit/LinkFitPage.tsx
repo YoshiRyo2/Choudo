@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import type { BodyType } from '@choudo/core/domain/body/types';
 import { fitGarment } from '@choudo/core/domain/fit';
@@ -15,6 +15,8 @@ import { compareSizes, type SizeMismatch } from './compare';
 import {
   blockedText,
   LOCAL_MODEL_OFF,
+  PHOTOS_TAGGED,
+  taggingLeft,
   localModelFailed,
   NO_CHART,
   NO_FLAT_PHOTO,
@@ -32,7 +34,8 @@ import {
 import { PointEditor } from './PointEditor';
 import { NO_PHOTO_RATIOS, photoRatios, ratioCheck, ratioWarning } from './proportions';
 import { siteName } from './readerPrompt';
-import { RUN_RESULTS, type PhotoReply, type ReadReply, type RunEntry, type RunResult } from './replies';
+import { RUN_RESULTS, type PhotoReply, type ReadReply, type RunEntry, type RunResult, type TagsReply } from './replies';
+import { keepTagging, withTags } from './tagQueue';
 import { estimatedSeed, garmentSeed, soldSizesMatch, TOPS_ONLY } from './toGarment';
 import type { ChartKey, CheckedRead, ReadBy } from './types';
 import { CHART_KEYS } from './types';
@@ -113,6 +116,12 @@ export function LinkFitPage() {
   const [marks, setMarks] = useState<PhotoMarks>(loadMarks);
   /** A photo that isn't the shirt by itself, warped this once because Ryo said so. */
   const [forced, setForced] = useState<string | null>(null);
+  /** The last photo-tags reply for this read (the tags route, asked again until done). */
+  const [tagged, setTagged] = useState<Extract<TagsReply, { ok: true }> | null>(null);
+  /** Ryo chose a photo or a colour himself: tags arriving later don't change the photo. */
+  const [chose, setChose] = useState(false);
+  const linkNow = useRef(link);
+  linkNow.current = link;
 
   const refreshRuns = () =>
     api
@@ -123,7 +132,8 @@ export function LinkFitPage() {
     void refreshRuns();
   }, []);
 
-  const read = reply?.ok ? reply.read : null;
+  // The read with the local model's photo tags on it, as they arrive.
+  const read = useMemo(() => (reply?.ok ? (tagged ? withTags(reply.read, tagged.tags) : reply.read) : null), [reply, tagged]);
 
   async function submit(fresh = false) {
     const url = link.trim();
@@ -136,6 +146,8 @@ export function LinkFitPage() {
     setMismatches(null);
     setPhotoUrl(null);
     setForced(null);
+    setTagged(null);
+    setChose(false);
     setReadFor(url);
     try {
       const r = await api.readLink(url, fresh);
@@ -152,6 +164,34 @@ export function LinkFitPage() {
       void refreshRuns();
     }
   }
+
+  // After a read, ask for photo tags a few at a time until none are left, the local
+  // model is off, or a call makes no progress. A new read or a changed link stops it.
+  useEffect(() => {
+    if (!reply?.ok || !readFor) return;
+    let live = true;
+    const still = () => live && linkNow.current.trim() === readFor;
+    void (async () => {
+      let last: Extract<TagsReply, { ok: true }> | null = null;
+      while (still()) {
+        const next = await api.tags(readFor).catch((): TagsReply | null => null);
+        if (!next?.ok || !still()) return;
+        setTagged(next);
+        if (!keepTagging(last, next)) return;
+        last = next;
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [reply, readFor]);
+
+  // Tags can turn up a shirt-alone photo: start from it, unless Ryo already chose.
+  useEffect(() => {
+    if (!tagged || chose || photoUrl || !read) return;
+    const pick = pickPhoto(read, colour, marks);
+    if (pick) setPhotoUrl(pick);
+  }, [tagged]); // only when tags arrive: a choice Ryo made since is his
 
   // Only the shirt by itself is warped: by the read's tag or Ryo's mark, or forced once.
   const tag = read && photoUrl ? photoTag(read, photoUrl, marks) : null;
@@ -252,7 +292,8 @@ export function LinkFitPage() {
               {read.brand} · {read.name}
             </h2>
             {read.isTop && !read.chart && <p className="linkfit-error">{NO_CHART}</p>}
-            {reply?.ok && reply.localModel === 'off' && <p className="linkfit-warn">{LOCAL_MODEL_OFF}</p>}
+            {((reply?.ok && reply.localModel === 'off') || tagged?.localModel === 'off') && <p className="linkfit-warn">{LOCAL_MODEL_OFF}</p>}
+            {tagged?.localModel === 'used' && <p className="linkfit-status">{tagged.pending > 0 ? taggingLeft(tagged.pending) : PHOTOS_TAGGED}</p>}
             {reply?.ok && reply.localModel === 'failed' && <p className="linkfit-warn">{localModelFailed(reply.localModelError)}</p>}
             {read.chart && !soldSizesMatch(read) && (
               <p className="linkfit-warn">Sizes sold didn&apos;t match the chart&apos;s labels, so every chart size is drawn.</p>
@@ -297,6 +338,7 @@ export function LinkFitPage() {
                     type="button"
                     aria-pressed={c.name === colour}
                     onClick={() => {
+                      setChose(true);
                       setColour(c.name);
                       setPhotoUrl(pickPhoto(read, c.name, marks));
                     }}
@@ -309,12 +351,30 @@ export function LinkFitPage() {
             {!hasFlat && <p className="linkfit-warn">{NO_FLAT_PHOTO}</p>}
             {read.chart?.kind === 'body' && !photoPoints && <p className="linkfit-warn">{NO_PHOTO_LENGTH}</p>}
             <div className="linkfit-thumbs">
-              <button type="button" aria-pressed={photoUrl === null} onClick={() => setPhotoUrl(null)}>
+              <button
+                type="button"
+                aria-pressed={photoUrl === null}
+                onClick={() => {
+                  setChose(true);
+                  setPhotoUrl(null);
+                }}
+              >
                 No photo
               </button>
               {galleryFor(read, reply?.ok ? reply.photos : [], colour).map((u, i) => (
-                <button key={u} type="button" aria-label={`Photo ${i + 1}`} aria-pressed={u === photoUrl} onClick={() => setPhotoUrl(u)}>
+                <button
+                  key={u}
+                  type="button"
+                  aria-label={`Photo ${i + 1}`}
+                  aria-pressed={u === photoUrl}
+                  title={photoTag(read, u, marks)}
+                  onClick={() => {
+                    setChose(true);
+                    setPhotoUrl(u);
+                  }}
+                >
                   <img src={u} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                  {photoTag(read, u, marks) !== 'other' && <small>{photoTag(read, u, marks)}</small>}
                 </button>
               ))}
             </div>
