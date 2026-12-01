@@ -26,6 +26,7 @@ import {
   photoCredit,
   RATIO_WARNING,
   readByLabel,
+  sampleLabel,
   droppedReasonLabel,
   shapeLabel,
   cutLabel,
@@ -314,6 +315,18 @@ export function LinkFitPage() {
             {built && 'error' in built && <p className="linkfit-error">{built.error}</p>}
             {built && 'seed' in built && built.seed.sleeve === 'none' && <p className="linkfit-note">{NO_SLEEVELESS_PHOTO}</p>}
             {read.chart && <ChartTable read={read} />}
+            {read.garmentSample && (
+              <div className="linkfit-sample">
+                <p className="linkfit-shape">{sampleLabel(read.brand, read.garmentSample.size)}</p>
+                <ul>
+                  {CHART_KEYS.filter((k) => read.garmentSample!.values[k]).map((k) => (
+                    <li key={k} title={read.garmentSample!.values[k]!.source}>
+                      {k} {read.garmentSample!.values[k]!.value} {read.garmentSample!.unit}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {reply?.ok && reply.skipped.length > 0 && (
               <details className="linkfit-dropped" open={!read.chart}>
                 <summary>Tables not read as a size chart ({reply.skipped.length})</summary>

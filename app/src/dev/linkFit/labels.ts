@@ -17,6 +17,8 @@ export function cutLabel(garment: Pick<SeedGarment, 'type' | 'sleeve' | 'necklin
 export const NO_SLEEVELESS_PHOTO = "Sleeveless tops are drawn in colour for now: the photo's points assume sleeves.";
 
 export const photoCredit = (brand: string) => `Photo: ${brand}, shown unchanged`;
+/** A brand's own measurements of one size, shown beside its body chart. */
+export const sampleLabel = (brand: string, size: string) => `Measured by ${brand} (size ${size} only)`;
 export const blockedText = (brand: string) => `Blocked by ${brand}`;
 
 export const NO_FLAT_PHOTO = 'No shirt-alone photo for this colour (step b will redraw one).';

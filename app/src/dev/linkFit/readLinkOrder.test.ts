@@ -62,4 +62,19 @@ describe('planRead', () => {
     const plan = planRead({ tables: [GUIDE], jsonLd: [{ '@type': 'Product', name: 'The Everyday' }], shopify: null, text: '' }, null);
     expect(plan.parts.some((p) => p.part.isTop !== undefined)).toBe(false);
   });
+
+  it("reads one size's garment measurements off the page text", () => {
+    const text = 'Boxy Crew Tee\nMeasurements taken from size Small\n- Chest: 26"\n- Length: 17.5"';
+    const plan = planRead({ tables: [], jsonLd: [], shopify: SHOPIFY, text }, null);
+    const sample = plan.parts.find((p) => p.part.garmentSample)?.part.garmentSample;
+    expect(sample).toMatchObject({ size: 'S', unit: 'in' });
+    expect(sample!.values.chest).toEqual({ raw: '26', source: '- Chest: 26"', from: 'text' });
+  });
+
+  it("reads them from the description when the page text hasn't them, sourced to the description", () => {
+    const shopify = { ...SHOPIFY, body_html: '<p>Measurements taken from size Small</p><p>Length: 17.5"</p>' };
+    const plan = planRead({ tables: [], jsonLd: [], shopify, text: 'Boxy Crew Tee' }, null);
+    const sample = plan.parts.find((p) => p.part.garmentSample)?.part.garmentSample;
+    expect(sample!.values.length).toEqual({ raw: '17.5', source: 'description › "Length: 17.5""', from: 'data' });
+  });
 });

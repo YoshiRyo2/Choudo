@@ -39,6 +39,18 @@ export interface ReaderChart<V> {
   readBy?: ReadBy;
 }
 
+/**
+ * One size's garment measurements, printed on a page whose chart (if any) is a body
+ * chart: "Measurements taken from size Small: Chest 26", Length 17.5"".
+ * lengthFrom 'hps': the page says length starts at the highest point of the shoulder.
+ */
+export interface GarmentSample<V> {
+  size: string;
+  unit: 'cm' | 'in';
+  lengthFrom?: 'hps';
+  values: Partial<Record<ChartKey, V>>;
+}
+
 export interface ReaderOutput {
   found: 'product' | 'not-a-product' | 'blocked';
   brand: string;
@@ -53,6 +65,8 @@ export interface ReaderOutput {
   sizesSold: string[] | null;
   fitWords: Sourced[];
   chart: null | ReaderChart<Sourced>;
+  /** One size's garment measurements, kept beside a chart (or made the chart when there's none). */
+  garmentSample?: GarmentSample<Sourced> | null;
   /** Who read the page (the chart may say otherwise). */
   readBy?: ReadBy;
 }
@@ -68,7 +82,9 @@ export interface CheckedValue {
 /** read-by-model: the local model read it (an image, or its own chart); its numbers are never used. */
 export type DropReason = 'no-source' | 'not-in-page' | 'not-a-number' | 'read-by-model';
 
-export interface CheckedRead extends Omit<ReaderOutput, 'chart'> {
+export interface CheckedRead extends Omit<ReaderOutput, 'chart' | 'garmentSample'> {
+  /** The sample's values checked like the chart's; null when none passed. */
+  garmentSample?: GarmentSample<CheckedValue> | null;
   /** girthInferred: set when the page didn't say flat or around and code read it as flat (why, in words). */
   chart: null | (ReaderChart<CheckedValue> & { girthInferred?: string });
   /** Every value left out, and why. Never guessed back in. */

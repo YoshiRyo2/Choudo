@@ -8,7 +8,7 @@
  */
 
 import { GIRTH_METHOD_LIMITS } from '@choudo/core/domain/garments/verifyRules';
-import { CHART_KEYS, type ChartKey, type CheckedRead, type CheckedValue, type ReaderOutput } from './types';
+import { CHART_KEYS, type ChartKey, type CheckedRead, type CheckedValue, type DropReason, type ReaderOutput, type Sourced } from './types';
 
 const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
 const FRACTION_CHARS = Object.keys(FRACTIONS).join('');
@@ -65,6 +65,44 @@ function snippetHasValue(source: string, raw: string): boolean {
   return new RegExp(`(?<!\\d|\\d[.,/])${value}(?![\\d½¼¾⅓⅔]|[.,/]\\d|\\s\\d+/\\d)`).test(numeric(source));
 }
 
+type Values<V> = Partial<Record<ChartKey, V>>;
+
+/** One row's values that pass, the rest pushed onto `dropped`. */
+function checkValues(
+  size: string,
+  values: Values<Sourced>,
+  page: string,
+  byModel: boolean,
+  dropped: CheckedRead['dropped'],
+): Values<CheckedValue> {
+  const kept: Values<CheckedValue> = {};
+  for (const key of CHART_KEYS) {
+    const v = values[key];
+    if (!v) continue;
+    const drop = (reason: DropReason) => dropped.push({ size, key, raw: v.raw, reason });
+    if (!v.source || !v.source.trim()) {
+      drop('no-source');
+      continue;
+    }
+    // Only the local model reads images, and its numbers are never used: listed as dropped, not checked.
+    if (byModel || v.from === 'image') {
+      drop('read-by-model');
+      continue;
+    }
+    const parsed = parseMeasure(v.raw);
+    if (!parsed) {
+      drop('not-a-number');
+      continue;
+    }
+    if (v.from === 'text' && (!page.includes(squash(v.source)) || !snippetHasValue(v.source, v.raw))) {
+      drop('not-in-page');
+      continue;
+    }
+    kept[key] = { value: parsed.value, range: parsed.range, source: v.source, from: v.from };
+  }
+  return kept;
+}
+
 /** The read with only the values that pass, and the rest listed in `dropped`. */
 export function checkSources(read: ReaderOutput, pageText: string): CheckedRead {
   const dropped: CheckedRead['dropped'] = [];
@@ -72,39 +110,21 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
   // Fit words set an estimate's ease, so they're held to the same rule: their snippet must be in the page.
   // Data and image words have no page snippet to find; they still need a source.
   const fitWords = read.fitWords.filter((w) => w.source.trim() !== '' && (w.from !== 'text' || page.includes(squash(w.source))));
-  if (!read.chart) return { ...read, fitWords, chart: null, dropped };
-  const rows: { size: string; values: Partial<Record<ChartKey, CheckedValue>> }[] = [];
-  // Only the local model reads images, and its numbers are never used: they're listed as dropped, not checked.
+  let garmentSample: CheckedRead['garmentSample'] = null;
+  if (read.garmentSample) {
+    const values = checkValues(read.garmentSample.size, read.garmentSample.values, page, false, dropped);
+    if (Object.keys(values).length) garmentSample = { ...read.garmentSample, values };
+  }
+  const base = { ...read, fitWords, garmentSample };
+  if (!read.chart) return { ...base, chart: null, dropped };
   const byModel = read.chart.readBy === 'local-model';
+  const rows: { size: string; values: Values<CheckedValue> }[] = [];
   for (const row of read.chart.rows) {
-    const values: Partial<Record<ChartKey, CheckedValue>> = {};
-    for (const key of CHART_KEYS) {
-      const v = row.values[key];
-      if (!v) continue;
-      const drop = (reason: CheckedRead['dropped'][number]['reason']) => dropped.push({ size: row.size, key, raw: v.raw, reason });
-      if (!v.source || !v.source.trim()) {
-        drop('no-source');
-        continue;
-      }
-      if (byModel || v.from === 'image') {
-        drop('read-by-model');
-        continue;
-      }
-      const parsed = parseMeasure(v.raw);
-      if (!parsed) {
-        drop('not-a-number');
-        continue;
-      }
-      if (v.from === 'text' && (!page.includes(squash(v.source)) || !snippetHasValue(v.source, v.raw))) {
-        drop('not-in-page');
-        continue;
-      }
-      values[key] = { value: parsed.value, range: parsed.range, source: v.source, from: v.from };
-    }
+    const values = checkValues(row.size, row.values, page, byModel, dropped);
     if (Object.keys(values).length) rows.push({ size: row.size, values });
   }
-  if (!rows.length) return { ...read, fitWords, chart: null, dropped };
-  return { ...read, fitWords, chart: inferFlatChest({ ...read.chart, rows }), dropped };
+  if (!rows.length) return { ...base, chart: null, dropped };
+  return { ...base, chart: inferFlatChest({ ...read.chart, rows }), dropped };
 }
 
 /** Core's limit: a chest printed as "around" below this many cm is really a flat width. */

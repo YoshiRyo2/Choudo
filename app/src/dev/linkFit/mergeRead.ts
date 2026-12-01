@@ -26,6 +26,14 @@ export function mergeRead(parts: { by: ReadBy; part: ReadPart }[]): ReaderOutput
   const chartFrom = first('chart');
   let chart: ReaderChart<Sourced> | null = chartFrom ? { ...chartFrom.part.chart!, readBy: chartFrom.by } : null;
   const sizesSold = (value('sizesSold') as string[] | undefined) ?? null;
+  // One size's garment measurements: the chart when no reader found one, else kept beside it.
+  const sampleFrom = first('garmentSample');
+  let garmentSample = sampleFrom?.part.garmentSample ?? null;
+  if (!chart && sampleFrom && garmentSample) {
+    const { size, unit, values, lengthFrom } = garmentSample;
+    chart = { kind: 'garment', unit, girth: 'unknown', lengthFrom: lengthFrom ?? 'unknown', sleeveFrom: 'unknown', rows: [{ size, values }], readBy: sampleFrom.by };
+    garmentSample = null;
+  }
   const oneSizeFrom = first('oneSize');
   if (!chart && oneSizeFrom && sizesSold?.length === 1 && Object.keys(oneSizeFrom.part.oneSize!.values).length) {
     const { unit, values } = oneSizeFrom.part.oneSize!;
@@ -46,6 +54,7 @@ export function mergeRead(parts: { by: ReadBy; part: ReadPart }[]): ReaderOutput
     sizesSold,
     fitWords: (value('fitWords') as Sourced[] | undefined) ?? [],
     chart,
+    garmentSample,
     readBy: chart?.readBy ?? contributed?.by ?? ordered[0]?.by ?? 'code',
   };
 }

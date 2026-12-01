@@ -7,9 +7,9 @@
 
 import type { ProductLink } from '@choudo/core/domain/links';
 import { mergeRead, type ReadPart } from './mergeRead';
-import { fromJsonLd, fromShopify, textFacts } from './productData';
+import { fromJsonLd, fromShopify, singleSizeMeasures, textFacts } from './productData';
 import { bestChart, type PageTable, type TableSkip } from './tableChart';
-import type { ReadBy } from './types';
+import type { GarmentSample, ReadBy, Sourced } from './types';
 
 /** The parts of a page capture code reads (openPage.ts's PageCapture has them all). */
 export interface CodeCapture {
@@ -42,6 +42,21 @@ function filedUnder(capture: CodeCapture): string {
   return words.join(' / ');
 }
 
+/**
+ * One size's garment measurements: off the page text (each snippet checked against
+ * it), else off the description, where they're data sourced to its lines.
+ */
+function garmentSampleOf(pageText: string, description: string): GarmentSample<Sourced> | null {
+  const onPage = singleSizeMeasures(pageText);
+  if (onPage) return onPage;
+  const inDescription = singleSizeMeasures(description);
+  if (!inDescription) return null;
+  const values = Object.fromEntries(
+    Object.entries(inDescription.values).map(([key, v]) => [key, { raw: v.raw, source: `description › "${v.source.replace(/\s+/g, ' ')}"`, from: 'data' as const }]),
+  );
+  return { ...inDescription, values };
+}
+
 export function planRead(
   capture: CodeCapture,
   link: ProductLink | null,
@@ -53,6 +68,8 @@ export function planRead(
   if (chart) parts.push({ by: 'code', part: { chart } });
   const name = mergeRead(parts).name;
   const description = parts.map((p) => p.part.description).find((d) => d) ?? '';
+  const sample = garmentSampleOf(capture.text, description);
+  if (sample) parts.push({ by: 'code', part: { garmentSample: sample } });
   const facts = textFacts(name, filedUnder(capture), description);
   // Only what the text says: an undecided name leaves top-or-not to the local model.
   if (facts.garmentType !== null) parts.push({ by: 'code', part: facts });

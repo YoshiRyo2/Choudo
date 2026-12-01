@@ -8,7 +8,7 @@ import type { GarmentType, SleevelessNeckline } from '@choudo/core/domain/garmen
 import type { ReadPart } from './mergeRead';
 import { INTENT_WORDS } from './proportions';
 import { keyOf } from './tableChart';
-import type { ChartKey, ReaderOutput, Sourced } from './types';
+import type { ChartKey, GarmentSample, ReaderOutput, Sourced } from './types';
 
 type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -36,10 +36,41 @@ function htmlText(html: string): string {
 }
 
 const FIT_WORDS = [...INTENT_WORDS.map(([, re]) => re), /\b(cropped|longline)\b/i];
-const MEASURE_LINE =
-  /^([A-Za-z][A-Za-z ()/-]*?)\s*[:\-–]?\s*(\d+(?:[.,]\d+)?(?:\s+\d\/\d|[½¼¾])?)\s*(cm|centimet\w*|inches|inch|in\.?|"|″)?$/i;
 
-/** Measurement lines ("Length: 22"", "Pit to pit: 20 cm") and fit words in a description, each sourced to its line. */
+const NUM = String.raw`\d+(?:[.,]\d+)?(?:\s+\d\/\d|[½¼¾])?`;
+const UNIT = String.raw`cm|centimet\w*|inches|inch|in\.?|"|″`;
+/** A number with its unit: "20.5"", "52cm", "22 in", "46,5 cm". */
+const PAIR = new RegExp(String.raw`(${NUM})\s*(${UNIT})(?![A-Za-z])`, 'gi');
+const unitOf = (u: string): 'cm' | 'in' => (/^c/i.test(u) ? 'cm' : 'in');
+
+/** The chart key a measurement's words name: keyOf's, plus "long" for a length ("22" long"). */
+const keyOfWords = (words: string): ChartKey | null => (/^\s*long\s*$/i.test(words) ? 'length' : keyOf(words));
+
+/**
+ * One measurement, label first ("Length: 22"", "Bust 16 in") or number first
+ * ("20.5" (52cm) length", "22" long", "52 cm / 20.5 in length"). Printed in both
+ * units, the cm is taken, whichever comes first. Null when it isn't one.
+ */
+function measurement(segment: string): { key: ChartKey; raw: string; unit: 'cm' | 'in' } | null {
+  const pairs = [...segment.matchAll(PAIR)];
+  if (!pairs.length) return null;
+  const start = pairs[0]!.index!;
+  const end = pairs.at(-1)!.index! + pairs.at(-1)![0].length;
+  // Between the numbers only brackets and slashes: "20.5" (52cm)", "52 cm / 20.5 in".
+  if (!/^[\s()/]*$/.test(segment.slice(start, end).replace(PAIR, ''))) return null;
+  const before = segment.slice(0, start).replace(/[\s:\-–]+$/, '');
+  const after = segment.slice(end).replace(/^[\s)]+/, '');
+  const key = (/[A-Za-z]/.test(after) ? keyOfWords(after) : null) ?? (/[A-Za-z]/.test(before) && !after.trim() ? keyOfWords(before) : null);
+  if (!key) return null;
+  const pick = pairs.find((p) => unitOf(p[2]!) === 'cm') ?? pairs[0]!;
+  return { key, raw: pick[1]!, unit: unitOf(pick[2]!) };
+}
+
+/**
+ * Measurement lines ("Length: 22"", "20.5" (52cm) length, 15.5" (39cm) bust") and fit
+ * words in a description, each sourced to its line. A line may hold several
+ * measurements, split on "," ";" "·" (never a decimal comma).
+ */
 export function descriptionLines(description: string): {
   fitWords: Sourced[];
   oneSizeValues: Partial<Record<ChartKey, Sourced>>;
@@ -53,17 +84,81 @@ export function descriptionLines(description: string): {
   );
   const source = (line: string) => `description › "${line}"`;
   const fitWords: Sourced[] = lines.filter((l) => FIT_WORDS.some((re) => re.test(l))).map((l) => ({ raw: l, source: source(l), from: 'data' }));
-  const measured = lines.flatMap((line) => {
-    const m = MEASURE_LINE.exec(line);
-    const key = m ? keyOf(m[1]!) : null;
-    if (!m || !key || !m[3]) return [];
-    return [{ key, raw: m[2]!, line, unit: /^c/i.test(m[3]) ? ('cm' as const) : ('in' as const) }];
-  });
+  const measured = lines.flatMap((line) =>
+    line.split(/,\s+|;|·/).flatMap((segment) => {
+      const m = measurement(segment.trim());
+      return m ? [{ ...m, line }] : [];
+    }),
+  );
   // One unit, never mixed: cm when both are printed; a line with no unit is never read.
   const unit = measured.some((m) => m.unit === 'cm') ? 'cm' : measured.length ? 'in' : null;
   const oneSizeValues: Partial<Record<ChartKey, Sourced>> = {};
   for (const m of measured) if (m.unit === unit && !oneSizeValues[m.key]) oneSizeValues[m.key] = { raw: m.raw, source: source(m.line), from: 'data' };
   return { fitWords, oneSizeValues, unit };
+}
+
+const SIZE_WORDS: [RegExp, string][] = [
+  [/^(x-small|extra small|xsmall)$/i, 'XS'],
+  [/^(x-large|extra large|xlarge)$/i, 'XL'],
+  [/^small$/i, 'S'],
+  [/^medium$/i, 'M'],
+  [/^large$/i, 'L'],
+];
+const sizeWord = (w: string) => SIZE_WORDS.find(([re]) => re.test(w.trim()))?.[1] ?? w.trim().toUpperCase();
+
+const TAKEN_FROM = /(?:garment )?measurements[^.]{0,40}?taken from size:?\s*(x-small|x-large|extra small|extra large|small|medium|large|[A-Za-z0-9]{1,4})\b/i;
+/** How far past "taken from size" the measurements may be printed. */
+const SAMPLE_WINDOW = 300;
+const SAME_LINE = new RegExp(String.raw`^[-•*]?\s*([A-Za-z][A-Za-z ()/-]*?)\s*:\s*(${NUM})\s*(${UNIT})\s*$`, 'i');
+const LABEL_LINE = /^[-•*]?\s*([A-Za-z][A-Za-z ()/-]*?)\s*:\s*$/;
+const VALUE_LINE = new RegExp(String.raw`^(${NUM})\s*(${UNIT})\s*$`, 'i');
+
+/**
+ * One size's garment measurements: "Measurements taken from size Small" and the
+ * measurement lines printed within the next few hundred characters, a value on its
+ * label's line ("- Chest: 26"") or lines below it (Abercrombie prints how to measure
+ * in between). Each value's source is its snippet of the page, so the text check
+ * finds it. Null when there's no such sentence or no measurement after it.
+ */
+export function singleSizeMeasures(text: string): GarmentSample<Sourced> | null {
+  const taken = TAKEN_FROM.exec(text);
+  if (!taken) return null;
+  const windowText = text.slice(taken.index + taken[0].length, taken.index + taken[0].length + SAMPLE_WINDOW);
+  const lines = windowText.split('\n');
+  const values: Partial<Record<ChartKey, Sourced>> = {};
+  let unit: 'cm' | 'in' | null = null;
+  let pending: { key: ChartKey; at: number } | null = null;
+  const take = (key: ChartKey, raw: string, u: string, snippet: string) => {
+    const vu = unitOf(u);
+    if (values[key] || (unit && unit !== vu)) return;
+    unit = vu;
+    values[key] = { raw, source: snippet.trim(), from: 'text' };
+  };
+  lines.forEach((line, i) => {
+    const same = SAME_LINE.exec(line);
+    const sameKey = same ? keyOf(same[1]!) : null;
+    if (same && sameKey) {
+      take(sameKey, same[2]!, same[3]!, line);
+      pending = null;
+      return;
+    }
+    const label = LABEL_LINE.exec(line);
+    const labelKey = label ? keyOf(label[1]!) : null;
+    if (label && labelKey) {
+      pending = { key: labelKey, at: i };
+      return;
+    }
+    const value = VALUE_LINE.exec(line.trim());
+    if (value && pending) {
+      const { key, at } = pending;
+      take(key, value[1]!, value[2]!, lines.slice(at, i + 1).join('\n'));
+      pending = null;
+    }
+  });
+  if (!unit || !Object.keys(values).length) return null;
+  const sample: GarmentSample<Sourced> = { size: sizeWord(taken[1]!), unit, values };
+  if (/highest point of (your|the) shoulder/i.test(windowText)) sample.lengthFrom = 'hps';
+  return sample;
 }
 
 /** A description's fit words and one-size numbers as a part. */

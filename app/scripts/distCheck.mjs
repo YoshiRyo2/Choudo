@@ -26,6 +26,7 @@ export const DEV_ONLY_TEXT = [
   'Ollama',
   'Tagging photos…',
   'Photos tagged',
+  'Measured by',
 ];
 
 /** Link-preview tags index.html must have (`name` or `property`), each with content. */

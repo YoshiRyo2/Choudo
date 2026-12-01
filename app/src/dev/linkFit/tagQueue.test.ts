@@ -7,7 +7,7 @@ import type { ReaderOutput } from './types';
 const img = (n: number) => `https://img.example/${n}.jpg`;
 
 function saved(photos: ReaderOutput['photos'], pagePhotos: string[]): RawRead {
-  const raw: ReaderOutput = { ...garmentRead({ photos }), chart: null };
+  const raw: ReaderOutput = { ...garmentRead({ photos }), chart: null, garmentSample: null };
   return { raw, checkText: '', photos: pagePhotos, readBy: 'code', localModel: 'not-needed' };
 }
 

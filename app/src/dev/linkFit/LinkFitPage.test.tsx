@@ -345,4 +345,16 @@ describe('LinkFitPage', () => {
       expect(api.cutOut).toHaveBeenCalledWith('https://us.princesspolly.com/products/tee', PHOTO);
     });
   });
+
+  it("shows a brand's one-size garment measurements under its body chart", async () => {
+    const read = bodyRead({
+      brand: 'Abercrombie',
+      garmentSample: { size: 'S', unit: 'in', values: { length: { value: 24, range: null, source: '24.00"', from: 'text' } } },
+    });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://www.abercrombie.com/shop/us/p/tee');
+    expect(await screen.findByText('Measured by Abercrombie (size S only)')).toBeTruthy();
+    expect(screen.getByText('length 24 in')).toBeTruthy();
+  });
 });

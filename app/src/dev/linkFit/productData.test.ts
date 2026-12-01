@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brandFromHost, descriptionLines, fromJsonLd, fromShopify, looksLikeCode, textFacts } from './productData';
+import { brandFromHost, descriptionLines, fromJsonLd, fromShopify, looksLikeCode, singleSizeMeasures, textFacts } from './productData';
 
 const SHOPIFY = {
   title: 'Boxy Crew Tee',
@@ -129,8 +129,64 @@ describe('descriptionLines', () => {
     expect(descriptionLines('Length 70')).toEqual({ fitWords: [], oneSizeValues: {}, unit: null });
   });
 
+  it('reads number-first measurements, several on a line, taking the cm (Brandy Melville)', () => {
+    const r = descriptionLines('Measurements: 20.5" (52cm) length, 15.5" (39cm) bust');
+    expect(r.unit).toBe('cm');
+    expect(r.oneSizeValues.length?.raw).toBe('52');
+    expect(r.oneSizeValues.bust?.raw).toBe('39');
+  });
+
+  it('reads the cm of a measurement printed in both units, whichever comes first', () => {
+    const r = descriptionLines('52 cm / 20.5 in length');
+    expect(r.unit).toBe('cm');
+    expect(r.oneSizeValues).toEqual({ length: { raw: '52', source: 'description › "52 cm / 20.5 in length"', from: 'data' } });
+    expect(descriptionLines('20.5 in / 52 cm length').oneSizeValues.length?.raw).toBe('52');
+  });
+
+  it('reads "22" long" as a length, and "Length 22 in"', () => {
+    expect(descriptionLines('22" long').oneSizeValues.length?.raw).toBe('22');
+    expect(descriptionLines('Length 22 in').oneSizeValues.length?.raw).toBe('22');
+  });
+
+  it('splits a line on ; and · too, but never a decimal comma', () => {
+    const r = descriptionLines('Bust 40 cm; Length 46,5 cm · Waist 36 cm');
+    expect(r.oneSizeValues.bust?.raw).toBe('40');
+    expect(r.oneSizeValues.length?.raw).toBe('46,5');
+    expect(r.oneSizeValues.waist?.raw).toBe('36');
+  });
+
   it('reads fit words, cropped and longline too', () => {
     expect(descriptionLines('Cropped, boxy shape\nLongline cut').fitWords.map((w) => w.raw)).toEqual(['Cropped, boxy shape', 'Longline cut']);
+  });
+});
+
+describe('singleSizeMeasures', () => {
+  it('reads one size\'s garment measurements (Urban Outfitters)', () => {
+    const r = singleSizeMeasures('Content + Care\nMeasurements taken from size Small\n- Chest: 26"\n- Length: 17.5"\nMachine wash');
+    expect(r).toMatchObject({ size: 'S', unit: 'in' });
+    expect(r!.values.chest).toEqual({ raw: '26', source: '- Chest: 26"', from: 'text' });
+    expect(r!.values.length?.raw).toBe('17.5');
+  });
+
+  it('finds a value printed lines after its label, and says length is from the shoulder (Abercrombie)', () => {
+    const text =
+      'Garment Measurements:\nTaken from size:\nS\nBody Length:\nHOW TO: MEASURE BODY LENGTH\nPlace one end of the measuring tape at the highest point of your shoulder & run down the length of the garment.\n24.00"';
+    const r = singleSizeMeasures(text);
+    expect(r).toMatchObject({ size: 'S', unit: 'in', lengthFrom: 'hps' });
+    expect(r!.values.length?.raw).toBe('24.00');
+    // The snippet is in the page, so the text check can find it.
+    expect(text.replace(/\s+/g, ' ')).toContain(r!.values.length!.source.replace(/\s+/g, ' '));
+  });
+
+  it('normalises size words', () => {
+    expect(singleSizeMeasures('Measurements taken from size X-Small\nLength: 20"')?.size).toBe('XS');
+    expect(singleSizeMeasures('Measurements taken from size Medium\nLength: 20"')?.size).toBe('M');
+    expect(singleSizeMeasures('Measurements taken from size Extra Small\nLength: 50 cm')).toMatchObject({ size: 'XS', unit: 'cm' });
+  });
+
+  it('is null with no "taken from size" or no measurement after it', () => {
+    expect(singleSizeMeasures('Chest: 26"')).toBeNull();
+    expect(singleSizeMeasures('Measurements taken from size Small. Machine wash cold.')).toBeNull();
   });
 });
 
