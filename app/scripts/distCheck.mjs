@@ -27,6 +27,7 @@ export const DEV_ONLY_TEXT = [
   'Tagging photos…',
   'Photos tagged',
   'Measured by',
+  'Shirt by itself, colour not confirmed',
 ];
 
 /** Link-preview tags index.html must have (`name` or `property`), each with content. */

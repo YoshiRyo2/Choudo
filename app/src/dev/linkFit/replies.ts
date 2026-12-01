@@ -42,8 +42,11 @@ export interface RunEntry {
   brand: string;
   found: 'product' | 'not-a-product' | 'blocked' | 'error';
   shape: 'real' | 'estimated' | 'none';
-  /** forced: a photo that isn't the shirt by itself, warped because Ryo said "Warp it anyway". */
-  photo: 'shirt-alone' | 'forced' | 'none';
+  /**
+   * forced: a photo that isn't the shirt by itself, warped because Ryo said "Warp it anyway".
+   * colour-unconfirmed: a shirt-alone photo that names no colour, chosen by Ryo.
+   */
+  photo: 'shirt-alone' | 'colour-unconfirmed' | 'forced' | 'none';
   blocked: boolean;
   result: RunResult | 'auto';
   note: string;

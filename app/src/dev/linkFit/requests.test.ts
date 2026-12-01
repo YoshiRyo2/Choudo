@@ -55,6 +55,10 @@ describe('checkRequest', () => {
     readBy: 'code',
   };
 
+  it("takes a run where Ryo warped a photo whose colour wasn't confirmed", () => {
+    expect(checkRequest('log', { entry: { ...entry, photo: 'colour-unconfirmed' } }).ok).toBe(true);
+  });
+
   it('takes a whole run-log entry as an object', () => {
     expect(checkRequest('log', { entry }).ok).toBe(true);
     expect(checkRequest('log', { entry: { ...entry, answerKeyMismatches: 2 } }).ok).toBe(true);

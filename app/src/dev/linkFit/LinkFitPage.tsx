@@ -10,7 +10,7 @@ import { isStoredBody, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import { Mannequin } from '../../ui/components/Mannequin/Mannequin';
 import type { Landmarks } from '../landmarks/suggest';
 import * as api from './api';
-import { completePoints, fallbackPoints, galleryFor, MARKS_KEY, photoTag, pickPhoto, type PhotoMarks } from './gallery';
+import { completePoints, fallbackPoints, galleryFor, MARKS_KEY, photoTag, pickPhoto, unconfirmedPhotos, type PhotoMarks } from './gallery';
 import { compareSizes, type SizeMismatch } from './compare';
 import {
   blockedText,
@@ -23,6 +23,7 @@ import {
   NO_PHOTO_LENGTH,
   NOT_A_PRODUCT,
   NOT_ALONE_PHOTO,
+  COLOUR_UNCONFIRMED,
   photoCredit,
   RATIO_WARNING,
   readByLabel,
@@ -119,7 +120,7 @@ export function LinkFitPage() {
   const [forced, setForced] = useState<string | null>(null);
   /** The last photo-tags reply for this read (the tags route, asked again until done). */
   const [tagged, setTagged] = useState<Extract<TagsReply, { ok: true }> | null>(null);
-  /** Ryo chose a photo or a colour himself: tags arriving later don't change the photo. */
+  /** Ryo chose a photo or a colour: tags arriving later don't change the photo. */
   const [chose, setChose] = useState(false);
   const linkNow = useRef(link);
   linkNow.current = link;
@@ -192,7 +193,7 @@ export function LinkFitPage() {
     if (!tagged || chose || photoUrl || !read) return;
     const pick = pickPhoto(read, colour, marks);
     if (pick) setPhotoUrl(pick);
-  }, [tagged]); // only when tags arrive: a choice Ryo made since is his
+  }, [tagged]); // only when tags arrive: a choice Ryo made since stands
 
   // Only the shirt by itself is warped: by the read's tag or Ryo's mark, or forced once.
   const tag = read && photoUrl ? photoTag(read, photoUrl, marks) : null;
@@ -244,6 +245,9 @@ export function LinkFitPage() {
   const model = useMemo(() => estimateBody(body), [body]);
   const hasFlat = read ? pickPhoto(read, colour, marks) !== null : false;
   const readBy: ReadBy | null = read?.chart?.readBy ?? read?.readBy ?? null;
+  // Shirt-alone photos of no named colour: offered apart, never picked for Ryo.
+  const unconfirmed = read ? unconfirmedPhotos(read, colour, marks) : [];
+  const runPhoto: RunEntry['photo'] = !photoPoints ? 'none' : tag !== 'shirt-alone' ? 'forced' : photoUrl && unconfirmed.includes(photoUrl) ? 'colour-unconfirmed' : 'shirt-alone';
   const markAlone = (url: string) => {
     const next = { ...marks, [url]: 'shirt-alone' as const };
     setMarks(next);
@@ -391,6 +395,27 @@ export function LinkFitPage() {
                 </button>
               ))}
             </div>
+            {unconfirmed.length > 0 && (
+              <div className="linkfit-unconfirmed">
+                <p className="linkfit-meta">{COLOUR_UNCONFIRMED}</p>
+                <div className="linkfit-thumbs">
+                  {unconfirmed.map((u, i) => (
+                    <button
+                      key={u}
+                      type="button"
+                      aria-label={`Unconfirmed photo ${i + 1}`}
+                      aria-pressed={u === photoUrl}
+                      onClick={() => {
+                        setChose(true);
+                        setPhotoUrl(u);
+                      }}
+                    >
+                      <img src={u} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {photoUrl && !warpable && (
               <div className="linkfit-not-alone">
                 <p className="linkfit-warn">{NOT_ALONE_PHOTO}</p>
@@ -467,7 +492,7 @@ export function LinkFitPage() {
             read={read}
             url={readFor}
             shape={built && 'seed' in built ? (built.seed.source.tier === 'F' ? 'estimated' : 'real') : 'none'}
-            photo={photoPoints ? (tag === 'shirt-alone' ? 'shirt-alone' : 'forced') : 'none'}
+            photo={runPhoto}
             readBy={read.readBy ?? null}
             mismatches={mismatches}
             onLogged={() => void refreshRuns()}

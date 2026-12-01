@@ -186,8 +186,23 @@ export function brandFromHost(url: string): string {
   }
 }
 
+/**
+ * A Shopify vendor that is a line of the shop's own brand ("Princess Polly Lower
+ * Impact" on princesspolly.com) is named by the brand: the vendor's first words that
+ * spell the shop's host ("princesspolly"). Any other vendor is kept.
+ */
+function shopBrand(vendor: string, pageUrl: string): string {
+  const host = brandFromHost(pageUrl).toLowerCase();
+  if (!host) return vendor;
+  const words = vendor.split(/\s+/);
+  for (let n = 1; n <= words.length; n++) {
+    const lead = words.slice(0, n).join(' ');
+    if (lead.replace(/[^a-z0-9]/gi, '').toLowerCase() === host) return lead;
+  }
+  return vendor;
+}
+
 export function fromShopify(product: unknown, pageUrl: string): ReadPart {
-  void pageUrl;
   const p = isObject(product) && isObject(product.product) ? product.product : product;
   if (!isObject(p)) return {};
   const options = list(p.options).map((o, i) => ({ name: (typeof o === 'string' ? o : isObject(o) ? text(o.name) : null) ?? '', position: isObject(o) && typeof o.position === 'number' ? o.position : i + 1, values: isObject(o) ? list(o.values).map(text).filter((v) => v !== null) : [] }));
@@ -200,7 +215,7 @@ export function fromShopify(product: unknown, pageUrl: string): ReadPart {
   const name = text(p.title);
   const brand = text(p.vendor);
   if (name) part.name = name;
-  if (brand && !looksLikeCode(brand)) part.brand = brand;
+  if (brand && !looksLikeCode(brand)) part.brand = shopBrand(brand, pageUrl);
   if (sizeOption) {
     const values = sizeOption.values.length ? sizeOption.values : unique(variants.map((v) => valueOf(v, sizeOption.position)).filter((v) => v !== null));
     const sold = values.filter((s) => variants.some((v) => valueOf(v, sizeOption.position) === s && v.available !== false));
@@ -296,8 +311,9 @@ const TOPS: [RegExp, GarmentType][] = [
   [/\b(sweater|jumper|pullover|knit)\b/i, 'sweater'],
   [/\b(jacket|blazer|shacket)\b/i, 'jacket'],
   [/\bcoat\b/i, 'coat'],
-  [/\b(blouse|button[- ]?(up|down)|(?<!t-)shirt)\b/i, 'button-up'],
-  [/\b(tee|t-shirt|tshirt|tops?|tank|cami|camisole|halter(neck)?|bandeau|crop)\b/i, 'tee'],
+  // A shirt is a button-up only when it says buttons or a collar; "T Shirt", "Short-Sleeve Shirt" and a plain shirt are tees.
+  [/\b(blouse|button(ed)?([- ]?(up|down))?|oxford|poplin|collar(ed)?)\b/i, 'button-up'],
+  [/\b(tee|t-shirt|t shirt|tshirt|shirt|tops?|tank|cami|camisole|halter(neck)?|bandeau|crop)\b/i, 'tee'],
 ];
 
 /**
@@ -329,7 +345,7 @@ function factsOf(s: string): { isTop: boolean; garmentType: GarmentType } | null
 
 function sleeveOf(s: string): 'short' | 'long' | null {
   if (/long[- ]sleeve|\bls\b/i.test(s)) return 'long';
-  if (/short[- ]sleeve|\btee\b|t-shirt/i.test(s)) return 'short';
+  if (/short[- ]sleeve|\btee\b|\bt[- ]?shirt/i.test(s)) return 'short';
   return null;
 }
 

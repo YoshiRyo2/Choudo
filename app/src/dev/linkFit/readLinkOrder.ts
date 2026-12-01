@@ -62,7 +62,8 @@ export function planRead(
   link: ProductLink | null,
 ): { parts: { by: ReadBy; part: ReadPart }[]; needsModel: boolean; skipped: TableSkip[] } {
   const parts: { by: ReadBy; part: ReadPart }[] = [];
-  if (capture.shopify) parts.push({ by: 'code', part: fromShopify(capture.shopify, link && 'url' in link ? link.url : '') });
+  const pageUrl = link && 'url' in link ? link.url : link && 'host' in link ? `https://${link.host}/` : '';
+  if (capture.shopify) parts.push({ by: 'code', part: fromShopify(capture.shopify, pageUrl) });
   parts.push({ by: 'code', part: fromJsonLd(capture.jsonLd) });
   const { chart, skipped } = bestChart(capture.tables);
   if (chart) parts.push({ by: 'code', part: { chart } });

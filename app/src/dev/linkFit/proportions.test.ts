@@ -41,6 +41,12 @@ describe('fitIntentFromWords', () => {
     expect(fitIntentFromWords(['Relaxed but slim'])).toBe('relaxed');
   });
 
+  it('reads a baby t shirt and body-hugging words as slim', () => {
+    expect(fitIntentFromWords(['So Sweet Baby T Shirt'])).toBe('slim');
+    expect(fitIntentFromWords(['Skims your body'])).toBe('slim');
+    for (const w of ['Baby T-Shirt', 'Shrunken tee', 'Second-skin feel', 'Body hugging', 'Contour fabric']) expect(fitIntentFromWords([w])).toBe('slim');
+  });
+
   it('is regular without fit words', () => {
     expect(fitIntentFromWords([])).toBe('regular');
     expect(fitIntentFromWords(['Soft cotton'])).toBe('regular');

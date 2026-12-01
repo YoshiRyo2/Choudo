@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TOP_LANDMARKS } from '@choudo/core/domain/garments/types';
-import { completePoints, fallbackPoints, galleryFor, photoTag, pickPhoto } from './gallery';
+import { completePoints, fallbackPoints, galleryFor, photoTag, pickPhoto, unconfirmedPhotos } from './gallery';
+import fixture from './__fixtures__/uniqlo-E482766.json';
+import type { CheckedRead } from './types';
 import { garmentRead } from './testReads';
 
 const read = garmentRead({
@@ -95,5 +97,32 @@ describe('points', () => {
     expect(completePoints(p)).toBe(true);
     const { hemLeft: _, ...missing } = p;
     expect(completePoints(missing)).toBe(false);
+  });
+});
+
+describe('unconfirmedPhotos', () => {
+  const uniqlo = garmentRead({ colours: fixture.uniqloColours, photos: fixture.uniqloPhotos as CheckedRead['photos'] });
+
+  it("offers Uniqlo's shirt-alone photos that name no colour (E482766: six colours)", () => {
+    expect(unconfirmedPhotos(uniqlo, 'DARK GRAY', {}).map((u) => u.split('/').pop())).toEqual([
+      'goods_482766_sub11_3x4.jpg',
+      'goods_482766_sub12_3x4.jpg',
+      'goods_482766_sub17_3x4.jpg',
+    ]);
+    // Never auto-picked: the colour isn't confirmed.
+    expect(pickPhoto(uniqlo, 'DARK GRAY')).toBeNull();
+  });
+
+  it('counts a photo Ryo marked as the shirt by itself, and leaves out one Ryo marked worn', () => {
+    const sub3 = 'https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/sub/usgoods_482766_sub3_3x4.jpg';
+    const sub11 = fixture.uniqloPhotos[11]!.url;
+    const r = unconfirmedPhotos(uniqlo, 'BLACK', { [sub3]: 'shirt-alone', [sub11]: 'worn' });
+    expect(r).toContain(sub3);
+    expect(r).not.toContain(sub11);
+  });
+
+  it('is empty for a one-colour product: every colourless photo is of it', () => {
+    const one = garmentRead({ colours: [{ name: 'Black', photoUrls: [] }], photos: [{ url: 'https://i/flat.jpg', shows: 'shirt-alone', view: 'front', colour: null }] });
+    expect(unconfirmedPhotos(one, 'Black', {})).toEqual([]);
   });
 });

@@ -47,7 +47,7 @@ const RUN_ENTRY_CHECKS: Record<keyof RunEntry, (v: unknown) => boolean> = {
   brand: isString,
   found: oneOf(['product', 'not-a-product', 'blocked', 'error']),
   shape: oneOf(['real', 'estimated', 'none']),
-  photo: oneOf(['shirt-alone', 'forced', 'none']),
+  photo: oneOf(['shirt-alone', 'colour-unconfirmed', 'forced', 'none']),
   blocked: (v) => typeof v === 'boolean',
   result: oneOf([...RUN_RESULTS, 'auto']),
   note: isString,

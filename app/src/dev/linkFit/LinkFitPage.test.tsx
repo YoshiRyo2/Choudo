@@ -357,4 +357,30 @@ describe('LinkFitPage', () => {
     expect(await screen.findByText('Measured by Abercrombie (size S only)')).toBeTruthy();
     expect(screen.getByText('length 24 in')).toBeTruthy();
   });
+
+  it("offers a shirt-alone photo of no confirmed colour in its own row, warps it when chosen, and logs it so", async () => {
+    const read = bodyRead({
+      colours: [
+        { name: 'Black', photoUrls: ['https://img.example/black-worn.jpg'] },
+        { name: 'Olive', photoUrls: [] },
+      ],
+      photos: [
+        { url: 'https://img.example/black-worn.jpg', shows: 'worn', view: 'front', colour: 'Black' },
+        { url: 'https://img.example/flat.jpg', shows: 'shirt-alone', view: 'other', colour: null },
+      ],
+    });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+    api.logRun.mockResolvedValue({ ok: true });
+    render(<LinkFitPage />);
+    paste('https://us.princesspolly.com/products/tee');
+    expect(await screen.findByText('Shirt by itself, colour not confirmed')).toBeTruthy();
+    expect(api.cutOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Unconfirmed photo 1' }));
+    expect(await screen.findByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+    expect(api.cutOut).toHaveBeenCalledWith('https://us.princesspolly.com/products/tee', 'https://img.example/flat.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Log this run' }));
+    await vi.waitFor(() => expect(api.logRun).toHaveBeenCalled());
+    expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'colour-unconfirmed' });
+  });
 });

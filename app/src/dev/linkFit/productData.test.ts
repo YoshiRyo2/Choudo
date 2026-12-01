@@ -202,6 +202,14 @@ describe('singleSizeMeasures', () => {
 });
 
 describe('textFacts', () => {
+  it('reads a t shirt and a short-sleeve shirt as tees, and only a buttoned or collared shirt as a button-up', () => {
+    expect(textFacts('So Sweet Baby T Shirt', '')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
+    expect(textFacts('Swiftly Tech Short-Sleeve Shirt 2.0 *Hip Length', '')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
+    expect(textFacts('Swiftly Tech Long-Sleeve Shirt', '')).toEqual({ isTop: true, garmentType: 'long-sleeve-tee', sleeve: 'long' });
+    expect(textFacts('Oxford Button-Down Shirt', '').garmentType).toBe('button-up');
+    expect(textFacts('Organic Cotton Poplin Big Shirt', '').garmentType).toBe('button-up');
+  });
+
   it('reads a top, its sleeve and its type from the name', () => {
     expect(textFacts('Oversized Long Sleeve Polo Shirt', '')).toEqual({ isTop: true, garmentType: 'polo', sleeve: 'long' });
     expect(textFacts('Short Sleeve Crew Tee', '')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
@@ -254,6 +262,11 @@ describe('brand fallbacks', () => {
     expect(looksLikeCode('Princess Polly Lower Impact')).toBe(false);
     expect(looksLikeCode('H&M')).toBe(false);
     expect(fromShopify({ title: 'So Sweet Baby T Shirt', vendor: 'S19096_WHITE' }, '').brand).toBeUndefined();
+  });
+
+  it("names the shop's brand when its vendor is a sub-line of it (Princess Polly Lower Impact)", () => {
+    expect(fromShopify({ ...SHOPIFY, vendor: 'Princess Polly Lower Impact' }, 'https://us.princesspolly.com/products/x').brand).toBe('Princess Polly');
+    expect(fromShopify({ ...SHOPIFY, vendor: 'Small Label' }, 'https://us.princesspolly.com/products/x').brand).toBe('Small Label');
   });
 
   it("names the shop from its host when no reader found a brand", () => {

@@ -1,5 +1,5 @@
 {
- "_note": "Trimmed by hand from app/photo-sources/link-fit/69cdf53300e044e6 (Uniqlo E482766, 1 Dec 2026 run): the size-chart tables, the size guide text, and Choudo's Uniqlo reader's chart. Text only.",
+ "_note": "Trimmed by hand from app/photo-sources/link-fit/69cdf53300e044e6 (Uniqlo E482766, 1 Dec 2026 run): the size-chart tables, the size guide text, Choudo's Uniqlo reader's chart, and its photo list and colours (URLs and tags only). Text only.",
  "url": "https://www.uniqlo.com/us/en/products/E482766-000/00",
  "capture": {
   "tables": [
@@ -424,5 +424,131 @@
    }
   ],
   "readBy": "uniqlo"
- }
+ },
+ "uniqloPhotos": [
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_32_482766_3x4.jpg",
+   "shows": "worn",
+   "view": "front",
+   "colour": "BEIGE"
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_57_482766_3x4.jpg",
+   "shows": "worn",
+   "view": "front",
+   "colour": "OLIVE"
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_65_482766_3x4.jpg",
+   "shows": "worn",
+   "view": "front",
+   "colour": null
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_66_482766_3x4.jpg",
+   "shows": "worn",
+   "view": "front",
+   "colour": "BLUE"
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_01_482766_3x4.jpg",
+   "shows": "worn",
+   "view": "front",
+   "colour": "OFF WHITE"
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_07_482766_3x4.jpg",
+   "shows": "worn",
+   "view": "front",
+   "colour": null
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_08_482766_3x4.jpg",
+   "shows": "worn",
+   "view": "front",
+   "colour": "DARK GRAY"
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_09_482766_3x4.jpg",
+   "shows": "worn",
+   "view": "front",
+   "colour": "BLACK"
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/sub/usgoods_482766_sub3_3x4.jpg",
+   "shows": "worn",
+   "view": "other",
+   "colour": null
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/sub/usgoods_482766_sub6_3x4.jpg",
+   "shows": "worn",
+   "view": "other",
+   "colour": "OFF WHITE"
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/sub/usgoods_482766_sub7_3x4.jpg",
+   "shows": "worn",
+   "view": "other",
+   "colour": "OFF WHITE"
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/WesternCommon/imagesgoods/482766/sub/goods_482766_sub11_3x4.jpg",
+   "shows": "shirt-alone",
+   "view": "other",
+   "colour": null
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/WesternCommon/imagesgoods/482766/sub/goods_482766_sub12_3x4.jpg",
+   "shows": "shirt-alone",
+   "view": "other",
+   "colour": null
+  },
+  {
+   "url": "https://image.uniqlo.com/UQ/ST3/WesternCommon/imagesgoods/482766/sub/goods_482766_sub17_3x4.jpg",
+   "shows": "shirt-alone",
+   "view": "other",
+   "colour": null
+  }
+ ],
+ "uniqloColours": [
+  {
+   "name": "BEIGE",
+   "photoUrls": [
+    "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_32_482766_3x4.jpg"
+   ]
+  },
+  {
+   "name": "OFF WHITE",
+   "photoUrls": [
+    "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_01_482766_3x4.jpg",
+    "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/sub/usgoods_482766_sub6_3x4.jpg",
+    "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/sub/usgoods_482766_sub7_3x4.jpg"
+   ]
+  },
+  {
+   "name": "DARK GRAY",
+   "photoUrls": [
+    "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_08_482766_3x4.jpg"
+   ]
+  },
+  {
+   "name": "BLACK",
+   "photoUrls": [
+    "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_09_482766_3x4.jpg"
+   ]
+  },
+  {
+   "name": "OLIVE",
+   "photoUrls": [
+    "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_57_482766_3x4.jpg"
+   ]
+  },
+  {
+   "name": "BLUE",
+   "photoUrls": [
+    "https://image.uniqlo.com/UQ/ST3/us/imagesgoods/482766/item/usgoods_66_482766_3x4.jpg"
+   ]
+  }
+ ]
 }
