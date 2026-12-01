@@ -131,14 +131,19 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
 const FLAT_BELOW_CM = GIRTH_METHOD_LIMITS.chest.circumferenceMin;
 
 /**
- * A garment chart whose chest doesn't say flat or around ("Chest 18"): when every
- * chest (or bust) is under core's smallest circumference, it can only be a flat
- * width, so it's read as flat and the chart says code decided. Anything else stays unknown.
+ * A garment chart whose chest doesn't say flat or around ("Chest 18"): when the
+ * smallest size's chest (or bust) is under core's smallest circumference, no size of
+ * it goes round a body, so it's read as flat and the chart says code decided (a big
+ * size can be over: Uniqlo's 3XL chest is 71.5 cm flat). A body chart always measures
+ * round the body. Anything else stays as the page said.
  */
 function inferFlatChest(chart: NonNullable<CheckedRead['chart']>): NonNullable<CheckedRead['chart']> {
-  if (chart.kind !== 'garment' || chart.girth !== 'unknown') return chart;
+  if (chart.kind === 'body') {
+    return chart.girth === 'circumference' ? chart : { ...chart, girth: 'circumference', girthInferred: 'a body chart measures round the body' };
+  }
+  if (chart.girth !== 'unknown') return chart;
   const toCm = chart.unit === 'in' ? 2.54 : 1;
-  const chests = chart.rows.flatMap((row) => [row.values.chest, row.values.bust]).filter((v) => v !== undefined);
-  if (!chests.length || chests.some((v) => v.value * toCm >= FLAT_BELOW_CM)) return chart;
-  return { ...chart, girth: 'flat', girthInferred: `the page doesn't say; every chest is under ${FLAT_BELOW_CM} cm, too small to go round anyone` };
+  const chests = chart.rows.map((row) => row.values.chest ?? row.values.bust).filter((v) => v !== undefined);
+  if (!chests.length || Math.min(...chests.map((v) => v.value)) * toCm >= FLAT_BELOW_CM) return chart;
+  return { ...chart, girth: 'flat', girthInferred: `the page doesn't say; the smallest size's chest is under ${FLAT_BELOW_CM} cm, too small to go round anyone` };
 }

@@ -1,0 +1,428 @@
+{
+ "_note": "Trimmed by hand from app/photo-sources/link-fit/69cdf53300e044e6 (Uniqlo E482766, 1 Dec 2026 run): the size-chart tables, the size guide text, and Choudo's Uniqlo reader's chart. Text only.",
+ "url": "https://www.uniqlo.com/us/en/products/E482766-000/00",
+ "capture": {
+  "tables": [
+   {
+    "where": "page",
+    "context": "Product Size Body Size The dimensions shown below are the actual measurements of the product. Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previou",
+    "cells": [
+     [
+      "Size",
+      "Length (back)",
+      "Shoulder width (seam to seam)",
+      "Chest",
+      "Sleeve Length (center back)"
+     ],
+     [
+      "XXS",
+      "25 ¾",
+      "14 ¾",
+      "18 ¾",
+      "31"
+     ],
+     [
+      "XS",
+      "26 ½",
+      "15 ¼",
+      "20",
+      "31 ¾"
+     ],
+     [
+      "S",
+      "27 ¾",
+      "16",
+      "21",
+      "32 ¾"
+     ],
+     [
+      "M",
+      "29",
+      "16 ½",
+      "22 ¼",
+      "33 ¾"
+     ],
+     [
+      "L",
+      "30",
+      "17 ¼",
+      "23 ¾",
+      "34 ¾"
+     ],
+     [
+      "XL",
+      "31",
+      "18",
+      "25 ½",
+      "35"
+     ],
+     [
+      "XXL",
+      "31",
+      "19",
+      "26 ½",
+      "35 ½"
+     ],
+     [
+      "3XL",
+      "32",
+      "19 ¾",
+      "28 ¼",
+      "35 ¾"
+     ]
+    ]
+   },
+   {
+    "where": "size-guide",
+    "context": "Product Size Body Size The dimensions shown below are the actual measurements of the product. Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previou",
+    "cells": [
+     [
+      "Size",
+      "Length (back)",
+      "Shoulder width (seam to seam)",
+      "Chest",
+      "Sleeve Length (center back)"
+     ],
+     [
+      "XXS",
+      "25 ¾",
+      "14 ¾",
+      "18 ¾",
+      "31"
+     ],
+     [
+      "XS",
+      "26 ½",
+      "15 ¼",
+      "20",
+      "31 ¾"
+     ],
+     [
+      "S",
+      "27 ¾",
+      "16",
+      "21",
+      "32 ¾"
+     ],
+     [
+      "M",
+      "29",
+      "16 ½",
+      "22 ¼",
+      "33 ¾"
+     ],
+     [
+      "L",
+      "30",
+      "17 ¼",
+      "23 ¾",
+      "34 ¾"
+     ],
+     [
+      "XL",
+      "31",
+      "18",
+      "25 ½",
+      "35"
+     ],
+     [
+      "XXL",
+      "31",
+      "19",
+      "26 ½",
+      "35 ½"
+     ],
+     [
+      "3XL",
+      "32",
+      "19 ¾",
+      "28 ¼",
+      "35 ¾"
+     ]
+    ]
+   },
+   {
+    "where": "size-guide",
+    "context": "Product Size Body Size The dimensions shown below are the actual measurements of the product. Click here for measuring instructions. CM IN · Compare Sizes Compare all product measurements with previou",
+    "cells": [
+     [
+      "Size",
+      "Length (back)",
+      "Shoulder width (seam to seam)",
+      "Chest",
+      "Sleeve Length (center back)"
+     ],
+     [
+      "XXS",
+      "65.5",
+      "37.5",
+      "47.5",
+      "79"
+     ],
+     [
+      "XS",
+      "67.5",
+      "39",
+      "50.5",
+      "80.5"
+     ],
+     [
+      "S",
+      "70.5",
+      "40.5",
+      "53.5",
+      "83"
+     ],
+     [
+      "M",
+      "73.5",
+      "42",
+      "56.5",
+      "85.5"
+     ],
+     [
+      "L",
+      "76.5",
+      "44",
+      "60.5",
+      "88"
+     ],
+     [
+      "XL",
+      "78.5",
+      "46",
+      "64.5",
+      "89"
+     ],
+     [
+      "XXL",
+      "79",
+      "48",
+      "67.5",
+      "90"
+     ],
+     [
+      "3XL",
+      "81",
+      "50",
+      "71.5",
+      "91"
+     ]
+    ]
+   }
+  ],
+  "jsonLd": [],
+  "shopify": null,
+  "text": "Size Guide\nProduct Size\nBody Size\n\nThe dimensions shown below are the actual measurements of the product. Click \nhere\n for measuring instructions.\n\nCM\nIN\nSize\tLength\n(back)\tShoulder width\n(seam to seam)\tChest\tSleeve Length\n(center back)\n\nXXS\n\t25 ¾\t14 ¾\t18 ¾\t31\n\nXS\n\t26 ½\t15 ¼\t20\t31 ¾\n\nS\n\t27 ¾\t16\t21\t32 ¾\n\nM\n\t29\t16 ½\t22 ¼\t33 ¾\n\nL\n\t30\t17 ¼\t23 ¾\t34 ¾\n\nXL\n\t31\t18\t25 ½\t35\n\nXXL\n\t31\t19\t26 ½\t35 ½\n\n3XL\n\t32\t19 ¾\t28 ¼\t35 ¾\n\nCompare Sizes\n\nCompare all product measurements with previous purchases\n\nOn-Model Product Length Guide\n\nCheck the image of length by height\n\nMySize ASSIST\n\nFind recommended sizes"
+ },
+ "uniqloChart": {
+  "kind": "garment",
+  "unit": "cm",
+  "girth": "flat",
+  "lengthFrom": "center_back",
+  "sleeveFrom": "center_back_to_cuff",
+  "rows": [
+   {
+    "size": "XXS",
+    "values": {
+     "length": {
+      "raw": "65.5",
+      "source": "Uniqlo size chart › XXS › length",
+      "from": "data"
+     },
+     "shoulder": {
+      "raw": "37.5",
+      "source": "Uniqlo size chart › XXS › shoulder",
+      "from": "data"
+     },
+     "chest": {
+      "raw": "47.5",
+      "source": "Uniqlo size chart › XXS › chest",
+      "from": "data"
+     },
+     "sleeve": {
+      "raw": "79",
+      "source": "Uniqlo size chart › XXS › sleeve",
+      "from": "data"
+     }
+    }
+   },
+   {
+    "size": "XS",
+    "values": {
+     "length": {
+      "raw": "67.5",
+      "source": "Uniqlo size chart › XS › length",
+      "from": "data"
+     },
+     "shoulder": {
+      "raw": "39",
+      "source": "Uniqlo size chart › XS › shoulder",
+      "from": "data"
+     },
+     "chest": {
+      "raw": "50.5",
+      "source": "Uniqlo size chart › XS › chest",
+      "from": "data"
+     },
+     "sleeve": {
+      "raw": "80.5",
+      "source": "Uniqlo size chart › XS › sleeve",
+      "from": "data"
+     }
+    }
+   },
+   {
+    "size": "S",
+    "values": {
+     "length": {
+      "raw": "70.5",
+      "source": "Uniqlo size chart › S › length",
+      "from": "data"
+     },
+     "shoulder": {
+      "raw": "40.5",
+      "source": "Uniqlo size chart › S › shoulder",
+      "from": "data"
+     },
+     "chest": {
+      "raw": "53.5",
+      "source": "Uniqlo size chart › S › chest",
+      "from": "data"
+     },
+     "sleeve": {
+      "raw": "83",
+      "source": "Uniqlo size chart › S › sleeve",
+      "from": "data"
+     }
+    }
+   },
+   {
+    "size": "M",
+    "values": {
+     "length": {
+      "raw": "73.5",
+      "source": "Uniqlo size chart › M › length",
+      "from": "data"
+     },
+     "shoulder": {
+      "raw": "42",
+      "source": "Uniqlo size chart › M › shoulder",
+      "from": "data"
+     },
+     "chest": {
+      "raw": "56.5",
+      "source": "Uniqlo size chart › M › chest",
+      "from": "data"
+     },
+     "sleeve": {
+      "raw": "85.5",
+      "source": "Uniqlo size chart › M › sleeve",
+      "from": "data"
+     }
+    }
+   },
+   {
+    "size": "L",
+    "values": {
+     "length": {
+      "raw": "76.5",
+      "source": "Uniqlo size chart › L › length",
+      "from": "data"
+     },
+     "shoulder": {
+      "raw": "44",
+      "source": "Uniqlo size chart › L › shoulder",
+      "from": "data"
+     },
+     "chest": {
+      "raw": "60.5",
+      "source": "Uniqlo size chart › L › chest",
+      "from": "data"
+     },
+     "sleeve": {
+      "raw": "88",
+      "source": "Uniqlo size chart › L › sleeve",
+      "from": "data"
+     }
+    }
+   },
+   {
+    "size": "XL",
+    "values": {
+     "length": {
+      "raw": "78.5",
+      "source": "Uniqlo size chart › XL › length",
+      "from": "data"
+     },
+     "shoulder": {
+      "raw": "46",
+      "source": "Uniqlo size chart › XL › shoulder",
+      "from": "data"
+     },
+     "chest": {
+      "raw": "64.5",
+      "source": "Uniqlo size chart › XL › chest",
+      "from": "data"
+     },
+     "sleeve": {
+      "raw": "89",
+      "source": "Uniqlo size chart › XL › sleeve",
+      "from": "data"
+     }
+    }
+   },
+   {
+    "size": "XXL",
+    "values": {
+     "length": {
+      "raw": "79",
+      "source": "Uniqlo size chart › XXL › length",
+      "from": "data"
+     },
+     "shoulder": {
+      "raw": "48",
+      "source": "Uniqlo size chart › XXL › shoulder",
+      "from": "data"
+     },
+     "chest": {
+      "raw": "67.5",
+      "source": "Uniqlo size chart › XXL › chest",
+      "from": "data"
+     },
+     "sleeve": {
+      "raw": "90",
+      "source": "Uniqlo size chart › XXL › sleeve",
+      "from": "data"
+     }
+    }
+   },
+   {
+    "size": "3XL",
+    "values": {
+     "length": {
+      "raw": "81",
+      "source": "Uniqlo size chart › 3XL › length",
+      "from": "data"
+     },
+     "shoulder": {
+      "raw": "50",
+      "source": "Uniqlo size chart › 3XL › shoulder",
+      "from": "data"
+     },
+     "chest": {
+      "raw": "71.5",
+      "source": "Uniqlo size chart › 3XL › chest",
+      "from": "data"
+     },
+     "sleeve": {
+      "raw": "91",
+      "source": "Uniqlo size chart › 3XL › sleeve",
+      "from": "data"
+     }
+    }
+   }
+  ],
+  "readBy": "uniqlo"
+ }
+}
