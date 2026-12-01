@@ -171,8 +171,6 @@ async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply 
 }
 
 const httpsOnly = (urls: string[]) => [...new Set(urls)].filter((u) => u.startsWith('https://'));
-/** A read's photos at most: a gallery, never a whole page of thumbnails, flags and related products. */
-const MAX_READ_PHOTOS = 40;
 
 /** Save the raw read in the link's folder and answer with it checked. */
 async function saveAndCheck(server: ViteDevServer, dir: string, saved: RawRead): Promise<ReadReply> {
@@ -189,7 +187,7 @@ async function brandRead(server: ViteDevServer, url: string): Promise<RawRead | 
   if (!link || link.brand === 'unknown') return null;
   const { uniqloJson, zaraJson } = (await server.ssrLoadModule('/dev/linkFit/answerKey.ts')) as AnswerKey;
   const { fromUniqlo, fromZara } = (await server.ssrLoadModule('/src/dev/linkFit/brandReads.ts')) as BrandReads;
-  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  const { capPhotos, mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
   try {
     let part;
     if (link.brand === 'uniqlo') {
@@ -200,7 +198,7 @@ async function brandRead(server: ViteDevServer, url: string): Promise<RawRead | 
       part = json ? fromZara(json.search, json.guide, url) : {};
     }
     if (!part.chart || !part.name) return null;
-    const raw = mergeRead([{ by: link.brand, part }]);
+    const raw = capPhotos(mergeRead([{ by: link.brand, part }]));
     const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls)]);
     return { raw, checkText: '', photos, readBy: link.brand, localModel: 'not-needed', skipped: [] };
   } catch {
@@ -267,14 +265,15 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
 
   const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
   const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
-  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  const { capPhotos, MAX_READ_PHOTOS, mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
   // Every number comes from code: the local model never reads a chart (it only tags photos, in the tags route).
   // planRead's needsModel says code found no chart; the read is still code's alone.
   const plan = planRead(capture, parseProductLink(url));
   const localModel: RawRead['localModel'] = 'not-needed';
   const { brandFromHost } = (await server.ssrLoadModule('/src/dev/linkFit/productData.ts')) as typeof import('../src/dev/linkFit/productData');
   const merged = mergeRead(plan.parts);
-  const raw = merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) };
+  // At most MAX_READ_PHOTOS photos, the reader's tagged ones first; the page's own photo list is cut to the same.
+  const raw = capPhotos(merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) });
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
   const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]).slice(0, MAX_READ_PHOTOS);
   const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;

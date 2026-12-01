@@ -66,3 +66,19 @@ export function mergeRead(parts: { by: ReadBy; part: ReadPart }[]): ReaderOutput
     readBy: chart?.readBy ?? contributed?.by ?? ordered[0]?.by ?? 'code',
   };
 }
+
+/** A read's photos at most: a gallery, never a whole page of thumbnails, flags and related products. */
+export const MAX_READ_PHOTOS = 40;
+
+/**
+ * A read with at most `max` photos: the ones a reader tagged (shirt alone, worn) first,
+ * in order, then untagged ones. A colour keeps only its photos still in the list (or
+ * never in it), `max` at most.
+ */
+export function capPhotos<T extends ReaderOutput>(raw: T, max = MAX_READ_PHOTOS): T {
+  const photos = [...raw.photos.filter((p) => p.shows !== 'other'), ...raw.photos.filter((p) => p.shows === 'other')].slice(0, max);
+  const all = new Set(raw.photos.map((p) => p.url));
+  const kept = new Set(photos.map((p) => p.url));
+  const colours = raw.colours.map((c) => ({ ...c, photoUrls: c.photoUrls.filter((u) => kept.has(u) || !all.has(u)).slice(0, max) }));
+  return { ...raw, photos, colours };
+}
