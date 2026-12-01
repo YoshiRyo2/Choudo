@@ -109,6 +109,19 @@ describe('LinkFitPage', () => {
     expect(api.answerKey).toHaveBeenCalledWith(url);
   });
 
+  it('compares every chart size, even one the page shows out of stock', async () => {
+    const url = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
+    const read = garmentRead({ brand: 'Uniqlo', readBy: 'uniqlo' });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    const same = garmentSeed(read, { url, capturedOn: '2026-11-30', colourName: 'Black' }) as SeedGarment;
+    const inStock = read.chart!.rows.slice(1).map((r) => r.size);
+    api.answerKey.mockResolvedValue({ ok: true, garment: same, codeRead: garmentRead({ brand: 'Uniqlo', readBy: 'code', sizesSold: inStock }), skipped: [] } satisfies AnswerKeyReply);
+    render(<LinkFitPage />);
+    paste(url);
+    fireEvent.click(await screen.findByRole('button', { name: "Check against Choudo's reader" }));
+    expect(await screen.findByText("Code reader vs Choudo's Uniqlo reader: matches")).toBeTruthy();
+  });
+
   it("lists where the code reader differs, or that it found no chart", async () => {
     const url = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
     const read = garmentRead({ brand: 'Uniqlo' });
