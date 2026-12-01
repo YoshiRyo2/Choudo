@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import { blockedText, cutLabel, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel } from './labels';
+import { blockedText, cutLabel, droppedReasonLabel, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel } from './labels';
 
 const withTier = (tier: 'D' | 'F', brand: string) => ({ brand, source: { placeholder: false, tier } }) as unknown as SeedGarment;
 
@@ -31,7 +31,7 @@ describe('labels', () => {
     expect(readByLabel('code')).toBe('Read by code');
     expect(readByLabel('uniqlo')).toBe("Read by Choudo's Uniqlo reader");
     expect(readByLabel('zara')).toBe("Read by Choudo's Zara reader");
-    expect(readByLabel('local-model')).toBe('Read by the local model');
+    expect(readByLabel('local-model')).toBe('Read by the local model (numbers not used)');
     expect(readByLabel('claude-saved')).toBe('Read by Claude (saved before the free reader)');
   });
 
@@ -39,6 +39,13 @@ describe('labels', () => {
     expect(LOCAL_MODEL_OFF).toBe("Local model off (Ollama isn't running)");
     expect(NOT_ALONE_PHOTO).toBe("This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).");
     expect(NO_CHART).toBe('No size chart found on this page.');
+  });
+
+  it('says why a value was dropped, in words', () => {
+    expect(droppedReasonLabel('read-by-model')).toBe('Dropped: read by the local model, not checked against the page');
+    expect(droppedReasonLabel('not-in-page')).toBe('not found in the page');
+    expect(droppedReasonLabel('no-source')).toBe('no source given');
+    expect(droppedReasonLabel('not-a-number')).toBe('not a number');
   });
 
   it('says the local model failed, and why when it knows', () => {

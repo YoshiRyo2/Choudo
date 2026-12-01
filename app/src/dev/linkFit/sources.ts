@@ -3,8 +3,8 @@
  * before it's used: it must parse as a number and, when it came from the page's
  * text, its quoted snippet must really be in that text and contain it. Anything
  * else is dropped and listed as dropped, never guessed. A value code read from the
- * page's data (from: 'data') or a model read from an image has no snippet to find,
- * but still needs a non-empty source.
+ * page's data (from: 'data') has no snippet to find, but still needs a non-empty source.
+ * A value the local model read (from an image, or any chart it supplied) is never used.
  */
 
 import { GIRTH_METHOD_LIMITS } from '@choudo/core/domain/garments/verifyRules';
@@ -74,6 +74,8 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
   const fitWords = read.fitWords.filter((w) => w.source.trim() !== '' && (w.from !== 'text' || page.includes(squash(w.source))));
   if (!read.chart) return { ...read, fitWords, chart: null, dropped };
   const rows: { size: string; values: Partial<Record<ChartKey, CheckedValue>> }[] = [];
+  // Only the local model reads images, and its numbers are never used: they're listed as dropped, not checked.
+  const byModel = read.chart.readBy === 'local-model';
   for (const row of read.chart.rows) {
     const values: Partial<Record<ChartKey, CheckedValue>> = {};
     for (const key of CHART_KEYS) {
@@ -82,6 +84,10 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
       const drop = (reason: CheckedRead['dropped'][number]['reason']) => dropped.push({ size: row.size, key, raw: v.raw, reason });
       if (!v.source || !v.source.trim()) {
         drop('no-source');
+        continue;
+      }
+      if (byModel || v.from === 'image') {
+        drop('read-by-model');
         continue;
       }
       const parsed = parseMeasure(v.raw);
@@ -97,6 +103,7 @@ export function checkSources(read: ReaderOutput, pageText: string): CheckedRead 
     }
     if (Object.keys(values).length) rows.push({ size: row.size, values });
   }
+  if (!rows.length) return { ...read, fitWords, chart: null, dropped };
   return { ...read, fitWords, chart: inferFlatChest({ ...read.chart, rows }), dropped };
 }
 

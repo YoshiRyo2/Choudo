@@ -234,20 +234,18 @@ async function withPhotoTags(server: ViteDevServer, dir: string, saved: RawRead,
  * open the page, check it isn't a bot wall, and read its data by code. The raw read
  * is saved and checked again every time it's opened.
  */
-async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean, model: string): Promise<ReadReply> {
+async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean): Promise<ReadReply> {
   const { blockedError, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const dir = cacheDir(root, url);
   if (!fresh) {
     const saved = await savedRead(server, dir);
-    // A read the local model missed (off, or it failed) is read again once Ollama answers.
-    const modelMissed = saved?.ok && (saved.localModel === 'off' || saved.localModel === 'failed');
-    if (saved && !(modelMissed && (await localModelUp(server, model)))) return saved;
+    if (saved) return saved;
   } else {
     // "Read again" tags the photos again too: old tags may predate a fix to tagging.
     await rm(join(dir, 'photo-tags.json'), { force: true });
   }
   const brand = await brandRead(server, url);
-  if (brand) return saveAndCheck(server, dir, await withPhotoTags(server, dir, brand, model));
+  if (brand) return saveAndCheck(server, dir, brand);
 
   const { openProductPage } = (await server.ssrLoadModule('/dev/linkFit/openPage.ts')) as OpenPage;
   let capture: Awaited<ReturnType<OpenPage['openProductPage']>>;
@@ -268,31 +266,17 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
   const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
   const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  // Every number comes from code: the local model never reads a chart (it only tags photos, in the tags route).
+  // planRead's needsModel says code found no chart; the read is still code's alone.
   const plan = planRead(capture, parseProductLink(url));
-  let localModel: RawRead['localModel'] = 'not-needed';
-  let localModelError: string | undefined;
-  const parts = [...plan.parts];
-  if (plan.needsModel) {
-    const { ollamaUp, localRead } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
-    localModel = (await ollamaUp(model)) ? 'used' : 'off';
-    if (localModel === 'used') {
-      try {
-        parts.push({ by: 'local-model', part: await localRead(capture, model) });
-      } catch (e) {
-        // Keep what code read (name, sizes, photos) rather than losing the whole read.
-        localModel = 'failed';
-        localModelError = e instanceof Error ? e.message : String(e);
-      }
-    }
-  }
+  const localModel: RawRead['localModel'] = 'not-needed';
   const { brandFromHost } = (await server.ssrLoadModule('/src/dev/linkFit/productData.ts')) as typeof import('../src/dev/linkFit/productData');
-  const merged = mergeRead(parts);
+  const merged = mergeRead(plan.parts);
   const raw = merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) };
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
   const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]);
   const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;
-  const saved = await withPhotoTags(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, localModelError, skipped: plan.skipped }, model);
-  return saveAndCheck(server, dir, saved);
+  return saveAndCheck(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, skipped: plan.skipped });
 }
 
 /** What code reads off the page alone (no brand reader): the saved capture in the link's folder, else the page opened now. */
@@ -351,7 +335,7 @@ export function linkFitDevServer(): Plugin {
             .then(async (body) => {
               if (!body) return;
               const link = body.url as string;
-              const reply = await readLink(server, root, link, fresh, model).catch(
+              const reply = await readLink(server, root, link, fresh).catch(
                 (e: unknown): ReadReply => ({ ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }),
               );
               send(res, 200, reply);

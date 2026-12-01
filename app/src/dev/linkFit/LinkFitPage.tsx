@@ -24,6 +24,7 @@ import {
   photoCredit,
   RATIO_WARNING,
   readByLabel,
+  droppedReasonLabel,
   shapeLabel,
   cutLabel,
   NO_SLEEVELESS_PHOTO,
@@ -456,7 +457,7 @@ function ChartTable({ read }: { read: CheckedRead }) {
           <ul>
             {read.dropped.map((d, i) => (
               <li key={i}>
-                {d.size} {d.key} “{d.raw}”: {d.reason}
+                {d.size} {d.key} “{d.raw}”: {droppedReasonLabel(d.reason)}
               </li>
             ))}
           </ul>

@@ -1,7 +1,7 @@
 /** Every fixed line the link-fit page shows. */
 
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import type { ReadBy } from './types';
+import type { DropReason, ReadBy } from './types';
 
 export function shapeLabel(garment: Pick<SeedGarment, 'brand' | 'source'>): string {
   return garment.source.tier === 'F' ? `Estimated from ${garment.brand}'s body chart` : `Measured by ${garment.brand}`;
@@ -28,10 +28,19 @@ const READ_BY_LABEL: Record<ReadBy, string> = {
   code: 'Read by code',
   uniqlo: "Read by Choudo's Uniqlo reader",
   zara: "Read by Choudo's Zara reader",
-  'local-model': 'Read by the local model',
+  'local-model': 'Read by the local model (numbers not used)',
   'claude-saved': 'Read by Claude (saved before the free reader)',
 };
 export const readByLabel = (by: ReadBy) => READ_BY_LABEL[by];
+
+const DROPPED_REASON_LABEL: Record<DropReason, string> = {
+  'no-source': 'no source given',
+  'not-in-page': 'not found in the page',
+  'not-a-number': 'not a number',
+  'read-by-model': 'Dropped: read by the local model, not checked against the page',
+};
+/** Why a value was left out, in words (the dropped list on the page). */
+export const droppedReasonLabel = (reason: DropReason) => DROPPED_REASON_LABEL[reason];
 
 export const LOCAL_MODEL_OFF = "Local model off (Ollama isn't running)";
 export const localModelFailed = (why: string | undefined) => `Local model failed${why ? ` (${why})` : ''}, so this is what code read alone.`;

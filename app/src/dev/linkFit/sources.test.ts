@@ -105,9 +105,28 @@ describe('checkSources', () => {
     expect(r.dropped).toEqual([{ size: 'S', key: 'chest', raw: '19 1/2', reason: 'no-source' }]);
   });
 
-  it('keeps a value read from an image without the text test', () => {
-    const r = checkSources(read({ S: { chest: { raw: '50', source: 'chart image: S chest 50', from: 'image' } } }), PAGE);
-    expect(r.chart!.rows[0]!.values.chest).toEqual({ value: 50, range: null, source: 'chart image: S chest 50', from: 'image' });
+  it('drops every value read from an image: only the local model reads images, and its numbers are never used', () => {
+    const lulu = (raw: string) => ({ raw, source: 'https://shop.lululemon.com/p/x', from: 'image' as const });
+    const body = read({ '2': { bust: lulu('32') }, '4': { bust: lulu('34'), waist: lulu('26') } });
+    const r = checkSources({ ...body, chart: { ...body.chart!, kind: 'body' } }, PAGE);
+    expect(r.chart).toBeNull();
+    expect(r.dropped).toEqual([
+      { size: '2', key: 'bust', raw: '32', reason: 'read-by-model' },
+      { size: '4', key: 'bust', raw: '34', reason: 'read-by-model' },
+      { size: '4', key: 'waist', raw: '26', reason: 'read-by-model' },
+    ]);
+  });
+
+  it("drops a local model's chart even when its text snippets are in the page", () => {
+    const r0 = read({ S: { length: text('27', 'S 27') }, M: { length: text('28', 'M 28') } });
+    const r = checkSources({ ...r0, chart: { ...r0.chart!, readBy: 'local-model' } }, PAGE);
+    expect(r.chart).toBeNull();
+    expect(r.dropped.map((d) => d.reason)).toEqual(['read-by-model', 'read-by-model']);
+  });
+
+  it('still calls an image value with an empty source no-source', () => {
+    const r = checkSources(read({ S: { chest: { raw: '50', source: ' ', from: 'image' } } }), PAGE);
+    expect(r.dropped).toEqual([{ size: 'S', key: 'chest', raw: '50', reason: 'no-source' }]);
   });
 
   it('keeps a value read from data (a table or JSON) without the text test', () => {

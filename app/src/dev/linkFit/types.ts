@@ -65,7 +65,8 @@ export interface CheckedValue {
   from: SourceKind;
 }
 
-export type DropReason = 'no-source' | 'not-in-page' | 'not-a-number';
+/** read-by-model: the local model read it (an image, or its own chart); its numbers are never used. */
+export type DropReason = 'no-source' | 'not-in-page' | 'not-a-number' | 'read-by-model';
 
 export interface CheckedRead extends Omit<ReaderOutput, 'chart'> {
   /** girthInferred: set when the page didn't say flat or around and code read it as flat (why, in words). */
