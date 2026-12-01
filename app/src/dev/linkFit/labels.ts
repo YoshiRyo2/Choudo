@@ -25,5 +25,6 @@ const READ_BY_LABEL: Record<ReadBy, string> = {
 export const readByLabel = (by: ReadBy) => READ_BY_LABEL[by];
 
 export const LOCAL_MODEL_OFF = "Local model off (Ollama isn't running)";
+export const localModelFailed = (why: string | undefined) => `Local model failed${why ? ` (${why})` : ''}, so this is what code read alone.`;
 export const NOT_ALONE_PHOTO = "This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).";
 export const NO_CHART = 'No size chart found on this page.';

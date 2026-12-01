@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import { blockedText, LOCAL_MODEL_OFF, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel } from './labels';
+import { blockedText, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel } from './labels';
 
 const withTier = (tier: 'D' | 'F', brand: string) => ({ brand, source: { placeholder: false, tier } }) as unknown as SeedGarment;
 
@@ -33,5 +33,10 @@ describe('labels', () => {
     expect(LOCAL_MODEL_OFF).toBe("Local model off (Ollama isn't running)");
     expect(NOT_ALONE_PHOTO).toBe("This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).");
     expect(NO_CHART).toBe('No size chart found on this page.');
+  });
+
+  it('says the local model failed, and why when it knows', () => {
+    expect(localModelFailed('The local model answered 400')).toBe('Local model failed (The local model answered 400), so this is what code read alone.');
+    expect(localModelFailed(undefined)).toBe('Local model failed, so this is what code read alone.');
   });
 });
