@@ -3,6 +3,11 @@ import { checkSources, parseMeasure } from './sources';
 import type { ReaderOutput, Sourced } from './types';
 
 describe('parseMeasure', () => {
+  it('rounds a range midpoint instead of printing float noise', () => {
+    expect(parseMeasure('83.8–87.6')).toEqual({ value: 85.7, range: [83.8, 87.6] });
+    expect(parseMeasure('86.4–90.2')?.value).toBe(88.3);
+  });
+
   it('reads whole numbers and decimals', () => {
     expect(parseMeasure('46')).toEqual({ value: 46, range: null });
     expect(parseMeasure('63.5 cm')).toEqual({ value: 63.5, range: null });
