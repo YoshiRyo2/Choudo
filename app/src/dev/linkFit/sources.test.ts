@@ -105,9 +105,28 @@ describe('checkSources', () => {
     expect(r.dropped).toEqual([{ size: 'S', key: 'chest', raw: '19 1/2', reason: 'no-source' }]);
   });
 
-  it('keeps a value read from an image without the text test', () => {
-    const r = checkSources(read({ S: { chest: { raw: '50', source: 'chart image: S chest 50', from: 'image' } } }), PAGE);
-    expect(r.chart!.rows[0]!.values.chest).toEqual({ value: 50, range: null, source: 'chart image: S chest 50', from: 'image' });
+  it('drops every value read from an image: only the local model reads images, and its numbers are never used', () => {
+    const lulu = (raw: string) => ({ raw, source: 'https://shop.lululemon.com/p/x', from: 'image' as const });
+    const body = read({ '2': { bust: lulu('32') }, '4': { bust: lulu('34'), waist: lulu('26') } });
+    const r = checkSources({ ...body, chart: { ...body.chart!, kind: 'body' } }, PAGE);
+    expect(r.chart).toBeNull();
+    expect(r.dropped).toEqual([
+      { size: '2', key: 'bust', raw: '32', reason: 'read-by-model' },
+      { size: '4', key: 'bust', raw: '34', reason: 'read-by-model' },
+      { size: '4', key: 'waist', raw: '26', reason: 'read-by-model' },
+    ]);
+  });
+
+  it("drops a local model's chart even when its text snippets are in the page", () => {
+    const r0 = read({ S: { length: text('27', 'S 27') }, M: { length: text('28', 'M 28') } });
+    const r = checkSources({ ...r0, chart: { ...r0.chart!, readBy: 'local-model' } }, PAGE);
+    expect(r.chart).toBeNull();
+    expect(r.dropped.map((d) => d.reason)).toEqual(['read-by-model', 'read-by-model']);
+  });
+
+  it('lists a model value with no source as read by the model too', () => {
+    const r = checkSources(read({ S: { chest: { raw: '50', source: ' ', from: 'image' } } }), PAGE);
+    expect(r.dropped).toEqual([{ size: 'S', key: 'chest', raw: '50', reason: 'read-by-model' }]);
   });
 
   it('keeps a value read from data (a table or JSON) without the text test', () => {
@@ -155,9 +174,18 @@ describe('checkSources, a chest that does not say flat or around', () => {
     expect(r.chart!.girthInferred).toContain('65 cm');
   });
 
-  it('leaves it unknown when any chest could go round a body', () => {
-    // 26 in = 66 cm
-    const r = checkSources(unknownGirth(read({ S: { chest: text('17', 'S\t24 ¼\t17') }, Big: { chest: text('26', 'Big\t30\t26') } })), GUIDE);
+  it('reads it as flat from the smallest size, even when a big size is over 65 cm (Uniqlo XXS 47.5 … 3XL 71.5)', () => {
+    const sizes: [string, string][] = [['XXS', '47.5'], ['M', '56.5'], ['3XL', '71.5']];
+    const page = sizes.map(([size, chest]) => `${size}\t${chest}`).join('\n');
+    const values = Object.fromEntries(sizes.map(([size, chest]) => [size, { chest: text(chest, `${size}\t${chest}`) }]));
+    const r = checkSources(unknownGirth(read(values), 'garment', 'cm'), page);
+    expect(r.chart!.girth).toBe('flat');
+    expect(r.chart!.girthInferred).toBe("the page doesn't say; the smallest size's chest is under 65 cm, too small to go round anyone");
+  });
+
+  it('leaves it unknown when the smallest chest could go round a body (30 in = 76 cm)', () => {
+    const page = 'S\t30\nM\t32';
+    const r = checkSources(unknownGirth(read({ S: { chest: text('30', 'S\t30') }, M: { chest: text('32', 'M\t32') } })), page);
     expect(r.chart!.girth).toBe('unknown');
     expect(r.chart!.girthInferred).toBeUndefined();
   });
@@ -168,9 +196,17 @@ describe('checkSources, a chest that does not say flat or around', () => {
     expect(r.chart!.girth).toBe('flat');
   });
 
-  it('never infers it on a body chart, or with no chest at all', () => {
+  it('never reads a body chart as flat: a body chart measures round the body', () => {
     const body = checkSources(unknownGirth(read({ S: { chest: text('17', 'S\t24 ¼\t17') } }), 'body'), GUIDE);
-    expect(body.chart!.girth).toBe('unknown');
+    expect(body.chart!.girth).toBe('circumference');
+    const page = 'Bust 2 32 4 34 6 36';
+    const flatBody = read({ '2': { bust: text('32', '2 32') }, '4': { bust: text('34', '4 34') }, '6': { bust: text('36', '6 36') } });
+    const r = checkSources({ ...flatBody, chart: { ...flatBody.chart!, kind: 'body', girth: 'flat' } }, page);
+    expect(r.chart!.girth).toBe('circumference');
+    expect(r.chart!.girthInferred).toBe('a body chart measures round the body');
+  });
+
+  it('never infers it with no chest at all', () => {
     const noChest = checkSources(unknownGirth(read({ S: { length: text('24 ¼', 'S\t24 ¼\t17') } })), GUIDE);
     expect(noChest.chart!.girth).toBe('unknown');
   });

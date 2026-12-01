@@ -35,6 +35,17 @@ export function pickPhoto(read: CheckedRead, colour: string | null, marks: Photo
   return (alone.find((p) => p.view === 'front') ?? alone[0])?.url ?? null;
 }
 
+/**
+ * Shirt-alone photos (by mark or tag) that name no colour, on a product sold in
+ * several colours: likely the shirt by itself, but maybe of another colour (Uniqlo's
+ * flat photos). Offered under a colour's thumbnails, never picked by pickPhoto.
+ */
+export function unconfirmedPhotos(read: CheckedRead, colour: string | null, marks: PhotoMarks): string[] {
+  if (read.colours.length <= 1 || colour === null) return [];
+  const ofColour = new Set(read.colours.filter((c) => same(c.name, colour)).flatMap((c) => c.photoUrls));
+  return read.photos.filter((p) => p.colour === null && !ofColour.has(p.url) && photoTag(read, p.url, marks) === 'shirt-alone').map((p) => p.url);
+}
+
 /** Thumbnails for a colour: its photos, then the reader's photos of it; every photo on the page when it has none. */
 export function galleryFor(read: CheckedRead, pagePhotos: string[], colour: string | null): string[] {
   const own = read.colours.find((c) => same(c.name, colour) && colour !== null)?.photoUrls ?? [];

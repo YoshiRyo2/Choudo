@@ -13,10 +13,44 @@ const BLOCKED_WORDS = /access denied|are you a robot|verify you are human|captch
 /** A real product page says more than this; a bot wall says less. */
 const SHORT_PAGE = 500;
 
-/** The shop refused the browser (status), or showed a short bot wall instead of the page. */
-export function looksBlocked(capture: { status: number; title: string; text: string }): boolean {
+/** Where a shop sends a browser it doesn't trust: a challenge or captcha page (Shein's /risk/challenge, PerimeterX). */
+const CHALLENGE_PATH = /(^|\/)(risk|challenge|captcha|blocked)(\/|$)/i;
+const CHALLENGE_URL = /px-captcha|perimeterx/i;
+/** The browser landed on a challenge page: a whole path segment says so (never a product slug like "challenge-tee"). */
+function challengeUrl(url: string): boolean {
+  try {
+    return CHALLENGE_PATH.test(new URL(url).pathname) || CHALLENGE_URL.test(url);
+  } catch {
+    return false;
+  }
+}
+/** A page with less visible text than this, and no product data, is blank: the shop served the browser nothing. */
+export const BLANK_PAGE = 200;
+
+/**
+ * The shop refused the browser (status), sent it to a challenge page, showed a short
+ * bot wall instead of the page, or a near-blank page with no product data (H&M).
+ * hasProductData undefined: not known, so a thin page isn't called blank.
+ */
+export function looksBlocked(capture: { status: number; title: string; text: string; finalUrl?: string; hasProductData?: boolean }): boolean {
   if (BLOCKED_STATUS.has(capture.status)) return true;
+  if (capture.finalUrl && challengeUrl(capture.finalUrl)) return true;
+  if (capture.hasProductData === false && capture.text.replace(/\s+/g, ' ').trim().length < BLANK_PAGE) return true;
   return BLOCKED_WORDS.test(`${capture.title}\n${capture.text}`) && capture.text.trim().length < SHORT_PAGE;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The page carried a product: a JSON-LD Product or ProductGroup (anywhere in a @graph), or Shopify's product. */
+export function hasProductData(capture: { jsonLd: unknown[]; shopify: unknown | null }): boolean {
+  if (isRecord(capture.shopify)) return true;
+  const isProduct = (n: unknown): boolean => {
+    if (Array.isArray(n)) return n.some(isProduct);
+    if (!isRecord(n)) return false;
+    const types = [n['@type']].flat();
+    return types.includes('Product') || types.includes('ProductGroup') || (n['@graph'] !== undefined && isProduct(n['@graph']));
+  };
+  return isProduct(capture.jsonLd);
 }
 
 /** A navigation error that means the shop dropped or refused the browser (Akamai-style), not a broken link. */

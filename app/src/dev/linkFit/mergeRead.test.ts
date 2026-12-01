@@ -66,4 +66,35 @@ describe('mergeRead', () => {
     });
     expect(mergeRead([{ by: 'code', part: { ...part, sizesSold: ['S', 'M'] } }]).chart).toBeNull();
   });
+
+  describe('a single-size garment sample', () => {
+    const sample = { size: 'S', unit: 'in' as const, lengthFrom: 'hps' as const, values: { length: { raw: '24.00', source: '24.00"', from: 'text' as const } } };
+
+    it('becomes a one-row garment chart when no reader found a chart', () => {
+      const r = mergeRead([{ by: 'code', part: { name: 'Tee', sizesSold: ['XS', 'S', 'M'], garmentSample: sample } }]);
+      expect(r.chart).toEqual({
+        kind: 'garment',
+        unit: 'in',
+        girth: 'unknown',
+        lengthFrom: 'hps',
+        sleeveFrom: 'unknown',
+        rows: [{ size: 'S', values: sample.values }],
+        readBy: 'code',
+      });
+      expect(r.garmentSample).toBeNull();
+    });
+
+    it("leaves a length's start unknown when the page didn't say", () => {
+      const { lengthFrom: _l, ...plain } = sample;
+      void _l;
+      expect(mergeRead([{ by: 'code', part: { name: 'Tee', garmentSample: plain } }]).chart!.lengthFrom).toBe('unknown');
+    });
+
+    it('is kept beside a body chart (Abercrombie), never replacing it', () => {
+      const body = { ...chart('size guide table › S › Bust'), kind: 'body' as const };
+      const r = mergeRead([{ by: 'code', part: { name: 'Tee', chart: body, garmentSample: sample } }]);
+      expect(r.chart!.kind).toBe('body');
+      expect(r.garmentSample).toEqual(sample);
+    });
+  });
 });

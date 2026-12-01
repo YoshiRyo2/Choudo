@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brandFromHost, descriptionLines, fromJsonLd, fromShopify, looksLikeCode, textFacts } from './productData';
+import { brandFromHost, descriptionLines, fromJsonLd, fromShopify, looksLikeCode, singleSizeMeasures, textFacts } from './productData';
 
 const SHOPIFY = {
   title: 'Boxy Crew Tee',
@@ -108,6 +108,23 @@ describe('fromJsonLd', () => {
     expect(part.colours).toEqual([{ name: 'Navy', photoUrls: ['https://img.example/navy.jpg'] }]);
   });
 
+  it("takes a ProductGroup's own images when its variants have none", () => {
+    const group = { '@type': 'ProductGroup', name: 'So Sweet Baby T Shirt', image: ['https://img.example/a.jpg', 'https://img.example/b.jpg'], hasVariant: [{ '@type': 'Product', size: 'S' }] };
+    expect(fromJsonLd([group]).photos?.map((p) => p.url)).toEqual(['https://img.example/a.jpg', 'https://img.example/b.jpg']);
+  });
+
+  it('prefers the ProductGroup, with its whole gallery, over a one-image Product before it (Edikted)', () => {
+    const product = { '@type': 'Product', name: 'So Sweet Baby T Shirt', image: 'https://img.example/look.jpg' };
+    const group = { '@type': 'ProductGroup', name: 'So Sweet Baby T Shirt', image: ['https://img.example/a.jpg', 'https://img.example/b.jpg'], hasVariant: [{ '@type': 'Product', size: 'S' }] };
+    expect(fromJsonLd([product, group]).photos?.map((p) => p.url)).toEqual(['https://img.example/a.jpg', 'https://img.example/b.jpg', 'https://img.example/look.jpg']);
+  });
+
+  it("never adds another product's images (a related or recommended product on the page)", () => {
+    const group = { '@type': 'ProductGroup', name: 'So Sweet Baby T Shirt', image: ['https://img.example/a.jpg'], hasVariant: [{ '@type': 'Product', size: 'S' }] };
+    const related = { '@type': 'Product', name: 'Ribbed Tank', image: 'https://img.example/other.jpg' };
+    expect(fromJsonLd([group, related]).photos?.map((p) => p.url)).toEqual(['https://img.example/a.jpg']);
+  });
+
   it('is empty with no Product', () => {
     expect(fromJsonLd([{ '@type': 'Organization', name: 'Shop' }])).toEqual({});
   });
@@ -129,12 +146,92 @@ describe('descriptionLines', () => {
     expect(descriptionLines('Length 70')).toEqual({ fitWords: [], oneSizeValues: {}, unit: null });
   });
 
+  it('reads number-first measurements, several on a line, taking the cm (Brandy Melville)', () => {
+    const r = descriptionLines('Measurements: 20.5" (52cm) length, 15.5" (39cm) bust');
+    expect(r.unit).toBe('cm');
+    expect(r.oneSizeValues.length?.raw).toBe('52');
+    expect(r.oneSizeValues.bust?.raw).toBe('39');
+  });
+
+  it('reads the cm of a measurement printed in both units, whichever comes first', () => {
+    const r = descriptionLines('52 cm / 20.5 in length');
+    expect(r.unit).toBe('cm');
+    expect(r.oneSizeValues).toEqual({ length: { raw: '52', source: 'description › "52 cm / 20.5 in length"', from: 'data' } });
+    expect(descriptionLines('20.5 in / 52 cm length').oneSizeValues.length?.raw).toBe('52');
+  });
+
+  it('reads "22" long" as a length, and "Length 22 in"', () => {
+    expect(descriptionLines('22" long').oneSizeValues.length?.raw).toBe('22');
+    expect(descriptionLines('Length 22 in').oneSizeValues.length?.raw).toBe('22');
+  });
+
+  it('splits a line on ; and · too, but never a decimal comma', () => {
+    const r = descriptionLines('Bust 40 cm; Length 46,5 cm · Waist 36 cm');
+    expect(r.oneSizeValues.bust?.raw).toBe('40');
+    expect(r.oneSizeValues.length?.raw).toBe('46,5');
+    expect(r.oneSizeValues.waist?.raw).toBe('36');
+  });
+
+  it("never reads a model's body as the garment, a label after the number over the one before, or one end of a range", () => {
+    expect(descriptionLines("Model's height 178 cm, bust 82 cm, waist 60 cm, hips 88 cm, wears size S").oneSizeValues).toEqual({});
+    expect(descriptionLines('Model is wearing a size S. Bust 82 cm').oneSizeValues).toEqual({});
+    expect(descriptionLines('Fits true to size. Length 25 in from shoulder').oneSizeValues).toEqual({ length: { raw: '25', source: 'description › "Fits true to size. Length 25 in from shoulder"', from: 'data' } });
+    expect(descriptionLines('Chest 26 – 28 in').oneSizeValues).toEqual({});
+  });
+
   it('reads fit words, cropped and longline too', () => {
     expect(descriptionLines('Cropped, boxy shape\nLongline cut').fitWords.map((w) => w.raw)).toEqual(['Cropped, boxy shape', 'Longline cut']);
   });
 });
 
+describe('singleSizeMeasures', () => {
+  it('reads one size\'s garment measurements (Urban Outfitters)', () => {
+    const r = singleSizeMeasures('Content + Care\nMeasurements taken from size Small\n- Chest: 26"\n- Length: 17.5"\nMachine wash');
+    expect(r).toMatchObject({ size: 'S', unit: 'in' });
+    expect(r!.values.chest).toEqual({ raw: '26', source: '- Chest: 26"', from: 'text' });
+    expect(r!.values.length?.raw).toBe('17.5');
+  });
+
+  it('finds a value printed lines after its label, and says length is from the shoulder (Abercrombie)', () => {
+    const text =
+      'Garment Measurements:\nTaken from size:\nS\nBody Length:\nHOW TO: MEASURE BODY LENGTH\nPlace one end of the measuring tape at the highest point of your shoulder & run down the length of the garment.\n24.00"';
+    const r = singleSizeMeasures(text);
+    expect(r).toMatchObject({ size: 'S', unit: 'in', lengthFrom: 'hps' });
+    expect(r!.values.length?.raw).toBe('24.00');
+    // The snippet is in the page, so the text check can find it.
+    expect(text.replace(/\s+/g, ' ')).toContain(r!.values.length!.source.replace(/\s+/g, ' '));
+  });
+
+  it("stops at the first line after the sample that isn't a measurement (a model block below)", () => {
+    const r = singleSizeMeasures('Measurements taken from size Small\n- Chest: 26"\n- Length: 17.5"\nModel info\nHeight: 5\'9"\nWaist: 24"\nHips: 35"');
+    expect(Object.keys(r!.values).sort()).toEqual(['chest', 'length']);
+  });
+
+  it('reads XSmall as XS', () => {
+    expect(singleSizeMeasures('Measurements taken from size XSmall\nLength: 20"')?.size).toBe('XS');
+  });
+
+  it('normalises size words', () => {
+    expect(singleSizeMeasures('Measurements taken from size X-Small\nLength: 20"')?.size).toBe('XS');
+    expect(singleSizeMeasures('Measurements taken from size Medium\nLength: 20"')?.size).toBe('M');
+    expect(singleSizeMeasures('Measurements taken from size Extra Small\nLength: 50 cm')).toMatchObject({ size: 'XS', unit: 'cm' });
+  });
+
+  it('is null with no "taken from size" or no measurement after it', () => {
+    expect(singleSizeMeasures('Chest: 26"')).toBeNull();
+    expect(singleSizeMeasures('Measurements taken from size Small. Machine wash cold.')).toBeNull();
+  });
+});
+
 describe('textFacts', () => {
+  it('reads a t shirt and a short-sleeve shirt as tees, and only a buttoned or collared shirt as a button-up', () => {
+    expect(textFacts('So Sweet Baby T Shirt', '')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
+    expect(textFacts('Swiftly Tech Short-Sleeve Shirt 2.0 *Hip Length', '')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
+    expect(textFacts('Swiftly Tech Long-Sleeve Shirt', '')).toEqual({ isTop: true, garmentType: 'long-sleeve-tee', sleeve: 'long' });
+    expect(textFacts('Oxford Button-Down Shirt', '').garmentType).toBe('button-up');
+    expect(textFacts('Organic Cotton Poplin Big Shirt', '').garmentType).toBe('button-up');
+  });
+
   it('reads a top, its sleeve and its type from the name', () => {
     expect(textFacts('Oversized Long Sleeve Polo Shirt', '')).toEqual({ isTop: true, garmentType: 'polo', sleeve: 'long' });
     expect(textFacts('Short Sleeve Crew Tee', '')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
@@ -187,6 +284,11 @@ describe('brand fallbacks', () => {
     expect(looksLikeCode('Princess Polly Lower Impact')).toBe(false);
     expect(looksLikeCode('H&M')).toBe(false);
     expect(fromShopify({ title: 'So Sweet Baby T Shirt', vendor: 'S19096_WHITE' }, '').brand).toBeUndefined();
+  });
+
+  it("names the shop's brand when its vendor is a sub-line of it (Princess Polly Lower Impact)", () => {
+    expect(fromShopify({ ...SHOPIFY, vendor: 'Princess Polly Lower Impact' }, 'https://us.princesspolly.com/products/x').brand).toBe('Princess Polly');
+    expect(fromShopify({ ...SHOPIFY, vendor: 'Small Label' }, 'https://us.princesspolly.com/products/x').brand).toBe('Small Label');
   });
 
   it("names the shop from its host when no reader found a brand", () => {

@@ -24,6 +24,13 @@ export const DEV_ONLY_TEXT = [
   'Warp it anyway',
   'This is the shirt by itself',
   'Ollama',
+  'Tagging photos…',
+  'Photos tagged',
+  'Tagging stopped',
+  'Measured by',
+  'Shirt by itself, colour not confirmed',
+  "The link-fit reader isn't running",
+  'without a reply.',
 ];
 
 /** Link-preview tags index.html must have (`name` or `property`), each with content. */

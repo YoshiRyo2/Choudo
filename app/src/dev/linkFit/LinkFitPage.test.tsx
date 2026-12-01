@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import '../../ui/test/dom';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import type { AnswerKeyReply, ReadReply } from './replies';
+import type { AnswerKeyReply, ReadReply, TagsReply } from './replies';
 import { garmentSeed } from './toGarment';
 import { bodyRead, garmentRead } from './testReads';
 
@@ -13,6 +14,7 @@ const api = vi.hoisted(() => ({
   logRun: vi.fn(),
   answerKey: vi.fn(),
   runLog: vi.fn(),
+  tags: vi.fn(),
 }));
 vi.mock('./api', () => api);
 
@@ -44,6 +46,7 @@ beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset());
   api.runLog.mockResolvedValue({ ok: true, runs: [] });
   api.answerKey.mockResolvedValue({ ok: true, garment: null });
+  api.tags.mockResolvedValue({ ok: true, tags: {}, pending: 0, localModel: 'used' } satisfies TagsReply);
 });
 
 describe('LinkFitPage', () => {
@@ -286,5 +289,151 @@ describe('LinkFitPage', () => {
     expect(await screen.findByRole('cell', { name: 'old.com' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'local-model' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'forced' })).toBeTruthy();
+  });
+
+  describe('photo tags, after the read', () => {
+    const PHOTO = 'https://img.example/a.jpg';
+    const readReply = (): ReadReply => ({ ok: true, read: bodyRead({ photos: [], colours: [] }), photos: [PHOTO, 'https://img.example/b.jpg'], skipped: [], localModel: 'not-needed' });
+
+    it('asks for tags until none are left, then says the photos are tagged', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags
+        .mockResolvedValueOnce({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply)
+        .mockResolvedValueOnce({ ok: true, tags: { [PHOTO]: 'worn', 'https://img.example/b.jpg': 'other' }, pending: 0, localModel: 'used' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText('Photos tagged')).toBeTruthy();
+      expect(api.tags).toHaveBeenCalledTimes(2);
+      expect(api.tags).toHaveBeenCalledWith('https://us.princesspolly.com/products/tee');
+    });
+
+    it('shows how many are left while it tags', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValueOnce({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply).mockReturnValueOnce(new Promise(() => {}));
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText('Tagging photos… 2 left')).toBeTruthy();
+    });
+
+    it('asks once and stops when the local model is off', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValue({ ok: true, tags: {}, pending: 5, localModel: 'off' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText("Local model off (Ollama isn't running)")).toBeTruthy();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(api.tags).toHaveBeenCalledTimes(1);
+    });
+
+    it('says tagging stopped, and why, when a tags call fails', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags
+        .mockResolvedValueOnce({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply)
+        .mockResolvedValueOnce({ ok: false, reason: 'error', message: 'Read this link first.' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText('Tagging stopped, 2 left: Read this link first.')).toBeTruthy();
+      expect(screen.queryByText('Tagging photos… 2 left')).toBeNull();
+    });
+
+    it('says tagging stopped when a call makes no progress', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValue({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText('Tagging stopped, 2 left')).toBeTruthy();
+    });
+
+    it('stops when a call makes no progress', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValue({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      await vi.waitFor(() => expect(api.tags).toHaveBeenCalledTimes(2));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(api.tags).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets a tagged page photo be warped as the shirt by itself', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValue({ ok: true, tags: { [PHOTO]: 'shirt-alone' }, pending: 0, localModel: 'used' } satisfies TagsReply);
+      api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      await screen.findByText('Photos tagged');
+      expect(await screen.findByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+      expect(api.cutOut).toHaveBeenCalledWith('https://us.princesspolly.com/products/tee', PHOTO);
+    });
+  });
+
+  it("shows a brand's one-size garment measurements under its body chart", async () => {
+    const read = bodyRead({
+      brand: 'Abercrombie',
+      garmentSample: { size: 'S', unit: 'in', values: { length: { value: 24, range: null, source: '24.00"', from: 'text' } } },
+    });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://www.abercrombie.com/shop/us/p/tee');
+    expect(await screen.findByText('Measured by Abercrombie (size S only)')).toBeTruthy();
+    expect(screen.getByText('length 24 in')).toBeTruthy();
+  });
+
+  it("offers a shirt-alone photo of no confirmed colour in its own row, warps it when chosen, and logs it so", async () => {
+    const read = bodyRead({
+      colours: [
+        { name: 'Black', photoUrls: ['https://img.example/black-worn.jpg'] },
+        { name: 'Olive', photoUrls: [] },
+      ],
+      photos: [
+        { url: 'https://img.example/black-worn.jpg', shows: 'worn', view: 'front', colour: 'Black' },
+        { url: 'https://img.example/flat.jpg', shows: 'shirt-alone', view: 'other', colour: null },
+      ],
+    });
+    api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+    api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+    api.logRun.mockResolvedValue({ ok: true });
+    render(<LinkFitPage />);
+    paste('https://us.princesspolly.com/products/tee');
+    expect(await screen.findByText('Shirt by itself, colour not confirmed')).toBeTruthy();
+    expect(api.cutOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Unconfirmed photo 1' }));
+    expect(await screen.findByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+    expect(api.cutOut).toHaveBeenCalledWith('https://us.princesspolly.com/products/tee', 'https://img.example/flat.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Log this run' }));
+    await vi.waitFor(() => expect(api.logRun).toHaveBeenCalled());
+    expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'colour-unconfirmed' });
+  });
+
+  describe('while reading, and the body', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('counts the seconds a read has been out', async () => {
+      vi.useFakeTimers();
+      api.readLink.mockReturnValue(new Promise(() => {}));
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(screen.getByText('Reading… 3 s')).toBeTruthy();
+    });
+
+    it('lets Ryo type a weight with two decimals', async () => {
+      api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      const weight = (await screen.findByLabelText('Weight kg')) as HTMLInputElement;
+      fireEvent.change(weight, { target: { value: '68.04' } });
+      expect(weight.value).toBe('68.04');
+    });
+
+    it('shows a stored height and weight to one decimal', async () => {
+      localStorage.setItem(STORAGE_KEYS.body, JSON.stringify({ heightCm: 172.72, weightKg: 68.0388555, bodyType: 'womens' }));
+      api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(((await screen.findByLabelText('Weight kg')) as HTMLInputElement).value).toBe('68');
+      expect((screen.getByLabelText('Height cm') as HTMLInputElement).value).toBe('172.7');
+    });
   });
 });

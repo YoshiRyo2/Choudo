@@ -4,6 +4,7 @@
  * (dev/link-fit.html) isn't a build input. Playwright, onnx and sharp are loaded
  * inside the handlers only, so vite.config.ts stays plain Node. Pages are read by
  * plain code (Choudo's brand readers, Shopify's JSON, JSON-LD, tables); no paid AI.
+ * The optional local model only tags photos, a few per tags call, after the read.
  *
  * Every request body goes through checkRequest (src/dev/linkFit/requests.ts): links,
  * photo URLs and a run-log entry only, never the body's measurements.
@@ -15,7 +16,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, extname, join } from 'node:path';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
-import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply } from '../src/dev/linkFit/replies';
+import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply, TagsReply } from '../src/dev/linkFit/replies';
 import type { PhotoShows } from '../src/dev/linkFit/photoTags';
 import type { RawRead } from '../src/dev/linkFit/recheck';
 import type { CodeCapture } from '../src/dev/linkFit/readLinkOrder';
@@ -38,6 +39,7 @@ type CutOutModule = typeof import('./linkFit/cutOut');
 type FilePath = typeof import('../src/dev/linkFit/filePath');
 type AnswerKey = typeof import('./linkFit/answerKey');
 type LocalModel = typeof import('./linkFit/localModel');
+type TagQueue = typeof import('../src/dev/linkFit/tagQueue');
 
 const RUNS = 'runs.jsonl';
 
@@ -142,9 +144,9 @@ function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** A read saved in this link's folder, checked again now: raw.json, else an old Claude read (reader-output.json). */
-async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply | null> {
-  const { recheck, rawFromOldCache } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
+/** The raw read saved in this link's folder: raw.json, else an old Claude read (reader-output.json); null when there's none. */
+async function loadRaw(server: ViteDevServer, dir: string): Promise<RawRead | null> {
+  const { rawFromOldCache } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
   const at = (f: string) => join(dir, f);
   let saved: RawRead | null = null;
   if (existsSync(at('raw.json'))) saved = JSON.parse(await readFile(at('raw.json'), 'utf8')) as RawRead;
@@ -157,16 +159,20 @@ async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply 
       old.photos ?? [],
     );
   }
+  return saved;
+}
+
+/** A read saved in this link's folder, checked again now. */
+async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply | null> {
+  const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
+  const saved = await loadRaw(server, dir);
   if (!saved) return null;
   return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel, localModelError: saved.localModelError };
 }
 
 const httpsOnly = (urls: string[]) => [...new Set(urls)].filter((u) => u.startsWith('https://'));
-
-async function localModelUp(server: ViteDevServer, model: string): Promise<boolean> {
-  const { ollamaUp } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
-  return ollamaUp(model);
-}
+/** A read's photos at most: a gallery, never a whole page of thumbnails, flags and related products. */
+const MAX_READ_PHOTOS = 40;
 
 /** Save the raw read in the link's folder and answer with it checked. */
 async function saveAndCheck(server: ViteDevServer, dir: string, saved: RawRead): Promise<ReadReply> {
@@ -207,26 +213,22 @@ async function brandRead(server: ViteDevServer, url: string): Promise<RawRead | 
 const tableText = (tables: { cells: string[][] }[]) => tables.map((t) => t.cells.map((row) => row.join('\t')).join('\n')).join('\n\n');
 
 /**
- * Photos code left untagged ("other"), then the page's other photos, tagged by the
- * local model when it's up: shirt by itself, worn, or other. Tags are kept in the
- * link's folder (photo-tags.json) and reused; a tag never overrides a reader's.
+ * Tag a few more of a read's photos with the local model, when it's up: the page
+ * calls this again until none are left. Tags are kept in the link's folder
+ * (photo-tags.json) and every one kept so far is sent back; the page puts them on the
+ * read (withTags), never over a reader's own tag.
  */
-async function withPhotoTags(server: ViteDevServer, dir: string, saved: RawRead, model: string): Promise<RawRead> {
-  const { ollamaUp, tagPhotos, MAX_TAGGED_PHOTOS } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
+async function tagMore(server: ViteDevServer, root: string, url: string, model: string): Promise<TagsReply> {
+  const dir = cacheDir(root, url);
+  const { tagSome } = (await server.ssrLoadModule('/src/dev/linkFit/tagQueue.ts')) as TagQueue;
+  const { ollamaUp, tagPhotos } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
   const file = join(dir, 'photo-tags.json');
   const kept: Record<string, PhotoShows> = existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as Record<string, PhotoShows>) : {};
-  const known = new Set(saved.raw.photos.filter((p) => p.shows !== 'other').map((p) => p.url));
-  const wanted = [...saved.raw.photos.filter((p) => p.shows === 'other').map((p) => p.url), ...saved.photos].filter((u, i, all) => !known.has(u) && all.indexOf(u) === i).slice(0, MAX_TAGGED_PHOTOS);
-  const missing = wanted.filter((u) => !(u in kept));
-  if (missing.length && (await ollamaUp(model))) {
-    Object.assign(kept, await tagPhotos(missing, model));
-    await mkdir(dir, { recursive: true });
-    await writeFile(file, JSON.stringify(kept, null, 2));
-  }
-  const photos = saved.raw.photos.map((p) => (p.shows === 'other' && kept[p.url] ? { ...p, shows: kept[p.url]! } : p));
-  const listed = new Set(photos.map((p) => p.url));
-  for (const url of wanted) if (!listed.has(url) && kept[url] && kept[url] !== 'other') photos.push({ url, shows: kept[url]!, view: 'other', colour: null });
-  return { ...saved, raw: { ...saved.raw, photos } };
+  return tagSome(await loadRaw(server, dir), kept, {
+    modelUp: () => ollamaUp(model),
+    tag: (urls) => tagPhotos(urls, model),
+    save: (tags) => writeFile(file, JSON.stringify(tags, null, 2)),
+  });
 }
 
 /**
@@ -234,20 +236,18 @@ async function withPhotoTags(server: ViteDevServer, dir: string, saved: RawRead,
  * open the page, check it isn't a bot wall, and read its data by code. The raw read
  * is saved and checked again every time it's opened.
  */
-async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean, model: string): Promise<ReadReply> {
-  const { blockedError, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
+async function readLink(server: ViteDevServer, root: string, url: string, fresh: boolean): Promise<ReadReply> {
+  const { blockedError, hasProductData, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const dir = cacheDir(root, url);
   if (!fresh) {
     const saved = await savedRead(server, dir);
-    // A read the local model missed (off, or it failed) is read again once Ollama answers.
-    const modelMissed = saved?.ok && (saved.localModel === 'off' || saved.localModel === 'failed');
-    if (saved && !(modelMissed && (await localModelUp(server, model)))) return saved;
+    if (saved) return saved;
   } else {
-    // "Read again" tags the photos again too: old tags may predate a fix to tagging.
+    // "Read again" tags the photos again too (the tags route, after): old tags may predate a fix to tagging.
     await rm(join(dir, 'photo-tags.json'), { force: true });
   }
   const brand = await brandRead(server, url);
-  if (brand) return saveAndCheck(server, dir, await withPhotoTags(server, dir, brand, model));
+  if (brand) return saveAndCheck(server, dir, brand);
 
   const { openProductPage } = (await server.ssrLoadModule('/dev/linkFit/openPage.ts')) as OpenPage;
   let capture: Awaited<ReturnType<OpenPage['openProductPage']>>;
@@ -263,41 +263,27 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   if (capture.sizeGuide) await writeFile(join(dir, 'size-guide.txt'), capture.sizeGuide.text);
   await writeFile(join(dir, 'page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
   await Promise.all(capture.screenshots.map((png, i) => writeFile(join(dir, `page-${i + 1}.png`), png)));
-  if (looksBlocked(capture)) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
+  if (looksBlocked({ ...capture, hasProductData: hasProductData(capture) })) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
 
   const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
   const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
   const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  // Every number comes from code: the local model never reads a chart (it only tags photos, in the tags route).
+  // planRead's needsModel says code found no chart; the read is still code's alone.
   const plan = planRead(capture, parseProductLink(url));
-  let localModel: RawRead['localModel'] = 'not-needed';
-  let localModelError: string | undefined;
-  const parts = [...plan.parts];
-  if (plan.needsModel) {
-    const { ollamaUp, localRead } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
-    localModel = (await ollamaUp(model)) ? 'used' : 'off';
-    if (localModel === 'used') {
-      try {
-        parts.push({ by: 'local-model', part: await localRead(capture, model) });
-      } catch (e) {
-        // Keep what code read (name, sizes, photos) rather than losing the whole read.
-        localModel = 'failed';
-        localModelError = e instanceof Error ? e.message : String(e);
-      }
-    }
-  }
+  const localModel: RawRead['localModel'] = 'not-needed';
   const { brandFromHost } = (await server.ssrLoadModule('/src/dev/linkFit/productData.ts')) as typeof import('../src/dev/linkFit/productData');
-  const merged = mergeRead(parts);
+  const merged = mergeRead(plan.parts);
   const raw = merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) };
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
-  const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]);
+  const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]).slice(0, MAX_READ_PHOTOS);
   const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;
-  const saved = await withPhotoTags(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, localModelError, skipped: plan.skipped }, model);
-  return saveAndCheck(server, dir, saved);
+  return saveAndCheck(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, skipped: plan.skipped });
 }
 
 /** What code reads off the page alone (no brand reader): the saved capture in the link's folder, else the page opened now. */
 async function codeRead(server: ViteDevServer, root: string, url: string): Promise<{ read: CheckedRead | null; skipped: TableSkip[] }> {
-  const { looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
+  const { hasProductData, looksBlocked, siteName } = (await server.ssrLoadModule('/src/dev/linkFit/readerPrompt.ts')) as ReaderPrompt;
   const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
   const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
   const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
@@ -316,7 +302,7 @@ async function codeRead(server: ViteDevServer, root: string, url: string): Promi
     await writeFile(at('page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
     if (capture.sizeGuide) await writeFile(at('size-guide.txt'), capture.sizeGuide.text);
     await writeFile(at('page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
-    if (looksBlocked(capture)) throw new Error(`Blocked by ${siteName(url)}`);
+    if (looksBlocked({ ...capture, hasProductData: hasProductData(capture) })) throw new Error(`Blocked by ${siteName(url)}`);
     data = { tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify, text: `${capture.text}\n${capture.sizeGuide?.text ?? ''}` };
   }
   const plan = planRead(data, null);
@@ -351,12 +337,21 @@ export function linkFitDevServer(): Plugin {
             .then(async (body) => {
               if (!body) return;
               const link = body.url as string;
-              const reply = await readLink(server, root, link, fresh, model).catch(
+              const reply = await readLink(server, root, link, fresh).catch(
                 (e: unknown): ReadReply => ({ ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }),
               );
               send(res, 200, reply);
               // A read that never reached a product logs itself; Ryo logs the rest from the page.
               if (!reply.ok) await appendRun(root, failedRun(link, reply)).catch(() => {});
+            })
+            .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
+          return;
+        }
+        if (req.method === 'POST' && url === '/__dev/link-fit/tags') {
+          checkedBody(server, 'tags', req, res)
+            .then(async (body) => {
+              if (!body) return;
+              send(res, 200, await tagMore(server, root, body.url as string, model));
             })
             .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
           return;

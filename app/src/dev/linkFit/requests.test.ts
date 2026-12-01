@@ -31,6 +31,11 @@ describe('checkRequest', () => {
     expect(checkRequest('read', { url: 'not a link' }).ok).toBe(false);
   });
 
+  it('accepts a tags request with just a link, nothing else', () => {
+    expect(checkRequest('tags', { url: 'https://x.com/p' })).toEqual({ ok: true, body: { url: 'https://x.com/p' } });
+    expect(checkRequest('tags', { url: 'https://x.com/p', colour: 'Red' }).ok).toBe(false);
+  });
+
   it('refuses a body that is not an object', () => {
     expect(checkRequest('read', null).ok).toBe(false);
     expect(checkRequest('read', ['https://x.com/p']).ok).toBe(false);
@@ -49,6 +54,10 @@ describe('checkRequest', () => {
     answerKeyMismatches: null,
     readBy: 'code',
   };
+
+  it("takes a run where Ryo warped a photo whose colour wasn't confirmed", () => {
+    expect(checkRequest('log', { entry: { ...entry, photo: 'colour-unconfirmed' } }).ok).toBe(true);
+  });
 
   it('takes a whole run-log entry as an object', () => {
     expect(checkRequest('log', { entry }).ok).toBe(true);
@@ -85,6 +94,6 @@ describe('checkRequest', () => {
   });
 
   it('lists the allowed keys per route', () => {
-    expect(ALLOWED_KEYS).toEqual({ read: ['url'], photo: ['url', 'photoUrl'], log: ['entry'], 'answer-key': ['url'] });
+    expect(ALLOWED_KEYS).toEqual({ read: ['url'], photo: ['url', 'photoUrl'], log: ['entry'], 'answer-key': ['url'], tags: ['url'] });
   });
 });

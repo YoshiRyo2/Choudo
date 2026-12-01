@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answerKey, cutOut, logRun, readLink } from './api';
+import { answerKey, cutOut, logRun, readLink, runLog, tags } from './api';
+import { NOT_RUNNING } from './labels';
 import { ALLOWED_KEYS, checkRequest } from './requests';
 
 function mockFetch() {
@@ -53,5 +54,24 @@ describe('api', () => {
       expect(checkRequest(routes[i]!, body).ok).toBe(true);
       expect(c.body).not.toMatch(/height|weight|chest|waist|hips|inseam|bust/i);
     });
+  });
+});
+
+describe('api, when the dev server has no link-fit reader', () => {
+  const answer = (status: number, body = '') => vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status })));
+
+  it('says the reader is not running on a 404, in plain words, instead of throwing', async () => {
+    answer(404);
+    expect(await readLink('https://x.com/p')).toEqual({ ok: false, reason: 'error', message: NOT_RUNNING });
+    expect(NOT_RUNNING).toBe("The link-fit reader isn't running on this dev server. Stop every npm run dev, start one, and reload.");
+    expect(await tags('https://x.com/p')).toEqual({ ok: false, reason: 'error', message: NOT_RUNNING });
+    expect(await runLog()).toEqual({ ok: false, reason: 'error', message: NOT_RUNNING });
+  });
+
+  it('names any other status that came back without a reply', async () => {
+    answer(500);
+    expect(await readLink('https://x.com/p')).toEqual({ ok: false, reason: 'error', message: 'The dev server answered 500 without a reply.' });
+    answer(502, '<html>Bad gateway</html>');
+    expect(await runLog()).toEqual({ ok: false, reason: 'error', message: 'The dev server answered 502 without a reply.' });
   });
 });

@@ -20,7 +20,8 @@ export type TableSkip = { where: PageTable['where']; reason: 'not-a-size-chart' 
 
 const SIZE_LABEL = /^(US |UK |EU |AU )?(XXS|XS|S|M|L|XL|XXL|XXXL|[2-5]XL|OS|ONE SIZE|\d{1,2}(\/\d{1,2})?)$/i;
 const tidy = (cell: string) => cell.replace(/\s+/g, ' ').trim();
-const isSize = (cell: string) => SIZE_LABEL.test(tidy(cell));
+/** A size label as a chart prints it: XS–3XL, One Size, 2–16, "0/2". */
+export const isSize = (cell: string) => SIZE_LABEL.test(tidy(cell));
 
 /** Measurement words → chart key, first match wins (a sleeve's length is a sleeve, a shoulder's width a shoulder). */
 const KEY_WORDS: [RegExp, ChartKey | null][] = [

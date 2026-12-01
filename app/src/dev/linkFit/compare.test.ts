@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
 import { compareSizes } from './compare';
+import fixture from './__fixtures__/uniqlo-E482766.json';
+import { mergeRead } from './mergeRead';
+import { planRead, type CodeCapture } from './readLinkOrder';
+import { recheck } from './recheck';
+import { garmentSeed } from './toGarment';
+import type { ReaderChart, Sourced } from './types';
 
 function tee(unit: 'cm' | 'in', girth: 'flat' | 'circumference', sizes: [string, number, number][]): SeedGarment {
   return {
@@ -70,5 +76,28 @@ describe('compareSizes', () => {
       ['L', 'length'],
     ]);
     expect(Number.isNaN(rows[0]!.b)).toBe(true);
+  });
+});
+
+describe('the answer key on Uniqlo E482766 (a cm chart that never says flat)', () => {
+  const ctx = { url: fixture.url, capturedOn: '2026-12-01', colourName: 'BLACK' };
+  const facts = { name: 'Waffle Henley Neck T-Shirt | Long Sleeve', isTop: true, garmentType: 'long-sleeve-tee' as const, sleeve: 'long' as const, sizesSold: null };
+
+  it("the code reader's chart matches Choudo's Uniqlo reader: chests not halved", () => {
+    const capture = fixture.capture as CodeCapture;
+    const tables = capture.tables.map((t) => t.cells.map((r) => r.join('\t')).join('\n')).join('\n\n');
+    const code = recheck({ raw: mergeRead(planRead(capture, null).parts), checkText: `${capture.text}\n${tables}`, photos: [], readBy: 'code', localModel: 'not-needed' });
+    expect(code.chart!.girth).toBe('flat');
+    const uniqlo = recheck({
+      raw: mergeRead([{ by: 'uniqlo', part: { chart: fixture.uniqloChart as ReaderChart<Sourced> } }]),
+      checkText: '',
+      photos: [],
+      readBy: 'uniqlo',
+      localModel: 'not-needed',
+    });
+    const a = garmentSeed({ ...code, ...facts }, ctx);
+    const b = garmentSeed({ ...uniqlo, ...facts }, ctx);
+    if ('error' in a || 'error' in b) throw new Error('error' in a ? a.error : (b as { error: string }).error);
+    expect(compareSizes(a, b)).toEqual([]);
   });
 });

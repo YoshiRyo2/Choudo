@@ -7,9 +7,10 @@
  * server's handlers; Playwright is imported inside the function.
  */
 
-import type { BrowserContext, Page } from 'playwright';
+import type { BrowserContext, Locator, Page } from 'playwright';
 import { productImages } from '../../src/dev/linkFit/pageImages';
-import { blockedError, looksBlocked } from '../../src/dev/linkFit/readerPrompt';
+import { blockedError, hasProductData, looksBlocked } from '../../src/dev/linkFit/readerPrompt';
+import { looksLikeSizeGuide, rankSizeGuideControls } from '../../src/dev/linkFit/sizeGuide';
 import type { CodeCapture } from '../../src/dev/linkFit/readLinkOrder';
 import type { PageTable } from '../../src/dev/linkFit/tableChart';
 
@@ -25,7 +26,10 @@ export interface PageCapture extends CodeCapture {
 
 const VIEWPORT = { width: 1366, height: 900 };
 const MAX_SLICES = 4;
-const SIZE_GUIDE = /size (guide|chart)|sizing|fit guide|measurements/i;
+const SIZE_GUIDE = /size (guide|chart)|sizing|size (&|and) fit|fit guide|measurements/i;
+/** Controls offered at most, and the best-ranked ones clicked at most, looking for the guide. */
+const MAX_CONTROLS = 20;
+const MAX_GUIDE_TRIES = 3;
 const GARMENT_TAB = /^\s*(product|garment) (size|sizes|measurements)\s*$/i;
 const REJECT = /^(reject( all)?( cookies)?|decline( all)?|(use )?(only )?(strictly )?necessary( cookies)?( only)?|refuse( all)?)$/i;
 
@@ -96,8 +100,8 @@ async function imageUrls(page: Page): Promise<string[]> {
       const n = node as Record<string, unknown>;
       const image = n.image;
       if (typeof image === 'string') add(image, 0, 0, true);
-      else if (Array.isArray(image)) image.forEach((i) => add(typeof i === 'string' ? i : (i as Record<string, unknown>)?.url, 0, 0, true));
-      else if (image && typeof image === 'object') add((image as Record<string, unknown>).url, 0, 0, true);
+      else if (Array.isArray(image)) image.forEach((i) => add(typeof i === 'string' ? i : ((i as Record<string, unknown>)?.url ?? (i as Record<string, unknown>)?.contentUrl), 0, 0, true));
+      else if (image && typeof image === 'object') add((image as Record<string, unknown>).url ?? (image as Record<string, unknown>).contentUrl, 0, 0, true);
       Object.values(n).forEach((v) => (Array.isArray(v) ? v.forEach(walk) : typeof v === 'object' && walk(v)));
     };
     for (const s of Array.from(document.querySelectorAll('script[type="application/ld+json"]'))) {
@@ -179,13 +183,19 @@ async function jsonLdOf(page: Page): Promise<unknown[]> {
   );
 }
 
-/** On a Shopify shop, the product's own JSON (<product path>.js), else null. */
+/**
+ * On a Shopify shop, the product's own JSON (<product path>.js), else null. Any
+ * /products/ page is asked, window.Shopify or not (a headless storefront hides it);
+ * a reply that isn't a product (no title and variants) is null.
+ */
 async function shopifyProduct(page: Page): Promise<unknown | null> {
   return page.evaluate(async () => {
-    if (!(window as unknown as { Shopify?: unknown }).Shopify || !/\/products\//.test(location.pathname)) return null;
+    if (!/\/products\//.test(location.pathname)) return null;
     try {
       const res = await fetch(`${location.pathname.replace(/\/$/, '')}.js`, { headers: { Accept: 'application/json' } });
-      return res.ok ? ((await res.json()) as unknown) : null;
+      if (!res.ok || !/json|javascript/i.test(res.headers.get('content-type') ?? '')) return null;
+      const json = (await res.json()) as { title?: unknown; variants?: unknown };
+      return typeof json?.title === 'string' && Array.isArray(json.variants) ? json : null;
     } catch {
       return null;
     }
@@ -207,6 +217,8 @@ async function markOverlay(page: Page): Promise<boolean> {
     for (const n of Array.from(document.querySelectorAll(SEL))) {
       const r = n.getBoundingClientRect();
       const s = getComputedStyle(n);
+      // An overlay already opened and found not to be a guide (Escape may not close it) is never picked again.
+      if (n.closest('[data-linkfit-not-guide]')) continue;
       if (r.width < 100 || r.height < 100 || s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) < 0.1) continue;
       const text = (n as HTMLElement).innerText ?? '';
       if (!/\d/.test(text) || text.length >= pageLength * 0.9) continue;
@@ -220,7 +232,7 @@ async function markOverlay(page: Page): Promise<boolean> {
   });
 }
 
-/** Click the first visible size-guide control and capture what it opens: a pop-up page, a dialog, or the page itself. */
+/** What a size-guide control opened: its text, screenshots and tables. */
 type GuideCapture = { text: string; screenshots: Buffer[]; tables: PageTable[] };
 
 /**
@@ -238,50 +250,92 @@ async function cmTables(page: Page, scope: string, before: PageTable[]): Promise
   return (await tablesIn(page, scope, 'size-guide').catch(() => [])).filter((t) => !seen.has(JSON.stringify(t.cells)));
 }
 
-async function openSizeGuide(page: Page, context: BrowserContext): Promise<GuideCapture | null> {
-  const controls = page.locator('a, button, [role="button"], summary').filter({ hasText: SIZE_GUIDE });
-  for (const el of (await controls.all()).slice(0, 12)) {
-    if (!(await el.isVisible().catch(() => false))) continue;
-    const popup = context.waitForEvent('page', { timeout: 4000 }).catch(() => null);
-    const before = page.url();
-    if (!(await el.click({ timeout: 5000 }).then(() => true).catch(() => false))) continue;
-    const opened = await popup;
-    if (opened) {
-      await settle(opened, 10_000);
-      const text = await opened.innerText('body').catch(() => '');
-      const shots = await slices(opened);
-      const tables = await tablesIn(opened, 'body', 'size-guide').catch(() => []);
-      await opened.close().catch(() => {});
-      return { text, screenshots: shots, tables };
-    }
-    await page.waitForTimeout(2500);
-    if (await markOverlay(page)) {
-      const guide = page.locator('[data-linkfit-guide]').first();
-      const shot = () => guide.screenshot({ type: 'png' }).catch(() => page.screenshot({ type: 'png' }));
-      const text = await guide.innerText().catch(() => '');
-      const screenshots = [await shot()];
-      const tables = await tablesIn(page, '[data-linkfit-guide]', 'size-guide').catch(() => []);
-      let capture: GuideCapture = { text, screenshots, tables };
-      // Many guides open on the body chart; the garment's own measurements are a tab away.
-      const tab = guide.getByText(GARMENT_TAB).first();
-      if (await tab.isVisible().catch(() => false)) {
-        await tab.click({ timeout: 3000 }).catch(() => {});
-        await page.waitForTimeout(1500);
-        const garmentText = await guide.innerText().catch(() => '');
-        if (garmentText !== text) {
-          const garmentTables = await tablesIn(page, '[data-linkfit-guide]', 'size-guide').catch(() => []);
-          capture = { text: `${text}\n\n${garmentText}`, screenshots: [...screenshots, await shot()], tables: [...tables, ...garmentTables] };
-        }
+/**
+ * Click one size-guide control and capture what it opens: a pop-up page, an overlay
+ * (a dialog, drawer or modal), or the page itself (it may navigate). Null when the
+ * click didn't happen. `close` undoes the opening, for a capture that isn't a guide.
+ */
+async function openWith(page: Page, context: BrowserContext, el: Locator): Promise<{ capture: GuideCapture; close: () => Promise<void> } | null> {
+  const popup = context.waitForEvent('page', { timeout: 4000 }).catch(() => null);
+  const before = page.url();
+  if (!(await el.click({ timeout: 5000 }).then(() => true).catch(() => false))) return null;
+  const opened = await popup;
+  if (opened) {
+    await settle(opened, 10_000);
+    const text = await opened.innerText('body').catch(() => '');
+    const shots = await slices(opened);
+    const tables = await tablesIn(opened, 'body', 'size-guide').catch(() => []);
+    await opened.close().catch(() => {});
+    return { capture: { text, screenshots: shots, tables }, close: async () => {} };
+  }
+  await page.waitForTimeout(2500);
+  if (await markOverlay(page)) {
+    const guide = page.locator('[data-linkfit-guide]').first();
+    const shot = () => guide.screenshot({ type: 'png' }).catch(() => page.screenshot({ type: 'png' }));
+    const text = await guide.innerText().catch(() => '');
+    const screenshots = [await shot()];
+    const tables = await tablesIn(page, '[data-linkfit-guide]', 'size-guide').catch(() => []);
+    let capture: GuideCapture = { text, screenshots, tables };
+    // Many guides open on the body chart; the garment's own measurements are a tab away.
+    const tab = guide.getByText(GARMENT_TAB).first();
+    if (await tab.isVisible().catch(() => false)) {
+      await tab.click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      const garmentText = await guide.innerText().catch(() => '');
+      if (garmentText !== text) {
+        const garmentTables = await tablesIn(page, '[data-linkfit-guide]', 'size-guide').catch(() => []);
+        capture = { text: `${text}\n\n${garmentText}`, screenshots: [...screenshots, await shot()], tables: [...tables, ...garmentTables] };
       }
-      return { ...capture, tables: [...capture.tables, ...(await cmTables(page, '[data-linkfit-guide]', capture.tables))] };
     }
-    if (page.url() !== before) await settle(page, 10_000);
-    const tables = await tablesIn(page, 'body', 'size-guide').catch(() => []);
-    return {
-      text: await page.innerText('body').catch(() => ''),
-      screenshots: [await page.screenshot({ type: 'png' })],
-      tables: [...tables, ...(await cmTables(page, 'body', tables))],
+    capture = { ...capture, tables: [...capture.tables, ...(await cmTables(page, '[data-linkfit-guide]', capture.tables))] };
+    const close = async () => {
+      await page.keyboard.press('Escape').catch(() => {});
+      await page
+        .evaluate(() =>
+          document.querySelectorAll('[data-linkfit-guide]').forEach((n) => {
+            n.removeAttribute('data-linkfit-guide');
+            n.setAttribute('data-linkfit-not-guide', '1');
+          }),
+        )
+        .catch(() => {});
+      await page.waitForTimeout(500);
     };
+    return { capture, close };
+  }
+  const navigated = page.url() !== before;
+  if (navigated) await settle(page, 10_000);
+  const tables = await tablesIn(page, 'body', 'size-guide').catch(() => []);
+  const capture = {
+    text: await page.innerText('body').catch(() => ''),
+    screenshots: [await page.screenshot({ type: 'png' })],
+    tables: [...tables, ...(await cmTables(page, 'body', tables))],
+  };
+  const close = async () => {
+    if (!navigated) return;
+    await page.goBack({ timeout: 15_000 }).catch(() => {});
+    await settle(page, 10_000);
+  };
+  return { capture, close };
+}
+
+/**
+ * The size guide: the page's controls that may open one, best-named first
+ * (rankSizeGuideControls), at most MAX_GUIDE_TRIES clicked. What a click opened is
+ * kept only when it reads like a size guide; else it's closed and the next is tried.
+ */
+async function openSizeGuide(page: Page, context: BrowserContext): Promise<GuideCapture | null> {
+  const controls = (await page.locator('a, button, [role="button"], summary').filter({ hasText: SIZE_GUIDE }).all()).slice(0, MAX_CONTROLS);
+  const texts = await Promise.all(controls.map((el) => el.innerText({ timeout: 1000 }).catch(() => '')));
+  let tries = 0;
+  for (const i of rankSizeGuideControls(texts)) {
+    if (tries >= MAX_GUIDE_TRIES) break;
+    const el = controls[i]!;
+    if (!(await el.isVisible().catch(() => false))) continue;
+    tries++;
+    const opened = await openWith(page, context, el);
+    if (!opened) continue;
+    if (looksLikeSizeGuide(opened.capture.text)) return opened.capture;
+    await opened.close();
   }
   return null;
 }
@@ -300,7 +354,7 @@ export async function openProductPage(url: string, profileDir: string): Promise<
   if (headed === '0') return capturePage(url, profileDir, true);
   try {
     const capture = await capturePage(url, profileDir, true);
-    if (!looksBlocked(capture)) return capture;
+    if (!looksBlocked({ ...capture, hasProductData: hasProductData(capture) })) return capture;
   } catch (e) {
     if (!blockedError(e instanceof Error ? e.message : String(e))) throw e;
   }

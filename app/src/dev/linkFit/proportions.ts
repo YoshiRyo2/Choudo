@@ -57,7 +57,7 @@ export function ratioWarning(rows: { diff: number }[]): boolean {
 export const INTENT_WORDS: [FitIntent, RegExp][] = [
   ['oversized', /\b(oversized?|boxy)\b/i],
   ['relaxed', /\b(relaxed|loose|easy)\b/i],
-  ['slim', /\b(slim|fitted|skinny|baby tee|bodycon|tight)\b/i],
+  ['slim', /\b(slim|fitted|skinny|baby tee|baby t[- ]?shirt|shrunken|second[- ]skin|body[- ]hugging|skims your body|contour|bodycon|tight)\b/i],
 ];
 
 /** The brand's fit words as a fit intent: the first match in the order above, else regular. */
