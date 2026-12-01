@@ -59,6 +59,9 @@ const NECK_WORDS: Readonly<Record<Neckline, string>> = {
   mock: 'High neck',
   henley: 'Henley',
   boat: 'Boat neck',
+  halter: 'Halter neck',
+  cami: 'Cami straps',
+  strapless: 'Strapless',
 };
 
 /** One of a Zara product's colours. `code` is Zara's colour id ("401"), `productId` the colour's own product id. */

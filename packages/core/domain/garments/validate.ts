@@ -12,7 +12,10 @@ import {
   GARMENT_WEIGHTS,
   GIRTH_METHODS,
   MEASUREMENT_ORIGINS,
+  isSleevelessNeckline,
   NECKLINES,
+  SLEEVELESS_NECKLINES,
+  SLEEVES,
   PHOTO_LICENCES,
   SOURCE_TIERS,
   STRETCHES,
@@ -49,6 +52,7 @@ export function validateGarment(g: SeedGarment): string[] {
     if (spec.template !== 'tee' && spec.template !== 'shirt') problems.push('only tees and shirts give a neckline');
     else if (!NECKLINES.includes(g.neckline)) problems.push(`neckline must be one of ${NECKLINES.join(', ')}`);
   }
+  problems.push(...validateSleeveless(g, spec.template));
   if ((spec.category === 'outer' || spec.category === 'onepiece') && g.ankleZip !== undefined) problems.push(`a ${g.type} can't have an ankle zip`);
   problems.push(...validateStretch(g.stretch));
   if (g.weight !== undefined && !GARMENT_WEIGHTS.includes(g.weight)) {
@@ -75,6 +79,25 @@ export function validateGarment(g: SeedGarment): string[] {
     for (const [key, raw] of Object.entries(size.measurements)) {
       problems.push(...validateValue(raw).map((p) => `${at}: ${key} ${p}`));
     }
+  }
+  return problems;
+}
+
+/**
+ * A sleeveless top: sleeve "none" only on a tee, always with a halter, cami or
+ * strapless neckline (which never come with sleeves), and no photo yet (photo
+ * landmarks always include the sleeve corners).
+ */
+function validateSleeveless(g: SeedGarment, template: string): string[] {
+  if (g.sleeve !== undefined && !SLEEVES.includes(g.sleeve)) return [`sleeve must be one of ${SLEEVES.join(', ')}`];
+  const problems: string[] = [];
+  const styles = SLEEVELESS_NECKLINES.join(', ');
+  if (g.sleeve === 'none') {
+    if (template !== 'tee') problems.push('only tees can be sleeveless');
+    else if (!isSleevelessNeckline(g.neckline)) problems.push(`a sleeveless top needs a ${styles} neckline`);
+    if (g.image !== undefined || g.backImage !== undefined) problems.push("a sleeveless top can't have a photo yet");
+  } else if (isSleevelessNeckline(g.neckline)) {
+    problems.push(`a ${g.neckline} neckline needs sleeve "none"`);
   }
   return problems;
 }

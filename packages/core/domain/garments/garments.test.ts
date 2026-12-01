@@ -93,6 +93,28 @@ describe('normalizeGarment', () => {
 });
 
 describe('validateSeed', () => {
+  describe('sleeveless tops', () => {
+    const cami: SeedGarment = { ...base, sleeve: 'none', neckline: 'cami' };
+    const problems = (g: SeedGarment) => validateSeed([g]).join('\n');
+
+    it('accepts a tee with sleeve "none" and each sleeveless neckline', () => {
+      for (const neckline of ['halter', 'cami', 'strapless'] as const) expect(validateSeed([{ ...cami, neckline }])).toEqual([]);
+    });
+
+    it('needs a sleeveless neckline with sleeve "none", and sleeve "none" with one', () => {
+      expect(problems({ ...cami, neckline: undefined })).toMatch(/a sleeveless top needs a halter, cami, strapless neckline/);
+      expect(problems({ ...cami, neckline: 'crew' })).toMatch(/a sleeveless top needs/);
+      expect(problems({ ...cami, sleeve: 'short' })).toMatch(/a cami neckline needs sleeve "none"/);
+    });
+
+    it('allows it on tees only, without a photo, and rejects unknown sleeves', () => {
+      expect(problems({ ...cami, type: 'button-up' })).toMatch(/only tees can be sleeveless/);
+      const image = { file: 'x.png', licence: 'local-only', photographedSize: null, landmarks: {} } as unknown as SeedGarment['image'];
+      expect(problems({ ...cami, image })).toMatch(/can't have a photo yet/);
+      expect(problems({ ...base, sleeve: 'cap' as never })).toMatch(/sleeve must be one of short, long, none/);
+    });
+  });
+
   it('flags missing required measurements', () => {
     const bad = { ...base, sizes: [{ label: 'M', measurements: { chest: 19 } }] };
     expect(validateSeed([bad])).toEqual(['garment "test-tee": size M: missing length']);
