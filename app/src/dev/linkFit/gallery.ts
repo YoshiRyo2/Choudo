@@ -15,10 +15,21 @@ export function photoTag(read: CheckedRead, url: string, marks: PhotoMarks): 'sh
   return marks[url] ?? read.photos.find((p) => p.url === url)?.shows ?? 'other';
 }
 
+/**
+ * Whether a photo can stand for this colour. A photo with no colour counts only when
+ * the product comes in one colour: Uniqlo's flat photos are of colours a country
+ * doesn't sell, so with several colours a colourless one is likely another colour's.
+ */
+function photoOfColour(read: CheckedRead, photoColour: string | null, colour: string | null): boolean {
+  if (colour === null) return true;
+  if (photoColour === null) return read.colours.length <= 1;
+  return same(photoColour, colour);
+}
+
 /** A shirt-alone photo of this colour (by mark or tag), front first; null when there's none. Never a worn or untagged one. */
 export function pickPhoto(read: CheckedRead, colour: string | null, marks: PhotoMarks = {}): string | null {
   const byColour = new Map<string, { url: string; view: string; colour: string | null }>();
-  for (const p of read.photos) if (same(p.colour, colour)) byColour.set(p.url, p);
+  for (const p of read.photos) if (photoOfColour(read, p.colour, colour)) byColour.set(p.url, p);
   for (const c of read.colours) if (colour === null || same(c.name, colour)) for (const url of c.photoUrls) if (!byColour.has(url)) byColour.set(url, { url, view: 'other', colour: c.name });
   const alone = [...byColour.values()].filter((p) => photoTag(read, p.url, marks) === 'shirt-alone');
   return (alone.find((p) => p.view === 'front') ?? alone[0])?.url ?? null;
