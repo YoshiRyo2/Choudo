@@ -7,7 +7,7 @@ import type { TableSkip } from './tableChart';
 import type { CheckedRead, ReadBy } from './types';
 
 export type ReadReply =
-  | { ok: true; read: CheckedRead; photos: string[]; skipped: TableSkip[]; localModel: RawRead['localModel'] }
+  | { ok: true; read: CheckedRead; photos: string[]; skipped: TableSkip[]; localModel: RawRead['localModel']; localModelError?: string }
   | { ok: false; reason: 'blocked' | 'not-a-product' | 'error'; message: string };
 
 export type PhotoReply =

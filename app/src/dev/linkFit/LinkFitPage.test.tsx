@@ -233,6 +233,20 @@ describe('LinkFitPage', () => {
     expect(screen.getByText('size guide table: unit unknown')).toBeTruthy();
   });
 
+  it('keeps the code read and says why when the local model failed', async () => {
+    api.readLink.mockResolvedValue({
+      ok: true,
+      read: garmentRead({ chart: null }),
+      photos: [],
+      skipped: [],
+      localModel: 'failed',
+      localModelError: 'The local model answered 400',
+    } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://example.com/products/tee');
+    expect(await screen.findByText('Local model failed (The local model answered 400), so this is what code read alone.')).toBeTruthy();
+  });
+
   it('says there is no size chart and lists the table it skipped', async () => {
     api.readLink.mockResolvedValue({
       ok: true,

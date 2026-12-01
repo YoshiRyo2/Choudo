@@ -5,7 +5,7 @@
  * to tag product photos code left untagged. Loaded by the dev server's handlers.
  */
 
-import { chatRequest, collectChat, modelListed, parsePhotoTag, PHOTO_TAG_SCHEMA, photoTagPrompt, toReadPart, worthTagging, type PhotoShows } from '../../src/dev/linkFit/photoTags';
+import { chatRequest, finishedAnswer, modelListed, parsePhotoTag, PHOTO_TAG_SCHEMA, photoTagPrompt, toReadPart, worthTagging, type PhotoShows } from '../../src/dev/linkFit/photoTags';
 import type { ReadPart } from '../../src/dev/linkFit/mergeRead';
 import { LOCAL_READER_SCHEMA, localReaderInstructions } from '../../src/dev/linkFit/readerPrompt';
 import type { PageCapture } from './openPage';
@@ -39,8 +39,7 @@ async function chat(model: string, system: string, text: string, images: Buffer[
     body: JSON.stringify(chatRequest(model, system, text, images.map((b) => b.toString('base64')), format, maxTokens)),
   });
   if (!res.ok) throw new Error(`The local model answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  // A cut-off answer is unfinished JSON, which reads as nothing.
-  return collectChat(await res.text()).content;
+  return finishedAnswer(await res.text());
 }
 
 const cut = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n[page text cut at ${MAX_TEXT} characters]` : text);

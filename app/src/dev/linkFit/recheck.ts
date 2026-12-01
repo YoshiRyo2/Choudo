@@ -16,7 +16,9 @@ export interface RawRead {
   checkText: string;
   photos: string[];
   readBy: ReadBy;
-  localModel: 'used' | 'off' | 'not-needed';
+  /** 'failed': Ollama was up but its read threw; the read is code's alone (localModelError says why). */
+  localModel: 'used' | 'off' | 'failed' | 'not-needed';
+  localModelError?: string;
   /** Tables on the page that weren't read as a size chart, and why. */
   skipped?: TableSkip[];
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { descriptionLines, fromJsonLd, fromShopify, textFacts } from './productData';
+import { brandFromHost, descriptionLines, fromJsonLd, fromShopify, looksLikeCode, textFacts } from './productData';
 
 const SHOPIFY = {
   title: 'Boxy Crew Tee',
@@ -149,5 +149,20 @@ describe('textFacts', () => {
   it('uses the other text only when the name says nothing', () => {
     expect(textFacts('The Everyday', 'Home / Women / Tops')).toMatchObject({ isTop: true, garmentType: 'tee' });
     expect(textFacts('The Everyday', '')).toEqual({ isTop: false, garmentType: null, sleeve: null });
+  });
+});
+
+describe('brand fallbacks', () => {
+  it("doesn't take a product code in the vendor field for the brand", () => {
+    expect(looksLikeCode('S19096_WHITE')).toBe(true);
+    expect(looksLikeCode('Princess Polly Lower Impact')).toBe(false);
+    expect(looksLikeCode('H&M')).toBe(false);
+    expect(fromShopify({ title: 'So Sweet Baby T Shirt', vendor: 'S19096_WHITE' }, '').brand).toBeUndefined();
+  });
+
+  it("names the shop from its host when no reader found a brand", () => {
+    expect(brandFromHost('https://edikted.com/products/s19096_white')).toBe('Edikted');
+    expect(brandFromHost('https://www.example.co.uk/p/1')).toBe('Example');
+    expect(brandFromHost('not a url')).toBe('');
   });
 });

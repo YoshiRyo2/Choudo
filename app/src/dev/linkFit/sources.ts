@@ -44,7 +44,8 @@ export function parseMeasure(raw: string): { value: number; range: [number, numb
   if (range) {
     const lo = numberOf(range[1]!);
     const hi = numberOf(range[2]!);
-    return { value: (lo + hi) / 2, range: [lo, hi] };
+    // Rounded so 83.8–87.6 reads 85.7, not 85.69999999999999 (two printed decimals at most).
+    return { value: Math.round(((lo + hi) / 2) * 100) / 100, range: [lo, hi] };
   }
   const single = SINGLE.exec(text);
   return single ? { value: numberOf(single[1]!), range: null } : null;

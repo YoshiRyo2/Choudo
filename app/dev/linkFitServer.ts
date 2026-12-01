@@ -10,7 +10,7 @@
  */
 
 import { createReadStream, existsSync } from 'node:fs';
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, extname, join } from 'node:path';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
@@ -158,17 +158,22 @@ async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply 
     );
   }
   if (!saved) return null;
-  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel };
+  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel, localModelError: saved.localModelError };
 }
 
 const httpsOnly = (urls: string[]) => [...new Set(urls)].filter((u) => u.startsWith('https://'));
+
+async function localModelUp(server: ViteDevServer, model: string): Promise<boolean> {
+  const { ollamaUp } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
+  return ollamaUp(model);
+}
 
 /** Save the raw read in the link's folder and answer with it checked. */
 async function saveAndCheck(server: ViteDevServer, dir: string, saved: RawRead): Promise<ReadReply> {
   const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'raw.json'), JSON.stringify(saved, null, 2));
-  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel };
+  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel, localModelError: saved.localModelError };
 }
 
 /** Choudo's own Uniqlo / Zara reader for the link, or null (another shop, or the reader couldn't read it). */
@@ -234,7 +239,12 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   const dir = cacheDir(root, url);
   if (!fresh) {
     const saved = await savedRead(server, dir);
-    if (saved) return saved;
+    // A read the local model missed (off, or it failed) is read again once Ollama answers.
+    const modelMissed = saved?.ok && (saved.localModel === 'off' || saved.localModel === 'failed');
+    if (saved && !(modelMissed && (await localModelUp(server, model)))) return saved;
+  } else {
+    // "Read again" tags the photos again too: old tags may predate a fix to tagging.
+    await rm(join(dir, 'photo-tags.json'), { force: true });
   }
   const brand = await brandRead(server, url);
   if (brand) return saveAndCheck(server, dir, await withPhotoTags(server, dir, brand, model));
@@ -260,17 +270,28 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
   const plan = planRead(capture, parseProductLink(url));
   let localModel: RawRead['localModel'] = 'not-needed';
+  let localModelError: string | undefined;
   const parts = [...plan.parts];
   if (plan.needsModel) {
     const { ollamaUp, localRead } = (await server.ssrLoadModule('/dev/linkFit/localModel.ts')) as LocalModel;
     localModel = (await ollamaUp(model)) ? 'used' : 'off';
-    if (localModel === 'used') parts.push({ by: 'local-model', part: await localRead(capture, model) });
+    if (localModel === 'used') {
+      try {
+        parts.push({ by: 'local-model', part: await localRead(capture, model) });
+      } catch (e) {
+        // Keep what code read (name, sizes, photos) rather than losing the whole read.
+        localModel = 'failed';
+        localModelError = e instanceof Error ? e.message : String(e);
+      }
+    }
   }
-  const raw = mergeRead(parts);
+  const { brandFromHost } = (await server.ssrLoadModule('/src/dev/linkFit/productData.ts')) as typeof import('../src/dev/linkFit/productData');
+  const merged = mergeRead(parts);
+  const raw = merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) };
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
   const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]);
   const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;
-  const saved = await withPhotoTags(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, skipped: plan.skipped }, model);
+  const saved = await withPhotoTags(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, localModelError, skipped: plan.skipped }, model);
   return saveAndCheck(server, dir, saved);
 }
 

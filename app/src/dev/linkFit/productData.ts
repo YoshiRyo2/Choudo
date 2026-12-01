@@ -77,6 +77,19 @@ function describe(html: unknown): ReadPart {
 type Photo = ReaderOutput['photos'][number];
 
 /** Shopify's /products/<handle>.js (or .json) product. */
+/** A vendor field holding a product code ("S19096_WHITE"), not a brand: no spaces, a digit, and a _ or -. */
+export const looksLikeCode = (vendor: string) => !/\s/.test(vendor) && /\d/.test(vendor) && /[_-]/.test(vendor);
+
+/** A brand from the shop's host ("edikted.com" → "Edikted"): only when no reader found one. */
+export function brandFromHost(url: string): string {
+  try {
+    const label = new URL(url).hostname.replace(/^(www|us|shop|store|en)\./, '').split('.')[0] ?? '';
+    return label ? label[0]!.toUpperCase() + label.slice(1) : '';
+  } catch {
+    return '';
+  }
+}
+
 export function fromShopify(product: unknown, pageUrl: string): ReadPart {
   void pageUrl;
   const p = isObject(product) && isObject(product.product) ? product.product : product;
@@ -91,7 +104,7 @@ export function fromShopify(product: unknown, pageUrl: string): ReadPart {
   const name = text(p.title);
   const brand = text(p.vendor);
   if (name) part.name = name;
-  if (brand) part.brand = brand;
+  if (brand && !looksLikeCode(brand)) part.brand = brand;
   if (sizeOption) {
     const values = sizeOption.values.length ? sizeOption.values : unique(variants.map((v) => valueOf(v, sizeOption.position)).filter((v) => v !== null));
     const sold = values.filter((s) => variants.some((v) => valueOf(v, sizeOption.position) === s && v.available !== false));

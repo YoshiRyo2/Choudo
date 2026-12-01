@@ -15,6 +15,7 @@ import { compareSizes, type SizeMismatch } from './compare';
 import {
   blockedText,
   LOCAL_MODEL_OFF,
+  localModelFailed,
   NO_CHART,
   NO_FLAT_PHOTO,
   NO_PHOTO_LENGTH,
@@ -232,7 +233,7 @@ export function LinkFitPage() {
         )}
       </form>
 
-      {loading && <p className="linkfit-status">Opening the page and reading it… (up to a minute)</p>}
+      {loading && <p className="linkfit-status">Opening the page and reading it… (a minute or two; a few more when the local model reads it)</p>}
       {failed && <p className="linkfit-error">{failed}</p>}
       {reply && !reply.ok && (
         <p className="linkfit-error">
@@ -248,6 +249,7 @@ export function LinkFitPage() {
             </h2>
             {read.isTop && !read.chart && <p className="linkfit-error">{NO_CHART}</p>}
             {reply?.ok && reply.localModel === 'off' && <p className="linkfit-warn">{LOCAL_MODEL_OFF}</p>}
+            {reply?.ok && reply.localModel === 'failed' && <p className="linkfit-warn">{localModelFailed(reply.localModelError)}</p>}
             {read.chart && !soldSizesMatch(read) && (
               <p className="linkfit-warn">Sizes sold didn&apos;t match the chart&apos;s labels, so every chart size is drawn.</p>
             )}

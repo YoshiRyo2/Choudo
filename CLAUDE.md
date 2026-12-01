@@ -664,7 +664,7 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
 - `dev/linkFitServer.ts` (Vite `apply: 'serve'`) reads a link for free: Choudo's own Uniqlo / Zara reader
   for theirs (`brandReads.ts`), else it opens the page in Chromium on the laptop and code reads its
   Shopify product JSON, JSON-LD, size-chart tables (`tableChart.ts`: sizes as rows or columns, cm when
-  both units are printed, never a guessed unit) and description lines (`productData.ts`, `readLinkOrder.ts`,
+  both units are printed or the chart is printed twice, in inches and in cm, never a guessed unit) and description lines (`productData.ts`, `readLinkOrder.ts`,
   merged by `mergeRead.ts`). Only when code finds no chart or no name, the optional local model (Ollama,
   `brew install ollama` or the installer, then `ollama pull qwen2.5vl:7b`; `LINKFIT_OLLAMA_MODEL` in
   `app/.env.local` picks another) reads the screenshots and text, and tags photos as the shirt by itself or
@@ -672,6 +672,8 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
   again on each load (`recheck.ts`), so a fix to the checks costs nothing; older Claude reads still open.
   Requests to `/__dev/link-fit/*` carry only links, photo URLs and a run-log entry
   (`requests.ts` refuses any other key): the body never leaves the laptop.
+- A shop that blocks headless Chromium (Zara's Akamai) is opened once more in a window on the laptop
+  (`openPage.ts`); `LINKFIT_HEADED=1` always shows the window, `LINKFIT_HEADED=0` never does.
 - Pages, photos, cut-outs, reads and `runs.jsonl` go under `app/photo-sources/link-fit/`, never committed.
   A garment chart is tier D ("Measured by <brand>"); a body chart is an estimate, tier F
   ("Estimated from <brand>'s body chart"). Fetched garments here never enter seed.json or the app.

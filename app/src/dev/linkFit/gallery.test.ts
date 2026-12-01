@@ -30,9 +30,15 @@ describe('pickPhoto', () => {
     expect(pickPhoto(backOnly, 'Black')).toBe('https://i/black-back.jpg');
   });
 
-  it('counts a photo with no colour for any colour', () => {
-    const plain = { ...read, photos: [{ url: 'https://i/flat.jpg', shows: 'shirt-alone' as const, view: 'front' as const, colour: null }] };
+  it('counts a photo with no colour when the product comes in one colour', () => {
+    const plain = { ...read, colours: [{ name: 'White', photoUrls: [] }], photos: [{ url: 'https://i/flat.jpg', shows: 'shirt-alone' as const, view: 'front' as const, colour: null }] };
     expect(pickPhoto(plain, 'White')).toBe('https://i/flat.jpg');
+  });
+
+  it("doesn't count a photo with no colour when there are several (it may be another colour's)", () => {
+    const pink = { ...read, photos: [{ url: 'https://i/pink-flat.jpg', shows: 'shirt-alone' as const, view: 'front' as const, colour: null }] };
+    expect(pickPhoto(pink, 'White')).toBeNull();
+    expect(pickPhoto(pink, null)).toBe('https://i/pink-flat.jpg');
   });
 });
 
