@@ -248,7 +248,9 @@ const inStock = (offerish: unknown) => list(offerish).every((o) => !isObject(o) 
 
 /** The first schema.org Product (or ProductGroup) in the page's JSON-LD. */
 export function fromJsonLd(nodes: unknown[]): ReadPart {
-  const product = nodesOf(nodes).find((n) => typesOf(n).some((t) => t === 'Product' || t === 'ProductGroup'));
+  const products = nodesOf(nodes).filter((n) => typesOf(n).some((t) => t === 'Product' || t === 'ProductGroup'));
+  // A ProductGroup is the whole product (its variants, its gallery); a lone Product beside it is often one look (Edikted).
+  const product = products.find((n) => typesOf(n).includes('ProductGroup')) ?? products[0];
   if (!product) return {};
   const part: ReadPart = { ...describe(product.description) };
   const name = text(product.name);
@@ -271,7 +273,8 @@ export function fromJsonLd(nodes: unknown[]): ReadPart {
   }));
   if (colours.length) part.colours = colours;
   const colourOf = new Map(colours.flatMap((c) => c.photoUrls.map((u) => [u, c.name] as const)));
-  const urls = unique([...list(product.image).map(https), ...items.flatMap((i) => i.image)].filter((u) => u !== null));
+  const others = products.filter((n) => n !== product).flatMap((n) => list(n.image).map(https));
+  const urls = unique([...list(product.image).map(https), ...items.flatMap((i) => i.image), ...others].filter((u) => u !== null));
   if (urls.length) part.photos = urls.map((url) => ({ url, shows: 'other', view: 'other', colour: colourOf.get(url) ?? null }));
   return part;
 }

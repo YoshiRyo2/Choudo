@@ -171,6 +171,8 @@ async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply 
 }
 
 const httpsOnly = (urls: string[]) => [...new Set(urls)].filter((u) => u.startsWith('https://'));
+/** A read's photos at most: a gallery, never a whole page of thumbnails, flags and related products. */
+const MAX_READ_PHOTOS = 40;
 
 /** Save the raw read in the link's folder and answer with it checked. */
 async function saveAndCheck(server: ViteDevServer, dir: string, saved: RawRead): Promise<ReadReply> {
@@ -274,7 +276,7 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   const merged = mergeRead(plan.parts);
   const raw = merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) };
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
-  const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]);
+  const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]).slice(0, MAX_READ_PHOTOS);
   const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;
   return saveAndCheck(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, skipped: plan.skipped });
 }

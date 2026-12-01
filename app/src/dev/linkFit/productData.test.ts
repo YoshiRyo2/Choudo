@@ -108,6 +108,17 @@ describe('fromJsonLd', () => {
     expect(part.colours).toEqual([{ name: 'Navy', photoUrls: ['https://img.example/navy.jpg'] }]);
   });
 
+  it("takes a ProductGroup's own images when its variants have none", () => {
+    const group = { '@type': 'ProductGroup', name: 'So Sweet Baby T Shirt', image: ['https://img.example/a.jpg', 'https://img.example/b.jpg'], hasVariant: [{ '@type': 'Product', size: 'S' }] };
+    expect(fromJsonLd([group]).photos?.map((p) => p.url)).toEqual(['https://img.example/a.jpg', 'https://img.example/b.jpg']);
+  });
+
+  it('prefers the ProductGroup, with its whole gallery, over a one-image Product before it (Edikted)', () => {
+    const product = { '@type': 'Product', name: 'So Sweet Baby T Shirt', image: 'https://img.example/look.jpg' };
+    const group = { '@type': 'ProductGroup', name: 'So Sweet Baby T Shirt', image: ['https://img.example/a.jpg', 'https://img.example/b.jpg'], hasVariant: [{ '@type': 'Product', size: 'S' }] };
+    expect(fromJsonLd([product, group]).photos?.map((p) => p.url)).toEqual(['https://img.example/a.jpg', 'https://img.example/b.jpg', 'https://img.example/look.jpg']);
+  });
+
   it('is empty with no Product', () => {
     expect(fromJsonLd([{ '@type': 'Organization', name: 'Shop' }])).toEqual({});
   });
