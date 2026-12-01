@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatRequest, collectChat, modelListed, parsePhotoTag, PHOTO_TAG_SCHEMA, photoTagPrompt, toReadPart, worthTagging } from './photoTags';
+import { chatRequest, collectChat, finishedAnswer, modelListed, parsePhotoTag, PHOTO_TAG_SCHEMA, photoTagPrompt, toReadPart, worthTagging } from './photoTags';
 
 describe('photo tags', () => {
   it('asks for the shirt by itself, naming flat lays and ghost mannequins', () => {
@@ -108,5 +108,15 @@ describe('toReadPart', () => {
 
   it('is empty for an answer that is not JSON', () => {
     expect(toReadPart('sorry')).toEqual({});
+  });
+});
+
+describe('finishedAnswer', () => {
+  it('is the answer when the reply finished', () => {
+    expect(finishedAnswer('{"message":{"content":"{}"},"done":true,"done_reason":"stop"}\n')).toBe('{}');
+  });
+
+  it('fails a reply cut off at the length cap, so the read is marked failed rather than saved as used', () => {
+    expect(() => finishedAnswer('{"message":{"content":"{\\"a\\": ["}}\n{"done":true,"done_reason":"length"}\n')).toThrow('cut off');
   });
 });

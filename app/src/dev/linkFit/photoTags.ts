@@ -82,6 +82,17 @@ export function collectChat(ndjson: string): { content: string; cutOff: boolean 
   return { content, cutOff };
 }
 
+/**
+ * A streamed reply's answer, or an error when it was cut off at the length cap: an
+ * unfinished answer is unfinished JSON, which would read as an empty (yet "used")
+ * read and be saved, so it fails instead and the read is marked 'failed'.
+ */
+export function finishedAnswer(ndjson: string): string {
+  const { content, cutOff } = collectChat(ndjson);
+  if (cutOff) throw new Error('The local model ran out of room: its answer was cut off');
+  return content;
+}
+
 /** Ollama's /api/tags lists the model ("llava" matches "llava:latest"). */
 export function modelListed(tags: unknown, model: string): boolean {
   const models = (tags as { models?: unknown } | null)?.models;

@@ -232,6 +232,11 @@ describe("Edikted's chart printed twice under an in / cm toggle", () => {
     expect(bestChart([cm]).skipped).toEqual([{ where: 'page', reason: 'unit unknown' }]);
   });
 
+  it('pairs tables whose sizes are numbers (only the measurements are compared)', () => {
+    const numbered = (t: PageTable): PageTable => ({ ...t, cells: t.cells.map((r, i) => (i === 0 ? r : [String(i * 2), ...r.slice(1)])) });
+    expect(twinUnits([numbered(inches), numbered(cm)])).toEqual(new Map([[0, 'in'], [1, 'cm']]));
+  });
+
   it("doesn't pair two tables of different charts", () => {
     const other: PageTable = { ...cm, cells: cm.cells.map((r, i) => (i === 0 ? r : [r[0]!, '90', '70', '95'])) };
     expect(twinUnits([inches, other]).size).toBe(0);

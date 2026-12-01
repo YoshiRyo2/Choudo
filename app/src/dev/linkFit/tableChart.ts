@@ -116,8 +116,10 @@ export function twinUnits(tables: PageTable[]): Map<number, 'cm' | 'in'> {
       if (shape(a) !== shape(b)) continue;
       const pairs: [number, number][] = [];
       let sameCount = true;
+      // Measurements only: the header row and the size column are equal in both, so they'd fail the ratio.
       a.cells.forEach((row, r) =>
         row.forEach((cell, c) => {
+          if (r === 0 || c === 0) return;
           const [x, y] = [numbersIn(cell), numbersIn(b.cells[r]?.[c] ?? '')];
           if (x.length !== y.length) sameCount = false;
           x.forEach((n, k) => pairs.push([n, y[k]!]));
