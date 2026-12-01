@@ -80,13 +80,13 @@ function checkValues(
     const v = values[key];
     if (!v) continue;
     const drop = (reason: DropReason) => dropped.push({ size, key, raw: v.raw, reason });
-    if (!v.source || !v.source.trim()) {
-      drop('no-source');
-      continue;
-    }
     // Only the local model reads images, and its numbers are never used: listed as dropped, not checked.
     if (byModel || v.from === 'image') {
       drop('read-by-model');
+      continue;
+    }
+    if (!v.source || !v.source.trim()) {
+      drop('no-source');
       continue;
     }
     const parsed = parseMeasure(v.raw);

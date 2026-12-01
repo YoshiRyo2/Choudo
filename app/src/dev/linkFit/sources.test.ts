@@ -124,9 +124,9 @@ describe('checkSources', () => {
     expect(r.dropped.map((d) => d.reason)).toEqual(['read-by-model', 'read-by-model']);
   });
 
-  it('still calls an image value with an empty source no-source', () => {
+  it('lists a model value with no source as read by the model too', () => {
     const r = checkSources(read({ S: { chest: { raw: '50', source: ' ', from: 'image' } } }), PAGE);
-    expect(r.dropped).toEqual([{ size: 'S', key: 'chest', raw: '50', reason: 'no-source' }]);
+    expect(r.dropped).toEqual([{ size: 'S', key: 'chest', raw: '50', reason: 'read-by-model' }]);
   });
 
   it('keeps a value read from data (a table or JSON) without the text test', () => {

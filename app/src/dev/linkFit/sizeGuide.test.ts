@@ -16,6 +16,10 @@ describe('rankSizeGuideControls', () => {
     expect(rankSizeGuideControls(texts)).toEqual([2, 3, 1, 0, 4]);
   });
 
+  it("still offers controls named for sizing or size and fit in longer words (Fit & Sizing, Size & Fit details)", () => {
+    expect(rankSizeGuideControls(['Fit & Sizing', 'Size & Fit details', 'Sizing info', 'Related items'])).toEqual([0, 1, 2]);
+  });
+
   it('never ranks a text over 40 characters first', () => {
     const texts = ['Click here to see our full size guide for every collection we sell', 'Fit guide'];
     expect(rankSizeGuideControls(texts)[0]).toBe(1);
@@ -31,9 +35,17 @@ describe('looksLikeSizeGuide', () => {
     expect(looksLikeSizeGuide(EDIKTED_GUIDE)).toBe(true);
   });
 
-  it('is true for a measurement word near a number, or two size labels', () => {
+  it('is true for a measurement with its unit, or size rows with numbers', () => {
     expect(looksLikeSizeGuide('Pit to pit: 20 in')).toBe(true);
-    expect(looksLikeSizeGuide('XS\nS\nM')).toBe(true);
+    expect(looksLikeSizeGuide('Chest 52 cm')).toBe(true);
+    expect(looksLikeSizeGuide('S 50 70\nM 52 72')).toBe(true);
     expect(looksLikeSizeGuide('Free shipping over $50')).toBe(false);
+  });
+
+  it('is false for related products, reviews and a size picker: numbers, but no chart', () => {
+    expect(looksLikeSizeGuide('Related items\nOrganic Cotton Poplin Big Shirt\n$59.95\n1 of 6\nCompare at 2 colors')).toBe(false);
+    expect(looksLikeSizeGuide('You may also like\nHigh-Waist 7/8 Legging\n$98')).toBe(false);
+    expect(looksLikeSizeGuide('Reviews\nRated 4 out of 5\n12 reviews')).toBe(false);
+    expect(looksLikeSizeGuide('Crew Tee\n$29.90\nSize\nXS\nS\nM\nL\nAdd to bag\nBody length: regular')).toBe(false);
   });
 });

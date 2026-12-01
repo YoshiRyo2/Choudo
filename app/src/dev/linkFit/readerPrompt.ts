@@ -14,7 +14,16 @@ const BLOCKED_WORDS = /access denied|are you a robot|verify you are human|captch
 const SHORT_PAGE = 500;
 
 /** Where a shop sends a browser it doesn't trust: a challenge or captcha page (Shein's /risk/challenge, PerimeterX). */
-const CHALLENGE_URL = /\/risk\/|challenge|captcha|\/blocked|px-captcha|perimeterx/i;
+const CHALLENGE_PATH = /(^|\/)(risk|challenge|captcha|blocked)(\/|$)/i;
+const CHALLENGE_URL = /px-captcha|perimeterx/i;
+/** The browser landed on a challenge page: a whole path segment says so (never a product slug like "challenge-tee"). */
+function challengeUrl(url: string): boolean {
+  try {
+    return CHALLENGE_PATH.test(new URL(url).pathname) || CHALLENGE_URL.test(url);
+  } catch {
+    return false;
+  }
+}
 /** A page with less visible text than this, and no product data, is blank: the shop served the browser nothing. */
 export const BLANK_PAGE = 200;
 
@@ -25,7 +34,7 @@ export const BLANK_PAGE = 200;
  */
 export function looksBlocked(capture: { status: number; title: string; text: string; finalUrl?: string; hasProductData?: boolean }): boolean {
   if (BLOCKED_STATUS.has(capture.status)) return true;
-  if (capture.finalUrl && CHALLENGE_URL.test(capture.finalUrl)) return true;
+  if (capture.finalUrl && challengeUrl(capture.finalUrl)) return true;
   if (capture.hasProductData === false && capture.text.replace(/\s+/g, ' ').trim().length < BLANK_PAGE) return true;
   return BLOCKED_WORDS.test(`${capture.title}\n${capture.text}`) && capture.text.trim().length < SHORT_PAGE;
 }

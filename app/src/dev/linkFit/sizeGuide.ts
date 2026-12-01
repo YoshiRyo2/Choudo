@@ -8,7 +8,7 @@
 import { isSize } from './tableChart';
 
 const EXACT = new Set(['size guide', 'size chart', 'sizing', 'size & fit', 'size and fit', 'click here for our size guide', 'view size guide']);
-const NAMES_GUIDE = /size guide|size chart/i;
+const NAMES_GUIDE = /size guide|size chart|sizing|size (&|and) fit/i;
 const NAMES_MEASURES = /measurements|fit guide/i;
 /** A control's text longer than this is a sentence, not a control's name: never tried first. */
 const LONG = 40;
@@ -31,11 +31,25 @@ export function rankSizeGuideControls(texts: string[]): number[] {
     .map((c) => c.i);
 }
 
-const MEASURE_NEAR_NUMBER = /\b(bust|chest|waist|hips?|length|pit to pit)\b[^\n\d]{0,30}\d|\d[^\n]{0,15}\b(bust|chest|waist|hips?|length|pit to pit)\b/i;
+/** A measurement word with a number and its unit: "Pit to pit: 20 in", "Chest 52 cm". */
+const MEASURE_WITH_UNIT = /\b(bust|chest|waist|hips?|length|pit to pit)\b[^\n\d]{0,30}\d+(?:[.,]\d+)?(?:\s*[½¼¾])?\s*(cm\b|in\b|inch|"|″)/i;
+const NUMBER_FIRST = /^\s*\d/;
 
-/** Text that reads like a size guide: two different size labels, or a measurement word near a number. */
+/**
+ * Text that reads like a size guide: a measurement with its unit, or at least two
+ * chart rows, a size label with numbers after it on its line or the next ("XS\t31.5",
+ * Uniqlo's "XXS" then "\t25 ¾"). Related products, reviews and a size picker have
+ * numbers and sizes, but no such rows.
+ */
 export function looksLikeSizeGuide(text: string): boolean {
-  if (MEASURE_NEAR_NUMBER.test(text)) return true;
-  const labels = new Set(text.split(/[\s\t,|/]+/).filter((w) => w && isSize(w)).map((w) => w.toUpperCase()));
-  return labels.size >= 2;
+  if (MEASURE_WITH_UNIT.test(text)) return true;
+  const lines = text.split('\n');
+  const rows = new Set<string>();
+  lines.forEach((line, i) => {
+    const [first, ...rest] = line.trim().split(/\s+/);
+    if (!first || !isSize(first)) return;
+    const after = rest.join(' ');
+    if (NUMBER_FIRST.test(after) || (!after && NUMBER_FIRST.test(lines[i + 1] ?? ''))) rows.add(first.toUpperCase());
+  });
+  return rows.size >= 2;
 }

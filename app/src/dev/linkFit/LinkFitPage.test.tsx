@@ -325,6 +325,25 @@ describe('LinkFitPage', () => {
       expect(api.tags).toHaveBeenCalledTimes(1);
     });
 
+    it('says tagging stopped, and why, when a tags call fails', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags
+        .mockResolvedValueOnce({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply)
+        .mockResolvedValueOnce({ ok: false, reason: 'error', message: 'Read this link first.' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText('Tagging stopped, 2 left: Read this link first.')).toBeTruthy();
+      expect(screen.queryByText('Tagging photos… 2 left')).toBeNull();
+    });
+
+    it('says tagging stopped when a call makes no progress', async () => {
+      api.readLink.mockResolvedValue(readReply());
+      api.tags.mockResolvedValue({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      expect(await screen.findByText('Tagging stopped, 2 left')).toBeTruthy();
+    });
+
     it('stops when a call makes no progress', async () => {
       api.readLink.mockResolvedValue(readReply());
       api.tags.mockResolvedValue({ ok: true, tags: { [PHOTO]: 'worn' }, pending: 2, localModel: 'used' } satisfies TagsReply);
@@ -397,6 +416,15 @@ describe('LinkFitPage', () => {
         vi.advanceTimersByTime(3000);
       });
       expect(screen.getByText('Reading… 3 s')).toBeTruthy();
+    });
+
+    it('lets Ryo type a weight with two decimals', async () => {
+      api.readLink.mockResolvedValue({ ok: true, read: bodyRead(), photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+      render(<LinkFitPage />);
+      paste('https://us.princesspolly.com/products/tee');
+      const weight = (await screen.findByLabelText('Weight kg')) as HTMLInputElement;
+      fireEvent.change(weight, { target: { value: '68.04' } });
+      expect(weight.value).toBe('68.04');
     });
 
     it('shows a stored height and weight to one decimal', async () => {

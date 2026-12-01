@@ -43,6 +43,8 @@ const UNIT = String.raw`cm|centimet\w*|inches|inch|in\.?|"|″`;
 const PAIR = new RegExp(String.raw`(${NUM})\s*(${UNIT})(?![A-Za-z])`, 'gi');
 const unitOf = (u: string): 'cm' | 'in' => (/^c/i.test(u) ? 'cm' : 'in');
 
+const MODEL_LINE = /\bmodels?\b|\bwearing\b|\bwears\b|\bheight\b/i;
+
 /** The chart key a measurement's words name: keyOf's, plus "long" for a length ("22" long"). */
 const keyOfWords = (words: string): ChartKey | null => (/^\s*long\s*$/i.test(words) ? 'length' : keyOf(words));
 
@@ -60,7 +62,10 @@ function measurement(segment: string): { key: ChartKey; raw: string; unit: 'cm' 
   if (!/^[\s()/]*$/.test(segment.slice(start, end).replace(PAIR, ''))) return null;
   const before = segment.slice(0, start).replace(/[\s:\-–]+$/, '');
   const after = segment.slice(end).replace(/^[\s)]+/, '');
-  const key = (/[A-Za-z]/.test(after) ? keyOfWords(after) : null) ?? (/[A-Za-z]/.test(before) && !after.trim() ? keyOfWords(before) : null);
+  // A number before this one ("Chest 26 – 28 in") is a range or another measurement: never half of it.
+  if (/\d/.test(before) || /[-–—]\s*$/.test(segment.slice(0, start))) return null;
+  // The label before the number wins ("Length 25 in from shoulder" is a length); else the words after it.
+  const key = (/[A-Za-z]/.test(before) ? keyOfWords(before) : null) ?? (/[A-Za-z]/.test(after) ? keyOfWords(after) : null);
   if (!key) return null;
   const pick = pairs.find((p) => unitOf(p[2]!) === 'cm') ?? pairs[0]!;
   return { key, raw: pick[1]!, unit: unitOf(pick[2]!) };
@@ -84,7 +89,8 @@ export function descriptionLines(description: string): {
   );
   const source = (line: string) => `description › "${line}"`;
   const fitWords: Sourced[] = lines.filter((l) => FIT_WORDS.some((re) => re.test(l))).map((l) => ({ raw: l, source: source(l), from: 'data' }));
-  const measured = lines.flatMap((line) =>
+  // A line about the model ("Model's height 178 cm, bust 82 cm", "wears size S") is a body, never the garment.
+  const measured = lines.filter((line) => !MODEL_LINE.test(line)).flatMap((line) =>
     line.split(/,\s+|;|·/).flatMap((segment) => {
       const m = measurement(segment.trim());
       return m ? [{ ...m, line }] : [];
@@ -106,7 +112,7 @@ const SIZE_WORDS: [RegExp, string][] = [
 ];
 const sizeWord = (w: string) => SIZE_WORDS.find(([re]) => re.test(w.trim()))?.[1] ?? w.trim().toUpperCase();
 
-const TAKEN_FROM = /(?:garment )?measurements[^.]{0,40}?taken from size:?\s*(x-small|x-large|extra small|extra large|small|medium|large|[A-Za-z0-9]{1,4})\b/i;
+const TAKEN_FROM = /(?:garment )?measurements[^.]{0,40}?taken from size:?\s*(x-small|x-large|xsmall|xlarge|extra small|extra large|small|medium|large|[A-Za-z0-9]{1,4})\b/i;
 /** How far past "taken from size" the measurements may be printed. */
 const SAMPLE_WINDOW = 300;
 const SAME_LINE = new RegExp(String.raw`^[-•*]?\s*([A-Za-z][A-Za-z ()/-]*?)\s*:\s*(${NUM})\s*(${UNIT})\s*$`, 'i');
@@ -134,27 +140,31 @@ export function singleSizeMeasures(text: string): GarmentSample<Sourced> | null 
     unit = vu;
     values[key] = { raw, source: snippet.trim(), from: 'text' };
   };
-  lines.forEach((line, i) => {
+  for (const [i, line] of lines.entries()) {
     const same = SAME_LINE.exec(line);
     const sameKey = same ? keyOf(same[1]!) : null;
     if (same && sameKey) {
       take(sameKey, same[2]!, same[3]!, line);
       pending = null;
-      return;
+      continue;
     }
     const label = LABEL_LINE.exec(line);
     const labelKey = label ? keyOf(label[1]!) : null;
     if (label && labelKey) {
       pending = { key: labelKey, at: i };
-      return;
+      continue;
     }
     const value = VALUE_LINE.exec(line.trim());
     if (value && pending) {
       const { key, at } = pending;
       take(key, value[1]!, value[2]!, lines.slice(at, i + 1).join('\n'));
       pending = null;
+      continue;
     }
-  });
+    // Past the sample: once a value is read, the first other line ("Model info") ends it.
+    // A label's how-to lines (Abercrombie) come while it waits for its value.
+    if (line.trim() && !pending && Object.keys(values).length) break;
+  }
   if (!unit || !Object.keys(values).length) return null;
   const sample: GarmentSample<Sourced> = { size: sizeWord(taken[1]!), unit, values };
   if (/highest point of (your|the) shoulder/i.test(windowText)) sample.lengthFrom = 'hps';

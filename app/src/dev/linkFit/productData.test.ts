@@ -166,6 +166,13 @@ describe('descriptionLines', () => {
     expect(r.oneSizeValues.waist?.raw).toBe('36');
   });
 
+  it("never reads a model's body as the garment, a label after the number over the one before, or one end of a range", () => {
+    expect(descriptionLines("Model's height 178 cm, bust 82 cm, waist 60 cm, hips 88 cm, wears size S").oneSizeValues).toEqual({});
+    expect(descriptionLines('Model is wearing a size S. Bust 82 cm').oneSizeValues).toEqual({});
+    expect(descriptionLines('Fits true to size. Length 25 in from shoulder').oneSizeValues).toEqual({ length: { raw: '25', source: 'description › "Fits true to size. Length 25 in from shoulder"', from: 'data' } });
+    expect(descriptionLines('Chest 26 – 28 in').oneSizeValues).toEqual({});
+  });
+
   it('reads fit words, cropped and longline too', () => {
     expect(descriptionLines('Cropped, boxy shape\nLongline cut').fitWords.map((w) => w.raw)).toEqual(['Cropped, boxy shape', 'Longline cut']);
   });
@@ -187,6 +194,15 @@ describe('singleSizeMeasures', () => {
     expect(r!.values.length?.raw).toBe('24.00');
     // The snippet is in the page, so the text check can find it.
     expect(text.replace(/\s+/g, ' ')).toContain(r!.values.length!.source.replace(/\s+/g, ' '));
+  });
+
+  it("stops at the first line after the sample that isn't a measurement (a model block below)", () => {
+    const r = singleSizeMeasures('Measurements taken from size Small\n- Chest: 26"\n- Length: 17.5"\nModel info\nHeight: 5\'9"\nWaist: 24"\nHips: 35"');
+    expect(Object.keys(r!.values).sort()).toEqual(['chest', 'length']);
+  });
+
+  it('reads XSmall as XS', () => {
+    expect(singleSizeMeasures('Measurements taken from size XSmall\nLength: 20"')?.size).toBe('XS');
   });
 
   it('normalises size words', () => {

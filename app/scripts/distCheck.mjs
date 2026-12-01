@@ -26,6 +26,7 @@ export const DEV_ONLY_TEXT = [
   'Ollama',
   'Tagging photos…',
   'Photos tagged',
+  'Tagging stopped',
   'Measured by',
   'Shirt by itself, colour not confirmed',
   "The link-fit reader isn't running",

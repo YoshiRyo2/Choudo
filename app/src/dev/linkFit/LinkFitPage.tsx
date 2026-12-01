@@ -18,6 +18,7 @@ import {
   readingFor,
   PHOTOS_TAGGED,
   taggingLeft,
+  taggingStopped,
   localModelFailed,
   NO_CHART,
   NO_FLAT_PHOTO,
@@ -50,12 +51,15 @@ import { CHART_KEYS } from './types';
  * The body entered here stays in this page: the server only ever gets links.
  */
 
+const oneDecimal = (x: number) => Math.round(x * 10) / 10;
+
 const DEFAULT_BODY: BodyInput = { heightCm: 165, weightKg: 60, bodyType: 'womens' };
 
 function storedBody(): BodyInput {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(STORAGE_KEYS.body) ?? 'null');
-    return v && isStoredBody(v) ? v : DEFAULT_BODY;
+    // A pound-converted weight (68.0388555 kg) is shown to one decimal; what Ryo types is kept as typed.
+    return v && isStoredBody(v) ? { ...v, heightCm: oneDecimal(v.heightCm), weightKg: oneDecimal(v.weightKg) } : DEFAULT_BODY;
   } catch {
     return DEFAULT_BODY;
   }
@@ -122,6 +126,8 @@ export function LinkFitPage() {
   /** The last photo-tags reply for this read (the tags route, asked again until done). */
   /** Seconds the read has been out, counted while it is. */
   const [seconds, setSeconds] = useState(0);
+  /** Tagging stopped before every photo was tagged: why, when a call failed. */
+  const [tagStop, setTagStop] = useState<{ why: string | null } | null>(null);
   const [tagged, setTagged] = useState<Extract<TagsReply, { ok: true }> | null>(null);
   /** Ryo chose a photo or a colour: tags arriving later don't change the photo. */
   const [chose, setChose] = useState(false);
@@ -152,6 +158,7 @@ export function LinkFitPage() {
     setPhotoUrl(null);
     setForced(null);
     setTagged(null);
+    setTagStop(null);
     setChose(false);
     setReadFor(url);
     try {
@@ -187,9 +194,16 @@ export function LinkFitPage() {
       let last: Extract<TagsReply, { ok: true }> | null = null;
       while (still()) {
         const next = await api.tags(readFor).catch((): TagsReply | null => null);
-        if (!next?.ok || !still()) return;
+        if (!still()) return;
+        if (!next?.ok) {
+          setTagStop({ why: next ? next.message : "The dev server didn't answer" });
+          return;
+        }
         setTagged(next);
-        if (!keepTagging(last, next)) return;
+        if (!keepTagging(last, next)) {
+          if (next.pending > 0 && next.localModel === 'used') setTagStop({ why: null });
+          return;
+        }
         last = next;
       }
     })();
@@ -308,7 +322,11 @@ export function LinkFitPage() {
             </h2>
             {read.isTop && !read.chart && <p className="linkfit-error">{NO_CHART}</p>}
             {((reply?.ok && reply.localModel === 'off') || tagged?.localModel === 'off') && <p className="linkfit-warn">{LOCAL_MODEL_OFF}</p>}
-            {tagged?.localModel === 'used' && <p className="linkfit-status">{tagged.pending > 0 ? taggingLeft(tagged.pending) : PHOTOS_TAGGED}</p>}
+            {tagStop ? (
+              <p className="linkfit-warn">{taggingStopped(tagged?.pending ?? null, tagStop.why)}</p>
+            ) : (
+              tagged?.localModel === 'used' && <p className="linkfit-status">{tagged.pending > 0 ? taggingLeft(tagged.pending) : PHOTOS_TAGGED}</p>
+            )}
             {reply?.ok && reply.localModel === 'failed' && <p className="linkfit-warn">{localModelFailed(reply.localModelError)}</p>}
             {read.chart && !soldSizesMatch(read) && (
               <p className="linkfit-warn">Sizes sold didn&apos;t match the chart&apos;s labels, so every chart size is drawn.</p>
@@ -587,9 +605,6 @@ function RatioRows({ rows }: { rows: { size: string; chartRatio: number; diff: n
   );
 }
 
-/** A stored body may hold a pound-converted weight (68.0388555 kg): shown to one decimal. */
-const oneDecimal = (x: number) => Math.round(x * 10) / 10;
-
 function BodyControls({ body, onChange }: { body: BodyInput; onChange: (b: BodyInput) => void }) {
   const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
   const override = (key: 'chestCm' | 'waistCm' | 'hipsCm', v: string) => {
@@ -601,10 +616,10 @@ function BodyControls({ body, onChange }: { body: BodyInput; onChange: (b: BodyI
     <section className="linkfit-body">
       <h2>Body (stays on this page)</h2>
       <label>
-        Height cm <input type="number" value={oneDecimal(body.heightCm)} onChange={(e) => onChange({ ...body, heightCm: Number(e.target.value) || body.heightCm })} />
+        Height cm <input type="number" value={body.heightCm} onChange={(e) => onChange({ ...body, heightCm: Number(e.target.value) || body.heightCm })} />
       </label>
       <label>
-        Weight kg <input type="number" value={oneDecimal(body.weightKg)} onChange={(e) => onChange({ ...body, weightKg: Number(e.target.value) || body.weightKg })} />
+        Weight kg <input type="number" value={body.weightKg} onChange={(e) => onChange({ ...body, weightKg: Number(e.target.value) || body.weightKg })} />
       </label>
       <label>
         Body type{' '}

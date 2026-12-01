@@ -25,6 +25,11 @@ describe('looksBlocked', () => {
     expect(looksBlocked({ status: 200, title: 'Tee', text: longProduct, finalUrl: 'https://shop.example/px-captcha' })).toBe(true);
   });
 
+  it("isn't fooled by a product whose name has a challenge or captcha word in it", () => {
+    expect(looksBlocked({ status: 200, title: 'Tee', text: longProduct, finalUrl: 'https://shop.example/products/challenge-tee' })).toBe(false);
+    expect(looksBlocked({ status: 200, title: 'Tee', text: longProduct, finalUrl: 'https://shop.example/products/captcha-print-tee?v=1' })).toBe(false);
+  });
+
   it('is true for a near-blank page with no product data (H&M)', () => {
     expect(looksBlocked({ status: 200, title: 'H&M', text: 'y'.repeat(67), hasProductData: false })).toBe(true);
     // Whitespace doesn't count towards the length.
