@@ -285,7 +285,9 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
       }
     }
   }
-  const raw = mergeRead(parts);
+  const { brandFromHost } = (await server.ssrLoadModule('/src/dev/linkFit/productData.ts')) as typeof import('../src/dev/linkFit/productData');
+  const merged = mergeRead(parts);
+  const raw = merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) };
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
   const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]);
   const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;

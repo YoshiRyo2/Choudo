@@ -233,7 +233,7 @@ export function LinkFitPage() {
         )}
       </form>
 
-      {loading && <p className="linkfit-status">Opening the page and reading it… (up to a minute)</p>}
+      {loading && <p className="linkfit-status">Opening the page and reading it… (a minute or two; a few more when the local model reads it)</p>}
       {failed && <p className="linkfit-error">{failed}</p>}
       {reply && !reply.ok && (
         <p className="linkfit-error">
