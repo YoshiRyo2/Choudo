@@ -659,16 +659,20 @@ Test mode exists only under `npm run dev`; the live site never has it.
 ## Link-fit test page (laptop only, `npm run dev`)
 A private experiment, never on the live site or the phone: `/dev/link-fit` reads almost any brand's
 product link for a top and draws that shirt's own photo on the mannequin at every size sold
-(plans: `docs/superpowers/plans/2026-11-30-link-fit-test-step-a.md`, `…-link-fit-free-reader.md`).
+(plans: `docs/superpowers/plans/2026-11-30-link-fit-test-step-a.md`, `…-link-fit-free-reader.md`,
+`2026-12-01-link-fit-reliability.md`).
 - Setup once: `cd app && npm run link-fit:setup` (Playwright's Chromium). No API key: no paid AI.
 - `dev/linkFitServer.ts` (Vite `apply: 'serve'`) reads a link for free: Choudo's own Uniqlo / Zara reader
   for theirs (`brandReads.ts`), else it opens the page in Chromium on the laptop and code reads its
   Shopify product JSON, JSON-LD, size-chart tables (`tableChart.ts`: sizes as rows or columns, cm when
-  both units are printed or the chart is printed twice, in inches and in cm, never a guessed unit) and description lines (`productData.ts`, `readLinkOrder.ts`,
-  merged by `mergeRead.ts`). Only when code finds no chart or no name, the optional local model (Ollama,
+  both units are printed or the chart is printed twice, in inches and in cm, never a guessed unit),
+  description lines and a "measurements taken from size S" sample (`productData.ts`, `readLinkOrder.ts`,
+  merged by `mergeRead.ts`). **Every chart number comes from code.** The optional local model (Ollama,
   `brew install ollama` or the installer, then `ollama pull qwen2.5vl:7b`; `LINKFIT_OLLAMA_MODEL` in
-  `app/.env.local` picks another) reads the screenshots and text, and tags photos as the shirt by itself or
-  worn; off, the page says so. The raw read is saved (`raw.json`) and every number's source is checked
+  `app/.env.local` picks another) only tags photos as the shirt by itself or worn, after the read: the
+  page calls the `tags` route (`tagQueue.ts`) a few photos at a time until done; off, the page says so.
+  A value the model read (an old saved read's image values or chart) is dropped as `read-by-model`.
+  The raw read is saved (`raw.json`) and every number's source is checked
   again on each load (`recheck.ts`), so a fix to the checks costs nothing; older Claude reads still open.
   Requests to `/__dev/link-fit/*` carry only links, photo URLs and a run-log entry
   (`requests.ts` refuses any other key): the body never leaves the laptop.
