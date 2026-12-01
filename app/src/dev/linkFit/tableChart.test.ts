@@ -242,3 +242,30 @@ describe("Edikted's chart printed twice under an in / cm toggle", () => {
     expect(twinUnits([inches, other]).size).toBe(0);
   });
 });
+
+describe("Zara's US size guide, opened on IN and then switched to CM", () => {
+  const context = 'CM IN · Consult how we measure the garment · PRODUCT DIMENSIONS Measurements may show slight variations due to the production process. The garment is measured flat';
+  const head = ['ZONE', 'S', 'M', 'L'];
+  const inches: PageTable = {
+    where: 'size-guide',
+    context,
+    cells: [head, ['Chest', '18.1', '18.9', '19.7'], ['Front length', '22.8', '23.6', '24.4'], ['Sleeve length', '7.5', '7.7', '7.9'], ['Back width', '16.7', '17.1', '17.5'], ['Arm circumference', '5.7', '6.1', '6.5']],
+  };
+  const cm: PageTable = {
+    where: 'size-guide',
+    context,
+    cells: [head, ['Chest', '46', '48', '50'], ['Front length', '58', '60', '62'], ['Sleeve length', '19', '19.5', '20'], ['Back width', '42.5', '43.5', '44.5'], ['Arm circumference', '14.5', '15.5', '16.5']],
+  };
+
+  it('is unit unknown in inches alone (no guessing)', () => {
+    expect(bestChart([inches]).chart).toBeNull();
+  });
+
+  it('reads the cm table, flat, once both are captured', () => {
+    const { chart, skipped } = bestChart([inches, cm]);
+    expect(skipped).toEqual([]);
+    expect(chart?.unit).toBe('cm');
+    expect(chart?.girth).toBe('flat');
+    expect(chart?.rows.map((r) => [r.size, r.values.chest?.raw])).toEqual([['S', '46'], ['M', '48'], ['L', '50']]);
+  });
+});

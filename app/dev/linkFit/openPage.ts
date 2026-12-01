@@ -223,6 +223,21 @@ async function markOverlay(page: Page): Promise<boolean> {
 /** Click the first visible size-guide control and capture what it opens: a pop-up page, a dialog, or the page itself. */
 type GuideCapture = { text: string; screenshots: Buffer[]; tables: PageTable[] };
 
+/**
+ * A guide printed in inches behind a "CM | IN" toggle (Zara US opens on IN, with no
+ * unit on the values): click "CM" and take the tables that changed. tableChart's
+ * twinUnits then reads the two as one chart, 2.54 apart, and picks the cm one.
+ * Nothing when there's no such toggle or the guide was already in cm.
+ */
+async function cmTables(page: Page, scope: string, before: PageTable[]): Promise<PageTable[]> {
+  const toggle = page.locator(scope).first().getByText(/^\s*cm\s*$/i).first();
+  if (!(await toggle.isVisible().catch(() => false))) return [];
+  if (!(await toggle.click({ timeout: 3000 }).then(() => true).catch(() => false))) return [];
+  await page.waitForTimeout(1500);
+  const seen = new Set(before.map((t) => JSON.stringify(t.cells)));
+  return (await tablesIn(page, scope, 'size-guide').catch(() => [])).filter((t) => !seen.has(JSON.stringify(t.cells)));
+}
+
 async function openSizeGuide(page: Page, context: BrowserContext): Promise<GuideCapture | null> {
   const controls = page.locator('a, button, [role="button"], summary').filter({ hasText: SIZE_GUIDE });
   for (const el of (await controls.all()).slice(0, 12)) {
@@ -246,6 +261,7 @@ async function openSizeGuide(page: Page, context: BrowserContext): Promise<Guide
       const text = await guide.innerText().catch(() => '');
       const screenshots = [await shot()];
       const tables = await tablesIn(page, '[data-linkfit-guide]', 'size-guide').catch(() => []);
+      let capture: GuideCapture = { text, screenshots, tables };
       // Many guides open on the body chart; the garment's own measurements are a tab away.
       const tab = guide.getByText(GARMENT_TAB).first();
       if (await tab.isVisible().catch(() => false)) {
@@ -254,16 +270,17 @@ async function openSizeGuide(page: Page, context: BrowserContext): Promise<Guide
         const garmentText = await guide.innerText().catch(() => '');
         if (garmentText !== text) {
           const garmentTables = await tablesIn(page, '[data-linkfit-guide]', 'size-guide').catch(() => []);
-          return { text: `${text}\n\n${garmentText}`, screenshots: [...screenshots, await shot()], tables: [...tables, ...garmentTables] };
+          capture = { text: `${text}\n\n${garmentText}`, screenshots: [...screenshots, await shot()], tables: [...tables, ...garmentTables] };
         }
       }
-      return { text, screenshots, tables };
+      return { ...capture, tables: [...capture.tables, ...(await cmTables(page, '[data-linkfit-guide]', capture.tables))] };
     }
     if (page.url() !== before) await settle(page, 10_000);
+    const tables = await tablesIn(page, 'body', 'size-guide').catch(() => []);
     return {
       text: await page.innerText('body').catch(() => ''),
       screenshots: [await page.screenshot({ type: 'png' })],
-      tables: await tablesIn(page, 'body', 'size-guide').catch(() => []),
+      tables: [...tables, ...(await cmTables(page, 'body', tables))],
     };
   }
   return null;
