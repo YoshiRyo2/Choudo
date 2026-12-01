@@ -33,8 +33,8 @@ export function siteName(url: string): string {
   }
 }
 
-const nullable = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: 'null' }] });
-const object = (properties: Record<string, unknown>) => ({
+const nullable = <S>(schema: S) => ({ anyOf: [schema, { type: 'null' }] as const });
+const object = <P extends Record<string, unknown>>(properties: P) => ({
   type: 'object',
   properties,
   required: Object.keys(properties),
@@ -73,20 +73,45 @@ export const READER_SCHEMA = object({
   },
   sizesSold: { type: 'array', items: str },
   fitWords: { type: 'array', items: SOURCED },
-  chart: nullable(
-    object({
-      kind: { type: 'string', enum: ['garment', 'body'] },
-      unit: { type: 'string', enum: ['cm', 'in'] },
-      girth: { type: 'string', enum: ['flat', 'circumference', 'unknown'] },
-      lengthFrom: { type: 'string', enum: ['hps', 'center_back', 'unknown'] },
-      sleeveFrom: { type: 'string', enum: ['shoulder_to_cuff', 'center_back_to_cuff', 'top_of_sleeve', 'unknown'] },
-      cells: {
-        type: 'array',
-        description: 'One entry per number in the chart: its size, which measurement, and where it came from.',
-        items: object({ size: str, measurement: { type: 'string', enum: CHART_KEYS }, ...SOURCED.properties }),
-      },
-    }),
-  ),
+  chart: nullable(chartSchema()),
+});
+
+/** The chart: a flat list of cells (maxItems caps it, for a model that repeats itself). */
+function chartSchema(maxCells?: number) {
+  return object({
+    kind: { type: 'string', enum: ['garment', 'body'] },
+    unit: { type: 'string', enum: ['cm', 'in'] },
+    girth: { type: 'string', enum: ['flat', 'circumference', 'unknown'] },
+    lengthFrom: { type: 'string', enum: ['hps', 'center_back', 'unknown'] },
+    sleeveFrom: { type: 'string', enum: ['shoulder_to_cuff', 'center_back_to_cuff', 'top_of_sleeve', 'unknown'] },
+    cells: {
+      type: 'array',
+      description: 'One entry per number in the chart: its size, which measurement, and where it came from.',
+      items: object({ size: str, measurement: { type: 'string', enum: CHART_KEYS }, ...SOURCED.properties }),
+      ...(maxCells ? { maxItems: maxCells } : {}),
+    },
+  });
+}
+
+/** A chart of 20 sizes × 8 measurements at most. */
+const MAX_SIZES = 20;
+const MAX_CELLS = MAX_SIZES * 8;
+
+/**
+ * The local model's (Ollama's) shape: only what code can't read, every list capped.
+ * Photos, colours and fit words come from code (Shopify, JSON-LD, the description):
+ * asked for photos, a 7B model repeated one entry until it ran out of room (25 minutes).
+ */
+export const LOCAL_READER_SCHEMA = object({
+  found: READER_SCHEMA.properties.found,
+  brand: str,
+  name: str,
+  isTop: READER_SCHEMA.properties.isTop,
+  garmentType: READER_SCHEMA.properties.garmentType,
+  sleeve: READER_SCHEMA.properties.sleeve,
+  neckline: READER_SCHEMA.properties.neckline,
+  sizesSold: { type: 'array', items: str, maxItems: MAX_SIZES },
+  chart: nullable(chartSchema(MAX_CELLS)),
 });
 
 export function readerInstructions(): string {
@@ -106,6 +131,14 @@ Rules:
 - fitWords: the page's own words about the fit ("Relaxed fit", "oversized", "slim"), each with its snippet.
 - photos: every product photo URL you can see, with what it shows: "shirt-alone" for the garment by itself (flat lay or ghost mannequin), "worn" on a model; which view; and its colour name when the page says ("" when it doesn't).
 - colours: each colour name with its photo URLs.`;
+}
+
+/** The instructions for LOCAL_READER_SCHEMA: the same rules, without the photo, colour and fit-word lists. */
+export function localReaderInstructions(): string {
+  return readerInstructions()
+    .split('\n')
+    .filter((line) => !/^- (photos|colours|fitWords):/.test(line))
+    .join('\n');
 }
 
 const pickEnum = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
