@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SECTION_LABEL, sectionsToOpen } from './sections';
 
-const control = (tag: string, text: string, expanded: string | null, href: string | null) => ({ tag, text, expanded, href });
+const control = (tag: string, text: string, expanded: string | null, href: string | null, submits = false) => ({ tag, text, expanded, href, submits });
 
 describe('sectionsToOpen', () => {
   it('opens closed sections with a measurement label, never a link or Add to Bag', () => {
@@ -17,7 +17,7 @@ describe('sectionsToOpen', () => {
   });
 
   it('reads the label tidied: spaces and case', () => {
-    expect(sectionsToOpen([control('button', '  Product\n  details ', 'false', null), control('summary', 'MEASUREMENTS', 'true', null)])).toEqual([0, 1]);
+    expect(sectionsToOpen([control('button', '  Product\n  details ', 'false', null), control('summary', 'MEASUREMENTS', 'false', null)])).toEqual([0, 1]);
   });
 
   it('never opens a control inside a link, nor one whose label only contains a section word', () => {
@@ -32,5 +32,13 @@ describe('sectionsToOpen', () => {
     for (const label of ['details', 'product details', 'fit information', 'fit', 'size & fit', 'size and fit', 'fit & size', 'measurements', 'garment measurements', 'description']) {
       expect(SECTION_LABEL.test(label)).toBe(true);
     }
+  });
+
+  it("never clicks a summary whose details are already open (the click would close them)", () => {
+    expect(sectionsToOpen([control('summary', 'Description', 'true', null), control('summary', 'Details', 'false', null)])).toEqual([1]);
+  });
+
+  it('never clicks a button that submits a form (the product form: Add to Bag)', () => {
+    expect(sectionsToOpen([control('button', 'Details', 'false', null, true)])).toEqual([]);
   });
 });

@@ -63,28 +63,35 @@ async function dismissCookies(page: Page) {
 
 /**
  * Open the page's closed sections ("Details", "Size & Fit") so their measurements are
- * in its text: sectionsToOpen picks <summary>s and aria-expanded="false" controls with a
- * section's label, never one in a link. A click that fails is ignored.
+ * in its text: sectionsToOpen picks closed <summary>s and aria-expanded="false" controls
+ * with a section's label, never one in a link or one that submits a form. Element
+ * handles, not locators: opening one section can add controls, and a locator's index
+ * would then click a control never checked. A click that fails is ignored.
  */
 async function openSections(page: Page) {
-  const candidates = await page.locator('summary, button[aria-expanded], [role="button"][aria-expanded]').all();
+  const candidates = await page.locator('summary, button[aria-expanded], [role="button"][aria-expanded]').elementHandles();
   const controls = await Promise.all(
     candidates.map((el) =>
       el
-        .evaluate(
-          (n): SectionControl => ({
+        .evaluate((node): SectionControl => {
+          const n = node as Element;
+          const details = n.tagName === 'SUMMARY' && n.parentElement?.tagName === 'DETAILS' ? n.parentElement : null;
+          return {
             tag: n.tagName,
             text: (n as HTMLElement).innerText ?? n.textContent ?? '',
-            expanded: n.getAttribute('aria-expanded'),
+            // A <summary> has no aria-expanded: its <details>' open says whether it's open.
+            expanded: details ? String(details.hasAttribute('open')) : n.getAttribute('aria-expanded'),
             href: n.closest('a[href]')?.getAttribute('href') ?? null,
-          }),
-        )
-        .catch((): SectionControl => ({ tag: '', text: '', expanded: null, href: null })),
+            submits: n instanceof HTMLButtonElement && n.type === 'submit' && n.form !== null,
+          };
+        })
+        .catch((): SectionControl => ({ tag: '', text: '', expanded: null, href: null, submits: false })),
     ),
   );
   const chosen = sectionsToOpen(controls);
   for (const i of chosen) await candidates[i]!.click({ timeout: 3000 }).catch(() => {});
   if (chosen.length) await page.waitForTimeout(500);
+  await Promise.all(candidates.map((el) => el.dispose().catch(() => {})));
 }
 
 /** The page, top to bottom, in up to MAX_SLICES viewport-sized PNGs. */

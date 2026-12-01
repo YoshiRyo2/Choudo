@@ -112,7 +112,9 @@ const range = (rows: MagnitudeRow[], keys: ChartKey[]) => {
 
 /**
  * A unit from the size of the numbers alone, only where no chart in the other unit
- * could print them; null in between. A top's length is 40 cm and up, 38 in and down.
+ * could print them; null in between. A top's length is 40 cm and up, 32 in and down
+ * (a cm crop top's 32–38 could be a long inch top's too). A chart with a waist or hips
+ * and no chest is bottoms, whose inch lengths pass 40: null.
  * Without a length a top's chest decides only past what an inch chart prints around
  * the body (66 and up is cm) or what a flat cm chart can't print (30 and down is in):
  * a 46–54 chest could be flat cm or inches around. A body's bust, chest or hips is
@@ -122,9 +124,11 @@ export function unitByMagnitude(kind: 'garment' | 'body', rows: MagnitudeRow[]):
   const decide = (r: { min: number; max: number } | null, cmFrom: number, inTo: number) =>
     !r ? null : r.min >= cmFrom ? 'cm' : r.max <= inTo ? 'in' : null;
   if (kind === 'body') return decide(range(rows, ['bust', 'chest', 'hips']), 66, 62);
+  const chest = range(rows, ['chest', 'bust']);
+  if (!chest && range(rows, ['waist', 'hips'])) return null;
   const length = range(rows, ['length']);
-  if (length) return decide(length, 40, 38);
-  return decide(range(rows, ['chest', 'bust']), 66, 30);
+  if (length) return decide(length, 40, 32);
+  return decide(chest, 66, 30);
 }
 
 /**

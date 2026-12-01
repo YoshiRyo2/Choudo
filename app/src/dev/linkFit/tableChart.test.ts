@@ -332,6 +332,15 @@ describe('unitByMagnitude', () => {
     expect(unitByMagnitude('garment', rows('chest', [46, 50, 54]))).toBeNull();
   });
 
+  it("gives no unit for a cm crop top's lengths of 32–36, which an inch top could print too", () => {
+    expect(unitByMagnitude('garment', rows('length', [32, 34, 36]))).toBeNull();
+  });
+
+  it('gives no unit for a bottoms chart (waist or hips, no chest): a 40–42 in pants length is no cm top length', () => {
+    const pants = [40, 41, 42].map((length, i) => ({ values: { waist: 28 + i * 2, hips: 38 + i * 2, length } }));
+    expect(unitByMagnitude('garment', pants)).toBeNull();
+  });
+
   it('gives no unit with no numbers', () => {
     expect(unitByMagnitude('garment', [])).toBeNull();
   });
