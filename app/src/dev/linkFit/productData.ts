@@ -212,6 +212,8 @@ const SLEEVELESS: [RegExp, SleevelessNeckline][] = [
   [/\b(cami|camisole|spaghetti[- ]straps?|strappy)\b/i, 'cami'],
 ];
 const styleOf = (s: string): SleevelessNeckline | null => SLEEVELESS.find(([re]) => re.test(s))?.[1] ?? null;
+/** A name that says its sleeve outright ("Halter Neck Long Sleeve Top") keeps it, whatever the style. */
+const NAMED_SLEEVE = /(long|short)[- ]sleeve|\bls\b/i;
 
 /** Where the last match of any of these is in the text, or -1. */
 function lastAt(s: string, table: [RegExp, GarmentType][]): number {
@@ -237,7 +239,7 @@ function sleeveOf(s: string): 'short' | 'long' | null {
  * What the product's name (else other text: breadcrumbs, the shop's product type)
  * says: a top or not, which garment type, which sleeve. garmentType null = it doesn't say.
  * A tee is sleeveless (sleeve "none" and a halter, cami or strapless neckline) when its
- * name says so, or its other text or description does and its name doesn't name a sleeve.
+ * name says so, or its other text or description does, and its name doesn't name a sleeve.
  */
 export function textFacts(
   name: string,
@@ -246,7 +248,8 @@ export function textFacts(
 ): Pick<ReaderOutput, 'isTop' | 'garmentType' | 'sleeve'> & Partial<Pick<ReaderOutput, 'neckline'>> {
   const facts = factsOf(name) ?? factsOf(other);
   const sleeve = sleeveOf(name) ?? sleeveOf(other);
-  const style = facts?.garmentType === 'tee' ? (styleOf(name) ?? (sleeveOf(name) ? null : (styleOf(other) ?? styleOf(description)))) : null;
+  const sleeveless = facts?.garmentType === 'tee' && !NAMED_SLEEVE.test(name);
+  const style = sleeveless ? (styleOf(name) ?? (sleeveOf(name) ? null : (styleOf(other) ?? styleOf(description)))) : null;
   if (style) return { isTop: true, garmentType: 'tee', sleeve: 'none', neckline: style };
   const type = facts?.garmentType === 'tee' && sleeve === 'long' ? 'long-sleeve-tee' : (facts?.garmentType ?? null);
   return { isTop: facts?.isTop ?? false, garmentType: type, sleeve };

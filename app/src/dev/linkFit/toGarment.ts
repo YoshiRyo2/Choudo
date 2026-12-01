@@ -63,12 +63,13 @@ function garmentType(read: CheckedRead): GarmentType {
 
 /**
  * The sleeve and neckline as drawn. A tee-like top is sleeveless when the read says
- * sleeve "none" or gives a sleeveless neckline (sleeve "none" alone is drawn as a
- * cami); it is then a tee. Otherwise short unless the read or the type says long.
+ * sleeve "none", or gives a sleeveless neckline and no sleeve (sleeve "none" alone is
+ * drawn as a cami); it is then a tee. A short or long sleeve the read names wins over a
+ * sleeveless neckline, which is then dropped. Otherwise short unless the type says long.
  */
 function cutOf(read: CheckedRead, type: GarmentType): Pick<SeedGarment, 'type' | 'sleeve' | 'neckline'> {
   const { template } = categorySpec({ type });
-  if (template === 'tee' && (read.sleeve === 'none' || isSleevelessNeckline(read.neckline ?? undefined))) {
+  if (template === 'tee' && (read.sleeve === 'none' || (read.sleeve === null && isSleevelessNeckline(read.neckline ?? undefined)))) {
     return { type: 'tee', sleeve: 'none', neckline: isSleevelessNeckline(read.neckline ?? undefined) ? read.neckline! : 'cami' };
   }
   const sleeve = read.sleeve === 'short' || read.sleeve === 'long' ? read.sleeve : type === 'long-sleeve-tee' ? 'long' : 'short';

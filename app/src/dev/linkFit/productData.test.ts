@@ -170,6 +170,9 @@ describe('textFacts', () => {
     expect(textFacts('Long Sleeve Top', '', 'Layer it under a cami')).toEqual({ isTop: true, garmentType: 'long-sleeve-tee', sleeve: 'long' });
     expect(textFacts('Oxford Shirt', '', 'Layer it over a cami')).toEqual({ isTop: true, garmentType: 'button-up', sleeve: null });
     expect(textFacts('Halter Neck Midi Dress', '')).toMatchObject({ isTop: false, garmentType: 'dress' });
+    // A sleeve the name says outright beats the style.
+    expect(textFacts('Halter Neck Long Sleeve Top', '')).toEqual({ isTop: true, garmentType: 'long-sleeve-tee', sleeve: 'long' });
+    expect(textFacts('Short Sleeve Cami Top', '', 'Halter neckline')).toEqual({ isTop: true, garmentType: 'tee', sleeve: 'short' });
   });
 
   it('uses the other text only when the name says nothing', () => {

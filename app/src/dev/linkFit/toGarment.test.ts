@@ -95,10 +95,16 @@ describe('sleeveless tops', () => {
     }
   });
 
-  it('draws sleeve "none" alone as a cami, and a sleeveless neckline as sleeveless whatever the sleeve says', () => {
+  it('draws sleeve "none" alone as a cami, and a sleeveless neckline with no sleeve as sleeveless', () => {
     expect(ok(garmentSeed(garmentRead({ sleeve: 'none', neckline: null }), ctx))).toMatchObject({ sleeve: 'none', neckline: 'cami' });
-    const long = garmentRead({ sleeve: 'long', garmentType: 'long-sleeve-tee', neckline: 'strapless' });
-    expect(ok(garmentSeed(long, ctx))).toMatchObject({ type: 'tee', sleeve: 'none', neckline: 'strapless' });
+    expect(ok(garmentSeed(garmentRead({ sleeve: null, neckline: 'strapless' }), ctx))).toMatchObject({ type: 'tee', sleeve: 'none', neckline: 'strapless' });
+  });
+
+  it('keeps a sleeve the read names over a sleeveless neckline', () => {
+    const long = ok(garmentSeed(garmentRead({ sleeve: 'long', garmentType: 'long-sleeve-tee', neckline: 'halter' }), ctx));
+    expect(long).toMatchObject({ type: 'long-sleeve-tee', sleeve: 'long' });
+    expect(long.neckline).toBeUndefined();
+    expect(readyFetchedGarment(long)).not.toBeNull();
   });
 
   it('keeps sleeves on a shirt or a knit, and tees as they were', () => {
