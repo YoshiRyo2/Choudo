@@ -18,8 +18,16 @@ export interface CutOut {
 }
 
 type Box = { left: number; top: number; width: number; height: number };
-interface PhotoModel {
-  ensureModel(file: string): Promise<string>;
+export interface ModelSpec {
+  name: string;
+  url: string;
+  sha256: string;
+  bytes: number;
+  size: number;
+}
+export interface PhotoModel {
+  MODELS: { birefnet: ModelSpec; segformerClothes: ModelSpec; lama: ModelSpec };
+  ensureModel(spec: ModelSpec, file: string): Promise<string>;
   segment(modelFile: string, rgb: Buffer, w: number, h: number): Promise<Buffer>;
 }
 interface PhotoMask {
@@ -78,7 +86,7 @@ export async function cutOutPhoto(photoUrl: string, dir: string, root: string, l
     .raw()
     .toBuffer({ resolveWithObject: true });
   const { width: w, height: h } = info;
-  const alpha = await model.segment(await model.ensureModel(join(root, '.models/birefnet-lite.onnx')), rgb, w, h);
+  const alpha = await model.segment(await model.ensureModel(model.MODELS.birefnet, join(root, '.models/birefnet-lite.onnx')), rgb, w, h);
   const box = mask.boundingBox(mask.largestRegion(mask.threshold(alpha), w, h), w, h);
   if (!box) throw new Error('No garment found in this photo');
 

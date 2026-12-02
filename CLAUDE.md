@@ -678,6 +678,13 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
   (`requests.ts` refuses any other key): the body never leaves the laptop.
 - A shop that blocks headless Chromium (Zara's Akamai) is opened once more in a window on the laptop
   (`openPage.ts`); `LINKFIT_HEADED=1` always shows the window, `LINKFIT_HEADED=0` never does.
+- A worn (model) photo of a top with sleeves can be cut down to the top alone
+  (`docs/superpowers/plans/2026-12-01-link-fit-model-photo.md`): two more local ONNX models, pinned in
+  `scripts/photo-model.mjs` (`MODELS`) and downloaded once to `app/.models/` on first use (~320 MB):
+  SegFormer-B2 clothes (`mattmdjaga/segformer_b2_clothes`, MIT, 110 MB; `clothes-model.mjs`) labels
+  hair, face, arms, top, bottoms; LaMa (`Carve/LaMa-ONNX`, Apache-2.0, 208 MB; `inpaint-model.mjs`)
+  fills small parts hidden by hair or hands. Mask rules are pure in `src/dev/linkFit/modelPhotoMask.ts`
+  (over 15% hidden is refused, `FILL_MAX`).
 - Pages, photos, cut-outs, reads and `runs.jsonl` go under `app/photo-sources/link-fit/`, never committed.
   A garment chart is tier D ("Measured by <brand>"); a body chart is an estimate, tier F
   ("Estimated from <brand>'s body chart"). Fetched garments here never enter seed.json or the app.
