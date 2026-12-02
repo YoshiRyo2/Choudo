@@ -56,6 +56,12 @@ export const localModelFailed = (why: string | undefined) => `Local model failed
 export const COLOUR_UNCONFIRMED = 'Shirt by itself, colour not confirmed';
 export const NOT_ALONE_PHOTO = "This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).";
 export const NO_CHART = 'No size chart found on this page.';
+export const tooHidden = (pct: number) => `Too much of the top is hidden in this photo (${Math.round(pct)}% would be filled in). Pick another photo.`;
+export const NO_TOP = 'No top found in this photo.';
+export const CUT_TOP_BUTTON = 'Cut the top out of this photo';
+export const CUTTING_TOP = 'Cutting out the top… (first time: downloading two models, ~320 MB)';
+/** How much of a model photo's top was filled in, as a whole %. */
+export const filledLine = (pct: number) => (Math.round(pct) === 0 ? 'Filled in: none' : `Filled in: ${Math.round(pct)}% (hidden by hair or hands)`);
 /** The controls clicked looking for a size guide, and whether what each opened read like one. */
 export const sizeGuideTriedLine = (tries: { text: string; kept: boolean }[]) =>
   `Size-guide buttons tried: ${tries.map((t) => `${t.text} (${t.kept ? 'size guide' : 'not a size guide'})`).join(', ')}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALLOWED_KEYS, checkRequest, isLoopback } from './requests';
+import { ALLOWED_KEYS, checkRequest, cutCacheExtra, isLoopback } from './requests';
 
 describe('isLoopback', () => {
   it('lets only this laptop in', () => {
@@ -55,6 +55,14 @@ describe('checkRequest', () => {
     readBy: 'code',
   };
 
+  it('takes a run warped from a model photo, with how much was filled in', () => {
+    expect(checkRequest('log', { entry: { ...entry, photo: 'from-model', filledPct: 6.2 } }).ok).toBe(true);
+    expect(checkRequest('log', { entry: { ...entry, filledPct: null } }).ok).toBe(true);
+    expect(checkRequest('log', { entry }).ok).toBe(true); // lines from before have none
+    expect(checkRequest('log', { entry: { ...entry, filledPct: '6' } }).ok).toBe(false);
+    expect(checkRequest('log', { entry: { ...entry, filledPct: 140 } }).ok).toBe(false);
+  });
+
   it("takes a run where Ryo warped a photo whose colour wasn't confirmed", () => {
     expect(checkRequest('log', { entry: { ...entry, photo: 'colour-unconfirmed' } }).ok).toBe(true);
   });
@@ -94,6 +102,32 @@ describe('checkRequest', () => {
   });
 
   it('lists the allowed keys per route', () => {
-    expect(ALLOWED_KEYS).toEqual({ read: ['url'], photo: ['url', 'photoUrl'], log: ['entry'], 'answer-key': ['url'], tags: ['url'] });
+    expect(ALLOWED_KEYS).toEqual({
+      read: ['url'],
+      photo: ['url', 'photoUrl'],
+      'model-photo': ['url', 'photoUrl'],
+      log: ['entry'],
+      'answer-key': ['url'],
+      tags: ['url'],
+    });
+  });
+
+  it('takes a model photo to cut the top out of: the link and the photo, nothing else', () => {
+    const body = { url: 'https://x.com/p', photoUrl: 'https://x.com/worn.jpg' };
+    expect(checkRequest('model-photo', body)).toEqual({ ok: true, body });
+    expect(checkRequest('model-photo', { ...body, weightKg: 60 }).ok).toBe(false);
+    expect(checkRequest('model-photo', { url: 'https://x.com/p' }).ok).toBe(false);
+  });
+});
+
+describe('cutCacheExtra', () => {
+  it("keeps a model photo's cut-out apart from the same photo's whole-photo cut-out", () => {
+    const photo = 'https://x.com/worn.jpg';
+    expect(cutCacheExtra('model-photo', photo)).not.toBe(cutCacheExtra('photo', photo));
+  });
+
+  it("leaves the photo route's key as it was, so old cut-outs still open", () => {
+    expect(cutCacheExtra('photo', 'https://x.com/a.jpg')).toBe('https://x.com/a.jpg');
+    expect(cutCacheExtra('model-photo', 'https://x.com/a.jpg')).toBe('model-v2:https://x.com/a.jpg');
   });
 });

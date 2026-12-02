@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distProblems } from './distCheck.mjs';
+import { DEV_ONLY_TEXT, distProblems } from './distCheck.mjs';
 
 const base = '/Choudo/';
 const indexHtml = `<!doctype html><html><head>
@@ -203,3 +203,10 @@ describe('distProblems: link previews', () => {
   });
 });
 
+describe('DEV_ONLY_TEXT', () => {
+  it("holds the link-fit page's model-photo text", () => {
+    for (const t of ['Cut the top out of this photo', 'Cutting out the top…', 'Too much of the top is hidden', 'No top found in this photo.', 'Filled in:']) {
+      expect(DEV_ONLY_TEXT).toContain(t);
+    }
+  });
+});

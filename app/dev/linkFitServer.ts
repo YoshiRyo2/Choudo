@@ -16,13 +16,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, extname, join } from 'node:path';
 import { loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import type { Route } from '../src/dev/linkFit/requests';
-import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply, TagsReply } from '../src/dev/linkFit/replies';
+import type { AnswerKeyReply, ModelPhotoReply, PhotoReply, ReadReply, RunEntry, RunLogReply, TagsReply } from '../src/dev/linkFit/replies';
 import type { PhotoShows } from '../src/dev/linkFit/photoTags';
 import type { RawRead } from '../src/dev/linkFit/recheck';
 import type { CodeCapture } from '../src/dev/linkFit/readLinkOrder';
 import type { TableSkip } from '../src/dev/linkFit/tableChart';
 import type { CheckedRead } from '../src/dev/linkFit/types';
-import { isLoopback } from '../src/dev/linkFit/requests';
+import { cutCacheExtra, isLoopback } from '../src/dev/linkFit/requests';
 import { cacheDir, LINK_FIT_DIR } from './linkFit/cache';
 
 // Adapters and app modules are loaded through Vite at request time (ssrLoadModule),
@@ -36,6 +36,8 @@ type MergeRead = typeof import('../src/dev/linkFit/mergeRead');
 type ReadLinkOrder = typeof import('../src/dev/linkFit/readLinkOrder');
 type Links = typeof import('@choudo/core/domain/links');
 type CutOutModule = typeof import('./linkFit/cutOut');
+type ModelPhotoModule = typeof import('./linkFit/modelPhoto');
+type Labels = typeof import('../src/dev/linkFit/labels');
 type FilePath = typeof import('../src/dev/linkFit/filePath');
 type AnswerKey = typeof import('./linkFit/answerKey');
 type LocalModel = typeof import('./linkFit/localModel');
@@ -401,9 +403,28 @@ export function linkFitDevServer(): Plugin {
             .then(async (body) => {
               if (!body) return;
               const { cutOutPhoto } = (await server.ssrLoadModule('/dev/linkFit/cutOut.ts')) as CutOutModule;
-              const dir = cacheDir(root, body.url as string, body.photoUrl as string);
+              const dir = cacheDir(root, body.url as string, cutCacheExtra('photo', body.photoUrl as string));
               const cut = await oneAtATime(() => cutOutPhoto(body.photoUrl as string, dir, root, (p) => server.ssrLoadModule(p)));
               const reply: PhotoReply = { ok: true, src: `/__dev/link-fit/files/${basename(dir)}/${cut.file}`, w: cut.w, h: cut.h, landmarks: cut.landmarks };
+              send(res, 200, reply);
+            })
+            .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));
+          return;
+        }
+        if (req.method === 'POST' && url === '/__dev/link-fit/model-photo') {
+          checkedBody(server, 'model-photo', req, res)
+            .then(async (body) => {
+              if (!body) return;
+              const { cutTopFromModelPhoto } = (await server.ssrLoadModule('/dev/linkFit/modelPhoto.ts')) as ModelPhotoModule;
+              const { NO_TOP, tooHidden } = (await server.ssrLoadModule('/src/dev/linkFit/labels.ts')) as Labels;
+              // Its own folder: never the same photo's whole-photo cut-out ("Warp it anyway").
+              const dir = cacheDir(root, body.url as string, cutCacheExtra('model-photo', body.photoUrl as string));
+              const cut = await oneAtATime(() => cutTopFromModelPhoto(body.photoUrl as string, dir, root, (p) => server.ssrLoadModule(p)));
+              const reply: ModelPhotoReply = cut.ok
+                ? { ok: true, src: `/__dev/link-fit/files/${basename(dir)}/${cut.file}`, w: cut.w, h: cut.h, landmarks: cut.landmarks, filledPct: cut.filledPct }
+                : cut.reason === 'refused'
+                  ? { ok: false, reason: 'refused', message: tooHidden(cut.pct ?? 0), pct: cut.pct }
+                  : { ok: false, reason: 'no-top', message: NO_TOP };
               send(res, 200, reply);
             })
             .catch((e: unknown) => send(res, 200, { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) }));

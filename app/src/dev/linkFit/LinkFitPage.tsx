@@ -26,6 +26,9 @@ import {
   NO_PHOTO_LENGTH,
   NOT_A_PRODUCT,
   NOT_ALONE_PHOTO,
+  CUT_TOP_BUTTON,
+  CUTTING_TOP,
+  filledLine,
   COLOUR_UNCONFIRMED,
   photoCredit,
   RATIO_WARNING,
@@ -39,7 +42,7 @@ import {
 import { PointEditor } from './PointEditor';
 import { NO_PHOTO_RATIOS, photoRatios, ratioCheck, ratioWarning } from './proportions';
 import { siteName } from './readerPrompt';
-import { RUN_RESULTS, type PhotoReply, type ReadReply, type RunEntry, type RunResult, type TagsReply } from './replies';
+import { RUN_RESULTS, type ModelPhotoReply, type PhotoReply, type ReadReply, type RunEntry, type RunResult, type TagsReply } from './replies';
 import { keepTagging, withTags } from './tagQueue';
 import { estimatedSeed, garmentSeed, soldSizesMatch, TOPS_ONLY } from './toGarment';
 import type { ChartKey, CheckedRead, ReadBy } from './types';
@@ -124,6 +127,9 @@ export function LinkFitPage() {
   const [marks, setMarks] = useState<PhotoMarks>(loadMarks);
   /** A photo that isn't the shirt by itself, warped this once because Ryo said so. */
   const [forced, setForced] = useState<string | null>(null);
+  // The photo whose top Ryo asked to cut out of a model photo (its own route and cache).
+  const [fromModel, setFromModel] = useState<string | null>(null);
+  const [modelReply, setModelReply] = useState<ModelPhotoReply | null>(null);
   /** The last photo-tags reply for this read (the tags route, asked again until done). */
   /** Seconds the read has been out, counted while it is. */
   const [seconds, setSeconds] = useState(0);
@@ -158,6 +164,7 @@ export function LinkFitPage() {
     setMismatches(null);
     setPhotoUrl(null);
     setForced(null);
+    setFromModel(null);
     setTagged(null);
     setTagStop(null);
     setChose(false);
@@ -224,15 +231,24 @@ export function LinkFitPage() {
   const tag = read && photoUrl ? photoTag(read, photoUrl, marks) : null;
   const warpable = photoUrl !== null && (tag === 'shirt-alone' || forced === photoUrl);
 
-  // Cut out the chosen photo (the server caches it).
+  // The top cut out of a model photo, when Ryo asked for it for this photo; else the whole photo, when it's warpable.
+  const modelCut = photoUrl !== null && fromModel === photoUrl;
+
+  // Cut out the chosen photo (the server caches each kind of cut-out apart).
   useEffect(() => {
     setCut(null);
     setPoints(null);
-    if (!photoUrl || !readFor || !warpable) return;
+    setModelReply(null);
+    if (!photoUrl || !readFor || (!warpable && !modelCut)) return;
     let live = true;
     setCutting(true);
-    api
-      .cutOut(readFor, photoUrl)
+    const cutting: Promise<PhotoReply> = modelCut
+      ? api.cutModelPhoto(readFor, photoUrl).then((m): PhotoReply => {
+          if (live) setModelReply(m);
+          return m.ok ? { ok: true, src: m.src, w: m.w, h: m.h, landmarks: m.landmarks } : { ok: false, reason: 'error', message: m.message };
+        })
+      : api.cutOut(readFor, photoUrl);
+    cutting
       .then((c) => {
         if (!live) return;
         setCut(c);
@@ -243,7 +259,7 @@ export function LinkFitPage() {
     return () => {
       live = false;
     };
-  }, [photoUrl, readFor, warpable]);
+  }, [photoUrl, readFor, warpable, modelCut]);
 
   const cutOk = cut?.ok ? cut : null;
   const photoPoints = cutOk && completePoints(points) ? points : null;
@@ -272,9 +288,14 @@ export function LinkFitPage() {
   const readBy: ReadBy | null = read?.chart?.readBy ?? read?.readBy ?? null;
   // Shirt-alone photos of no named colour: offered apart, never picked for Ryo.
   const unconfirmed = read ? unconfirmedPhotos(read, colour, marks) : [];
-  const runPhoto: RunEntry['photo'] = !photoPoints ? 'none' : tag !== 'shirt-alone' ? 'forced' : photoUrl && unconfirmed.includes(photoUrl) ? 'colour-unconfirmed' : 'shirt-alone';
+  const runPhoto: RunEntry['photo'] = !photoPoints ? 'none' : modelCut ? 'from-model' : tag !== 'shirt-alone' ? 'forced' : photoUrl && unconfirmed.includes(photoUrl) ? 'colour-unconfirmed' : 'shirt-alone';
+  const filledPct = modelCut && modelReply?.ok && photoPoints ? modelReply.filledPct : null;
+  // A refusal (too much hidden, no top) says why in its own words; anything else failed.
+  const refusal = modelCut && modelReply && !modelReply.ok && modelReply.reason !== 'error' ? modelReply.message : null;
   const markAlone = (url: string) => {
     const next = { ...marks, [url]: 'shirt-alone' as const };
+    // The shirt by itself is cut out whole, never through the model-photo route.
+    if (fromModel === url) setFromModel(null);
     setMarks(next);
     saveMarks(next);
   };
@@ -449,16 +470,30 @@ export function LinkFitPage() {
             {photoUrl && !warpable && (
               <div className="linkfit-not-alone">
                 <p className="linkfit-warn">{NOT_ALONE_PHOTO}</p>
+                {/* Sleeveless tops stay drawn in colour: a photo's points assume sleeves. */}
+                {read.sleeve !== 'none' && (
+                  <button type="button" onClick={() => setFromModel(photoUrl)}>
+                    {CUT_TOP_BUTTON}
+                  </button>
+                )}
                 <button type="button" onClick={() => markAlone(photoUrl)}>
                   This is the shirt by itself
                 </button>
-                <button type="button" onClick={() => setForced(photoUrl)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromModel(null);
+                    setForced(photoUrl);
+                  }}
+                >
                   Warp it anyway
                 </button>
               </div>
             )}
-            {cutting && <p className="linkfit-status">Cutting out the photo…</p>}
-            {cut && !cut.ok && <p className="linkfit-error">Cut-out failed: {cut.message}</p>}
+            {cutting && <p className="linkfit-status">{modelCut ? CUTTING_TOP : 'Cutting out the photo…'}</p>}
+            {refusal && <p className="linkfit-warn">{refusal}</p>}
+            {cut && !cut.ok && !refusal && <p className="linkfit-error">Cut-out failed: {cut.message}</p>}
+            {filledPct !== null && <p className="linkfit-status">{filledLine(filledPct)}</p>}
             {cutOk && points && (
               <PointEditor
                 src={cutOk.src}
@@ -523,6 +558,7 @@ export function LinkFitPage() {
             url={readFor}
             shape={built && 'seed' in built ? (built.seed.source.tier === 'F' ? 'estimated' : 'real') : 'none'}
             photo={runPhoto}
+            filledPct={filledPct}
             readBy={read.readBy ?? null}
             mismatches={mismatches}
             onLogged={() => void refreshRuns()}
@@ -644,12 +680,13 @@ interface LogRunProps {
   url: string;
   shape: 'real' | 'estimated' | 'none';
   photo: RunEntry['photo'];
+  filledPct: number | null;
   readBy: ReadBy | null;
   mismatches: number | null;
   onLogged: () => void;
 }
 
-function LogRun({ read, url, shape, photo, readBy, mismatches, onLogged }: LogRunProps) {
+function LogRun({ read, url, shape, photo, filledPct, readBy, mismatches, onLogged }: LogRunProps) {
   const [result, setResult] = useState<RunResult>('looked right');
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<string | null>(null);
@@ -679,6 +716,7 @@ function LogRun({ read, url, shape, photo, readBy, mismatches, onLogged }: LogRu
               note,
               answerKeyMismatches: mismatches,
               readBy,
+              filledPct,
             })
             .then((r) => {
               setStatus(r.ok ? 'Logged.' : 'Not logged.');
@@ -784,7 +822,7 @@ function RunLog({ runs }: { runs: RunEntry[] }) {
               <td>{r.brand}</td>
               <td>{r.found}</td>
               <td>{r.shape}</td>
-              <td>{r.photo}</td>
+              <td>{r.photo === 'from-model' && typeof r.filledPct === 'number' ? `${r.photo}, ${Math.round(r.filledPct)}% filled` : r.photo}</td>
               <td>{r.result}</td>
               <td>{r.answerKeyMismatches === null ? '–' : r.answerKeyMismatches === 0 ? 'matches' : `${r.answerKeyMismatches} off`}</td>
               <td>{r.readBy ?? '–'}</td>

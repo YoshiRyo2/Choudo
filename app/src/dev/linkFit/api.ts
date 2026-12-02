@@ -5,7 +5,7 @@
  */
 
 import { NOT_RUNNING, noReply } from './labels';
-import type { AnswerKeyReply, PhotoReply, ReadReply, RunEntry, RunLogReply, TagsReply } from './replies';
+import type { AnswerKeyReply, ModelPhotoReply, PhotoReply, ReadReply, RunEntry, RunLogReply, TagsReply } from './replies';
 
 type NoReply = { ok: false; reason: 'error'; message: string };
 
@@ -30,6 +30,7 @@ async function post<T>(path: string, body: Record<string, unknown>): Promise<T |
 
 export const readLink = (url: string, fresh = false) => post<ReadReply>(`/__dev/link-fit/read${fresh ? '?fresh=1' : ''}`, { url });
 export const cutOut = (url: string, photoUrl: string) => post<PhotoReply>('/__dev/link-fit/photo', { url, photoUrl });
+export const cutModelPhoto = (url: string, photoUrl: string) => post<ModelPhotoReply>('/__dev/link-fit/model-photo', { url, photoUrl });
 export const logRun = (entry: RunEntry) => post<{ ok: boolean }>('/__dev/link-fit/log', { entry });
 export const tags = (url: string) => post<TagsReply>('/__dev/link-fit/tags', { url });
 export const answerKey = (url: string) => post<AnswerKeyReply>('/__dev/link-fit/answer-key', { url });

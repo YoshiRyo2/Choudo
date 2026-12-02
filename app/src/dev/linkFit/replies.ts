@@ -34,6 +34,14 @@ export type PhotoReply =
   | { ok: false; reason: 'error'; message: string };
 
 /**
+ * The top cut out of a model (worn) photo, with how much of it was filled in (%),
+ * or why not: too much of it hidden (pct), no top in the photo, or an error.
+ */
+export type ModelPhotoReply =
+  | { ok: true; src: string; w: number; h: number; landmarks: Landmarks | null; filledPct: number }
+  | { ok: false; reason: 'refused' | 'no-top' | 'error'; message: string; pct?: number };
+
+/**
  * The answer key: Choudo's own Uniqlo / Zara reader (garment, null for other shops)
  * and what the generic code reader (tables, JSON-LD; no brand reader) made of the same
  * page (codeRead, null when it found no product), with the tables it skipped.
@@ -55,8 +63,9 @@ export interface RunEntry {
   /**
    * forced: a photo that isn't the shirt by itself, warped because Ryo said "Warp it anyway".
    * colour-unconfirmed: a shirt-alone photo that names no colour, chosen by Ryo.
+   * from-model: the top cut out of a worn photo ("Cut the top out of this photo").
    */
-  photo: 'shirt-alone' | 'colour-unconfirmed' | 'forced' | 'none';
+  photo: 'shirt-alone' | 'colour-unconfirmed' | 'forced' | 'from-model' | 'none';
   blocked: boolean;
   result: RunResult | 'auto';
   note: string;
@@ -64,6 +73,8 @@ export interface RunEntry {
   answerKeyMismatches: number | null;
   /** Who read the page; null when nothing was read. Lines from before the free reader have none. */
   readBy: ReadBy | null;
+  /** How much of a model photo's top was filled in (%); null otherwise. Lines from before 1 Dec have none. */
+  filledPct?: number | null;
 }
 export const RUN_ENTRY_KEYS: readonly (keyof RunEntry)[] = [
   'at',
@@ -77,6 +88,7 @@ export const RUN_ENTRY_KEYS: readonly (keyof RunEntry)[] = [
   'note',
   'answerKeyMismatches',
   'readBy',
+  'filledPct',
 ];
 
 export type RunLogReply = { ok: true; runs: RunEntry[] } | { ok: false; reason: 'error'; message: string };

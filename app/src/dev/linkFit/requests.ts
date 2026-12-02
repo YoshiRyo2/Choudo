@@ -15,15 +15,28 @@ export function isLoopback(address: string | undefined): boolean {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-export type Route = 'read' | 'photo' | 'log' | 'answer-key' | 'tags';
+export type Route = 'read' | 'photo' | 'model-photo' | 'log' | 'answer-key' | 'tags';
 
 export const ALLOWED_KEYS: Record<Route, readonly string[]> = {
   read: ['url'],
   photo: ['url', 'photoUrl'],
+  'model-photo': ['url', 'photoUrl'],
   log: ['entry'],
   'answer-key': ['url'],
   tags: ['url'],
 };
+
+/**
+ * What's added to the link to name a cut-out's folder (cache.ts's cacheDir): the
+ * photo itself for a whole-photo cut-out (as before), and a key of its own for the
+ * top cut out of a model photo (versioned), so the two are never mixed up.
+ */
+export function cutCacheExtra(route: 'photo' | 'model-photo', photoUrl: string): string {
+  return route === 'photo' ? photoUrl : `model-v${MODEL_CUT_VERSION}:${photoUrl}`;
+}
+
+/** Bump when modelPhotoMask.ts's rules change, so no photo keeps an old verdict or cut-out. */
+const MODEL_CUT_VERSION = 2;
 
 /** Keys whose value must be an https link. */
 const LINK_KEYS = new Set(['url', 'photoUrl']);
@@ -47,12 +60,13 @@ const RUN_ENTRY_CHECKS: Record<keyof RunEntry, (v: unknown) => boolean> = {
   brand: isString,
   found: oneOf(['product', 'not-a-product', 'blocked', 'error']),
   shape: oneOf(['real', 'estimated', 'none']),
-  photo: oneOf(['shirt-alone', 'colour-unconfirmed', 'forced', 'none']),
+  photo: oneOf(['shirt-alone', 'colour-unconfirmed', 'forced', 'from-model', 'none']),
   blocked: (v) => typeof v === 'boolean',
   result: oneOf([...RUN_RESULTS, 'auto']),
   note: isString,
   answerKeyMismatches: (v) => v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0),
   readBy: (v) => v === null || oneOf(READ_BY)(v),
+  filledPct: (v) => v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100),
 };
 
 export function checkRequest(
