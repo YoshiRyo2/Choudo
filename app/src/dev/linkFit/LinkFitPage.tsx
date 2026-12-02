@@ -294,6 +294,8 @@ export function LinkFitPage() {
   const refusal = modelCut && modelReply && !modelReply.ok && modelReply.reason !== 'error' ? modelReply.message : null;
   const markAlone = (url: string) => {
     const next = { ...marks, [url]: 'shirt-alone' as const };
+    // The shirt by itself is cut out whole, never through the model-photo route.
+    if (fromModel === url) setFromModel(null);
     setMarks(next);
     saveMarks(next);
   };

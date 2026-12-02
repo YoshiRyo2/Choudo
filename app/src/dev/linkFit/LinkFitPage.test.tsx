@@ -315,6 +315,22 @@ describe('LinkFitPage', () => {
       await vi.waitFor(() => expect(api.logRun).toHaveBeenCalled());
       expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'forced', filledPct: null });
     });
+
+    it('"This is the shirt by itself" after a model cut warps the whole photo instead', async () => {
+      api.cutModelPhoto.mockResolvedValue(modelOk);
+      api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+      api.logRun.mockResolvedValue({ ok: true });
+      await openWorn();
+      fireEvent.click(screen.getByRole('button', { name: 'Cut the top out of this photo' }));
+      await screen.findByText('Filled in: 6% (hidden by hair or hands)');
+      fireEvent.click(screen.getByRole('button', { name: 'This is the shirt by itself' }));
+      await vi.waitFor(() => expect(api.cutOut).toHaveBeenCalledTimes(1));
+      await screen.findByRole('button', { name: 'Reset to guesses' });
+      expect(screen.queryByText('Filled in: 6% (hidden by hair or hands)')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Log this run' }));
+      await vi.waitFor(() => expect(api.logRun).toHaveBeenCalled());
+      expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'shirt-alone', filledPct: null });
+    });
   });
 
   it('remembers a photo Ryo marks as the shirt by itself, and warps it', async () => {
