@@ -19,18 +19,29 @@ export const CLOTHES = { upper: 4, dress: 7, skirt: 5, pants: 6 } as const;
 export const HIDERS = [2, 11, 14, 15, 16, 17, 1, 3] as const;
 
 /**
- * Of HIDERS, what lies over a top rather than above it (hair, arms, bag, scarf):
- * these may bridge a wider notch in the outline. Face, hat and sunglasses only
+ * Of HIDERS, what lies over a top rather than above it may bridge a wider notch in
+ * the outline, and joins pieces of the top it splits apart. Arms bridge a little
+ * (an arm across the body), so one hanging beside it is never taken in; hair, a bag
+ * or a scarf bridge a lot (a lock over a shoulder). Face, hat and sunglasses only
  * count inside the small close, so a neck opening is never filled.
  */
-const OVER_TOP = [2, 14, 15, 16, 17] as const;
+const ARMS = [14, 15] as const;
+const HAIR_LIKE = [2, 16, 17] as const;
+const OVER_TOP = [...ARMS, ...HAIR_LIKE] as const;
 
 /** At most this share of the top may be filled in; more and the photo is refused. */
 export const FILL_MAX = 0.15;
 
-/** The small close's radius and the wider bridge's, as shares of the top's height. */
+/** The small close's radius and the bridges', as shares of the top's height. */
 const OUTLINE_SHARE = 0.02;
-const BRIDGE_SHARE = 0.06;
+const ARM_BRIDGE_SHARE = 0.06;
+const HAIR_BRIDGE_SHARE = 0.2;
+
+/** A piece of the top the cut-out can't keep (cut off by something too wide to fill): over this share, refused. */
+export const LOST_MAX = 0.02;
+/** Dress next to the top, over this share of the top: it's a dress's bodice, not a top. */
+const DRESS_SHARE = 0.5;
+const DRESS = 7;
 
 const NEIGHBOURS_4 = [
   [1, 0],
@@ -171,17 +182,59 @@ function boxHeight(mask: Uint8Array, w: number, h: number): number {
 
 const radius = (garment: Uint8Array, w: number, h: number, share: number) => Math.max(3, Math.round(share * boxHeight(garment, w, h)));
 
+/** Cells of `within` 4-connected to `from` (which it includes). */
+function reach(from: Uint8Array, within: Uint8Array, w: number, h: number): Uint8Array {
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  for (let i = 0; i < w * h; i++) {
+    if (from[i]) {
+      seen[i] = 1;
+      stack.push(i);
+    }
+  }
+  while (stack.length) {
+    const k = stack.pop()!;
+    const x = k % w;
+    const y = (k - x) / w;
+    for (const [dx, dy] of NEIGHBOURS_4) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const j = ny * w + nx;
+      if (within[j] && !seen[j]) {
+        seen[j] = 1;
+        stack.push(j);
+      }
+    }
+  }
+  return seen;
+}
+
+const count = (mask: Uint8Array) => {
+  let n = 0;
+  for (let i = 0; i < mask.length; i++) if (mask[i]) n++;
+  return n;
+};
+
 /**
- * Pixels labelled in `keep`: the largest connected piece, with holes filled
- * (a print the model missed) — except a hole that's hair, a hand or the like,
- * which is hidden, not fabric.
+ * Pixels labelled in `keep`: the largest connected piece and every piece joined to
+ * it through hair, arms, a bag or a scarf (an arm across the waist splits a top in
+ * two), with holes filled (a print the model missed) — except a hole that's hair,
+ * a hand or the like, which is hidden, not fabric.
  */
 export function garmentMask(labels: Uint8Array, w: number, h: number, keep: readonly number[]): Uint8Array {
   const kept = isIn(keep);
   const hider = isIn(HIDERS);
+  const overTop = isIn(OVER_TOP);
   const raw = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) raw[i] = kept(labels[i]!) ? 1 : 0;
-  const piece = largestRegion(raw, w, h);
+  const joins = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    raw[i] = kept(labels[i]!) ? 1 : 0;
+    joins[i] = raw[i] || overTop(labels[i]!) ? 1 : 0;
+  }
+  const joined = reach(largestRegion(raw, w, h), joins, w, h);
+  const piece = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) piece[i] = raw[i] && joined[i] ? 1 : 0;
   const filled = fillHoles(piece, w, h);
   const out = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) out[i] = filled[i] && (piece[i] || !hider(labels[i]!)) ? 1 : 0;
@@ -195,20 +248,23 @@ export function filledOutline(garment: Uint8Array, w: number, h: number): Uint8A
 
 /**
  * Where the top is hidden: not the top, labelled in HIDERS, and inside the top's
- * filled outline — or, for hair, arms, a bag or a scarf, inside the wider bridge
- * (radius 6% of its height) that reaches across a strand of hair on a shoulder.
+ * filled outline — or inside a wider bridge: arms within 6% of the top's height (an
+ * arm across it), hair, a bag or a scarf within 20% (a lock over a shoulder).
  */
 export function hiddenMask(labels: Uint8Array, garment: Uint8Array, w: number, h: number): Uint8Array {
   const out = new Uint8Array(w * h);
   if (!garment.some(Boolean)) return out;
   const hider = isIn(HIDERS);
-  const overTop = isIn(OVER_TOP);
+  const arm = isIn(ARMS);
+  const hairLike = isIn(HAIR_LIKE);
   const outline = filledOutline(garment, w, h);
-  const bridge = fillHoles(close(garment, w, h, radius(garment, w, h, BRIDGE_SHARE)), w, h);
+  const bridge = (share: number) => fillHoles(close(garment, w, h, radius(garment, w, h, share)), w, h);
+  const armBridge = bridge(ARM_BRIDGE_SHARE);
+  const hairBridge = bridge(HAIR_BRIDGE_SHARE);
   for (let i = 0; i < w * h; i++) {
     if (garment[i]) continue;
     const label = labels[i]!;
-    out[i] = (hider(label) && outline[i]) || (overTop(label) && bridge[i]) ? 1 : 0;
+    out[i] = (hider(label) && outline[i]) || (arm(label) && armBridge[i]) || (hairLike(label) && hairBridge[i]) ? 1 : 0;
   }
   return out;
 }
@@ -239,10 +295,49 @@ export function sharpenEdge(garment: Uint8Array, fine: Uint8Array, w: number, h:
 
 export type Verdict = { kind: 'none' } | { kind: 'refuse'; pct: number } | { kind: 'ok'; pct: number };
 
-/** No top; too much of it hidden (over FILL_MAX); or fine, with the % to be filled in. */
-export function decide(garment: Uint8Array, hidden: Uint8Array): Verdict {
-  if (!garment.some(Boolean)) return { kind: 'none' };
-  const share = filledShare(garment, hidden);
+/**
+ * No top (nothing labelled top, or a dress's bodice); too much of it hidden or cut
+ * off (over FILL_MAX, or a piece over LOST_MAX the cut-out can't keep); or fine,
+ * with the % to be filled in. The cut-out keeps the largest piece of top plus
+ * hidden, so a piece of top cut off from it counts as lost, and hidden pixels
+ * cut off from it don't count at all.
+ */
+export function decide(garment: Uint8Array, hidden: Uint8Array, labels: Uint8Array, w: number, h: number): Verdict {
+  const g = count(garment);
+  if (!g) return { kind: 'none' };
+  const dress = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) dress[i] = labels[i] === DRESS ? 1 : 0;
+  const nextToTop = grownBy1(garment, w, h);
+  const dressSeed = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) dressSeed[i] = dress[i] && nextToTop[i] ? 1 : 0;
+  if (count(reach(dressSeed, dress, w, h)) > DRESS_SHARE * g) return { kind: 'none' };
+
+  const whole = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) whole[i] = garment[i] || hidden[i] ? 1 : 0;
+  const kept = largestRegion(whole, w, h);
+  let lost = 0;
+  let filled = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (garment[i] && !kept[i]) lost++;
+    if (hidden[i] && kept[i]) filled++;
+  }
+  const total = g + filled;
+  const share = (filled + lost) / total;
   const pct = share * 100;
-  return share > FILL_MAX ? { kind: 'refuse', pct } : { kind: 'ok', pct };
+  return share > FILL_MAX || lost / total > LOST_MAX ? { kind: 'refuse', pct } : { kind: 'ok', pct };
+}
+
+/** `mask` and its 4-neighbours. */
+function grownBy1(mask: Uint8Array, w: number, h: number): Uint8Array {
+  const out = Uint8Array.from(mask);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x]) continue;
+      if (x > 0) out[y * w + x - 1] = 1;
+      if (x < w - 1) out[y * w + x + 1] = 1;
+      if (y > 0) out[(y - 1) * w + x] = 1;
+      if (y < h - 1) out[(y + 1) * w + x] = 1;
+    }
+  }
+  return out;
 }

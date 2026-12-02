@@ -141,7 +141,7 @@ export async function cutTopFromModelPhoto(photoUrl: string, dir: string, root: 
   const fine = tools.mask.threshold(alpha);
   const top = rules.sharpenEdge(rules.garmentMask(labels, w, h, [rules.CLOTHES.upper]), fine, w, h, EDGE_BAND_PX);
   const hidden = rules.hiddenMask(labels, top, w, h);
-  const verdict = rules.decide(top, hidden);
+  const verdict = rules.decide(top, hidden, labels, w, h);
   if (verdict.kind !== 'ok') {
     const answer: ModelPhotoCut = verdict.kind === 'none' ? { ok: false, reason: 'no-top' } : { ok: false, reason: 'refused', pct: verdict.pct };
     await writeFile(refused, JSON.stringify(answer));

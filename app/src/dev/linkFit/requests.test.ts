@@ -128,6 +128,6 @@ describe('cutCacheExtra', () => {
 
   it("leaves the photo route's key as it was, so old cut-outs still open", () => {
     expect(cutCacheExtra('photo', 'https://x.com/a.jpg')).toBe('https://x.com/a.jpg');
-    expect(cutCacheExtra('model-photo', 'https://x.com/a.jpg')).toBe('model:https://x.com/a.jpg');
+    expect(cutCacheExtra('model-photo', 'https://x.com/a.jpg')).toBe('model-v2:https://x.com/a.jpg');
   });
 });
