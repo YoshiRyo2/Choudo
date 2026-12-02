@@ -34,6 +34,14 @@ export type PhotoReply =
   | { ok: false; reason: 'error'; message: string };
 
 /**
+ * The top cut out of a model (worn) photo, with how much of it was filled in (%),
+ * or why not: too much of it hidden (pct), no top in the photo, or an error.
+ */
+export type ModelPhotoReply =
+  | { ok: true; src: string; w: number; h: number; landmarks: Landmarks | null; filledPct: number }
+  | { ok: false; reason: 'refused' | 'no-top' | 'error'; message: string; pct?: number };
+
+/**
  * The answer key: Choudo's own Uniqlo / Zara reader (garment, null for other shops)
  * and what the generic code reader (tables, JSON-LD; no brand reader) made of the same
  * page (codeRead, null when it found no product), with the tables it skipped.

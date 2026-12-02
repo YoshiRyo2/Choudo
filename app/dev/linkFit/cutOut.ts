@@ -47,7 +47,7 @@ const MAX_BYTES = 15 * 1024 * 1024;
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-async function download(url: string): Promise<Buffer> {
+export async function download(url: string): Promise<Buffer> {
   // A stalled image host would hold the one-at-a-time queue, and every later read, forever.
   const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'image/*' }, redirect: 'follow', signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`The photo answered ${res.status}`);
@@ -61,32 +61,36 @@ async function download(url: string): Promise<Buffer> {
   return bytes;
 }
 
-export async function cutOutPhoto(photoUrl: string, dir: string, root: string, load: Load): Promise<CutOut> {
-  const cutout = join(dir, 'cutout.png');
-  const points = join(dir, 'points.json');
-  if (existsSync(cutout) && existsSync(points)) return JSON.parse(await readFile(points, 'utf8')) as CutOut;
-
+/** sharp, the photo models, the mask clean-up and garment-photos.json's erode / pad, loaded at request time. */
+export async function cutOutTools(root: string) {
   const [{ default: sharp }, model, mask, config] = await Promise.all([
     import('sharp'),
     import(/* @vite-ignore */ join(root, 'scripts/photo-model.mjs')) as Promise<PhotoModel>,
     import(/* @vite-ignore */ join(root, 'scripts/photo-mask.mjs')) as Promise<PhotoMask>,
     readFile(join(root, 'scripts/garment-photos.json'), 'utf8').then((t) => JSON.parse(t) as { defaults?: { erode?: number; pad?: number } }),
   ]);
-  const erode = config.defaults?.erode ?? 3;
-  const pad = config.defaults?.pad ?? 24;
+  return { sharp, model, mask, erode: config.defaults?.erode ?? 3, pad: config.defaults?.pad ?? 24 };
+}
+export type CutOutTools = Awaited<ReturnType<typeof cutOutTools>>;
 
-  await mkdir(dir, { recursive: true });
-  const bytes = await download(photoUrl);
-  await writeFile(join(dir, 'source.jpg'), bytes);
-
-  const upright = await sharp(bytes).autoOrient().toBuffer();
-  const { data: rgb, info } = await sharp(upright)
+/** The photo, upright, at most WORK_SIDE px, as raw RGB. */
+export async function workingRgb(tools: CutOutTools, bytes: Buffer) {
+  const upright = await tools.sharp(bytes).autoOrient().toBuffer();
+  const { data, info } = await tools.sharp(upright)
     .resize({ width: WORK_SIDE, height: WORK_SIDE, fit: 'inside', withoutEnlargement: true })
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const { width: w, height: h } = info;
-  const alpha = await model.segment(await model.ensureModel(model.MODELS.birefnet, join(root, '.models/birefnet-lite.onnx')), rgb, w, h);
+  return { rgb: data, w: info.width, h: info.height };
+}
+
+/**
+ * From a w×h photo and its soft garment mask: crop to the garment, scale to at most
+ * MAX_SIDE, clean up and pad (photo-mask.mjs's cleanCutOut), write cutout.png in
+ * `dir` and guess the 13 points from the outline.
+ */
+export async function finishCutOut(tools: CutOutTools, rgb: Buffer, alpha: Buffer, w: number, h: number, dir: string, load: Load): Promise<CutOut> {
+  const { sharp, mask, erode, pad } = tools;
   const box = mask.boundingBox(mask.largestRegion(mask.threshold(alpha), w, h), w, h);
   if (!box) throw new Error('No garment found in this photo');
 
@@ -105,10 +109,26 @@ export async function cutOutPhoto(photoUrl: string, dir: string, root: string, l
   const ow = gw + 2 * margin;
   const oh = gh + 2 * margin;
   const { rgba, mask: garment } = mask.cleanCutOut(smallRgb, 3, smallAlpha, ow, oh, { erodePx: erode, padPx: pad });
-  await sharp(Buffer.from(rgba), { raw: { width: ow, height: oh, channels: 4 } }).png().toFile(cutout);
+  await sharp(Buffer.from(rgba), { raw: { width: ow, height: oh, channels: 4 } }).png().toFile(join(dir, 'cutout.png'));
 
   const { suggestLandmarks } = (await load('/src/dev/landmarks/suggest.ts')) as Suggest;
-  const result: CutOut = { file: 'cutout.png', w: ow, h: oh, landmarks: suggestLandmarks(garment, ow, oh) };
+  return { file: 'cutout.png', w: ow, h: oh, landmarks: suggestLandmarks(garment, ow, oh) };
+}
+
+export async function cutOutPhoto(photoUrl: string, dir: string, root: string, load: Load): Promise<CutOut> {
+  const cutout = join(dir, 'cutout.png');
+  const points = join(dir, 'points.json');
+  if (existsSync(cutout) && existsSync(points)) return JSON.parse(await readFile(points, 'utf8')) as CutOut;
+
+  const tools = await cutOutTools(root);
+  await mkdir(dir, { recursive: true });
+  const bytes = await download(photoUrl);
+  await writeFile(join(dir, 'source.jpg'), bytes);
+
+  const { rgb, w, h } = await workingRgb(tools, bytes);
+  const { model } = tools;
+  const alpha = await model.segment(await model.ensureModel(model.MODELS.birefnet, join(root, '.models/birefnet-lite.onnx')), rgb, w, h);
+  const result = await finishCutOut(tools, rgb, alpha, w, h, dir, load);
   await writeFile(points, JSON.stringify(result));
   return result;
 }

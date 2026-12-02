@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import { blockedText, cutLabel, droppedReasonLabel, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel, sizeGuideTriedLine } from './labels';
+import { blockedText, cutLabel, droppedReasonLabel, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NO_TOP, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel, sizeGuideTriedLine, tooHidden } from './labels';
 
 const withTier = (tier: 'D' | 'F', brand: string) => ({ brand, source: { placeholder: false, tier } }) as unknown as SeedGarment;
 
@@ -57,5 +57,10 @@ describe('labels', () => {
   it('says the local model failed, and why when it knows', () => {
     expect(localModelFailed('The local model answered 400')).toBe('Local model failed (The local model answered 400), so this is what code read alone.');
     expect(localModelFailed(undefined)).toBe('Local model failed, so this is what code read alone.');
+  });
+
+  it('says why a model photo was refused, exactly', () => {
+    expect(tooHidden(31.2)).toBe('Too much of the top is hidden in this photo (31% would be filled in). Pick another photo.');
+    expect(NO_TOP).toBe('No top found in this photo.');
   });
 });

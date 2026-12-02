@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answerKey, cutOut, logRun, readLink, runLog, tags } from './api';
+import { answerKey, cutModelPhoto, cutOut, logRun, readLink, runLog, tags } from './api';
 import { NOT_RUNNING } from './labels';
 import { ALLOWED_KEYS, checkRequest } from './requests';
 
@@ -28,6 +28,12 @@ describe('api', () => {
     const calls = mockFetch();
     await readLink('https://x.com/p', true);
     expect(calls[0]).toEqual({ url: '/__dev/link-fit/read?fresh=1', body: '{"url":"https://x.com/p"}' });
+  });
+
+  it('posts exactly the link and the photo to cut the top out of', async () => {
+    const calls = mockFetch();
+    await cutModelPhoto('https://x.com/p', 'https://x.com/worn.jpg');
+    expect(calls).toEqual([{ url: '/__dev/link-fit/model-photo', body: '{"url":"https://x.com/p","photoUrl":"https://x.com/worn.jpg"}' }]);
   });
 
   it('sends only each route\'s allowed keys, never the body', async () => {

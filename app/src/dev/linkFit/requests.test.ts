@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALLOWED_KEYS, checkRequest, isLoopback } from './requests';
+import { ALLOWED_KEYS, checkRequest, cutCacheExtra, isLoopback } from './requests';
 
 describe('isLoopback', () => {
   it('lets only this laptop in', () => {
@@ -94,6 +94,32 @@ describe('checkRequest', () => {
   });
 
   it('lists the allowed keys per route', () => {
-    expect(ALLOWED_KEYS).toEqual({ read: ['url'], photo: ['url', 'photoUrl'], log: ['entry'], 'answer-key': ['url'], tags: ['url'] });
+    expect(ALLOWED_KEYS).toEqual({
+      read: ['url'],
+      photo: ['url', 'photoUrl'],
+      'model-photo': ['url', 'photoUrl'],
+      log: ['entry'],
+      'answer-key': ['url'],
+      tags: ['url'],
+    });
+  });
+
+  it('takes a model photo to cut the top out of: the link and the photo, nothing else', () => {
+    const body = { url: 'https://x.com/p', photoUrl: 'https://x.com/worn.jpg' };
+    expect(checkRequest('model-photo', body)).toEqual({ ok: true, body });
+    expect(checkRequest('model-photo', { ...body, weightKg: 60 }).ok).toBe(false);
+    expect(checkRequest('model-photo', { url: 'https://x.com/p' }).ok).toBe(false);
+  });
+});
+
+describe('cutCacheExtra', () => {
+  it("keeps a model photo's cut-out apart from the same photo's whole-photo cut-out", () => {
+    const photo = 'https://x.com/worn.jpg';
+    expect(cutCacheExtra('model-photo', photo)).not.toBe(cutCacheExtra('photo', photo));
+  });
+
+  it("leaves the photo route's key as it was, so old cut-outs still open", () => {
+    expect(cutCacheExtra('photo', 'https://x.com/a.jpg')).toBe('https://x.com/a.jpg');
+    expect(cutCacheExtra('model-photo', 'https://x.com/a.jpg')).toBe('model:https://x.com/a.jpg');
   });
 });

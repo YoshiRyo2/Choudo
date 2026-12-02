@@ -15,15 +15,25 @@ export function isLoopback(address: string | undefined): boolean {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-export type Route = 'read' | 'photo' | 'log' | 'answer-key' | 'tags';
+export type Route = 'read' | 'photo' | 'model-photo' | 'log' | 'answer-key' | 'tags';
 
 export const ALLOWED_KEYS: Record<Route, readonly string[]> = {
   read: ['url'],
   photo: ['url', 'photoUrl'],
+  'model-photo': ['url', 'photoUrl'],
   log: ['entry'],
   'answer-key': ['url'],
   tags: ['url'],
 };
+
+/**
+ * What's added to the link to name a cut-out's folder (cache.ts's cacheDir): the
+ * photo itself for a whole-photo cut-out (as before), and a key of its own for the
+ * top cut out of a model photo, so the two are never mixed up.
+ */
+export function cutCacheExtra(route: 'photo' | 'model-photo', photoUrl: string): string {
+  return route === 'photo' ? photoUrl : `model:${photoUrl}`;
+}
 
 /** Keys whose value must be an https link. */
 const LINK_KEYS = new Set(['url', 'photoUrl']);

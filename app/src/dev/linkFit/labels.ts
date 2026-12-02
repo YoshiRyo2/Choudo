@@ -56,6 +56,8 @@ export const localModelFailed = (why: string | undefined) => `Local model failed
 export const COLOUR_UNCONFIRMED = 'Shirt by itself, colour not confirmed';
 export const NOT_ALONE_PHOTO = "This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).";
 export const NO_CHART = 'No size chart found on this page.';
+export const tooHidden = (pct: number) => `Too much of the top is hidden in this photo (${Math.round(pct)}% would be filled in). Pick another photo.`;
+export const NO_TOP = 'No top found in this photo.';
 /** The controls clicked looking for a size guide, and whether what each opened read like one. */
 export const sizeGuideTriedLine = (tries: { text: string; kept: boolean }[]) =>
   `Size-guide buttons tried: ${tries.map((t) => `${t.text} (${t.kept ? 'size guide' : 'not a size guide'})`).join(', ')}`;
