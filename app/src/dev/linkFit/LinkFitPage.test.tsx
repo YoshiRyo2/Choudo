@@ -4,13 +4,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import type { AnswerKeyReply, ReadReply, TagsReply } from './replies';
+import type { AnswerKeyReply, ModelPhotoReply, ReadReply, TagsReply } from './replies';
 import { garmentSeed } from './toGarment';
 import { bodyRead, garmentRead } from './testReads';
 
 const api = vi.hoisted(() => ({
   readLink: vi.fn(),
   cutOut: vi.fn(),
+  cutModelPhoto: vi.fn(),
   logRun: vi.fn(),
   answerKey: vi.fn(),
   runLog: vi.fn(),
@@ -217,6 +218,105 @@ describe('LinkFitPage', () => {
     expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'forced', readBy: 'code' });
   });
 
+  describe('a model photo, cut down to the top', () => {
+    const WORN = 'https://img.example/worn.jpg';
+    const URL = 'https://us.princesspolly.com/products/tee';
+    const wornRead = (over: Parameters<typeof bodyRead>[0] = {}) =>
+      bodyRead({
+        photos: [{ url: WORN, shows: 'worn', view: 'front', colour: 'Black' }],
+        colours: [{ name: 'Black', photoUrls: [WORN] }],
+        readBy: 'code',
+        ...over,
+      });
+    const modelOk: ModelPhotoReply = { ok: true, src: '/__dev/link-fit/files/fedcba9876543210/cutout.png', w: 200, h: 100, landmarks: LANDMARKS, filledPct: 6 };
+
+    async function openWorn(read = wornRead()) {
+      api.readLink.mockResolvedValue({ ok: true, read, photos: [], skipped: [], localModel: 'not-needed' } satisfies ReadReply);
+      render(<LinkFitPage />);
+      paste(URL);
+      fireEvent.click(await screen.findByRole('button', { name: 'Photo 1' }));
+      await screen.findByText("This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).");
+    }
+
+    it('offers to cut the top out before "Warp it anyway"', async () => {
+      await openWorn();
+      const names = screen.getAllByRole('button').map((b) => b.textContent);
+      const cut = names.indexOf('Cut the top out of this photo');
+      expect(cut).toBeGreaterThanOrEqual(0);
+      expect(cut).toBeLessThan(names.indexOf('Warp it anyway'));
+    });
+
+    it('cuts the top out through its own route, says how much was filled in, and offers the points', async () => {
+      let answer: (r: ModelPhotoReply) => void = () => {};
+      api.cutModelPhoto.mockReturnValue(new Promise<ModelPhotoReply>((r) => (answer = r)));
+      await openWorn();
+      fireEvent.click(screen.getByRole('button', { name: 'Cut the top out of this photo' }));
+      expect(await screen.findByText('Cutting out the top… (first time: downloading two models, ~320 MB)')).toBeTruthy();
+      await act(async () => answer(modelOk));
+      expect(await screen.findByText('Filled in: 6% (hidden by hair or hands)')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Reset to guesses' })).toBeTruthy();
+      expect(api.cutModelPhoto).toHaveBeenCalledTimes(1);
+      expect(api.cutModelPhoto).toHaveBeenCalledWith(URL, WORN);
+      expect(api.cutOut).not.toHaveBeenCalled();
+      expect(screen.queryByText('Cutting out the top… (first time: downloading two models, ~320 MB)')).toBeNull();
+    });
+
+    it('says why a photo was refused, and offers no points', async () => {
+      api.cutModelPhoto.mockResolvedValue({
+        ok: false,
+        reason: 'refused',
+        message: 'Too much of the top is hidden in this photo (31% would be filled in). Pick another photo.',
+        pct: 31.2,
+      } satisfies ModelPhotoReply);
+      await openWorn();
+      fireEvent.click(screen.getByRole('button', { name: 'Cut the top out of this photo' }));
+      expect(await screen.findByText('Too much of the top is hidden in this photo (31% would be filled in). Pick another photo.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Reset to guesses' })).toBeNull();
+      expect(screen.getByRole('figure', { name: 'Size M' })).toBeTruthy();
+    });
+
+    it('says when there is no top in the photo', async () => {
+      api.cutModelPhoto.mockResolvedValue({ ok: false, reason: 'no-top', message: 'No top found in this photo.' } satisfies ModelPhotoReply);
+      await openWorn();
+      fireEvent.click(screen.getByRole('button', { name: 'Cut the top out of this photo' }));
+      expect(await screen.findByText('No top found in this photo.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Reset to guesses' })).toBeNull();
+    });
+
+    it('offers no cut for a sleeveless top', async () => {
+      await openWorn(wornRead({ sleeve: 'none' }));
+      expect(screen.queryByRole('button', { name: 'Cut the top out of this photo' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Warp it anyway' })).toBeTruthy();
+    });
+
+    it('logs the run as from a model photo, with how much was filled in', async () => {
+      api.cutModelPhoto.mockResolvedValue(modelOk);
+      api.logRun.mockResolvedValue({ ok: true });
+      await openWorn();
+      fireEvent.click(screen.getByRole('button', { name: 'Cut the top out of this photo' }));
+      await screen.findByRole('button', { name: 'Reset to guesses' });
+      fireEvent.click(screen.getByRole('button', { name: 'Log this run' }));
+      await vi.waitFor(() => expect(api.logRun).toHaveBeenCalled());
+      expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'from-model', filledPct: 6 });
+    });
+
+    it('"Warp it anyway" after a model cut warps the whole photo instead', async () => {
+      api.cutModelPhoto.mockResolvedValue(modelOk);
+      api.cutOut.mockResolvedValue({ ok: true, src: '/__dev/link-fit/files/0123456789abcdef/cutout.png', w: 200, h: 100, landmarks: LANDMARKS });
+      api.logRun.mockResolvedValue({ ok: true });
+      await openWorn();
+      fireEvent.click(screen.getByRole('button', { name: 'Cut the top out of this photo' }));
+      await screen.findByText('Filled in: 6% (hidden by hair or hands)');
+      fireEvent.click(screen.getByRole('button', { name: 'Warp it anyway' }));
+      await vi.waitFor(() => expect(api.cutOut).toHaveBeenCalledTimes(1));
+      await screen.findByRole('button', { name: 'Reset to guesses' });
+      expect(screen.queryByText('Filled in: 6% (hidden by hair or hands)')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Log this run' }));
+      await vi.waitFor(() => expect(api.logRun).toHaveBeenCalled());
+      expect(api.logRun.mock.calls[0]![0]).toMatchObject({ photo: 'forced', filledPct: null });
+    });
+  });
+
   it('remembers a photo Ryo marks as the shirt by itself, and warps it', async () => {
     const read = bodyRead({
       photos: [{ url: 'https://img.example/worn.jpg', shows: 'worn', view: 'front', colour: 'Black' }],
@@ -304,6 +404,17 @@ describe('LinkFitPage', () => {
     expect(await screen.findByRole('cell', { name: 'old.com' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'local-model' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'forced' })).toBeTruthy();
+  });
+
+  it('draws a run warped from a model photo with how much was filled in', async () => {
+    api.runLog.mockResolvedValue({
+      ok: true,
+      runs: [
+        { at: '2026-12-01T10:00:00Z', url: 'https://z', brand: 'z.com', found: 'product', shape: 'real', photo: 'from-model', blocked: false, result: 'looked right', note: '', answerKeyMismatches: null, readBy: 'code', filledPct: 6.2 },
+      ],
+    });
+    render(<LinkFitPage />);
+    expect(await screen.findByRole('cell', { name: 'from-model, 6% filled' })).toBeTruthy();
   });
 
   describe('photo tags, after the read', () => {

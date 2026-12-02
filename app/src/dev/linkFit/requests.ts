@@ -57,12 +57,13 @@ const RUN_ENTRY_CHECKS: Record<keyof RunEntry, (v: unknown) => boolean> = {
   brand: isString,
   found: oneOf(['product', 'not-a-product', 'blocked', 'error']),
   shape: oneOf(['real', 'estimated', 'none']),
-  photo: oneOf(['shirt-alone', 'colour-unconfirmed', 'forced', 'none']),
+  photo: oneOf(['shirt-alone', 'colour-unconfirmed', 'forced', 'from-model', 'none']),
   blocked: (v) => typeof v === 'boolean',
   result: oneOf([...RUN_RESULTS, 'auto']),
   note: isString,
   answerKeyMismatches: (v) => v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0),
   readBy: (v) => v === null || oneOf(READ_BY)(v),
+  filledPct: (v) => v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100),
 };
 
 export function checkRequest(

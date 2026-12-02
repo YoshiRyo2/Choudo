@@ -32,6 +32,11 @@ export const DEV_ONLY_TEXT = [
   'Shirt by itself, colour not confirmed',
   "The link-fit reader isn't running",
   'without a reply.',
+  'Cut the top out of this photo',
+  'Cutting out the top…',
+  'Too much of the top is hidden',
+  'No top found in this photo.',
+  'Filled in:',
 ];
 
 /** Link-preview tags index.html must have (`name` or `property`), each with content. */

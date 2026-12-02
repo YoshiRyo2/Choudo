@@ -55,6 +55,14 @@ describe('checkRequest', () => {
     readBy: 'code',
   };
 
+  it('takes a run warped from a model photo, with how much was filled in', () => {
+    expect(checkRequest('log', { entry: { ...entry, photo: 'from-model', filledPct: 6.2 } }).ok).toBe(true);
+    expect(checkRequest('log', { entry: { ...entry, filledPct: null } }).ok).toBe(true);
+    expect(checkRequest('log', { entry }).ok).toBe(true); // lines from before have none
+    expect(checkRequest('log', { entry: { ...entry, filledPct: '6' } }).ok).toBe(false);
+    expect(checkRequest('log', { entry: { ...entry, filledPct: 140 } }).ok).toBe(false);
+  });
+
   it("takes a run where Ryo warped a photo whose colour wasn't confirmed", () => {
     expect(checkRequest('log', { entry: { ...entry, photo: 'colour-unconfirmed' } }).ok).toBe(true);
   });
