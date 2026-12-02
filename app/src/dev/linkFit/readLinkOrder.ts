@@ -7,9 +7,15 @@
 
 import type { ProductLink } from '@choudo/core/domain/links';
 import { mergeRead, type ReadPart } from './mergeRead';
-import { fromJsonLd, fromShopify, singleSizeMeasures, textFacts } from './productData';
+import { FIT_WORDS, fromJsonLd, fromShopify, singleSizeMeasures, textFacts } from './productData';
 import { bestChart, type PageTable, type TableSkip } from './tableChart';
 import type { GarmentSample, ReadBy, Sourced } from './types';
+
+/** A control clicked looking for the size guide: its text, and whether what it opened was kept as the guide. */
+export interface SizeGuideTry {
+  text: string;
+  kept: boolean;
+}
 
 /** The parts of a page capture code reads (openPage.ts's PageCapture has them all). */
 export interface CodeCapture {
@@ -17,6 +23,8 @@ export interface CodeCapture {
   jsonLd: unknown[];
   shopify: unknown | null;
   text: string;
+  /** Every control clicked looking for the size guide (none saved before 1 Dec). */
+  sizeGuideTried?: SizeGuideTry[];
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -68,6 +76,8 @@ export function planRead(
   const { chart, skipped } = bestChart(capture.tables);
   if (chart) parts.push({ by: 'code', part: { chart } });
   const name = mergeRead(parts).name;
+  // A fit word in the name ("Baby T Shirt", "Boxy Tee") is the brand's word too, sourced to the name.
+  if (name && FIT_WORDS.some((re) => re.test(name))) parts.push({ by: 'code', part: { fitWords: [{ raw: name, source: `product name › "${name}"`, from: 'data' }] } });
   const description = parts.map((p) => p.part.description).find((d) => d) ?? '';
   const sample = garmentSampleOf(capture.text, description);
   if (sample) parts.push({ by: 'code', part: { garmentSample: sample } });

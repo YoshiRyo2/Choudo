@@ -3,12 +3,22 @@
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
 import type { Landmarks } from '../landmarks/suggest';
 import type { PhotoShows } from './photoTags';
+import type { SizeGuideTry } from './readLinkOrder';
 import type { RawRead } from './recheck';
 import type { TableSkip } from './tableChart';
 import type { CheckedRead, ReadBy } from './types';
 
 export type ReadReply =
-  | { ok: true; read: CheckedRead; photos: string[]; skipped: TableSkip[]; localModel: RawRead['localModel']; localModelError?: string }
+  | {
+      ok: true;
+      read: CheckedRead;
+      photos: string[];
+      skipped: TableSkip[];
+      /** The controls clicked looking for the size guide (absent on reads saved before 1 Dec). */
+      sizeGuideTried?: SizeGuideTry[];
+      localModel: RawRead['localModel'];
+      localModelError?: string;
+    }
   | { ok: false; reason: 'blocked' | 'not-a-product' | 'error'; message: string };
 
 /**

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { mergeRead, type ReadPart } from './mergeRead';
+import { capPhotos, MAX_READ_PHOTOS, mergeRead, type ReadPart } from './mergeRead';
+import brandy from './__fixtures__/brandy-ava-shopify.json';
+import { fromShopify } from './productData';
 import type { ReaderChart, Sourced } from './types';
 
 const chart = (source: string): ReaderChart<Sourced> => ({
@@ -96,5 +98,65 @@ describe('mergeRead', () => {
       expect(r.chart!.kind).toBe('body');
       expect(r.garmentSample).toEqual(sample);
     });
+  });
+});
+
+describe('mergeRead, a sold-out one-size top (Brandy Melville Ava)', () => {
+  it("makes the description's one-size numbers a one-row cm garment chart", () => {
+    const part = fromShopify(brandy.shopify, 'https://us.brandymelville.com/products/ava-stay-weird-top');
+    const r = mergeRead([{ by: 'code', part }]);
+    expect(r.chart).toMatchObject({ kind: 'garment', unit: 'cm' });
+    expect(r.chart!.rows).toHaveLength(1);
+    expect(r.chart!.rows[0]!.size).toBe('XS/S');
+    expect(r.chart!.rows[0]!.values.length?.raw).toBe('52');
+    expect(r.chart!.rows[0]!.values.bust?.raw).toBe('39');
+  });
+});
+
+describe('mergeRead, fit words', () => {
+  const word = (raw: string) => ({ raw, source: `description › "${raw}"`, from: 'data' as const });
+
+  it("keeps every code part's fit words, each once", () => {
+    const r = mergeRead([
+      { by: 'code', part: { fitWords: [word('Relaxed fit')] } },
+      { by: 'code', part: { fitWords: [word('Boxy Tee'), word('Relaxed fit')] } },
+    ]);
+    expect(r.fitWords.map((w) => w.raw)).toEqual(['Relaxed fit', 'Boxy Tee']);
+  });
+
+  it("takes the local model's fit words only when code found none", () => {
+    expect(mergeRead([{ by: 'code', part: { fitWords: [word('Slim fit')] } }, { by: 'local-model', part: { fitWords: [word('Oversized')] } }]).fitWords.map((w) => w.raw)).toEqual(['Slim fit']);
+    expect(mergeRead([{ by: 'code', part: {} }, { by: 'local-model', part: { fitWords: [word('Oversized')] } }]).fitWords.map((w) => w.raw)).toEqual(['Oversized']);
+  });
+});
+
+describe('capPhotos', () => {
+  type Shows = 'shirt-alone' | 'worn' | 'other';
+  const photo = (url: string, shows: Shows) => ({ url, shows, view: 'other' as const, colour: null });
+  const many = (n: number, prefix: string, shows: Shows) => Array.from({ length: n }, (_, i) => photo(`https://x.com/${prefix}${i}.jpg`, shows));
+  const readWith = (photos: ReturnType<typeof photo>[], colours: { name: string; photoUrls: string[] }[] = []) => ({ ...mergeRead([{ by: 'code', part: { name: 'Tee' } }]), photos, colours });
+
+  it('keeps 40 of 115 untagged photos (Gap)', () => {
+    expect(MAX_READ_PHOTOS).toBe(40);
+    const capped = capPhotos(readWith(many(115, 'o', 'other')));
+    expect(capped.photos).toHaveLength(40);
+    expect(capped.photos[0]!.url).toBe('https://x.com/o0.jpg');
+  });
+
+  it("keeps the reader's shirt-alone photos when they come after 50 others (Uniqlo)", () => {
+    const capped = capPhotos(readWith([...many(50, 'o', 'other'), ...many(3, 's', 'shirt-alone')]));
+    expect(capped.photos.filter((p) => p.shows === 'shirt-alone').map((p) => p.url)).toEqual(['https://x.com/s0.jpg', 'https://x.com/s1.jpg', 'https://x.com/s2.jpg']);
+    expect(capped.photos.filter((p) => p.shows === 'other')).toHaveLength(37);
+    expect(capped.photos[0]!.shows).toBe('shirt-alone');
+  });
+
+  it("drops a colour's photo cut from the list, keeps one never in it, and caps each colour", () => {
+    const photos = many(45, 'o', 'other');
+    const kept = photos[0]!.url;
+    const cut = photos[44]!.url;
+    const elsewhere = 'https://x.com/colour-only.jpg';
+    const capped = capPhotos(readWith(photos, [{ name: 'Black', photoUrls: [kept, cut, elsewhere] }, { name: 'White', photoUrls: many(50, 'w', 'other').map((p) => p.url) }]));
+    expect(capped.colours[0]!.photoUrls).toEqual([kept, elsewhere]);
+    expect(capped.colours[1]!.photoUrls).toHaveLength(40);
   });
 });

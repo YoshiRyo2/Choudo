@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeedGarment } from '@choudo/core/domain/garments/types';
-import { blockedText, cutLabel, droppedReasonLabel, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel } from './labels';
+import { blockedText, cutLabel, droppedReasonLabel, LOCAL_MODEL_OFF, localModelFailed, NO_CHART, NO_FLAT_PHOTO, NO_PHOTO_LENGTH, NOT_A_PRODUCT, NOT_ALONE_PHOTO, photoCredit, readByLabel, shapeLabel, sizeGuideTriedLine } from './labels';
 
 const withTier = (tier: 'D' | 'F', brand: string) => ({ brand, source: { placeholder: false, tier } }) as unknown as SeedGarment;
 
@@ -39,6 +39,12 @@ describe('labels', () => {
     expect(LOCAL_MODEL_OFF).toBe("Local model off (Ollama isn't running)");
     expect(NOT_ALONE_PHOTO).toBe("This photo isn't the shirt by itself, so it isn't warped (step b will redraw one).");
     expect(NO_CHART).toBe('No size chart found on this page.');
+  });
+
+  it('lists the size-guide buttons tried, each kept or not', () => {
+    expect(sizeGuideTriedLine([{ text: 'Related items', kept: false }, { text: 'Size Guide', kept: true }])).toBe(
+      'Size-guide buttons tried: Related items (not a size guide), Size Guide (size guide)',
+    );
   });
 
   it('says why a value was dropped, in words', () => {

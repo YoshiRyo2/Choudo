@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { mergeRead } from './mergeRead';
+import { fitIntentFromWords } from './proportions';
 import { planRead } from './readLinkOrder';
 import type { PageTable } from './tableChart';
 
@@ -52,7 +54,7 @@ describe('planRead', () => {
   });
 
   it('needs the model when there is no name, and reports a table it could not read', () => {
-    const noUnit: PageTable = { ...GUIDE, context: 'Garment measurements', cells: [['Size', 'Chest', 'Length'], ['S', '50', '70'], ['M', '52', '72']] };
+    const noUnit: PageTable = { ...GUIDE, context: 'Garment measurements', cells: [['Size', 'Chest', 'Length'], ['S', '50', '38.5'], ['M', '52', '39']] };
     const plan = planRead({ tables: [noUnit], jsonLd: [], shopify: null, text: '' }, null);
     expect(plan.needsModel).toBe(true);
     expect(plan.skipped).toEqual([{ where: 'size-guide', reason: 'unit unknown' }]);
@@ -76,5 +78,24 @@ describe('planRead', () => {
     const plan = planRead({ tables: [], jsonLd: [], shopify, text: 'Boxy Crew Tee' }, null);
     const sample = plan.parts.find((p) => p.part.garmentSample)?.part.garmentSample;
     expect(sample!.values.length).toEqual({ raw: '17.5', source: 'description › "Length: 17.5""', from: 'data' });
+  });
+});
+
+describe('planRead, fit words in the product name', () => {
+  const read = (title: string, body_html = '') => mergeRead(planRead({ tables: [GUIDE], jsonLd: [], shopify: { ...SHOPIFY, title, body_html }, text: '' }, null).parts);
+
+  it('takes a fit word from the name (Edikted So Sweet Baby T Shirt reads slim)', () => {
+    const { fitWords } = read('So Sweet Baby T Shirt');
+    expect(fitWords).toContainEqual({ raw: 'So Sweet Baby T Shirt', source: 'product name › "So Sweet Baby T Shirt"', from: 'data' });
+    expect(fitIntentFromWords(fitWords.map((w) => w.raw))).toBe('slim');
+  });
+
+  it('adds no fit word for a name with none', () => {
+    expect(read('Organic Cotton VintageSoft T-Shirt').fitWords).toEqual([]);
+  });
+
+  it("keeps the description's fit words beside the name's", () => {
+    const { fitWords } = read('Boxy Crew Tee', '<p>Relaxed through the body</p>');
+    expect(fitWords.map((w) => w.raw)).toEqual(expect.arrayContaining(['Boxy Crew Tee', 'Relaxed through the body']));
   });
 });

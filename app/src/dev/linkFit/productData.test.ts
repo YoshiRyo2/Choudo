@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { brandFromHost, descriptionLines, fromJsonLd, fromShopify, looksLikeCode, singleSizeMeasures, textFacts } from './productData';
+import brandy from './__fixtures__/brandy-ava-shopify.json';
 
 const SHOPIFY = {
   title: 'Boxy Crew Tee',
@@ -295,5 +296,35 @@ describe('brand fallbacks', () => {
     expect(brandFromHost('https://edikted.com/products/s19096_white')).toBe('Edikted');
     expect(brandFromHost('https://www.example.co.uk/p/1')).toBe('Example');
     expect(brandFromHost('not a url')).toBe('');
+  });
+});
+
+describe('sizes sold when they are sold out', () => {
+  const product = (sizes: string[], available: string[]) => ({
+    title: 'Tee',
+    options: [{ name: 'Size', position: 1, values: sizes }],
+    variants: sizes.map((s) => ({ option1: s, available: available.includes(s) })),
+  });
+
+  it("reads a sold-out one-size top's size (Brandy Melville Ava, XS/S) with its cm measurements", () => {
+    const part = fromShopify(brandy.shopify, 'https://us.brandymelville.com/products/ava-stay-weird-top');
+    expect(part.sizesSold).toEqual(['XS/S']);
+    expect(part.oneSize?.unit).toBe('cm');
+    expect(part.oneSize?.values.length?.raw).toBe('52');
+    expect(part.oneSize?.values.bust?.raw).toBe('39');
+  });
+
+  it('reads only the size still sold when the others are sold out: S, L sold out, M available', () => {
+    expect(fromShopify(product(['S', 'M', 'L'], ['M']), '').sizesSold).toEqual(['M']);
+  });
+
+  it('reads no sizes when several are all sold out', () => {
+    expect(fromShopify(product(['S', 'M', 'L'], []), '')).not.toHaveProperty('sizesSold');
+  });
+
+  it("reads a JSON-LD product's one size when it is sold out, and none of several sold out", () => {
+    const offer = (size: string) => ({ '@type': 'Offer', size, availability: 'https://schema.org/OutOfStock' });
+    expect(fromJsonLd([{ '@type': 'Product', name: 'Tee', offers: [offer('OS')] }]).sizesSold).toEqual(['OS']);
+    expect(fromJsonLd([{ '@type': 'Product', name: 'Tee', offers: [offer('S'), offer('M')] }])).not.toHaveProperty('sizesSold');
   });
 });

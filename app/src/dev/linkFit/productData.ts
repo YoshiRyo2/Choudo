@@ -35,7 +35,8 @@ function htmlText(html: string): string {
     .replace(/&(#?\w+);/g, (m, e: string) => ENTITIES[e.toLowerCase()] ?? m);
 }
 
-const FIT_WORDS = [...INTENT_WORDS.map(([, re]) => re), /\b(cropped|longline)\b/i];
+/** Words that say how a garment fits, in a description line or a product name. */
+export const FIT_WORDS = [...INTENT_WORDS.map(([, re]) => re), /\b(cropped|longline)\b/i];
 
 const NUM = String.raw`\d+(?:[.,]\d+)?(?:\s+\d\/\d|[½¼¾])?`;
 const UNIT = String.raw`cm|centimet\w*|inches|inch|in\.?|"|″`;
@@ -229,7 +230,9 @@ export function fromShopify(product: unknown, pageUrl: string): ReadPart {
   if (sizeOption) {
     const values = sizeOption.values.length ? sizeOption.values : unique(variants.map((v) => valueOf(v, sizeOption.position)).filter((v) => v !== null));
     const sold = values.filter((s) => variants.some((v) => valueOf(v, sizeOption.position) === s && v.available !== false));
+    // A one-size product is still that size when it's sold out (its measurements still read).
     if (sold.length) part.sizesSold = sold;
+    else if (values.length === 1) part.sizesSold = values;
   }
 
   const colourOfImage = new Map<string, string>();
@@ -291,7 +294,10 @@ export function fromJsonLd(nodes: unknown[]): ReadPart {
         .filter(isObject)
         .map((o) => ({ size: text(o.size), colour: text(o.color), image: [] as string[], available: inStock(o) }));
   const sizes = unique(items.filter((i) => i.available && i.size).map((i) => i.size!));
+  const allSizes = unique(items.filter((i) => i.size).map((i) => i.size!));
+  // A one-size product is still that size when it's sold out; several all sold out say nothing.
   if (sizes.length) part.sizesSold = sizes;
+  else if (allSizes.length === 1) part.sizesSold = allSizes;
   const colours = unique(items.map((i) => i.colour).filter((c) => c !== null)).map((c) => ({
     name: c,
     photoUrls: unique(items.filter((i) => i.colour === c).flatMap((i) => i.image)),

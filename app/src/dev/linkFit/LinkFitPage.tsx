@@ -21,6 +21,7 @@ import {
   taggingStopped,
   localModelFailed,
   NO_CHART,
+  sizeGuideTriedLine,
   NO_FLAT_PHOTO,
   NO_PHOTO_LENGTH,
   NOT_A_PRODUCT,
@@ -321,6 +322,7 @@ export function LinkFitPage() {
               {read.brand} · {read.name}
             </h2>
             {read.isTop && !read.chart && <p className="linkfit-error">{NO_CHART}</p>}
+            {!read.chart && reply?.ok && (reply.sizeGuideTried?.length ?? 0) > 0 && <p className="linkfit-note">{sizeGuideTriedLine(reply.sizeGuideTried!)}</p>}
             {((reply?.ok && reply.localModel === 'off') || tagged?.localModel === 'off') && <p className="linkfit-warn">{LOCAL_MODEL_OFF}</p>}
             {tagStop ? (
               <p className="linkfit-warn">{taggingStopped(tagged?.pending ?? null, tagStop.why)}</p>

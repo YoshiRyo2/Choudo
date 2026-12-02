@@ -18,6 +18,14 @@ const RANK: Record<ReadBy, number> = { uniqlo: 0, zara: 0, code: 1, 'claude-save
 
 const isSet = (v: unknown) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
 
+/** Every fit word the best-ranked readers with any found (a name's and a description's both), each once. */
+function fitWordsOf(ordered: { by: ReadBy; part: ReadPart }[]): Sourced[] {
+  const best = ordered.find((p) => isSet(p.part.fitWords));
+  if (!best) return [];
+  const words = ordered.filter((p) => RANK[p.by] === RANK[best.by]).flatMap((p) => p.part.fitWords ?? []);
+  return words.filter((w, i) => words.findIndex((o) => o.raw === w.raw) === i);
+}
+
 export function mergeRead(parts: { by: ReadBy; part: ReadPart }[]): ReaderOutput & { readBy: ReadBy } {
   const ordered = [...parts].sort((a, b) => RANK[a.by] - RANK[b.by]);
   const first = <K extends keyof ReadPart>(key: K) => ordered.find((p) => isSet(p.part[key]));
@@ -52,9 +60,25 @@ export function mergeRead(parts: { by: ReadBy; part: ReadPart }[]): ReaderOutput
     colours: (value('colours') as ReaderOutput['colours'] | undefined) ?? [],
     photos: (value('photos') as ReaderOutput['photos'] | undefined) ?? [],
     sizesSold,
-    fitWords: (value('fitWords') as Sourced[] | undefined) ?? [],
+    fitWords: fitWordsOf(ordered),
     chart,
     garmentSample,
     readBy: chart?.readBy ?? contributed?.by ?? ordered[0]?.by ?? 'code',
   };
+}
+
+/** A read's photos at most: a gallery, never a whole page of thumbnails, flags and related products. */
+export const MAX_READ_PHOTOS = 40;
+
+/**
+ * A read with at most `max` photos: the ones a reader tagged (shirt alone, worn) first,
+ * in order, then untagged ones. A colour keeps only its photos still in the list (or
+ * never in it), `max` at most.
+ */
+export function capPhotos<T extends ReaderOutput>(raw: T, max = MAX_READ_PHOTOS): T {
+  const photos = [...raw.photos.filter((p) => p.shows !== 'other'), ...raw.photos.filter((p) => p.shows === 'other')].slice(0, max);
+  const all = new Set(raw.photos.map((p) => p.url));
+  const kept = new Set(photos.map((p) => p.url));
+  const colours = raw.colours.map((c) => ({ ...c, photoUrls: c.photoUrls.filter((u) => kept.has(u) || !all.has(u)).slice(0, max) }));
+  return { ...raw, photos, colours };
 }

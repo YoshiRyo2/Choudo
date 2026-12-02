@@ -167,19 +167,28 @@ async function savedRead(server: ViteDevServer, dir: string): Promise<ReadReply 
   const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
   const saved = await loadRaw(server, dir);
   if (!saved) return null;
-  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel, localModelError: saved.localModelError };
+  return replyOf(recheck(saved), saved);
 }
 
+/** A saved read's reply, its read checked again now. */
+const replyOf = (read: CheckedRead, saved: RawRead): ReadReply => ({
+  ok: true,
+  read,
+  photos: saved.photos,
+  skipped: saved.skipped ?? [],
+  ...(saved.sizeGuideTried ? { sizeGuideTried: saved.sizeGuideTried } : {}),
+  localModel: saved.localModel,
+  localModelError: saved.localModelError,
+});
+
 const httpsOnly = (urls: string[]) => [...new Set(urls)].filter((u) => u.startsWith('https://'));
-/** A read's photos at most: a gallery, never a whole page of thumbnails, flags and related products. */
-const MAX_READ_PHOTOS = 40;
 
 /** Save the raw read in the link's folder and answer with it checked. */
 async function saveAndCheck(server: ViteDevServer, dir: string, saved: RawRead): Promise<ReadReply> {
   const { recheck } = (await server.ssrLoadModule('/src/dev/linkFit/recheck.ts')) as Recheck;
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'raw.json'), JSON.stringify(saved, null, 2));
-  return { ok: true, read: recheck(saved), photos: saved.photos, skipped: saved.skipped ?? [], localModel: saved.localModel, localModelError: saved.localModelError };
+  return replyOf(recheck(saved), saved);
 }
 
 /** Choudo's own Uniqlo / Zara reader for the link, or null (another shop, or the reader couldn't read it). */
@@ -189,7 +198,7 @@ async function brandRead(server: ViteDevServer, url: string): Promise<RawRead | 
   if (!link || link.brand === 'unknown') return null;
   const { uniqloJson, zaraJson } = (await server.ssrLoadModule('/dev/linkFit/answerKey.ts')) as AnswerKey;
   const { fromUniqlo, fromZara } = (await server.ssrLoadModule('/src/dev/linkFit/brandReads.ts')) as BrandReads;
-  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  const { capPhotos, mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
   try {
     let part;
     if (link.brand === 'uniqlo') {
@@ -200,7 +209,7 @@ async function brandRead(server: ViteDevServer, url: string): Promise<RawRead | 
       part = json ? fromZara(json.search, json.guide, url) : {};
     }
     if (!part.chart || !part.name) return null;
-    const raw = mergeRead([{ by: link.brand, part }]);
+    const raw = capPhotos(mergeRead([{ by: link.brand, part }]));
     const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls)]);
     return { raw, checkText: '', photos, readBy: link.brand, localModel: 'not-needed', skipped: [] };
   } catch {
@@ -261,24 +270,25 @@ async function readLink(server: ViteDevServer, root: string, url: string, fresh:
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
   if (capture.sizeGuide) await writeFile(join(dir, 'size-guide.txt'), capture.sizeGuide.text);
-  await writeFile(join(dir, 'page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
+  await writeFile(join(dir, 'page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify, sizeGuideTried: capture.sizeGuideTried ?? [] }, null, 2));
   await Promise.all(capture.screenshots.map((png, i) => writeFile(join(dir, `page-${i + 1}.png`), png)));
   if (looksBlocked({ ...capture, hasProductData: hasProductData(capture) })) return { ok: false, reason: 'blocked', message: `Blocked by ${siteName(url)}` };
 
   const { parseProductLink } = (await server.ssrLoadModule('@choudo/core/domain/links')) as Links;
   const { planRead } = (await server.ssrLoadModule('/src/dev/linkFit/readLinkOrder.ts')) as ReadLinkOrder;
-  const { mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
+  const { capPhotos, MAX_READ_PHOTOS, mergeRead } = (await server.ssrLoadModule('/src/dev/linkFit/mergeRead.ts')) as MergeRead;
   // Every number comes from code: the local model never reads a chart (it only tags photos, in the tags route).
   // planRead's needsModel says code found no chart; the read is still code's alone.
   const plan = planRead(capture, parseProductLink(url));
   const localModel: RawRead['localModel'] = 'not-needed';
   const { brandFromHost } = (await server.ssrLoadModule('/src/dev/linkFit/productData.ts')) as typeof import('../src/dev/linkFit/productData');
   const merged = mergeRead(plan.parts);
-  const raw = merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) };
+  // At most MAX_READ_PHOTOS photos, the reader's tagged ones first; the page's own photo list is cut to the same.
+  const raw = capPhotos(merged.brand ? merged : { ...merged, brand: brandFromHost(capture.finalUrl || url) });
   if (raw.found === 'not-a-product') return { ok: false, reason: 'not-a-product', message: "Couldn't find a product on this page" };
   const photos = httpsOnly([...raw.photos.map((p) => p.url), ...raw.colours.flatMap((c) => c.photoUrls), ...capture.imageUrls]).slice(0, MAX_READ_PHOTOS);
   const checkText = `${capture.text}\n${capture.sizeGuide?.text ?? ''}\n${tableText(capture.tables)}`;
-  return saveAndCheck(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, skipped: plan.skipped });
+  return saveAndCheck(server, dir, { raw, checkText, photos, readBy: raw.readBy, localModel, skipped: plan.skipped, sizeGuideTried: capture.sizeGuideTried ?? [] });
 }
 
 /** What code reads off the page alone (no brand reader): the saved capture in the link's folder, else the page opened now. */
@@ -301,7 +311,7 @@ async function codeRead(server: ViteDevServer, root: string, url: string): Promi
     await mkdir(dir, { recursive: true });
     await writeFile(at('page.txt'), `${capture.finalUrl}\nstatus ${capture.status}\n${capture.title}\n\n${capture.text}`);
     if (capture.sizeGuide) await writeFile(at('size-guide.txt'), capture.sizeGuide.text);
-    await writeFile(at('page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify }, null, 2));
+    await writeFile(at('page-data.json'), JSON.stringify({ tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify, sizeGuideTried: capture.sizeGuideTried ?? [] }, null, 2));
     if (looksBlocked({ ...capture, hasProductData: hasProductData(capture) })) throw new Error(`Blocked by ${siteName(url)}`);
     data = { tables: capture.tables, jsonLd: capture.jsonLd, shopify: capture.shopify, text: `${capture.text}\n${capture.sizeGuide?.text ?? ''}` };
   }

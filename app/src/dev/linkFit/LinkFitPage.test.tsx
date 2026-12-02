@@ -277,6 +277,21 @@ describe('LinkFitPage', () => {
     expect(screen.getByText('page table: unit unknown')).toBeTruthy();
   });
 
+  it('lists the size-guide buttons it tried when there is no size chart', async () => {
+    api.readLink.mockResolvedValue({
+      ok: true,
+      read: garmentRead({ chart: null }),
+      photos: [],
+      skipped: [],
+      sizeGuideTried: [{ text: 'Related items', kept: false }],
+      localModel: 'off',
+    } satisfies ReadReply);
+    render(<LinkFitPage />);
+    paste('https://example.com/products/tee');
+    expect(await screen.findByText('No size chart found on this page.')).toBeTruthy();
+    expect(screen.getByText('Size-guide buttons tried: Related items (not a size guide)')).toBeTruthy();
+  });
+
   it('draws old run-log lines that have no reader', async () => {
     api.runLog.mockResolvedValue({
       ok: true,

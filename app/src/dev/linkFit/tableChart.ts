@@ -1,11 +1,13 @@
 /**
  * Size charts read from a page's tables, in plain code: sizes as rows or as
  * columns, one unit only (cm when both are printed, or the same table twice in
- * inches and cm), never a guessed unit. Every
+ * inches and cm), never a guessed unit: when nothing printed names it, only numbers
+ * no chart in the other unit could print decide (unitByMagnitude). Every
  * value is copied as printed, with a source naming its table, size and header.
  */
 
 import type { LengthDefinition, SleeveDefinition } from '@choudo/core/domain/garments/types';
+import { numbersIn, parseMeasure } from './sources';
 import type { ChartKey, ReaderChart, Sourced } from './types';
 
 export interface PageTable {
@@ -100,8 +102,34 @@ function asRows(cells: string[][]) {
   return { headers, sizeRows };
 }
 
-const numbersIn = (cell: string) => (cell.match(/\d+(\.\d+)?/g) ?? []).map(Number);
 const CM_PER_IN = 2.54;
+
+type MagnitudeRow = { values: Partial<Record<ChartKey, number>> };
+const range = (rows: MagnitudeRow[], keys: ChartKey[]) => {
+  const ns = rows.flatMap((r) => keys.map((k) => r.values[k]).filter((n): n is number => n !== undefined && n > 0));
+  return ns.length ? { min: Math.min(...ns), max: Math.max(...ns) } : null;
+};
+
+/**
+ * A unit from the size of the numbers alone, only where no chart in the other unit
+ * could print them; null in between. A top's length is 40 cm and up, 32 in and down
+ * (a cm crop top's 32–38 could be a long inch top's too). A chart with a waist or hips
+ * and no chest is bottoms, whose inch lengths pass 40: null.
+ * Without a length a top's chest decides only past what an inch chart prints around
+ * the body (66 and up is cm) or what a flat cm chart can't print (30 and down is in):
+ * a 46–54 chest could be flat cm or inches around. A body's bust, chest or hips is
+ * 66 cm and up, 62 in and down (plus-size busts of 44–60 in stay inches).
+ */
+export function unitByMagnitude(kind: 'garment' | 'body', rows: MagnitudeRow[]): 'cm' | 'in' | null {
+  const decide = (r: { min: number; max: number } | null, cmFrom: number, inTo: number) =>
+    !r ? null : r.min >= cmFrom ? 'cm' : r.max <= inTo ? 'in' : null;
+  if (kind === 'body') return decide(range(rows, ['bust', 'chest', 'hips']), 66, 62);
+  const chest = range(rows, ['chest', 'bust']);
+  if (!chest && range(rows, ['waist', 'hips'])) return null;
+  const length = range(rows, ['length']);
+  if (length) return decide(length, 40, 32);
+  return decide(chest, 66, 30);
+}
 
 /**
  * Units for tables printed twice, once in inches and once in cm (an "in / cm" toggle,
@@ -154,12 +182,28 @@ export function chartFromTable(t: PageTable, twinUnit?: 'cm' | 'in'): { chart: R
   const printed = columns.some((c) => c.unit === 'cm') ? 'cm' : columns.some((c) => c.unit === 'in') ? 'in' : null;
   const around = unitOfContext(t.context);
   const printedValues = values(columns);
+  const allWords = `${t.context} ${headers.join(' ')}`;
+  const kindOf = (keys: Set<ChartKey>) =>
+    !GARMENT.test(allWords) && (BODY.test(allWords) || (keys.has('bust') && keys.has('hips') && !keys.has('length'))) ? 'body' : 'garment';
+  // Only when nothing printed names a unit: no column has one, so every column is read.
+  const byMagnitude = () =>
+    unitByMagnitude(
+      kindOf(new Set(columns.map((c) => c.key))),
+      sizeRows.map((r) => ({
+        values: Object.fromEntries(
+          columns.flatMap((c) => {
+            const v = parseMeasure(tidy(r[c.j] ?? ''))?.value;
+            return v === undefined ? [] : [[c.key, v]];
+          }),
+        ),
+      })),
+    );
   const unit =
     printed ??
     twinUnit ??
     (around === 'both'
-      ? (unitOfValues(printedValues) ?? (printedValues.some((v) => FRACTION.test(v)) ? 'in' : null))
-      : (around ?? unitOfValues(printedValues)));
+      ? (unitOfValues(printedValues) ?? (printedValues.some((v) => FRACTION.test(v)) ? 'in' : byMagnitude()))
+      : (around ?? unitOfValues(printedValues) ?? byMagnitude()));
   if (!unit) return skip('unit unknown');
   // One unit only: a column in the other unit is left out, never mixed into a row.
   const kept: typeof columns = [];
@@ -179,10 +223,7 @@ export function chartFromTable(t: PageTable, twinUnit?: 'cm' | 'in'): { chart: R
   }
   if (!rows.length) return skip('no measurements');
 
-  const keys = new Set(kept.map((c) => c.key));
-  const allHeaders = headers.join(' ');
-  const words = `${t.context} ${allHeaders}`;
-  const kind = !GARMENT.test(words) && (BODY.test(words) || (keys.has('bust') && keys.has('hips') && !keys.has('length'))) ? 'body' : 'garment';
+  const kind = kindOf(new Set(kept.map((c) => c.key)));
   const girthHeaders = kept.filter((c) => c.key === 'chest' || c.key === 'bust').map((c) => c.header).join(' ');
   const girth =
     kind === 'body' || AROUND.test(`${girthHeaders} ${t.context}`)
