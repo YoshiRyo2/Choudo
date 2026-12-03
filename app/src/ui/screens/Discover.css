@@ -4,13 +4,14 @@
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   max-width: 520px;
   margin: 0 auto;
-  height: calc(100dvh - 64px - env(safe-area-inset-bottom));
+  /* Ends above the floating tab bar: 84px tall when "Fitting room" wraps, plus its 10px gap. */
+  height: calc(100dvh - 94px - env(safe-area-inset-bottom));
 }
 
 .discover__deck {
   position: relative;
   margin: 4px 16px 0;
-  min-height: 320px;
+  min-height: 240px;
 }
 
 .discover__actions {
