@@ -173,3 +173,10 @@ describe('what the public catalogue hides', () => {
     expect(shownFolderItems(folder, [sampleOutfit, realOutfit], dev)).toHaveLength(4);
   });
 });
+
+describe('liked brand products', () => {
+  it('are shown among the garments in liked order; one gone from the generated file is skipped', () => {
+    const available = [{ id: 'tee' }, { id: 'edikted:1' }];
+    expect(shownLikes(['edikted:gone', 'edikted:1', 'tee'], available)).toEqual([{ id: 'edikted:1' }, { id: 'tee' }]);
+  });
+});

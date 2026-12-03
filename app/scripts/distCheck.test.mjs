@@ -209,4 +209,27 @@ describe('DEV_ONLY_TEXT', () => {
       expect(DEV_ONLY_TEXT).toContain(t);
     }
   });
+
+  describe('brand products', () => {
+    const product = { id: 'edikted:1', url: 'https://edikted.com/products/lace-top' };
+    const shipped = { 'assets/index-abc.js': 'const p=[{id:"edikted:1",url:"https://edikted.com/products/lace-top"}]' };
+
+    it('fails a build that has them while the flag is off', () => {
+      expect(distProblems({ ...clean, scripts: shipped, brandFeed: { on: false, products: [product] } })).toEqual([
+        'assets/index-abc.js has brand products (edikted:1), but BRAND_FEED_ON_WEB is off',
+      ]);
+    });
+
+    it('passes one without them, or with the flag on', () => {
+      expect(distProblems({ ...clean, scripts: { 'assets/index-abc.js': '' }, brandFeed: { on: false, products: [product] } })).toEqual([]);
+      expect(distProblems({ ...clean, scripts: shipped, brandFeed: { on: true, products: [product] } })).toEqual([]);
+    });
+
+    it('fails a photo from a site that isn’t allowed', () => {
+      const scripts = { 'assets/index-abc.js': 'const s="https://svc.test";const p="https://photos.example.com/a.jpg"' };
+      expect(distProblems({ ...clean, scripts, brandFeed: { on: true, products: [product] }, hosts: { allowed: ['svc.test', 'cdn.shopify.com'], service: 'https://svc.test' } })).toEqual([
+        'assets/index-abc.js names photos.example.com, which is not an allowed site (scripts/dist-check.mjs)',
+      ]);
+    });
+  });
 });

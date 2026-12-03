@@ -48,6 +48,7 @@ describe('track', () => {
       'body-chart-checked',
       'waitlist-opened',
       'fit-followup-opened',
+      'brand-shop-opened',
       ...SHOP_KEYS.map((key) => `unsupported-${key}`),
     ]);
     expect(TRACK_EVENTS).toContain('unsupported-princesspolly');
@@ -158,6 +159,7 @@ describe('what the app sends', () => {
     // The regex stops at the first ")", so the shop's call reads "unsupportedEvent(shop".
     expect(args.sort()).toEqual([
       "'body-chart-checked'",
+      "'brand-shop-opened'",
       "'fit-details-opened'",
       "'fit-followup-opened'",
       "'garment-saved'",

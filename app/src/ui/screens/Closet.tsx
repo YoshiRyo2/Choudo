@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
+import type { BrandProduct } from '@choudo/core/domain/links';
 import { AboutSheet } from '../components/AboutSheet';
 import { FitSheet } from '../components/FitSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -29,6 +30,8 @@ interface ClosetProps {
   units: UnitSystem;
   /** Every garment the app may show (`publicGarments`): likes, folders and outfits that point elsewhere are skipped. */
   garments: readonly Garment[];
+  /** Brands' own products that may be shown: liked ones are in the Liked tab only. */
+  brandProducts: readonly BrandProduct[];
   /** Test mode: the fit sheet shows each zone's chances. */
   showOdds?: boolean;
   closet: ClosetState;
@@ -46,6 +49,7 @@ export function Closet({
   preference,
   units,
   garments,
+  brandProducts,
   showOdds,
   closet,
   outfit,
@@ -91,6 +95,7 @@ export function Closet({
           model={model}
           preference={preference}
           garments={garments}
+          brandProducts={brandProducts}
           likedIds={closet.liked}
           onOpen={setDetails}
           onUnlike={closet.unlike}

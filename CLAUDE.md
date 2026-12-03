@@ -15,7 +15,7 @@ well-named modules over clever ones.
   It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
   up) and fixed events, each once per session: `fitting-room-opened`,
   `fit-details-opened`, `discover-opened`, `closet-opened`, `garment-saved`, `link-checked`,
-  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, and `unsupported-<shop>` for a
+  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, and `unsupported-<shop>` for a
   link it can't read, the shop a key from core's fixed list (`domain/links/shopKey.ts`; `zara`,
   `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, garment names,
   links, hosts or stored data. Only `ui/analytics.ts`
@@ -39,6 +39,16 @@ well-named modules over clever ones.
   `pieceKindOf` (top / dress / bottoms from the handle's or collection's words, else ask),
   `bodyChartAnswer` (each measurement's size, the largest wins, only sizes the piece is sold in).
   Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated).
+- **Brand feed (website only for now).** Discover mixes in real products from the body-chart brands, each with
+  your size by that brand's chart (`bodyChartAnswer`; never the fit engine, never the mannequin, never seed.json).
+  They are a static file, `domain/links/brandProducts.generated.json`, written by `npm run catalogue:sync`
+  (`app/scripts/brand-catalogue.mjs`: run by hand on a developer's machine, then committed; never by the site, the
+  phone, CI or `worker/`; a store that refuses keeps its previous products). `readShopifyProduct` drops whatever
+  the chart can't size: labels that aren't the chart's own, one size, sold out, accessories.
+  **`BRAND_FEED_ON_WEB`** (`app/src/links/service.ts`, off until affiliate approval) gates the public site; dev
+  and Test mode always show them, and `dist:check` fails if products ship while it's off. `outboundUrl(product)` is
+  the only place an outgoing product link is built (affiliate links go there). Brand photos are shown as they are
+  on cards, never warped, and only from `BRAND_IMAGE_HOSTS`. No request carries a body number, size, like or id.
 - **The fetch service (`worker/`, Cloudflare Worker "choudo-fetch") is not a general proxy.**
   It answers only `GET /uniqlo/<code>/size-chart | details`, `/zara/<8 digits>/search` and
   `/zara/<6–12 digits>/size-guide`, and only ever calls the addresses core's `uniqloUrls()` and
@@ -111,6 +121,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  tags in words; **the fit tag is shown, not sized by**: link garments stay fitIntent
                  "regular" because the engine aims an oversized design at more room, a size up on the
                  same chart; cutFromName: the name's sleeve / neckline, any brand), names.ts (titleCase),
+                 brandProducts.ts (BrandProduct, readShopifyProduct / fromShopifyProduct, outboundUrl),
                  zaraUrls.ts (zaraUrls.search / sizeGuide, store 11719, ZARA_SEO_ID, ZARA_PRODUCT_ID; imports
                  nothing), zara.ts (Zara: the link's 8-digit number isn't the guide's id, so zaraProduct reads the
                  fuzzy search's results whose seoProductId matches (none = isMissingZara), each colour with Zara's
@@ -134,6 +145,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  fetched.ts (the fetched list: addFetched max 30 newest first, 7-day isFresh, readyFetched
                  drops rows that fail the seed checks; withColor / replaceFetched: a colour chip's choice,
                  stored with the entry; addUnsupportedHost max 50)
+    brandText.ts what a brand product's card says (brandAnswer: the Check tab's sentences; priceText, shopAtText)
     checkText.ts the Check tab's wording and its blameless error lines (linkError, canRetry), brand-aware:
                  checkErrorText(error, brand, reads), brandText(brand) (loading, Open at, photo credit), productBrand;
                  `reads: { zara: false }` (the website without Zara): checkFieldText / linkError / checkErrorText
@@ -145,7 +157,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  (RELIABILITY_RULES: a first guess until the fit test);
                  closetText.ts (outfitLine, shared by the web Closet and the phone's)
 app/src/
-  links/         the website's Check flow (the phone's src/links/): service.ts (FETCH_SERVICE, the worker's
+  links/         brandFeed.ts (BRAND_PRODUCTS: the brand products the page may show), and the website's Check flow (the phone's src/links/): service.ts (FETCH_SERVICE, the worker's
                  address, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, ZARA_ON_WEB; imports nothing, dist:check reads it), request.ts
                  (get with timeout, one retry), fetchZara.ts (search then guide through <service>/zara/…; a guide
                  404 is no-sizes), fetchUniqlo.ts
@@ -624,6 +636,7 @@ npm test           # app unit tests, once (core's run from the root)
 npm run test:watch # app unit tests, watch mode
 npm run check      # app only: typecheck + tests + data:check (the root check runs core too)
 npm run data:check # garment data report: grade, warnings, errors, audit per garment
+npm run catalogue:sync # brand products from the stores' public lists (commit the generated file)
 npm run dist:check # after npm run build: URLs under /Choudo/, only GoatCounter loaded from elsewhere, the code names
                    # no site beyond the fetch service, image.uniqlo.com, static.zara.net, www.zara.com and the ones it named before, sw.js, no dev pages or local-only photos
 npm run fit:report # fit-test report from ../data/fit_tests.csv (or a path after --)
@@ -735,6 +748,9 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   fixed when the screen opens (or the toggle changes); at the end it says there are no more
   garments, offering Show all when the toggle hides some. Cards show the recommended size, or the middle size
   (labelled as such) when `recommendSize` returns null.
+- Brand products take turns with the garments (`mixFeed`: one of each brand's, newest first). A men's body sees
+  them only with All (`brandProductsFor`: the charts are women's). Liked ones are in the Closet's Liked tab only
+  (no folders or outfits yet); one gone from the generated file is skipped, its swipe kept.
 - Unliking a garment or deleting an outfit removes it from every folder.
 
 ## Code navigation: Graphify first

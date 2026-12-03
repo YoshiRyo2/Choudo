@@ -74,6 +74,20 @@
 }
 .tile__main .garment-icon { margin-bottom: 6px; }
 
+/* A brand product's own photo. */
+.tile__photo {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  margin-bottom: 6px;
+  object-fit: cover;
+  background: var(--peach-tint);
+  border-radius: var(--radius-s);
+}
+/* The heart sits on the photo. */
+.tile__photo ~ .tile__actions .tile__unlike { background: var(--surface); }
+/* "Shop at Princess Polly" takes two lines in a narrow tile. */
+.tile__photo ~ .tile__actions .button { padding: 4px 12px; line-height: 1.2; text-align: center; }
+
 .tile__brand {
   margin: 0;
   font-size: var(--step--1);
