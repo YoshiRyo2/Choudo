@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import edikted from './__fixtures__/shopify-edikted.json';
+import princessPolly from './__fixtures__/shopify-princesspolly.json';
+import { BODY_CHARTS } from './bodyCharts';
+import { fromShopifyProduct, outboundUrl, readShopifyProduct } from './brandProducts';
+
+const PP = BODY_CHARTS.princesspolly;
+const ED = BODY_CHARTS.edikted;
+
+interface Variant {
+  size: string;
+  available?: boolean;
+  price?: string;
+}
+
+/** FAKE: a made-up product in the shape of Shopify's /products.json. */
+function raw(handle: string, variants: Variant[], more: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 123,
+    title: 'LUCKY ONE mini dress',
+    handle,
+    product_type: '',
+    published_at: '2026-11-28T10:00:00-08:00',
+    options: [{ name: 'Size', position: 1, values: variants.map((v) => v.size) }],
+    variants: variants.map((v) => ({ option1: v.size, option2: null, option3: null, available: v.available ?? true, price: v.price ?? '52.00' })),
+    images: [{ src: 'https://cdn.shopify.com/s/files/1/a.jpg' }],
+    ...more,
+  };
+}
+
+const DRESS = 'lucky-one-mini-dress-black';
+const sizes = (...labels: string[]): Variant[] => labels.map((size) => ({ size }));
+
+describe('real products (each store’s /products.json, 3 Dec 2026, without descriptions and tags)', () => {
+  const outcome = (chart: typeof PP, products: readonly unknown[]) =>
+    products.map((p) => {
+      const read = readShopifyProduct(chart, p);
+      return 'product' in read ? `${read.product.title}: ${read.product.kind}` : read.dropped;
+    });
+
+  it('Edikted: style-code handles, the size second; jewellery and a belt dropped', () => {
+    expect(outcome(ED, edikted.products)).toEqual(['Darin Button Up Top: top', 'Double Belt Pleated Denim Micro Skort: bottoms', 'noKind', 'noKind', 'noKind']);
+    expect(fromShopifyProduct(ED, edikted.products[0])).toMatchObject({ sizes: ['XS', 'S', 'M', 'L', 'XL'], sizesInStock: ['S'], price: { amount: 20 } });
+  });
+
+  it('Princess Polly: every piece kept, in US 0–12', () => {
+    expect(outcome(PP, princessPolly.products)).toEqual([
+      'Valleria Satin Racerback Top Cream: top',
+      'Oscuro Longline Halter Mesh Corset Top Plum: top',
+      'Allee Long Sleeve Fur Top Black: top',
+      'Adelilah Strapless Satin Top Cream: top',
+      'Bungala Cuffed Oversized Relaxed Pants Olive: bottoms',
+    ]);
+  });
+
+  it('maps to these products', () => {
+    expect([...edikted.products.map((p) => fromShopifyProduct(ED, p)), ...princessPolly.products.map((p) => fromShopifyProduct(PP, p))]).toMatchSnapshot();
+  });
+});
+
+describe('fromShopifyProduct', () => {
+  it('maps a product: store link, readable name, price, kind, published date in UTC', () => {
+    expect(fromShopifyProduct(PP, raw(DRESS, sizes('US 2', 'US 4')))).toEqual({
+      id: 'princesspolly:123',
+      chartKey: 'princesspolly',
+      handle: DRESS,
+      title: 'Lucky One Mini Dress',
+      url: `https://us.princesspolly.com/products/${DRESS}`,
+      photos: ['https://cdn.shopify.com/s/files/1/a.jpg'],
+      price: { amount: 52, currency: 'USD' },
+      sizes: ['US 2', 'US 4'],
+      sizesInStock: ['US 2', 'US 4'],
+      kind: 'dress',
+      publishedAt: '2026-11-28T18:00:00.000Z',
+    });
+  });
+
+  it('keeps sizes in stock only, in the chart’s order', () => {
+    const product = raw(DRESS, [{ size: 'L' }, { size: 'S', available: false }, { size: 'XS' }]);
+    expect(fromShopifyProduct(ED, product)?.sizesInStock).toEqual(['XS', 'L']);
+    expect(fromShopifyProduct(ED, product)?.sizes).toEqual(['XS', 'S', 'L']);
+  });
+
+  it('finds the size option wherever it sits, whatever its case', () => {
+    const product = raw(DRESS, [], {
+      options: [{ name: 'Color' }, { name: 'SIZE' }],
+      variants: [{ option1: 'Black', option2: 'M', available: true, price: '30.00' }],
+    });
+    expect(fromShopifyProduct(ED, product)?.sizesInStock).toEqual(['M']);
+  });
+
+  it('takes the first three https photos, in order', () => {
+    const images = ['https://a.test/1.jpg', 'http://a.test/2.jpg', 'https://a.test/3.jpg', 'https://a.test/4.jpg', 'https://a.test/5.jpg'].map((src) => ({ src }));
+    expect(fromShopifyProduct(ED, raw(DRESS, sizes('M'), { images }))?.photos).toEqual(['https://a.test/1.jpg', 'https://a.test/3.jpg', 'https://a.test/4.jpg']);
+  });
+
+  it('gives no price rather than a wrong one', () => {
+    expect(fromShopifyProduct(ED, raw(DRESS, [{ size: 'M', price: 'soon' }]))?.price).toBeNull();
+  });
+});
+
+describe('a handle that’s only a style code (Edikted)', () => {
+  const code = (title: string, product_type = '') => raw('s19743_burgundy', sizes('S', 'M'), { title, product_type });
+
+  it.each([
+    ['Lace mini dress', '', 'dress'],
+    ['Washed jeans', 'Denim', 'bottoms'],
+    // The type before the title: "short" here isn't shorts.
+    ['Arlo short sleeve', 'Tops', 'top'],
+  ])('"%s" (%s) → %s', (title, type, kind) => {
+    expect(fromShopifyProduct(ED, code(title, type))?.kind).toBe(kind);
+  });
+
+  it('an accessory by its title is dropped', () => {
+    expect(readShopifyProduct(ED, code('Mini shoulder bag'))).toEqual({ dropped: 'noKind' });
+  });
+});
+
+describe('what never reaches the feed', () => {
+  it('no size option at all (one size)', () => {
+    const product = raw(DRESS, [], { options: [{ name: 'Title' }], variants: [{ option1: 'Default Title', available: true, price: '10.00' }] });
+    expect(readShopifyProduct(ED, product)).toEqual({ dropped: 'noSize' });
+    expect(fromShopifyProduct(ED, product)).toBeNull();
+  });
+
+  it('only sold-out sizes', () => {
+    expect(readShopifyProduct(ED, raw(DRESS, [{ size: 'S', available: false }, { size: 'M', available: false }]))).toEqual({ dropped: 'soldOut' });
+  });
+
+  it.each([
+    ['a bare number for "US 2"', PP, ['2', '4']],
+    ['two sizes in one', ED, ['XS/S', 'M/L']],
+    ['one label that isn’t the chart’s among ones that are', ED, ['S', 'M', '2X']],
+  ] as const)('size labels that don’t match the chart: %s', (_what, chart, labels) => {
+    expect(readShopifyProduct(chart, raw(DRESS, sizes(...labels)))).toEqual({ dropped: 'labelMismatch' });
+  });
+
+  it.each(['gift-card', 'everyday-sneakers-white', 'gold-hoop-earrings'])('not clothes: %s', (handle) => {
+    expect(readShopifyProduct(ED, raw(handle, sizes('S', 'M')))).toEqual({ dropped: 'noKind' });
+  });
+
+  // pieceKindOf finds a piece's word in these ("mini", "jean", "top", "knit"), but they aren't one.
+  it.each([
+    ['mini-shoulder-bag-black', ''],
+    ['shoulder-bag-mini', ''],
+    ['jean-belt-brown', ''],
+    ['top-handle-bag', ''],
+    ['knit-beanie-cream', ''],
+    ['knit-headband-cream', ''],
+    ['knit-mittens', ''],
+    ['mini-tote', ''],
+    ['mini-hair-clip', ''],
+    ['frosty-pet-sweater', 'Pet Clothes'],
+    ['mini-bow-cream', 'Accessories'],
+    ['knit-ballet-pink', 'Shoes'],
+  ])('an accessory named like clothes: %s %s', (handle, product_type) => {
+    expect(readShopifyProduct(ED, raw(handle, sizes('S', 'M'), { product_type }))).toEqual({ dropped: 'noKind' });
+  });
+
+  it.each([
+    ['boot-cut-jeans-blue', 'bottoms'],
+    ['cap-sleeve-top-white', 'top'],
+  ])('clothes named with an accessory’s word stay: %s', (handle, kind) => {
+    expect(fromShopifyProduct(ED, raw(handle, sizes('S', 'M')))?.kind).toBe(kind);
+  });
+
+  it.each([null, undefined, 3, 'text', [], {}, { id: 1, handle: DRESS }, { ...raw(DRESS, sizes('M')), variants: 'none' }])('odd input never throws: %j', (input) => {
+    expect(fromShopifyProduct(ED, input)).toBeNull();
+  });
+});
+
+describe('outboundUrl', () => {
+  it('is the plain product link for now', () => {
+    expect(outboundUrl({ url: 'https://edikted.com/products/x' })).toBe('https://edikted.com/products/x');
+  });
+});

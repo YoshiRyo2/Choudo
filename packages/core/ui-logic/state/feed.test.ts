@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFeed, likedIds, recordSwipe, unlike } from './feed';
+import { brandProductsFor, buildFeed, mixFeed, likedIds, recordSwipe, unlike } from './feed';
 import type { Swipe } from './stored';
 
 const garments = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
@@ -50,5 +50,37 @@ describe('buildFeed', () => {
 
   it('ignores swipes on garments no longer in the catalogue', () => {
     expect(buildFeed(garments, [swipe('gone', false, '2026-01-01')]).map((g) => g.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('brand products in the feed', () => {
+  const products = [
+    { id: 'edikted:1', chartKey: 'edikted', publishedAt: '2026-11-01T00:00:00.000Z' },
+    { id: 'edikted:2', chartKey: 'edikted', publishedAt: '2026-11-05T00:00:00.000Z' },
+    { id: 'princesspolly:1', chartKey: 'princesspolly', publishedAt: '2026-10-01T00:00:00.000Z' },
+  ] as const;
+  const garments = [{ id: 'tee' }, { id: 'jeans' }, { id: 'hoodie' }];
+  const ids = (list: readonly { id: string }[]) => list.map((i) => i.id);
+
+  it('a men’s body sees them only with "all": the charts are women’s', () => {
+    expect(brandProductsFor(products, 'mens', 'matching')).toEqual([]);
+    expect(brandProductsFor(products, 'mens', 'all')).toHaveLength(3);
+    expect(brandProductsFor(products, 'womens', 'matching')).toHaveLength(3);
+  });
+
+  it('takes turns: a garment, then one of each brand, newest first', () => {
+    expect(ids(mixFeed(garments, products))).toEqual(['tee', 'edikted:2', 'princesspolly:1', 'jeans', 'edikted:1', 'hoodie']);
+  });
+
+  it('without brand products the catalogue stays as it is', () => {
+    expect(mixFeed(garments, [])).toEqual(garments);
+  });
+
+  it('swipes work on them as on garments', () => {
+    const swipes = [
+      { garmentId: 'edikted:2', sizeShown: 'M', liked: true, at: '2026-12-01T00:00:00.000Z' },
+      { garmentId: 'tee', sizeShown: 'M', liked: false, at: '2026-12-01T00:00:00.000Z' },
+    ];
+    expect(ids(buildFeed<{ id: string }>(mixFeed(garments, products), swipes))).toEqual(['princesspolly:1', 'jeans', 'edikted:1', 'hoodie', 'tee']);
   });
 });

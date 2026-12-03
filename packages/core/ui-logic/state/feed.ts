@@ -6,6 +6,9 @@
  * stored list stays as long as the catalogue at most.
  */
 
+import type { BodyType } from '../../domain/body';
+import type { CatalogueScope } from '../../domain/garments';
+import type { BrandProduct } from '../../domain/links';
 import type { Swipe } from './stored';
 
 /** Add a swipe, replacing any earlier swipe on the same garment. */
@@ -39,4 +42,18 @@ export function buildFeed<G extends { id: string }>(garments: readonly G[], swip
     .filter((g) => byId.get(g.id)?.liked === false)
     .sort((a, b) => byId.get(a.id)!.at.localeCompare(byId.get(b.id)!.at));
   return [...unseen, ...passed];
+}
+
+/** The brand products a body sees: every brand's chart is women's, so a men's body gets them only with "all". */
+export function brandProductsFor<P>(products: readonly P[], bodyType: BodyType, scope: CatalogueScope): readonly P[] {
+  return scope === 'all' || bodyType === 'womens' ? products : [];
+}
+
+/** The catalogue and the brands' products taking turns: a garment, then one of each brand's, newest first. */
+export function mixFeed<G, P extends Pick<BrandProduct, 'chartKey' | 'publishedAt'>>(garments: readonly G[], products: readonly P[]): (G | P)[] {
+  const brands = [...new Set(products.map((p) => p.chartKey))];
+  const newest = [...products].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const queues: (readonly (G | P)[])[] = [garments, ...brands.map((key) => newest.filter((p) => p.chartKey === key))];
+  const longest = Math.max(...queues.map((q) => q.length));
+  return Array.from({ length: longest }, (_, i) => queues.flatMap((q) => q.slice(i, i + 1))).flat();
 }

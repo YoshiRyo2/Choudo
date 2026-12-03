@@ -146,8 +146,8 @@ export function showsOutfit(outfit: Outfit, available: readonly Pick<Garment, 'i
   return outfitIds(outfit).every((id) => !isHiddenGarment(id, available));
 }
 
-/** The liked garments to show, in stored order: hidden ones and ones that are gone are skipped. */
-export function shownLikes(likedIds: readonly string[], available: readonly Garment[]): Garment[] {
+/** The liked garments (and brand products) to show, in stored order: hidden ones and ones that are gone are skipped. */
+export function shownLikes<G extends { id: string }>(likedIds: readonly string[], available: readonly G[]): G[] {
   return likedIds.flatMap((id) => available.find((g) => g.id === id) ?? []);
 }
 

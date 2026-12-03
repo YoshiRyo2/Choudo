@@ -3,7 +3,7 @@
 // and has a file behind it, the only other site it loads from is GoatCounter's script
 // (there exactly once), the code names no site beyond the fetch service, Uniqlo's and Zara's
 // image hosts, Zara's product pages, the body-chart brands' stores, the two forms and the ones it already named, the link-preview tags are
-// there with absolute addresses, the service worker is there, no dev-only page or
+// there with absolute addresses, no brand product ships while BRAND_FEED_ON_WEB is off, the service worker is there, no dev-only page or
 // local-only photo shipped, and the privacy and support pages are there. Exits 1 on any problem.
 //
 //   npm run build && npm run dist:check
@@ -29,8 +29,10 @@ const { PAGES_BASE, PAGES_URL } = await load('build/pagesBase.ts');
 const { GOATCOUNTER_SCRIPT, GOATCOUNTER_TAG } = await load('build/goatCounter.ts');
 const { SEED_GARMENTS } = await load('../packages/core/domain/garments/garments.ts');
 const { localOnlyFiles } = await load('../packages/core/domain/garments/photo.ts');
-const { FETCH_SERVICE, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, WAITLIST_FORM, FIT_FOLLOWUP_FORM } = await load('src/links/service.ts');
+const { FETCH_SERVICE, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, BRAND_IMAGE_HOSTS, BRAND_FEED_ON_WEB, WAITLIST_FORM, FIT_FOLLOWUP_FORM } =
+  await load('src/links/service.ts');
 const { BODY_CHARTS } = await load('../packages/core/domain/links/bodyCharts.ts');
+const brandProducts = JSON.parse(readFileSync(resolve(appDir, '../packages/core/domain/links/brandProducts.generated.json'), 'utf8')).products;
 
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((d) => d.isFile())
@@ -47,6 +49,7 @@ const allowedHosts = [
   ...[WAITLIST_FORM, FIT_FOLLOWUP_FORM?.url].filter((url) => url).map(hostOf),
   UNIQLO_IMAGE_HOST,
   ZARA_IMAGE_HOST,
+  ...(BRAND_FEED_ON_WEB ? BRAND_IMAGE_HOSTS : []),
   'www.uniqlo.com',
   'www.zara.com',
   ...Object.values(BODY_CHARTS).map((chart) => hostOf(chart.store)),
@@ -68,6 +71,7 @@ const problems = distProblems({
   analytics: { script: GOATCOUNTER_SCRIPT, tag: GOATCOUNTER_TAG },
   scripts,
   hosts: { allowed: allowedHosts, service: FETCH_SERVICE },
+  brandFeed: { on: BRAND_FEED_ON_WEB, products: brandProducts },
   siteUrl: PAGES_URL,
   pages: Object.fromEntries(
     REQUIRED_PAGES.filter((page) => existsSync(resolve(dist, page))).map((page) => [page, readFileSync(resolve(dist, page), 'utf8')]),

@@ -1,0 +1,563 @@
+{
+ "products": [
+  {
+   "id": 8443263910055,
+   "title": "Darin Button Up Top",
+   "handle": "s18643_light-gray",
+   "published_at": "2026-11-29T04:06:13-05:00",
+   "created_at": "2025-01-12T04:51:04-05:00",
+   "updated_at": "2026-12-03T10:40:01-05:00",
+   "vendor": "S18643_LIGHT-GRAY",
+   "product_type": "Shirt",
+   "variants": [
+    {
+     "id": 46463504973991,
+     "title": "LIGHT GRAY / XS",
+     "option1": "LIGHT GRAY",
+     "option2": "XS",
+     "option3": null,
+     "sku": "E200230061679",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "20.00",
+     "grams": 231,
+     "compare_at_price": "50.00",
+     "position": 1,
+     "product_id": 8443263910055,
+     "created_at": "2025-01-12T04:51:04-05:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    },
+    {
+     "id": 46463505006759,
+     "title": "LIGHT GRAY / S",
+     "option1": "LIGHT GRAY",
+     "option2": "S",
+     "option3": null,
+     "sku": "E200230061680",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "20.00",
+     "grams": 530,
+     "compare_at_price": "50.00",
+     "position": 2,
+     "product_id": 8443263910055,
+     "created_at": "2025-01-12T04:51:04-05:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    },
+    {
+     "id": 46463505039527,
+     "title": "LIGHT GRAY / M",
+     "option1": "LIGHT GRAY",
+     "option2": "M",
+     "option3": null,
+     "sku": "E200230061681",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "20.00",
+     "grams": 570,
+     "compare_at_price": "50.00",
+     "position": 3,
+     "product_id": 8443263910055,
+     "created_at": "2025-01-12T04:51:04-05:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    },
+    {
+     "id": 46463505072295,
+     "title": "LIGHT GRAY / L",
+     "option1": "LIGHT GRAY",
+     "option2": "L",
+     "option3": null,
+     "sku": "E200230061682",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "20.00",
+     "grams": 630,
+     "compare_at_price": "50.00",
+     "position": 4,
+     "product_id": 8443263910055,
+     "created_at": "2025-01-12T04:51:04-05:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    },
+    {
+     "id": 46463505105063,
+     "title": "LIGHT GRAY / XL",
+     "option1": "LIGHT GRAY",
+     "option2": "XL",
+     "option3": null,
+     "sku": "E200230061683",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "20.00",
+     "grams": 690,
+     "compare_at_price": "50.00",
+     "position": 5,
+     "product_id": 8443263910055,
+     "created_at": "2025-01-12T04:51:04-05:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 38009393152167,
+     "created_at": "2025-01-13T07:58:44-05:00",
+     "position": 1,
+     "updated_at": "2025-11-03T11:14:30-05:00",
+     "product_id": 8443263910055,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_lookbook_01_07_2025140979.jpg?v=1762186470",
+     "width": 1200,
+     "height": 1799
+    },
+    {
+     "id": 38009393021095,
+     "created_at": "2025-01-13T07:58:43-05:00",
+     "position": 2,
+     "updated_at": "2025-01-13T07:58:51-05:00",
+     "product_id": 8443263910055,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_lookbook_01_07_2025140920.jpg?v=1736773131",
+     "width": 1200,
+     "height": 1799
+    },
+    {
+     "id": 38009393086631,
+     "created_at": "2025-01-13T07:58:44-05:00",
+     "position": 3,
+     "updated_at": "2025-01-13T07:58:51-05:00",
+     "product_id": 8443263910055,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_lookbook_01_07_2025140969.jpg?v=1736773131",
+     "width": 1200,
+     "height": 1799
+    },
+    {
+     "id": 38009393184935,
+     "created_at": "2025-01-13T07:58:44-05:00",
+     "position": 4,
+     "updated_at": "2025-01-13T07:58:51-05:00",
+     "product_id": 8443263910055,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_lookbook_01_07_2025140942.jpg?v=1736773131",
+     "width": 1200,
+     "height": 1799
+    },
+    {
+     "id": 38009393217703,
+     "created_at": "2025-01-13T07:58:44-05:00",
+     "position": 5,
+     "updated_at": "2025-01-13T07:58:51-05:00",
+     "product_id": 8443263910055,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_lookbook_01_07_2025140965.jpg?v=1736773131",
+     "width": 1200,
+     "height": 1799
+    }
+   ],
+   "options": [
+    {
+     "name": "Color",
+     "position": 1,
+     "values": [
+      "LIGHT GRAY"
+     ]
+    },
+    {
+     "name": "Size",
+     "position": 2,
+     "values": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8300688572583,
+   "title": "Double Belt Pleated Denim Micro Skort",
+   "handle": "s17333_green",
+   "published_at": "2026-11-29T04:06:11-05:00",
+   "created_at": "2024-07-21T06:30:28-04:00",
+   "updated_at": "2026-12-03T10:40:01-05:00",
+   "vendor": "S17333_GREEN",
+   "product_type": "Skort",
+   "variants": [
+    {
+     "id": 45861473714343,
+     "title": "GREEN / XS",
+     "option1": "GREEN",
+     "option2": "XS",
+     "option3": null,
+     "sku": "E200230054180",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "64.40",
+     "grams": 463,
+     "compare_at_price": "92.00",
+     "position": 1,
+     "product_id": 8300688572583,
+     "created_at": "2024-07-21T06:30:28-04:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    },
+    {
+     "id": 45861473747111,
+     "title": "GREEN / S",
+     "option1": "GREEN",
+     "option2": "S",
+     "option3": null,
+     "sku": "E200230054181",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "64.40",
+     "grams": 1040,
+     "compare_at_price": "92.00",
+     "position": 2,
+     "product_id": 8300688572583,
+     "created_at": "2024-07-21T06:30:28-04:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    },
+    {
+     "id": 45861473779879,
+     "title": "GREEN / M",
+     "option1": "GREEN",
+     "option2": "M",
+     "option3": null,
+     "sku": "E200230054182",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "64.40",
+     "grams": 1120,
+     "compare_at_price": "92.00",
+     "position": 3,
+     "product_id": 8300688572583,
+     "created_at": "2024-07-21T06:30:28-04:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    },
+    {
+     "id": 45861473812647,
+     "title": "GREEN / L",
+     "option1": "GREEN",
+     "option2": "L",
+     "option3": null,
+     "sku": "E200230054183",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": false,
+     "price": "64.40",
+     "grams": 1190,
+     "compare_at_price": "92.00",
+     "position": 4,
+     "product_id": 8300688572583,
+     "created_at": "2024-07-21T06:30:28-04:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    },
+    {
+     "id": 45861473845415,
+     "title": "GREEN / XL",
+     "option1": "GREEN",
+     "option2": "XL",
+     "option3": null,
+     "sku": "E200230054184",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "64.40",
+     "grams": 1270,
+     "compare_at_price": "92.00",
+     "position": 5,
+     "product_id": 8300688572583,
+     "created_at": "2024-07-21T06:30:28-04:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 36774697926823,
+     "created_at": "2024-07-23T04:23:02-04:00",
+     "position": 1,
+     "updated_at": "2025-11-03T10:57:26-05:00",
+     "product_id": 8300688572583,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_Lookbook_07_09_202441701.jpg?v=1762185446",
+     "width": 1200,
+     "height": 1799
+    },
+    {
+     "id": 36774697959591,
+     "created_at": "2024-07-23T04:23:02-04:00",
+     "position": 2,
+     "updated_at": "2024-07-23T04:23:04-04:00",
+     "product_id": 8300688572583,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_Lookbook_07_09_202441798.jpg?v=1721722984",
+     "width": 1200,
+     "height": 1799
+    },
+    {
+     "id": 36774697894055,
+     "created_at": "2024-07-23T04:23:02-04:00",
+     "position": 3,
+     "updated_at": "2024-07-23T04:23:04-04:00",
+     "product_id": 8300688572583,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_Lookbook_07_09_202441808.jpg?v=1721722984",
+     "width": 1200,
+     "height": 1799
+    },
+    {
+     "id": 36774697828519,
+     "created_at": "2024-07-23T04:23:02-04:00",
+     "position": 4,
+     "updated_at": "2024-07-23T04:23:04-04:00",
+     "product_id": 8300688572583,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_Lookbook_07_09_202441820.jpg?v=1721722984",
+     "width": 1200,
+     "height": 1799
+    },
+    {
+     "id": 36774697861287,
+     "created_at": "2024-07-23T04:23:02-04:00",
+     "position": 5,
+     "updated_at": "2024-07-23T04:23:04-04:00",
+     "product_id": 8300688572583,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_Lookbook_07_09_202441707.jpg?v=1721722984",
+     "width": 1200,
+     "height": 1799
+    }
+   ],
+   "options": [
+    {
+     "name": "Color",
+     "position": 1,
+     "values": [
+      "GREEN"
+     ]
+    },
+    {
+     "name": "Size",
+     "position": 2,
+     "values": [
+      "XS",
+      "S",
+      "M",
+      "L",
+      "XL"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11333536219303,
+   "title": "Chained Pearly Arm Cuff",
+   "handle": "acc3629_gold",
+   "published_at": "2026-11-26T02:56:35-05:00",
+   "created_at": "2026-11-18T09:19:45-05:00",
+   "updated_at": "2026-12-03T10:40:01-05:00",
+   "vendor": "ACC3629_GOLD",
+   "product_type": "Arm Cuff",
+   "variants": [
+    {
+     "id": 51923128254631,
+     "title": "GOLD / OS",
+     "option1": "GOLD",
+     "option2": "OS",
+     "option3": null,
+     "sku": "E200230099979",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "16.80",
+     "grams": 37,
+     "compare_at_price": "24.00",
+     "position": 1,
+     "product_id": 11333536219303,
+     "created_at": "2026-11-18T09:19:45-05:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 46865299013799,
+     "created_at": "2026-11-25T11:48:53-05:00",
+     "position": 1,
+     "updated_at": "2026-11-25T11:48:55-05:00",
+     "product_id": 11333536219303,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/ACC3629_GOLD_ed2386a3-cd4e-4109-b42c-2500acca3dc7.jpg?v=1795625335",
+     "width": 1200,
+     "height": 1799
+    }
+   ],
+   "options": [
+    {
+     "name": "Color",
+     "position": 1,
+     "values": [
+      "GOLD"
+     ]
+    },
+    {
+     "name": "Size",
+     "position": 2,
+     "values": [
+      "OS"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11333536186535,
+   "title": "Rhinestone Chain Bracelet",
+   "handle": "acc3642_gold",
+   "published_at": "2026-11-26T02:56:34-05:00",
+   "created_at": "2026-11-18T09:19:45-05:00",
+   "updated_at": "2026-12-03T10:40:01-05:00",
+   "vendor": "ACC3642_GOLD",
+   "product_type": "Bracelet",
+   "variants": [
+    {
+     "id": 51923128221863,
+     "title": "GOLD / OS",
+     "option1": "GOLD",
+     "option2": "OS",
+     "option3": null,
+     "sku": "E200230100358",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "12.60",
+     "grams": 12,
+     "compare_at_price": "18.00",
+     "position": 1,
+     "product_id": 11333536186535,
+     "created_at": "2026-11-18T09:19:45-05:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 46995122585767,
+     "created_at": "2026-11-30T18:55:53-05:00",
+     "position": 1,
+     "updated_at": "2026-11-30T18:55:54-05:00",
+     "product_id": 11333536186535,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/ACC3642_GOLD_2783a5ec-6917-409c-93bb-9578a5fa4785.jpg?v=1796082954",
+     "width": 1200,
+     "height": 1800
+    }
+   ],
+   "options": [
+    {
+     "name": "Color",
+     "position": 1,
+     "values": [
+      "GOLD"
+     ]
+    },
+    {
+     "name": "Size",
+     "position": 2,
+     "values": [
+      "OS"
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11333447712935,
+   "title": "Heavenly Lace Belt",
+   "handle": "acc2628_brown",
+   "published_at": "2026-11-26T02:56:34-05:00",
+   "created_at": "2026-11-18T08:43:25-05:00",
+   "updated_at": "2026-12-03T10:40:01-05:00",
+   "vendor": "ACC2628_BROWN",
+   "product_type": "Belt",
+   "variants": [
+    {
+     "id": 51922981126311,
+     "title": "BROWN / OS",
+     "option1": "BROWN",
+     "option2": "OS",
+     "option3": null,
+     "sku": "E200230099977",
+     "requires_shipping": true,
+     "taxable": true,
+     "featured_image": null,
+     "available": true,
+     "price": "15.40",
+     "grams": 22,
+     "compare_at_price": "22.00",
+     "position": 1,
+     "product_id": 11333447712935,
+     "created_at": "2026-11-18T08:43:26-05:00",
+     "updated_at": "2026-12-03T10:40:01-05:00"
+    }
+   ],
+   "images": [
+    {
+     "id": 46865411211431,
+     "created_at": "2026-11-25T11:53:48-05:00",
+     "position": 1,
+     "updated_at": "2026-11-25T11:53:49-05:00",
+     "product_id": 11333447712935,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/ACC2628_BROWN_6ee9b10e-1ba9-4260-b693-8b10a533f9be.jpg?v=1795625629",
+     "width": 1199,
+     "height": 1800
+    },
+    {
+     "id": 46893580648615,
+     "created_at": "2026-11-26T04:21:03-05:00",
+     "position": 2,
+     "updated_at": "2026-11-26T04:21:04-05:00",
+     "product_id": 11333447712935,
+     "variant_ids": [],
+     "src": "https://cdn.shopify.com/s/files/1/0467/4148/7783/files/Edikted_Accessories_10_28_2026250185copy.jpg?v=1795684864",
+     "width": 1200,
+     "height": 1799
+    }
+   ],
+   "options": [
+    {
+     "name": "Color",
+     "position": 1,
+     "values": [
+      "BROWN"
+     ]
+    },
+    {
+     "name": "Size",
+     "position": 2,
+     "values": [
+      "OS"
+     ]
+    }
+   ]
+  }
+ ]
+}

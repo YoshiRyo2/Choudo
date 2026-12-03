@@ -2,9 +2,13 @@ import { useState } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
+import { BODY_CHARTS, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { brandAnswer } from '@choudo/core/ui-logic/brandText';
+import { BrandPhoto } from '../../components/BrandPhoto';
 import { GarmentBadge } from '../../components/GarmentBadge';
 import { GarmentIcon } from '../../components/GarmentIcon';
 import { SegmentedControl } from '../../components/SegmentedControl';
+import { ShopLink } from '../../components/ShopLink';
 import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
@@ -18,6 +22,8 @@ interface LikedTabProps {
   preference: PreferenceSpec;
   /** Every garment the app may show: likes for any other (a sample on the public site, or gone) are skipped. */
   garments: readonly Garment[];
+  /** Brands' own products that may be shown: liked ones get a small card, without folders (not supported yet). */
+  brandProducts: readonly BrandProduct[];
   likedIds: string[];
   onOpen: (garment: Garment) => void;
   onUnlike: (garmentId: string) => void;
@@ -37,16 +43,19 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 
 const FILTER_WORD: Record<Filter, string> = { all: 'garments', top: 'tops', bottom: 'bottoms', outer: 'jackets', onepiece: 'dresses' };
 
+const KIND_CATEGORY: Record<PieceKind, GarmentCategory> = { top: 'top', dress: 'onepiece', bottoms: 'bottom' };
+const categoryOf = (item: Garment | BrandProduct): GarmentCategory => ('chartKey' in item ? KIND_CATEGORY[item.kind] : item.category);
+
 /** Everything you've liked, newest first, filterable by tops, bottoms, jackets and dresses. */
-export function LikedTab({ model, preference, garments, likedIds, onOpen, onUnlike, folderCount, onFolders, onOpenDiscover }: LikedTabProps) {
+export function LikedTab({ model, preference, garments, brandProducts, likedIds, onOpen, onUnlike, folderCount, onFolders, onOpenDiscover }: LikedTabProps) {
   const [picked, setFilter] = useState<Filter>('all');
   // Likes for garments the catalogue doesn't show (gone, or a sample on the public site) are skipped; storage keeps them.
-  const liked = shownLikes(likedIds, garments);
+  const liked = shownLikes<Garment | BrandProduct>(likedIds, [...garments, ...brandProducts]);
   // A category with no garments at all gets no filter.
-  const inCatalogue = categoriesIn(garments);
+  const inCatalogue = new Set([...categoriesIn(garments), ...liked.map(categoryOf)]);
   const filters = FILTERS.filter((f) => f.value === 'all' || inCatalogue.has(f.value));
   const filter = filters.some((f) => f.value === picked) ? picked : 'all';
-  const shown = filter === 'all' ? liked : liked.filter((g) => g.category === filter);
+  const shown = filter === 'all' ? liked : liked.filter((g) => categoryOf(g) === filter);
 
   if (liked.length === 0) {
     return (
@@ -74,6 +83,7 @@ export function LikedTab({ model, preference, garments, likedIds, onOpen, onUnli
       ) : (
         <ul className="tile-grid">
           {shown.map((g) => {
+            if ('chartKey' in g) return <BrandTile key={g.id} product={g} model={model} onUnlike={onUnlike} />;
             const { fit, recommended } = suggestedFit(model, g, preference);
             const verdict = verdictLine(garmentOdds(model, g, preference), fit.sizeLabel, g);
             return (
@@ -88,17 +98,7 @@ export function LikedTab({ model, preference, garments, likedIds, onOpen, onUnli
                 </button>
                 <div className="tile__actions">
                   <FoldersButton count={folderCount(g.id)} onClick={() => onFolders(g)} />
-                  <button
-                    type="button"
-                    className="tile__unlike"
-                    aria-label={`Unlike ${g.brand} ${g.name}`}
-                    title="Unlike"
-                    onClick={() => onUnlike(g.id)}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
-                    </svg>
-                  </button>
+                  <UnlikeButton name={`${g.brand} ${g.name}`} onClick={() => onUnlike(g.id)} />
                 </div>
               </li>
             );
@@ -106,5 +106,38 @@ export function LikedTab({ model, preference, garments, likedIds, onOpen, onUnli
         </ul>
       )}
     </section>
+  );
+}
+
+/** A liked brand product: its photo, your size by the brand's chart, and where to buy it. */
+function BrandTile({ product, model, onUnlike }: { product: BrandProduct; model: BodyModel; onUnlike: (id: string) => void }) {
+  const brand = BODY_CHARTS[product.chartKey].name;
+  const answer = brandAnswer(product, model);
+  return (
+    <li className="tile">
+      <BrandPhoto product={product} className="tile__photo" />
+      <span className="tile__brand">{brand}</span>
+      <span className="tile__name">{product.title}</span>
+      <span className="tile__size">{answer.headline}</span>
+      {answer.notes.map((note) => (
+        <span key={note} className="tile__size">
+          {note}
+        </span>
+      ))}
+      <div className="tile__actions">
+        <ShopLink product={product} className="button button--outline button--small" />
+        <UnlikeButton name={`${brand} ${product.title}`} onClick={() => onUnlike(product.id)} />
+      </div>
+    </li>
+  );
+}
+
+function UnlikeButton({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <button type="button" className="tile__unlike" aria-label={`Unlike ${name}`} title="Unlike" onClick={onClick}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
+      </svg>
+    </button>
   );
 }

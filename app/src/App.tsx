@@ -4,6 +4,8 @@ import { preferenceSpec, type Anchor, type FitStyle } from '@choudo/core/domain/
 import { findGarment, GARMENTS, publicGarments, type CatalogueScope, type Garment } from '@choudo/core/domain/garments';
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import { MascotHeadContext } from './ui/components/Mannequin/MascotHead';
+import { BRAND_PRODUCTS } from './links/brandFeed';
+import { BRAND_FEED_ON_WEB } from './links/service';
 import { useLinkCheck } from './links/useLinkCheck';
 import { track, unsupportedEvent, type TrackEvent } from './ui/analytics';
 import { TabBar, type Tab } from './ui/components/TabBar';
@@ -59,6 +61,8 @@ export function App() {
   );
 }
 
+const NO_BRAND_PRODUCTS: typeof BRAND_PRODUCTS = [];
+
 /** The step counted when each tab is shown (none for Check, where the site opens: the page view counts it). */
 const TAB_EVENTS: Partial<Record<Tab, TrackEvent>> = {
   fitting: 'fitting-room-opened',
@@ -80,6 +84,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   // The garments the app may show: sample rows only in development or Test mode, never on the public site.
   const includeSamples = DEV_TOOLS || testing;
   const garments = useMemo(() => publicGarments(GARMENTS, { includeSamples }), [includeSamples]);
+  // Brands' own products, in Discover and the Closet only: on the public site only with the flag.
+  const brandProducts = includeSamples || BRAND_FEED_ON_WEB ? BRAND_PRODUCTS : NO_BRAND_PRODUCTS;
   // Garments read from pasted links (the Check tab), newest first: also its 7-day cache.
   const [fetchedList, setFetchedList] = usePersistentState<StoredFetched[]>(STORAGE_KEYS.fetched, [], isFetchedList);
   const [unsupportedHosts, setUnsupportedHosts] = usePersistentState<string[]>(STORAGE_KEYS.unsupportedHosts, [], isStringList);
@@ -275,6 +281,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           preference={preference}
           units={units}
           garments={garments}
+          brandProducts={brandProducts}
           showOdds={testing}
           closet={closet}
           onTryOn={tryOn}
@@ -288,6 +295,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           preference={preference}
           units={units}
           garments={withLinks}
+          brandProducts={brandProducts}
           showOdds={testing}
           closet={closet}
           outfit={outfit}

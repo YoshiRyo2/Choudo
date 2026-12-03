@@ -34,6 +34,8 @@ describe('pieceKindOf', () => {
     ['wavez-baggy-low-rise-jorts-check', 'bottoms'],
     ['mikey-mid-rise-baggy-jeans-chocolate', 'bottoms'],
     ['gigi-skort-black-petite', 'bottoms'],
+    ['edikted-contrast-foldover-sweatpants', 'bottoms'],
+    ['wellness-off-the-shoulder-sweatshirt-blue', 'top'],
     ['justina-bandage-top-cream', 'top'],
     ['trevonn-button-up-knit-cardigan-beige', 'top'],
     ['ace-player-funnel-neck-faux-leather-jacket-black', 'top'],
