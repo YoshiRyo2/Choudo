@@ -57,3 +57,9 @@ export function mixFeed<G, P extends Pick<BrandProduct, 'chartKey' | 'publishedA
   const longest = Math.max(...queues.map((q) => q.length));
   return Array.from({ length: longest }, (_, i) => queues.flatMap((q) => q.slice(i, i + 1))).flat();
 }
+
+/** The feed with the brand products you can't get in your size (sold out, or not made in it) after every other card. */
+export function outOfSizeLast<G extends object, P extends Pick<BrandProduct, 'sizesInStock'>>(feed: readonly (G | P)[], sizeFor: (product: P) => string): (G | P)[] {
+  const outOfSize = (item: G | P) => 'sizesInStock' in item && !(item as P).sizesInStock.includes(sizeFor(item as P));
+  return [...feed.filter((item) => !outOfSize(item)), ...feed.filter(outOfSize)];
+}

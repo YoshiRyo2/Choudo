@@ -131,3 +131,9 @@ it('Fit details tapped while a garment flies off never opens over a later card',
   act(() => void vi.advanceTimersByTime(300));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('a product sold out in your size is the last card', () => {
+  products.splice(0, 1, { ...product, sizesInStock: ['S'] });
+  open('Discover');
+  expect(headings().at(-1)).toBe('Lace Top');
+});

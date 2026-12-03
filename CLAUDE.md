@@ -24,7 +24,8 @@ well-named modules over clever ones.
   product JSON, or Zara US's search and size guide, for a pasted link (`domain/links/`). Only the
   product code (Zara: the link's number and the colour's id) goes out, never
   the body. Fetched garments live on the device (`choudo.fetched.v1`) and **never enter
-  seed.json**. Brand photos show as they are (a thumbnail only), never warped onto the mannequin.
+  seed.json**. Brand photos are never warped onto the mannequin: Check thumbnails stay
+  thumbnails, while Discover's brand cards show the photo as it is.
   The phone asks the brand directly (Zara: through the fetch service only when Zara answers 403 / 429);
   the website asks the fetch service in `worker/` (neither brand sends a CORS header) and shows photos
   only from `image.uniqlo.com` and `static.zara.net` (`app/src/links/`). **The website reads Zara only
@@ -45,8 +46,8 @@ well-named modules over clever ones.
   (`app/scripts/brand-catalogue.mjs`: run by hand on a developer's machine, then committed; never by the site, the
   phone, CI or `worker/`; a store that refuses keeps its previous products). `readShopifyProduct` drops whatever
   the chart can't size: labels that aren't the chart's own, one size, sold out, accessories.
-  **`BRAND_FEED_ON_WEB`** (`app/src/links/service.ts`, off until affiliate approval) gates the public site; dev
-  and Test mode always show them, and `dist:check` fails if products ship while it's off. `outboundUrl(product)` is
+  **`BRAND_FEED_ON_WEB`** (`app/src/links/service.ts`, off until affiliate approval) gates the public site: `npm run dev`
+  shows them; the public build leaves them out entirely until `BRAND_FEED_ON_WEB`. `dist:check` fails if products ship while it's off. `outboundUrl(product)` is
   the only place an outgoing product link is built (affiliate links go there). Brand photos are shown as they are
   on cards, never warped, and only from `BRAND_IMAGE_HOSTS`. No request carries a body number, size, like or id.
 - **The fetch service (`worker/`, Cloudflare Worker "choudo-fetch") is not a general proxy.**
@@ -748,7 +749,8 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   fixed when the screen opens (or the toggle changes); at the end it says there are no more
   garments, offering Show all when the toggle hides some. Cards show the recommended size, or the middle size
   (labelled as such) when `recommendSize` returns null.
-- Brand products take turns with the garments (`mixFeed`: one of each brand's, newest first). A men's body sees
+- Brand products take turns with the garments (`mixFeed`: one of each brand's, newest first); ones you can't get in
+  your size come after every other card (`outOfSizeLast`). A men's body sees
   them only with All (`brandProductsFor`: the charts are women's). Liked ones are in the Closet's Liked tab only
   (no folders or outfits yet); one gone from the generated file is skipped, its swipe kept.
 - Unliking a garment or deleting an outfit removes it from every folder.
