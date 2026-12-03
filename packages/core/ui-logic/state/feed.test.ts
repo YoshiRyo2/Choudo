@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brandProductsFor, buildFeed, mixFeed, likedIds, recordSwipe, unlike } from './feed';
+import { brandProductsFor, buildFeed, mixFeed, likedIds, outOfSizeLast, recordSwipe, unlike } from './feed';
 import type { Swipe } from './stored';
 
 const garments = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
@@ -82,5 +82,18 @@ describe('brand products in the feed', () => {
       { garmentId: 'tee', sizeShown: 'M', liked: false, at: '2026-12-01T00:00:00.000Z' },
     ];
     expect(ids(buildFeed<{ id: string }>(mixFeed(garments, products), swipes))).toEqual(['princesspolly:1', 'jeans', 'edikted:1', 'hoodie', 'tee']);
+  });
+
+  it('products you can’t get in your size come after every other card, passed ones too', () => {
+    const feed = [
+      { id: 'edikted:1', sizesInStock: ['S'] },
+      { id: 'tee' },
+      { id: 'edikted:2', sizesInStock: ['S', 'M'] },
+      { id: 'princesspolly:1', sizesInStock: ['US 2'] },
+      { id: 'passed-jeans' },
+    ];
+    // '' is no size at all: the piece isn't made big enough.
+    const sizes: Record<string, string> = { 'edikted:1': 'M', 'edikted:2': 'M', 'princesspolly:1': '' };
+    expect(ids(outOfSizeLast<{ id: string }, { id: string; sizesInStock: string[] }>(feed, (p) => sizes[p.id]!))).toEqual(['tee', 'edikted:2', 'passed-jeans', 'edikted:1', 'princesspolly:1']);
   });
 });

@@ -12,7 +12,7 @@ import { ShopLink } from '../components/ShopLink';
 import { SwipeCard } from '../components/SwipeCard/SwipeCard';
 import type { SwipeOutcome } from '@choudo/core/ui-logic/components/SwipeCard/swipe';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
-import { brandProductsFor, buildFeed, mixFeed } from '@choudo/core/ui-logic/state/feed';
+import { brandProductsFor, buildFeed, mixFeed, outOfSizeLast } from '@choudo/core/ui-logic/state/feed';
 import { verdictLine } from '@choudo/core/ui-logic/fitText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
@@ -62,7 +62,8 @@ export function Discover({
   // The feed is fixed when the screen opens, so swiping doesn't reshuffle it.
   const [feed] = useState(() => {
     const brands = brandProductsFor(brandProducts, body.bodyType, catalogue);
-    return buildFeed<Garment | BrandProduct>(mixFeed(catalogueFor(garments, body.bodyType, catalogue), brands), closet.swipes);
+    const mixed = buildFeed<Garment | BrandProduct>(mixFeed(catalogueFor(garments, body.bodyType, catalogue), brands), closet.swipes);
+    return outOfSizeLast<Garment, BrandProduct>(mixed, (product) => brandAnswer(product, model).size);
   });
   const [index, setIndex] = useState(0);
   const [leaving, setLeaving] = useState<SwipeOutcome>(null);
