@@ -22,7 +22,8 @@ export const BRAND_IMAGE_HOSTS: readonly string[] = ['cdn.shopify.com'];
 
 /**
  * Whether the public site shows brand products (Discover's cards, liked ones in the Closet). Off until
- * affiliate approval; development and Test mode always show them.
+ * affiliate approval; development and Test mode always show them. Before turning it on, say in
+ * public/privacy.html that Discover loads photos from BRAND_IMAGE_HOSTS.
  */
 export const BRAND_FEED_ON_WEB: boolean = false;
 

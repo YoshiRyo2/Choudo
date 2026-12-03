@@ -12,6 +12,7 @@ const dress: BrandProduct = {
   url: 'https://us.princesspolly.com/products/lace-mini-dress',
   photos: ['https://cdn.shopify.com/a.jpg'],
   price: { amount: 52, currency: 'USD' },
+  sizes: ['US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12'],
   sizesInStock: ['US 2', 'US 4', 'US 12'],
   kind: 'dress',
   publishedAt: '2026-11-28T18:00:00.000Z',
@@ -35,7 +36,16 @@ describe('brandAnswer', () => {
   });
 
   it('says when your size was sold out', () => {
-    expect(brandAnswer(dress, inches(36, 29, 39))).toMatchObject({ size: 'US 6', notes: ['US 6 is your size, but it was sold out when we last checked.'] });
+    expect(brandAnswer(dress, inches(36, 29, 39))).toMatchObject({ size: 'US 6', notes: ['US 6 was sold out when we last checked.'] });
+  });
+
+  it('goes by the sizes the piece is made in, not the chart’s usual ones', () => {
+    const wide = { ...dress, sizes: ['US 12', 'US 14'], sizesInStock: ['US 14'] };
+    expect(brandAnswer(wide, inches(46.5, 39.5, 51))).toMatchObject({ size: 'US 14', notes: [] });
+    const narrow = { ...dress, sizes: ['US 2', 'US 4'], sizesInStock: ['US 2', 'US 4'] };
+    expect(brandAnswer(narrow, inches(40, 33, 43))).toMatchObject({ size: '', headline: 'Bigger than this piece’s largest size (US 4) by their chart.' });
+    const gap = { ...dress, sizes: ['US 2', 'US 6'], sizesInStock: ['US 2', 'US 6'] };
+    expect(brandAnswer(gap, inches(34, 27, 37)).notes).toEqual(['This piece doesn’t come in US 4.']);
   });
 
   it('too big: no size, the Check tab’s sentences', () => {

@@ -21,6 +21,7 @@ const top: BrandProduct = {
   url: 'https://edikted.com/products/lace-top',
   photos: ['https://cdn.shopify.com/a.jpg', 'https://cdn.shopify.com/b.jpg'],
   price: { amount: 34.5, currency: 'USD' },
+  sizes: ['XS', 'S', 'M', 'L', 'XL'],
   sizesInStock: ['S', 'M'],
   kind: 'top',
   publishedAt: '2026-11-28T18:00:00.000Z',

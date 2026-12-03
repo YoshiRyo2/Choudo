@@ -39,6 +39,7 @@ describe('fromShopifyProduct', () => {
       url: `https://us.princesspolly.com/products/${DRESS}`,
       photos: ['https://cdn.shopify.com/s/files/1/a.jpg'],
       price: { amount: 52, currency: 'USD' },
+      sizes: ['US 2', 'US 4'],
       sizesInStock: ['US 2', 'US 4'],
       kind: 'dress',
       publishedAt: '2026-11-28T18:00:00.000Z',
@@ -48,6 +49,7 @@ describe('fromShopifyProduct', () => {
   it('keeps sizes in stock only, in the chart’s order', () => {
     const product = raw(DRESS, [{ size: 'L' }, { size: 'S', available: false }, { size: 'XS' }]);
     expect(fromShopifyProduct(ED, product)?.sizesInStock).toEqual(['XS', 'L']);
+    expect(fromShopifyProduct(ED, product)?.sizes).toEqual(['XS', 'S', 'L']);
   });
 
   it('finds the size option wherever it sits, whatever its case', () => {
@@ -65,6 +67,23 @@ describe('fromShopifyProduct', () => {
 
   it('gives no price rather than a wrong one', () => {
     expect(fromShopifyProduct(ED, raw(DRESS, [{ size: 'M', price: 'soon' }]))?.price).toBeNull();
+  });
+});
+
+describe('a handle that’s only a style code (Edikted)', () => {
+  const code = (title: string, product_type = '') => raw('s19743_burgundy', sizes('S', 'M'), { title, product_type });
+
+  it.each([
+    ['Lace mini dress', '', 'dress'],
+    ['Washed jeans', 'Denim', 'bottoms'],
+    // The type before the title: "short" here isn't shorts.
+    ['Arlo short sleeve', 'Tops', 'top'],
+  ])('"%s" (%s) → %s', (title, type, kind) => {
+    expect(fromShopifyProduct(ED, code(title, type))?.kind).toBe(kind);
+  });
+
+  it('an accessory by its title is dropped', () => {
+    expect(readShopifyProduct(ED, code('Mini shoulder bag'))).toEqual({ dropped: 'noKind' });
   });
 });
 
@@ -98,6 +117,10 @@ describe('what never reaches the feed', () => {
     ['jean-belt-brown', ''],
     ['top-handle-bag', ''],
     ['knit-beanie-cream', ''],
+    ['knit-headband-cream', ''],
+    ['knit-mittens', ''],
+    ['mini-tote', ''],
+    ['mini-hair-clip', ''],
     ['mini-bow-cream', 'Accessories'],
     ['knit-ballet-pink', 'Shoes'],
   ])('an accessory named like clothes: %s %s', (handle, product_type) => {

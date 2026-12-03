@@ -26,13 +26,15 @@ const MAX_RETRY_WAIT_S = 120;
  * @returns {Promise<{ products: unknown[] } | { failed: string }>}
  */
 export async function fetchStore(storeUrl, { get, wait }) {
-  const ask = async (url, delayMs) => {
+  const ask = async (page, delayMs) => {
     await wait(delayMs);
     try {
-      const { status, body, retryAfter } = await get(url);
+      const { status, body, retryAfter } = await get(`${storeUrl}/products.json?limit=250&page=${page}`);
       if (status !== 200) return { failed: `HTTP ${status}`, retryAfter };
       const products = JSON.parse(body)?.products;
-      return Array.isArray(products) ? { products } : { failed: 'not a product list' };
+      if (!Array.isArray(products)) return { failed: 'not a product list' };
+      // An empty first page would read as "nothing for sale" and delete the brand's products.
+      return page === 1 && products.length === 0 ? { failed: 'no products' } : { products };
     } catch (error) {
       return { failed: error instanceof SyntaxError ? 'not a product list' : String(error?.message ?? error) };
     }
@@ -41,11 +43,10 @@ export async function fetchStore(storeUrl, { get, wait }) {
   const all = [];
   let retried = false;
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const url = `${storeUrl}/products.json?limit=250&page=${page}`;
-    let answer = await ask(url, 1000);
+    let answer = await ask(page, 1000);
     if (answer.failed && !retried) {
       retried = true;
-      answer = await ask(url, Math.max(1, Math.min(answer.retryAfter || 0, MAX_RETRY_WAIT_S)) * 1000);
+      answer = await ask(page, Math.max(1, Math.min(answer.retryAfter || 0, MAX_RETRY_WAIT_S)) * 1000);
     }
     if (answer.failed) return { failed: answer.failed };
     if (answer.products.length === 0) break;
@@ -100,7 +101,7 @@ export function catalogueProblems(file, charts) {
     if (!chart) return [`${p.id}: no body chart called ${p.chartKey}`];
     const labels = chart.sizes.map((s) => s.label);
     return [
-      ...p.sizesInStock.filter((s) => !labels.includes(s)).map((s) => `${p.id}: size ${s} isn't on ${chart.name}'s chart`),
+      ...[...new Set([...p.sizes, ...p.sizesInStock])].filter((s) => !labels.includes(s)).map((s) => `${p.id}: size ${s} isn't on ${chart.name}'s chart`),
       ...p.photos.filter((url) => !url.startsWith('https://')).map((url) => `${p.id}: photo ${url} isn't https`),
     ];
   });

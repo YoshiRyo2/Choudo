@@ -8,7 +8,7 @@ import type { BrandProduct } from '@choudo/core/domain/links';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
 
-const { products, devTools } = vi.hoisted(() => {
+const { product, products, devTools } = vi.hoisted(() => {
   /** FAKE: a made-up product. */
   const product = {
     id: 'edikted:1',
@@ -18,11 +18,12 @@ const { products, devTools } = vi.hoisted(() => {
     url: 'https://edikted.com/products/lace-top',
     photos: ['https://cdn.shopify.com/a.jpg'],
     price: null,
+    sizes: ['XS', 'S', 'M', 'L', 'XL'],
     sizesInStock: ['XS', 'S', 'M', 'L', 'XL'],
     kind: 'top',
     publishedAt: '2026-11-28T18:00:00.000Z',
   } satisfies BrandProduct;
-  return { products: [product] as BrandProduct[], devTools: { on: true } };
+  return { product, products: [product] as BrandProduct[], devTools: { on: true } };
 });
 vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: products }));
 vi.mock('./ui/devTools', () => ({
@@ -59,7 +60,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   devTools.on = true;
-  products.length = 1;
+  products.splice(0, products.length, product);
 });
 afterEach(() => {
   cleanup();
@@ -118,4 +119,15 @@ it('a liked product gone from the file is skipped, never deleted', () => {
   open('Closet', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.swipes)!)).toEqual([liked]);
+});
+
+it('Fit details tapped while a garment flies off never opens over a later card', () => {
+  open('Discover');
+  fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Fit details' }));
+  act(() => void vi.advanceTimersByTime(300));
+  expect(screen.getByRole('heading', { name: 'Lace Top' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
+  act(() => void vi.advanceTimersByTime(300));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

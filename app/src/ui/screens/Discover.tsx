@@ -157,7 +157,7 @@ export function Discover({
             {current.product ? (
               <ShopLink product={current.product} className="button button--outline button--small" />
             ) : (
-              <button type="button" className="button button--outline button--small" onClick={() => setDetails(current.garment)}>
+              <button type="button" className="button button--outline button--small" onClick={() => !leaving && setDetails(current.garment)}>
                 Fit details
               </button>
             )}

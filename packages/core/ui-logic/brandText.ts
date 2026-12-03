@@ -17,19 +17,22 @@ export interface BrandAnswer {
 }
 
 /** The answer on a brand product's card. */
-export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizesInStock'>, model: BodyModel): BrandAnswer {
+export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock'>, model: BodyModel): BrandAnswer {
   const chart = BODY_CHARTS[product.chartKey];
   const body = bodyChartBody(model);
   // Never null: the body model has every measurement a chart uses.
-  const answer = bodyChartAnswer(chart, product.handle, product.kind, body.cm, body.estimated)!;
+  // The piece's own sizes, not the chart's usual ones for its handle.
+  const sold = { sizes: chart.sizes, ranges: [{ sizes: product.sizes }, ...chart.ranges] };
+  const answer = bodyChartAnswer(sold, product.handle, product.kind, body.cm, body.estimated)!;
   const { level, line } = bodyChartTrust(chart, answer, body.estimated, model.measurements.bodyType);
   const size = answer.kind === 'size' ? answer.size : '';
-  const soldOut = size !== '' && !product.sizesInStock.includes(size);
-  const notes = [
-    bodyChartLoose(chart, answer),
-    bodyChartOtherRange(answer),
-    soldOut ? `${size} is your size, but it was sold out when we last checked.` : null,
-  ].filter((note) => note !== null);
+  const missing =
+    size === '' || product.sizesInStock.includes(size)
+      ? null
+      : product.sizes.includes(size)
+        ? `${size} was sold out when we last checked.`
+        : `This piece doesn’t come in ${size}.`;
+  const notes = [bodyChartLoose(chart, answer), bodyChartOtherRange(answer), missing].filter((note) => note !== null);
   return { size, headline: bodyChartHeadline(chart, answer), notes, trust: { level, line } };
 }
 

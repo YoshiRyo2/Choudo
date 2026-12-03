@@ -59,6 +59,7 @@ describe('fetchStore', () => {
     ['a store that keeps refusing', { status: 429, body: '' }, '429'],
     ['no network', new Error('timed out'), 'timed out'],
     ['a page that isn’t the list', { status: 200, body: '<html>' }, 'not a product list'],
+    ['an empty store (it would delete the brand’s products)', page(), 'no products'],
   ])('gives up after one retry: %s', async (_what, answer, why) => {
     const s = store(answer, answer, page({ id: 1 }));
     expect((await fetchStore('https://edikted.com', s)).failed).toContain(why);

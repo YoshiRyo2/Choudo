@@ -19,7 +19,8 @@ export interface BrandProduct {
   /** Up to MAX_PHOTOS, https only, as the store orders them. */
   photos: string[];
   price: { amount: number; currency: string } | null;
-  /** The chart's own labels, in its order. */
+  /** Every size it's made in: the chart's own labels, in its order. */
+  sizes: string[];
   sizesInStock: string[];
   kind: PieceKind;
   /** ISO, UTC. */
@@ -37,16 +38,21 @@ const STORE_CURRENCY: Record<BodyChartKey, string> = { princesspolly: 'USD', edi
 
 /** Accessories' words: one after the piece's own word means it isn't clothes ("jean-belt"; "boot-cut-jeans" is). */
 const ACCESSORY =
-  /(?:^|[-_\s])(?:bag|purse|belt|hat|cap|beanie|scarf|glove|sock|tights|warmer|shoe|boot|heel|sandal|sneaker|slipper|flat|earring|necklace|bracelet|ring|sunglasses|accessor(?:y|ies)|jewell?ery|gift)(?:e?s)?(?=[-_\s]|$)/gi;
+  /(?:^|[-_\s])(?:bag|purse|tote|clutch|wallet|clip|scrunchie|belt|hat|cap|beanie|headband|scarf|glove|mitten|sock|tights|warmer|shoe|boot|heel|sandal|sneaker|slipper|flat|mule|loafer|earring|necklace|choker|anklet|bracelet|ring|sunglasses|accessor(?:y|ies)|jewell?ery|gift)(?:e?s)?(?=[-_\s]|$)/gi;
 
-/** The kind of clothes a product is, or null: pieceKindOf, without accessories named like clothes. */
-function clothesKind(handle: string, productType: string): PieceKind | null {
-  if (productType.match(ACCESSORY)) return null;
-  const last = [...handle.matchAll(ACCESSORY)].pop();
-  // Only a word that names a piece counts after it, not a length ("shoulder-bag-mini").
-  const after = last && handle.slice(last.index + last[0].length).replace(/mini|midi|maxi/g, '');
-  if (after !== undefined && !pieceKindOf({ handle: after })) return null;
-  return pieceKindOf({ handle, collection: productType });
+/** Whether a name is an accessory's: no word that names a piece after it (a length doesn't: "shoulder-bag-mini"). */
+function isAccessory(name: string): boolean {
+  const last = [...name.matchAll(ACCESSORY)].pop();
+  return last !== undefined && !pieceKindOf({ handle: name.slice(last.index + last[0].length).replace(/mini|midi|maxi/g, '') });
+}
+
+/**
+ * The kind of clothes a product is, or null: pieceKindOf on the handle, the store's product type, then
+ * the title (Edikted's handles are style codes), without accessories named like clothes.
+ */
+function clothesKind(handle: string, productType: string, title: string): PieceKind | null {
+  if (productType.match(ACCESSORY) || isAccessory(handle) || isAccessory(title)) return null;
+  return pieceKindOf({ handle, collection: productType }) ?? pieceKindOf({ handle: title });
 }
 
 type Row = Record<string, unknown>;
@@ -67,7 +73,7 @@ export function readShopifyProduct(chart: BodyChart, raw: unknown): { product: B
     .slice(0, MAX_PHOTOS);
   if (typeof id !== 'number' || !handle || !title || Number.isNaN(published) || photos.length === 0) return { dropped: 'unreadable' };
 
-  const kind = clothesKind(handle, text(raw.product_type).toLowerCase());
+  const kind = clothesKind(handle, text(raw.product_type).toLowerCase(), title.toLowerCase());
   if (!kind) return { dropped: 'noKind' };
 
   const sizeAt = rows(raw.options).findIndex((o) => text(o.name).toLowerCase() === 'size');
@@ -90,6 +96,7 @@ export function readShopifyProduct(chart: BodyChart, raw: unknown): { product: B
       url: `${chart.store}/products/${handle}`,
       photos,
       price: price > 0 ? { amount: price, currency: STORE_CURRENCY[chart.key] } : null,
+      sizes: labels.filter((l) => variants.some((v) => sizeOf(v) === l)),
       sizesInStock: labels.filter((l) => inStock.some((v) => sizeOf(v) === l)),
       kind,
       publishedAt: new Date(published).toISOString(),
