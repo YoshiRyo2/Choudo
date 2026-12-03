@@ -7,21 +7,27 @@
 //
 //   npm run data:check
 //
+// Also the brand products (npm run catalogue:sync): a known chart, its own size labels, https photos.
+//
 // The checks themselves are pure TypeScript in packages/core/domain/garments (see
 // report.ts and verify.ts); this script only loads them and reads the disk.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { runnerImport } from 'vite';
+import { catalogueProblems } from './brand-catalogue.mjs';
 
 const appDir = fileURLToPath(new URL('..', import.meta.url));
 const load = async (path) => (await runnerImport(resolve(appDir, path), { configFile: false, logLevel: 'silent' })).module;
 
 const { SEED_GARMENTS } = await load('../packages/core/domain/garments/garments.ts');
 const { buildReport, errorCount, formatReport } = await load('../packages/core/domain/garments/report.ts');
+
+const { BODY_CHARTS } = await load('../packages/core/domain/links/bodyCharts.ts');
+const brandProducts = JSON.parse(readFileSync(resolve(appDir, '../packages/core/domain/links/brandProducts.generated.json'), 'utf8'));
 
 /** true when .gitignore leaves this path out. Without git (say, an unpacked zip), nothing is. */
 function gitIgnored(path) {
@@ -49,5 +55,12 @@ const entries = buildReport(
 console.log(formatReport(entries));
 if (errorCount(entries) > 0) {
   console.error('\nSome garments have errors and are left out of the app. Fix them before committing.');
+  process.exit(1);
+}
+
+const brandProblems = catalogueProblems(brandProducts, BODY_CHARTS);
+console.log(`Brand products: ${brandProducts.products.length}, ${brandProblems.length} problems.`);
+if (brandProblems.length > 0) {
+  console.error(brandProblems.map((p) => `  - ${p}`).join('\n'));
   process.exit(1);
 }
