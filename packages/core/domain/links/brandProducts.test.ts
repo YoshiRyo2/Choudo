@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import edikted from './__fixtures__/shopify-edikted.json';
+import princessPolly from './__fixtures__/shopify-princesspolly.json';
 import { BODY_CHARTS } from './bodyCharts';
 import { fromShopifyProduct, outboundUrl, readShopifyProduct } from './brandProducts';
 
@@ -28,6 +30,33 @@ function raw(handle: string, variants: Variant[], more: Record<string, unknown> 
 
 const DRESS = 'lucky-one-mini-dress-black';
 const sizes = (...labels: string[]): Variant[] => labels.map((size) => ({ size }));
+
+describe('real products (each store’s /products.json, 3 Dec 2026, without descriptions and tags)', () => {
+  const outcome = (chart: typeof PP, products: readonly unknown[]) =>
+    products.map((p) => {
+      const read = readShopifyProduct(chart, p);
+      return 'product' in read ? `${read.product.title}: ${read.product.kind}` : read.dropped;
+    });
+
+  it('Edikted: style-code handles, the size second; jewellery and a belt dropped', () => {
+    expect(outcome(ED, edikted.products)).toEqual(['Darin Button Up Top: top', 'Double Belt Pleated Denim Micro Skort: bottoms', 'noKind', 'noKind', 'noKind']);
+    expect(fromShopifyProduct(ED, edikted.products[0])).toMatchObject({ sizes: ['XS', 'S', 'M', 'L', 'XL'], sizesInStock: ['S'], price: { amount: 20 } });
+  });
+
+  it('Princess Polly: every piece kept, in US 0–12', () => {
+    expect(outcome(PP, princessPolly.products)).toEqual([
+      'Valleria Satin Racerback Top Cream: top',
+      'Oscuro Longline Halter Mesh Corset Top Plum: top',
+      'Allee Long Sleeve Fur Top Black: top',
+      'Adelilah Strapless Satin Top Cream: top',
+      'Bungala Cuffed Oversized Relaxed Pants Olive: bottoms',
+    ]);
+  });
+
+  it('maps to these products', () => {
+    expect([...edikted.products.map((p) => fromShopifyProduct(ED, p)), ...princessPolly.products.map((p) => fromShopifyProduct(PP, p))]).toMatchSnapshot();
+  });
+});
 
 describe('fromShopifyProduct', () => {
   it('maps a product: store link, readable name, price, kind, published date in UTC', () => {
@@ -121,6 +150,7 @@ describe('what never reaches the feed', () => {
     ['knit-mittens', ''],
     ['mini-tote', ''],
     ['mini-hair-clip', ''],
+    ['frosty-pet-sweater', 'Pet Clothes'],
     ['mini-bow-cream', 'Accessories'],
     ['knit-ballet-pink', 'Shoes'],
   ])('an accessory named like clothes: %s %s', (handle, product_type) => {

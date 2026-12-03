@@ -22,8 +22,8 @@ export const MEASURES_FOR: Record<PieceKind, readonly BodyMeasure[]> = {
 /** Words that name a piece, by kind; a word also counts with -s / -es ("dresses", "jeans"). */
 const KIND_WORDS: Record<PieceKind, readonly string[]> = {
   dress: ['dress', 'romper', 'playsuit'],
-  bottoms: ['skirt', 'short', 'pant', 'jean', 'trouser', 'legging', 'skort', 'jort'],
-  top: ['top', 'tee', 'tank', 'cami', 'shirt', 'blouse', 'bodysuit', 'sweater', 'knit', 'cardigan', 'hoodie', 'jacket', 'corset'],
+  bottoms: ['skirt', 'short', 'pant', 'jean', 'trouser', 'legging', 'skort', 'jort', 'sweatpant'],
+  top: ['top', 'tee', 'tank', 'cami', 'shirt', 'blouse', 'bodysuit', 'sweater', 'knit', 'cardigan', 'hoodie', 'jacket', 'corset', 'sweatshirt'],
 };
 /** Lengths that mean a dress when no other word names the piece ("lucia-mini-black"). */
 const DRESS_LENGTHS = ['mini', 'midi', 'maxi'];

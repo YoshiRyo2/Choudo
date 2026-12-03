@@ -33,12 +33,12 @@ export const DROP_REASONS: readonly DropReason[] = ['noKind', 'noSize', 'labelMi
 
 const MAX_PHOTOS = 3;
 
-/** What each store's prices are in: /products.json doesn't say. Both are the brands' US stores. */
+/** What each store's prices are in: /products.json doesn't say. Checked on a product page of each, 3 Dec 2026. */
 const STORE_CURRENCY: Record<BodyChartKey, string> = { princesspolly: 'USD', edikted: 'USD' };
 
 /** Accessories' words: one after the piece's own word means it isn't clothes ("jean-belt"; "boot-cut-jeans" is). */
 const ACCESSORY =
-  /(?:^|[-_\s])(?:bag|purse|tote|clutch|wallet|clip|scrunchie|belt|hat|cap|beanie|headband|scarf|glove|mitten|sock|tights|warmer|shoe|boot|heel|sandal|sneaker|slipper|flat|mule|loafer|earring|necklace|choker|anklet|bracelet|ring|sunglasses|accessor(?:y|ies)|jewell?ery|gift)(?:e?s)?(?=[-_\s]|$)/gi;
+  /(?:^|[-_\s])(?:bag|purse|tote|clutch|wallet|clip|scrunchie|belt|hat|cap|beanie|headband|scarf|glove|mitten|sock|tights|warmer|shoe|boot|heel|sandal|sneaker|slipper|flat|mule|loafer|earring|necklace|choker|anklet|bracelet|ring|sunglasses|accessor(?:y|ies)|jewell?ery|gift|pet)(?:e?s)?(?=[-_\s]|$)/gi;
 
 /** Whether a name is an accessory's: no word that names a piece after it (a length doesn't: "shoulder-bag-mini"). */
 function isAccessory(name: string): boolean {
