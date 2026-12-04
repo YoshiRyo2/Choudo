@@ -23,6 +23,8 @@ export type { LinkBrand } from '../domain/links';
 
 export const CHECK_TEXT = {
   title: 'What size should I buy?',
+  /** The website's label over the field (the phone's field is its own label). */
+  fieldLabel: 'Product link',
   field: 'Paste a Uniqlo or Zara link',
   paste: 'Paste',
   submit: 'Check size',
@@ -63,6 +65,9 @@ export function brandText(brand: LinkBrand): { loading: string; openAt: string; 
     photoCredit: `Photo: ${name}`,
   };
 }
+
+/** A checked garment's link to its page: "Shop the M at Uniqlo", or "Open at Uniqlo" without a size to buy. */
+export const garmentShopText = (brand: string, size?: string): string => (size ? `Shop the ${size} at ${brand}` : `Open at ${brand}`);
 
 /** The brand a checked product came from (its garment's `brand`, "Uniqlo" or "Zara"). */
 export const productBrand = (garment: { brand: string }): LinkBrand => (garment.brand === BRAND_NAME.zara ? 'zara' : 'uniqlo');
@@ -176,6 +181,14 @@ export const BODY_CHART_TEXT = {
   askKind: 'What kind of piece is it?',
   /** Over the row of sizes. */
   sizes: 'Their sizes',
+} as const;
+
+const KIND_PLURAL: Record<PieceKind, string> = { top: 'tops', dress: 'dresses', bottoms: 'bottoms' };
+
+/** Under a piece that's loose, too big or between sizes: others that fit in one size. */
+export const BETTER_FITS_TEXT = {
+  title: 'These fit you better',
+  why: (kind: PieceKind): string => `Similar ${KIND_PLURAL[kind]} where your measurements land in one size`,
 } as const;
 
 /** The chip that lets you change a kind guessed from the link: "Not a dress?". */

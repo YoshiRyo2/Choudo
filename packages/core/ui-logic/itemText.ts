@@ -39,6 +39,16 @@ export function brandSizeLine(
   return `By their chart, ${size} ${clauses.join(' but ')}.${soldOut}`;
 }
 
+/** Whether another piece may fit better: this one is too big, too small or asks for more than one size. */
+export function needsBetterFit(answer: BodyChartAnswer): boolean {
+  if (answer.kind === 'too-big' || answer.loose) return true;
+  const used = answer.places.filter((p) => !p.unused).map(({ place }) => (place.at === 'below' || place.at === 'above' ? place.at : countsToward(place)));
+  return new Set(used).size > 1;
+}
+
+/** The size the Shop button names: the picked one, when you can buy it. */
+export const shopSize = (picked: string, inStock: readonly string[]): string | undefined => (inStock.includes(picked) ? picked : undefined);
+
 /** Where each measurement falls along a tape of the piece's sizes, one equal cell each: 0 its start, 1 its end. */
 export function tapeMarks(answer: BodyChartAnswer, product: Pick<BrandProduct, 'chartKey' | 'sizes'>, bodyType: BodyType): { label: string; at: number }[] {
   const labels = chartLabels(product);

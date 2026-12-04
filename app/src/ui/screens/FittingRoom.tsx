@@ -232,7 +232,7 @@ export function FittingRoom({
           onChange={onUnitsChange}
         />
         <button type="button" className="button button--quiet fitting__edit" onClick={onEditBody}>
-          Edit body
+          Your size
         </button>
       </header>
 

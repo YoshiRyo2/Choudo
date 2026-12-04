@@ -3,22 +3,21 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer, brandChartAnswer, brandTrust, priceText, soldOutNote } from '@choudo/core/ui-logic/brandText';
-import { TRUST_WORD } from '@choudo/core/ui-logic/feedCard';
-import { brandSizeLine, tapeMarks } from '@choudo/core/ui-logic/itemText';
+import { brandAnswer, priceText } from '@choudo/core/ui-logic/brandText';
+import { shopSize } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
+import { BrandFit } from '../components/BrandFit';
 import { BrandPhoto } from '../components/BrandPhoto';
 import { FitReadout } from '../components/FitReadout';
 import { OddsNote, tryInFittingRoom } from '../components/FitSheet';
 import { GarmentIcon } from '../components/GarmentIcon';
-import { HangTag } from '../components/HangTag';
+import { SizeTag } from '../components/HangTag';
 import { ShopLink } from '../components/ShopLink';
 import { SizeTabs } from '../components/SizeTabs';
-import { SizeTape } from '../components/SizeTape';
 import { refocus } from '../focus';
 import './ItemPage.css';
 
@@ -51,17 +50,12 @@ type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
 function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
-  const answer = brandAnswer(product, model);
+  const suggested = brandAnswer(product, model).size;
   // Your size, when it's one the piece is made in.
-  const yours = product.sizes.includes(answer.size) ? answer.size : null;
+  const yours = product.sizes.includes(suggested) ? suggested : null;
   const [size, setSize] = useState(yours ?? product.sizesInStock[0] ?? product.sizes[0]!);
   const brand = BODY_CHARTS[product.chartKey].name;
   const others = alsoFits(product, candidates, model);
-
-  // Without a size of yours, why not goes with every size. The sentence already says when one is sold out.
-  const notes = yours === null ? [answer.headline, ...answer.notes] : size === yours ? answer.notes.filter((n) => n !== soldOutNote(size)) : [];
-  const trust = brandTrust(product, model);
-  const [trustLead, trustWhy] = trust.line.split(/(?=:)/);
 
   return (
     <ItemFrame
@@ -79,36 +73,9 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       onToggleSave={() => onToggleSave(size)}
       onBack={onBack}
     >
-      <SizeTabs sizes={product.sizes} selected={size} soldOut={product.sizes.filter((s) => !product.sizesInStock.includes(s))} onSelect={setSize} />
-      {showTape && (
-        <SizeTape
-          brand={brand}
-          sizes={product.sizes}
-          selected={size}
-          marks={tapeMarks(brandChartAnswer(product, model), product, model.measurements.bodyType)}
-          onSelect={setSize}
-        />
-      )}
-      <div className="item-page__answer" aria-live="polite">
-        <p className="item-page__sentence">{brandSizeLine(product, model, size)}</p>
-        {notes.map((note) => (
-          <p key={note}>{note}</p>
-        ))}
-      </div>
-      <p className="item-page__trust">
-        <strong className={`tone-${TRUST_WORD[trust.level].tone}`}>{trustLead}</strong>
-        {trustWhy}
-        {trust.action && (
-          <>
-            {' '}
-            <button type="button" className="link-button" onClick={onEditBody}>
-              {trust.action}
-            </button>
-          </>
-        )}
-      </p>
+      <BrandFit product={product} model={model} yours={yours} tagged={yours !== null} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <div className="item-page__shop">
-        <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : size} />
+        <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopSize(size, product.sizesInStock)} />
         <p>Your measurements never leave your phone.</p>
       </div>
       {others.length > 0 && (
@@ -174,8 +141,6 @@ function GarmentItem({ garment, model, preference, units, saved, onToggleSave, o
     </ItemFrame>
   );
 }
-
-const SizeTag = ({ size, yours }: { size: string; yours: string }) => <HangTag size={size} note={size === yours ? 'your size' : 'trying on'} />;
 
 interface ItemFrameProps {
   brand: string;

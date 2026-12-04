@@ -1,17 +1,22 @@
 // @vitest-environment jsdom
 // Body-chart mode on the website: a Princess Polly US or Edikted link gets a size from the brand's body
-// chart with nothing fetched, a why-line in the chart's terms, confidence at most fair, and no "Try it on".
+// chart with nothing fetched, a sentence for every size in the chart's terms, confidence at most fair, and no "Try it on".
 import './ui/test/dom';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
-import { inchesToCm } from '@choudo/core/domain/links';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { inchesToCm, type BrandProduct } from '@choudo/core/domain/links';
 import type { BodyInput } from '@choudo/core/domain/body';
 import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
 import { track } from './ui/analytics';
 
-// As on the public site today: no brand products, so it opens on Check.
-vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: [] }));
+// None unless a test adds some, as on the public site today.
+const feed = vi.hoisted(() => ({ products: [] as BrandProduct[] }));
+vi.mock('./links/brandFeed', () => ({
+  get BRAND_PRODUCTS() {
+    return feed.products;
+  },
+}));
 vi.mock('./ui/analytics', async (original) => ({ ...(await original<typeof import('./ui/analytics')>()), track: vi.fn() }));
 
 const PP_DRESS = 'https://us.princesspolly.com/products/lucky-one-lace-mini-dress-black';
@@ -26,17 +31,46 @@ const TYPED: BodyInput = {
 /** Height and weight only: every girth estimated. */
 const ESTIMATED: BodyInput = { heightCm: 163, weightKg: 56, bodyType: 'womens' };
 
+/** FAKE: made-up products, sized by the brands' real charts. */
+const edikted = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => ({
+  id: `edikted:${n}`,
+  chartKey: 'edikted',
+  handle: `lace-dress-${n}`,
+  title: `Lace Dress ${n}`,
+  url: `https://edikted.com/products/lace-dress-${n}`,
+  photos: ['https://cdn.shopify.com/a.jpg'],
+  price: { amount: 34.5, currency: 'USD' },
+  sizes: ['XS', 'S', 'M', 'L', 'XL'],
+  sizesInStock: ['S', 'M', 'L', 'XL'],
+  kind: 'dress',
+  publishedAt: '2026-11-28T18:00:00.000Z',
+  ...more,
+});
+const PP_SIZES = ['US 0', 'US 2', 'US 4', 'US 6'];
+const polly = (n: number, more: Partial<BrandProduct> = {}) =>
+  edikted(n, { id: `princesspolly:${n}`, chartKey: 'princesspolly', title: `Polly Dress ${n}`, sizes: PP_SIZES, sizesInStock: PP_SIZES, ...more });
+const inches = (bust: number, waist: number, hips: number): BodyInput => ({
+  ...TYPED,
+  overrides: { chestCm: inchesToCm(bust), waistCm: inchesToCm(waist), hipsCm: inchesToCm(hips) },
+});
+/** All in Edikted's M. */
+const ALL_M = inches(34.5, 28, 37.5);
+/** Edikted: bust and waist in M, hips between M and L. Princess Polly: all in US 6. */
+const SPLIT = inches(35.4, 29, 38.8);
+
 let fetchMock: Mock;
 
 function open(body: BodyInput = TYPED) {
   localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(body));
   render(<App />);
+  // With brand products the site opens on For you.
+  fireEvent.click(screen.getByRole('button', { name: 'Check a link' }));
   // Opening on Check counts check-opened; the tests below look at what comes after.
   vi.mocked(track).mockClear();
 }
 
 async function checkLink(text: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Paste a Uniqlo, Princess Polly or Edikted link' }), { target: { value: text } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product link' }), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Check size' }));
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
@@ -44,9 +78,15 @@ async function checkLink(text: string) {
 }
 
 const card = () => within(screen.getByTestId('body-chart-result'));
-const answer = () => screen.getByTestId('body-chart-answer');
+const trust = () => document.querySelector('.brand-fit__trust')!.textContent;
+const tabs = () => within(card().getByRole('group', { name: 'Sizes' })).getAllByRole('button');
+const pressed = () => tabs().find((t) => t.getAttribute('aria-pressed') === 'true')!.textContent;
+const pick = (size: string) => fireEvent.click(card().getByRole('button', { name: size }));
+const tag = () => document.querySelector('[data-testid="body-chart-result"] .hang-tag')?.textContent;
+const better = () => screen.queryByRole('region', { name: 'These fit you better' });
 
 beforeEach(() => {
+  feed.products = [];
   localStorage.clear();
   sessionStorage.clear();
   vi.mocked(track).mockClear();
@@ -65,25 +105,20 @@ it('a Princess Polly dress: the size by their chart, why, fair confidence, their
   expect(card().getByText('Princess Polly')).toBeTruthy();
   expect(card().getByRole('heading', { name: 'Lucky One Lace Mini Dress Black' })).toBeTruthy();
   expect(card().getByRole('button', { name: 'Not a dress?' })).toBeTruthy();
-  expect(within(answer()).getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
-  expect(within(answer()).getByText('Your bust, waist and hips are all in their US 4.')).toBeTruthy();
-  expect(screen.getByTestId('body-chart-trust').textContent).toBe(
-    'Fair confidence: based on Princess Polly’s body chart, not this piece’s own measurements.',
-  );
-  expect(screen.getByTestId('body-chart-trust').className).toContain('is-fair');
+  expect(card().getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
+  expect(card().getByText('Your bust, waist and hips are all in their US 4.')).toBeTruthy();
+  expect(trust()).toBe('Fair confidence: based on Princess Polly’s body chart, not this piece’s own measurements.');
   // No cm-of-room line, no percentages.
-  expect(answer().textContent).not.toMatch(/cm|%/);
+  expect(screen.getByTestId('body-chart-result').textContent).not.toMatch(/cm|%/);
 
-  // The sizes this piece is sold in (regular: US 0–12), the suggested one marked with your measurements.
-  const sizes = within(screen.getByTestId('body-chart-sizes')).getAllByRole('listitem');
-  expect(sizes.map((li) => li.querySelector('.size-chip__label')!.textContent)).toEqual(['US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12']);
-  expect(sizes[2]!.textContent).toBe('US 4bust, waist, hips');
-  expect(sizes[2]!.querySelector('[aria-current="true"]')).not.toBeNull();
+  // The sizes this piece is sold in (regular: US 0–12), opened on yours.
+  expect(tabs().map((t) => t.textContent)).toEqual(['US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12']);
+  expect(pressed()).toBe('US 4');
 
-  // No photo, no drawing, no Try it on: one line says why.
+  // Not in the catalogue: no photo and nothing pinned to it. Never a drawing or Try it on.
+  expect(card().queryByRole('img')).toBeNull();
+  expect(tag()).toBeUndefined();
   expect(card().queryByRole('button', { name: /Try it on/ })).toBeNull();
-  expect(screen.queryByTestId('check-preview')).toBeNull();
-  expect(card().getByText('Choudo can’t draw this on you: Princess Polly’s chart measures bodies, not this piece.')).toBeTruthy();
 
   const openAt = card().getByRole('link', { name: 'Open at Princess Polly' }) as HTMLAnchorElement;
   expect(openAt.href).toBe(PP_DRESS);
@@ -113,20 +148,18 @@ it('an Edikted style code: asks what kind of piece; a rough guess from height an
 
   expect(card().getByRole('heading', { name: 'Edikted piece' })).toBeTruthy();
   expect(card().getByText('What kind of piece is it?')).toBeTruthy();
-  expect(screen.queryByTestId('body-chart-answer')).toBeNull();
+  expect(card().queryByRole('group', { name: 'Sizes' })).toBeNull();
   expect(screen.queryByTestId('fit-followup')).toBeNull();
 
   fireEvent.click(card().getByRole('button', { name: 'Bottoms' }));
-  expect(within(answer()).getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
-  const trust = screen.getByTestId('body-chart-trust');
-  expect(trust.className).toContain('is-rough');
+  expect(card().getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
   // The estimated waist isn't used, so only the hips count toward the guess.
-  expect(within(answer()).getByText(/Your waist is estimated, so it isn’t used\. Add your waist to count it\.$/)).toBeTruthy();
-  expect(trust.textContent).toBe('Rough guess: your hips are estimated from height and weight. Add your measurement');
-  expect(within(answer()).getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
+  expect(card().getByText(/Your waist is estimated, so it isn’t used\. Add your waist to count it\.$/)).toBeTruthy();
+  expect(trust()).toBe('Rough guess: your hips are estimated from height and weight. Add your measurement');
+  expect(card().getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
   expect(card().getByRole('button', { name: 'Not bottoms?' })).toBeTruthy();
 
-  fireEvent.click(within(trust).getByRole('button', { name: 'Add your measurement' }));
+  fireEvent.click(card().getByRole('button', { name: 'Add your measurement' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Your size' })).toBeTruthy();
 });
 
@@ -134,7 +167,7 @@ it('an Edikted link from a collection reads its kind from the collection', async
   open();
   await checkLink('https://edikted.com/collections/mini-dresses/products/s19743_burgundy?variant=1');
   expect(card().getByRole('button', { name: 'Not a dress?' })).toBeTruthy();
-  expect(within(answer()).getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
+  expect(card().getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
   expect((card().getByRole('link', { name: 'Open at Edikted' }) as HTMLAnchorElement).href).toBe(ED_CODE);
 });
 
@@ -142,20 +175,24 @@ it('“Not a dress?” changes the kind, and the answer uses only what that kind
   // Bust in US 4, hips in US 10: as a dress the hips decide; as a top only the bust counts.
   open({ ...TYPED, overrides: { chestCm: inchesToCm(34), waistCm: inchesToCm(27), hipsCm: inchesToCm(43) } });
   await checkLink(PP_DRESS);
-  expect(within(answer()).getByText('By Princess Polly’s chart, you’re a US 10')).toBeTruthy();
-  expect(within(answer()).getByText('Your hips are in their US 10, your bust and waist are both in their US 4, so US 10.')).toBeTruthy();
+  expect(card().getByText('By Princess Polly’s chart, you’re a US 10')).toBeTruthy();
+  expect(card().getByText('Your hips are in their US 10, your bust and waist are both in their US 4, so US 10.')).toBeTruthy();
 
   fireEvent.click(card().getByRole('button', { name: 'Not a dress?' }));
   fireEvent.click(card().getByRole('button', { name: 'Top' }));
-  expect(within(answer()).getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
-  expect(within(answer()).getByText('Your bust is in their US 4.')).toBeTruthy();
+  expect(card().getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
+  expect(card().getByText('Your bust is in their US 4.')).toBeTruthy();
 });
 
 it('bigger than a regular piece’s sizes: says so and points to the Curve range; no size for the form', async () => {
   open({ ...TYPED, overrides: { chestCm: inchesToCm(45), waistCm: inchesToCm(27), hipsCm: inchesToCm(37) } });
   await checkLink(PP_DRESS);
-  expect(within(answer()).getByText('Bigger than this piece’s largest size (US 12) by their chart.')).toBeTruthy();
-  expect(within(answer()).getByText('Their Curve range goes up to US 20.')).toBeTruthy();
+  expect(card().getByText('Bigger than this piece’s largest size (US 12) by their chart.')).toBeTruthy();
+  expect(card().getByText('Their Curve range goes up to US 20.')).toBeTruthy();
+  // That comes first, then the sizes, opened on the closest.
+  const text = screen.getByTestId('body-chart-result').textContent!;
+  expect(text.indexOf('Their Curve range')).toBeLessThan(text.indexOf('US 0'));
+  expect(pressed()).toBe('US 12');
   const href = new URL((screen.getByTestId('fit-followup') as HTMLAnchorElement).href);
   expect(href.searchParams.has('entry.448297407')).toBe(false);
 });
@@ -166,4 +203,116 @@ it('a page on their store that is not a product: asks for a product link, counts
   expect(screen.getByTestId('check-error').textContent).toBe('Paste a product link from us.princesspolly.com.');
   expect(vi.mocked(track)).not.toHaveBeenCalled();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+describe('a piece in the catalogue', () => {
+  const PASTED = 'https://edikted.com/products/lace-dress-1';
+
+  it('the brand’s photo and credit, your size pinned to it, and a sentence for every size', async () => {
+    feed.products = [edikted(2), edikted(1)];
+    open(ALL_M);
+    await checkLink(PASTED);
+    expect(card().getByRole('heading', { level: 2, name: 'Lace Dress 1' })).toBeTruthy();
+    expect(card().getByRole<HTMLImageElement>('img').alt).toBe('Lace Dress 1');
+    expect(card().getByText('Photo: Edikted, shown unchanged')).toBeTruthy();
+    expect(card().getByText('$34.50')).toBeTruthy();
+    expect(tag()).toBe('M your size');
+    expect(card().getByText('Your bust, waist and hips are all in their M.')).toBeTruthy();
+
+    const shop = card().getByRole<HTMLAnchorElement>('link', { name: 'Shop the M at Edikted' });
+    expect([shop.href, shop.target, shop.rel]).toEqual([PASTED, '_blank', 'noopener noreferrer']);
+
+    pick('L');
+    expect(tag()).toBe('L trying on');
+    expect(card().getByText('By their chart, L is roomy for your bust, waist and hips.')).toBeTruthy();
+
+    fireEvent.click(card().getByRole('button', { name: /^XS/ }));
+    expect(card().getByText(/Sold out when we last checked\.$/)).toBeTruthy();
+    expect(card().getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
+  });
+
+  it('a style code’s kind comes from the catalogue, so nothing is asked', async () => {
+    feed.products = [edikted(1, { handle: 's19743_burgundy' })];
+    open(ALL_M);
+    await checkLink(ED_CODE);
+    expect(card().queryByText('What kind of piece is it?')).toBeNull();
+    expect(card().getByRole('button', { name: 'Not a dress?' })).toBeTruthy();
+  });
+});
+
+it('a piece that isn’t in the catalogue: no size is marked sold out, and other pieces may still fit better', async () => {
+  feed.products = [polly(1)];
+  open(SPLIT);
+  await checkLink('https://edikted.com/products/old-lace-dress');
+  expect(card().queryByRole('img', { name: /Old/ })).toBeNull();
+  expect(tag()).toBeUndefined();
+  expect(pressed()).toBe('L');
+  expect(tabs().map((t) => t.textContent)).toEqual(['XS', 'S', 'M', 'L', 'XL']);
+  expect(card().getByRole('link', { name: 'Open at Edikted' })).toBeTruthy();
+  expect(better()).not.toBeNull();
+});
+
+describe('These fit you better', () => {
+  const DRESS = 'https://edikted.com/products/old-lace-dress';
+
+  it('measurements in different sizes: up to four dresses that fit in one; a tile opens its page', async () => {
+    feed.products = [edikted(9), ...[1, 2, 3, 4, 5].map((n) => polly(n))];
+    open(SPLIT);
+    await checkLink(DRESS);
+    expect(within(better()!).getByText('Similar dresses where your measurements land in one size')).toBeTruthy();
+    const tiles = within(better()!).getAllByRole('button');
+    expect(tiles).toHaveLength(4);
+    fireEvent.click(tiles[1]!);
+    expect(screen.getByRole('heading', { level: 1, name: 'Polly Dress 2' })).toBeTruthy();
+    expect(vi.mocked(track)).toHaveBeenCalledWith('item-opened');
+  });
+
+  it('not when they’re all in one size, nor when no other piece fits better', async () => {
+    feed.products = [polly(1), edikted(2)];
+    open(ALL_M);
+    await checkLink(DRESS);
+    expect(card().getByText('Your bust, waist and hips are all in their M.')).toBeTruthy();
+    expect(better()).toBeNull();
+    cleanup();
+
+    feed.products = [edikted(2)];
+    open(SPLIT);
+    await checkLink(DRESS);
+    expect(better()).toBeNull();
+    cleanup();
+
+    feed.products = [];
+    open(SPLIT);
+    await checkLink(DRESS);
+    expect(better()).toBeNull();
+  });
+
+  it('another kind: the size, its sentence and these all follow it, from your size for that kind', async () => {
+    feed.products = [edikted(1), polly(1), polly(2, { kind: 'top', title: 'Polly Top' })];
+    // Edikted: bust and waist below XS, hips in it. Princess Polly: all in US 0.
+    open(inches(30.8, 23.8, 33.8));
+    await checkLink('https://edikted.com/products/lace-dress-1');
+    expect(card().getByText(/^Your hips are in their XS, /)).toBeTruthy();
+    expect(within(better()!).getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringContaining('Polly Dress 1')]);
+    pick('L');
+
+    fireEvent.click(card().getByRole('button', { name: 'Not a dress?' }));
+    fireEvent.click(card().getByRole('button', { name: 'Top' }));
+    expect(pressed()).toMatch(/^XS/);
+    expect(card().getByText(/^Your bust is below their smallest size\./)).toBeTruthy();
+    expect(card().getByText('XS is their smallest size, so it may be loose.')).toBeTruthy();
+    expect(within(better()!).getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringContaining('Polly Top')]);
+    expect(within(better()!).getByText('Similar tops where your measurements land in one size')).toBeTruthy();
+  });
+});
+
+it('the measuring tape, in Test mode only', async () => {
+  open();
+  await checkLink(PP_DRESS);
+  expect(screen.queryByRole('group', { name: /^Where your/ })).toBeNull();
+  cleanup();
+  localStorage.setItem(STORAGE_KEYS.testMode, 'true');
+  open();
+  await checkLink(PP_DRESS);
+  expect(screen.getByRole('group', { name: 'Where your bust, waist and hips fall on Princess Polly’s sizes' })).toBeTruthy();
 });

@@ -99,7 +99,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   // The garments the app may show: sample rows only in development or Test mode, never on the public site.
   const includeSamples = DEV_TOOLS || testing;
   const garments = useMemo(() => publicGarments(GARMENTS, { includeSamples }), [includeSamples]);
-  // Brands' own products, in For you and the Closet only: on the public site only with the flag.
+  // Brands' own products, in For you, Check and the Closet: on the public site only with the flag.
   const brandProducts = includeSamples || BRAND_FEED_ON_WEB ? BRAND_PRODUCTS : NO_BRAND_PRODUCTS;
   const hasBrandFeed = brandProducts.length > 0;
   // Garments read from pasted links (the Check tab), newest first: also its 7-day cache.
@@ -203,6 +203,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
     );
   }
 
+  const candidates = brandProductsFor(brandProducts, body.bodyType, catalogue);
   const editBody = () => open({ ...here, screen: 'body' });
   /** The Fitting room opens over a tab, so picking a tab there closes it. */
   const goToTab = (next: Tab) => (tab === 'fitting' ? close : replace)({ ...here, tab: next });
@@ -227,7 +228,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           model={model}
           preference={preference}
           units={units}
-          candidates={brandProductsFor(brandProducts, body.bodyType, catalogue)}
+          candidates={candidates}
           saved={closet.liked.includes(item.id)}
           onToggleSave={(size) => closet.toggle(item.id, size)}
           onBack={() => close()}
@@ -258,6 +259,9 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
               const entry = findFetched(fetchedList, garmentId);
               if (entry) setFetchedList(replaceFetched(fetchedList, withColor(entry, code)));
             }}
+            candidates={candidates}
+            onOpenItem={openItem}
+            showTape={testing}
             unsupportedHosts={testing ? unsupportedHosts : undefined}
           />
         )}

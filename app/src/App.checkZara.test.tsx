@@ -66,7 +66,7 @@ function open() {
   vi.mocked(track).mockClear();
 }
 
-const field = () => screen.getByRole('textbox', { name: 'Paste a Uniqlo, Zara, Princess Polly or Edikted link' }) as HTMLInputElement;
+const field = () => screen.getByRole('textbox', { name: 'Product link' }) as HTMLInputElement;
 async function checkLink(text: string) {
   fireEvent.change(field(), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Check size' }));
@@ -120,25 +120,24 @@ it('a Zara link: reading Zara’s chart, then the product, the answer, the why-l
   expect(track).toHaveBeenCalledWith('link-checked');
 });
 
-it("Zara's photo for the link's colour, as it is and credited; the drawing in Zara's colour; four colour chips", async () => {
+it("Zara's photo for the link's colour, as it is and credited; your size pinned to it; four colour chips", async () => {
   open();
   await checkLink(NAVY_URL);
   const photo = result().getByTestId('check-photo') as HTMLImageElement;
   expect(photo.getAttribute('src')).toBe(NAVY_PHOTO);
   expect(photo.getAttribute('referrerpolicy')).toBe('no-referrer');
   expect(result().getByText('Photo: Zara')).toBeTruthy();
-  expect(paints(result().getByTestId('check-preview'), '#252731')).toBe(true);
+  expect(screen.getByTestId('check-result').querySelector('.hang-tag')?.textContent).toBe(`${odds.recommended} your size`);
   expect(result().getByText('$17.94 · Navy Blue · Long sleeve')).toBeTruthy();
   expect(result().getAllByRole('button', { name: /^(Navy Blue|Green|Ecru|Black)$/ })).toHaveLength(4);
   expect(result().getByRole('button', { name: 'Navy Blue' }).getAttribute('aria-pressed')).toBe('true');
 });
 
-it('a colour chip switches the photo and the drawing, and is stored with the product', async () => {
+it('a colour chip switches the photo, and is stored with the product', async () => {
   open();
   await checkLink(NAVY_URL);
   fireEvent.click(result().getByRole('button', { name: 'Black' }));
   expect(result().getByTestId('check-photo').getAttribute('src')).toBe(BLACK_PHOTO);
-  expect(paints(result().getByTestId('check-preview'), '#121315')).toBe(true);
   expect(read<StoredFetched[]>(STORAGE_KEYS.fetched)[0]!.product).toMatchObject({ colorCode: '800', colorName: 'Black', garment: { color: '#121315' } });
 });
 
@@ -153,10 +152,10 @@ it('Try it on wears it in the Fitting room, tagged as from the link, once', asyn
   expect(paints(screen.getByRole('region', { name: 'Mannequin' }), '#252731')).toBe(true);
 });
 
-it('Open at Zara is a link to the product page, in a new tab with no opener or referrer', async () => {
+it('Shop is a link to the product page, in a new tab with no opener or referrer', async () => {
   open();
   await checkLink(NAVY_URL);
-  const linkEl = result().getByRole('link', { name: 'Open at Zara' });
+  const linkEl = result().getByRole('link', { name: `Shop the ${odds.recommended} at Zara` });
   expect(linkEl.getAttribute('href')).toBe(NAVY_URL);
   expect(linkEl.getAttribute('target')).toBe('_blank');
   expect(linkEl.getAttribute('rel')).toBe('noopener noreferrer');

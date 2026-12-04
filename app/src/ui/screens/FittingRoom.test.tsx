@@ -64,6 +64,12 @@ function Room({ size, testMode = false, stored, catalogue = 'all' }: { size: str
 const fitSection = () => screen.getByRole('region', { name: 'Fit' });
 
 describe('FittingRoom', () => {
+  it('opens your measurements with “Your size”, as everywhere on the site', () => {
+    render(<Room size={recommended} />);
+    expect(screen.getByRole('button', { name: 'Your size' })).toBeTruthy();
+    expect(screen.queryByText('Edit body')).toBeNull();
+  });
+
   it('leads with the suggested size', () => {
     render(<Room size={recommended} />);
     expect(expectedHeadline).toMatch(new RegExp(`^(${recommended} fits you|Your best bet: ${recommended})$`));

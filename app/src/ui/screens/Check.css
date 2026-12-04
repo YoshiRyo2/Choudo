@@ -1,51 +1,81 @@
-/* ---------- Check: paste a link, get a size (the phone's Check tab) ---------- */
+/* ---------- Check a link: the field, the answer, what you checked before ---------- */
 
 .check {
   display: grid;
-  gap: 20px;
-  max-width: 560px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  max-width: 600px;
   margin: 0 auto;
-  padding-bottom: 24px;
+  padding: 16px 20px 32px;
 }
-.check > :not(.screen-head) {
-  margin-inline: 16px;
+.check p { margin: 0; }
+.check__head {
+  display: grid;
+  gap: 24px;
+}
+.check h1 {
+  font-size: var(--type-headline);
+  letter-spacing: -0.5px;
+  text-wrap: balance;
 }
 
 .check__form {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
-.check__input {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 1.5px solid var(--field-edge);
-  border-radius: var(--radius-s);
-  background: var(--surface);
-  font-size: 1rem; /* 16 px: iOS Safari doesn't zoom in on focus */
-}
-.check__input::placeholder {
-  color: var(--muted);
-}
-.check__input:focus {
-  border-color: var(--ink);
-}
-.check__scope,
-.check__hosts {
-  margin: 0;
+.check__form label {
   font-size: var(--step--1);
+  font-weight: 700;
+}
+/* One ink line under the field, with its button at the end. */
+.check__field {
+  display: flex;
+  gap: 12px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.check__field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1rem; /* 16 px: iOS Safari doesn't zoom in on focus */
+  text-overflow: ellipsis;
+}
+.check__field input::placeholder { color: var(--muted); }
+.check__field button {
+  flex: none;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+.check__field button[aria-disabled='true'] { color: var(--muted); }
+.check__scope {
   color: var(--muted);
+  font-size: 0.75rem;
+}
+.check__hosts {
+  color: var(--muted);
+  font-size: var(--step--1);
 }
 
 .check__waitlist {
-  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  margin-block: -12px;
+  color: var(--ink);
+  font-size: var(--step--1);
+  text-underline-offset: 3px;
 }
 
 .check__status:empty {
   display: none;
-}
-.check__status p {
-  margin: 0;
 }
 .check__error {
   display: grid;
@@ -57,176 +87,107 @@
 
 .check-result {
   display: grid;
-  gap: 16px;
-  padding: 16px;
-  background: var(--surface);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+/* The brand's photo as it is, cropped to the frame. The tag stays at its top, so a phone shows your size first. */
+.check-result__hero {
+  position: relative;
+  justify-self: start;
+  max-width: 100%;
+  height: 360px;
+  aspect-ratio: 4 / 5;
   border-radius: var(--radius-card);
-  box-shadow: 0 0 0 1.5px var(--line);
+  background: var(--tint-strong);
 }
-.check-result p {
-  margin: 0;
-}
-.check-result__brand,
-.check-result__label,
-.check-result__note,
-.check-result figcaption {
-  font-size: var(--step--1);
-  color: var(--muted);
-}
-.check-result__name {
-  font-size: var(--step-1);
-}
-.check-result__meta {
-  font-size: var(--step--1);
-}
-/* Inside the card the answer is one step under the product's photo, not the Fitting room's poster size. */
-.check-result .fit-answer__headline {
-  font-size: var(--step-3);
-  line-height: 1.15;
-}
-.check-result .fit-answer__headline.is-fallback {
-  font-size: var(--type-title);
-}
-
-/* The photo (3:4, as Uniqlo's) and the drawing side by side, the same height. */
-.check-result__pictures {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.check-result__picture {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  text-align: center;
-}
-.check-result__frame {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3 / 4;
-  width: 100%;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: var(--form);
-}
-.check-result__photo {
+/* Uniqlo's photos are 3:4, with words in the corners: shown whole. */
+.check-result__hero.is-garment { aspect-ratio: 3 / 4; }
+.check-result__img {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  border-radius: inherit;
+  object-fit: cover;
 }
-.check-result__preview {
-  padding: 8px 4px 4px;
-  background: var(--tint);
-  cursor: pointer;
+.check-result__credit {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 4px 10px;
+  border-radius: 0 var(--radius-card) 0 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
 }
+.check-result .hang-tag {
+  left: auto;
+  right: 10px;
+}
+.check-result .hang-tag__size { font-size: 1.75rem; }
+.check-result .hang-tag__for { font-size: 0.75rem; }
 
-.check-result__colours {
-  display: grid;
-  gap: 8px;
+.check-result__brand {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
+.check-result header h2 {
+  margin-top: 4px;
+  font-size: 1.625rem;
+  overflow-wrap: anywhere;
+}
+.check-result__meta {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+/* A 44 px target in a line of text. */
+.check-result .link-button {
+  min-height: 44px;
+  margin-block: -12px;
+}
+/* A garment without a photo: its little drawing, bigger. */
+.check-result__hero .garment-icon {
+  position: absolute;
+  inset: 0;
+  width: 160px;
+  height: auto;
+  margin: auto;
+}
+/* One step under the piece's photo, not the Fitting room's poster size. */
+.check-result .fit-answer__headline { font-size: var(--step-3); }
+.check-result .fit-answer__headline.is-fallback { font-size: var(--type-title); }
+
 .check-result__swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  margin: 2px -6px 0;
 }
-/* A 44 px ring; the chip inside is the colour Choudo draws. */
+/* A 44 px target; the circle inside is the colour Choudo draws. */
 .check-result__swatch {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
+  border: 0;
   background: none;
   cursor: pointer;
 }
 .check-result__swatch span {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--field-edge);
 }
-.check-result__swatch.is-selected {
-  border-color: var(--ink);
+.check-result__swatch[aria-pressed='true'] span {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
-.check-result__actions {
-  display: grid;
-  gap: 10px;
-}
-.check-result__actions a {
-  text-decoration: none;
-}
-
-/* ---------- recent checks ---------- */
-
-.check__recent {
-  display: grid;
-  gap: 8px;
-}
-.check__recent h2 {
-  font-size: var(--step-0);
-}
-.check__recent ul {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.check__recent-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 56px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: var(--surface);
-  box-shadow: 0 0 0 1.5px var(--line);
-  text-align: left;
-  cursor: pointer;
-}
-.check__recent-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-}
-.check__recent-icon > * {
-  max-width: 100%;
-  max-height: 100%;
-}
-.check__recent-text {
-  display: grid;
-  min-width: 0;
-}
-.check__recent-name {
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.check__recent-meta {
-  overflow: hidden;
-  font-size: var(--step--1);
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.check-result__followup {
-  justify-self: start;
-}
-
-/* ---------- a body-chart result (Princess Polly, Edikted): no photo, no drawing ---------- */
-
-.body-chart__kinds,
-.body-chart__sizes-block {
+.body-chart__kinds {
   display: grid;
   gap: 8px;
 }
@@ -239,50 +200,56 @@
   font: inherit;
   color: inherit;
 }
-.body-chart__kind-row .size-chip.is-selected {
-  color: var(--surface);
+.body-chart__kind-row .size-chip.is-selected { color: var(--surface); }
+
+.check-result__actions {
+  display: grid;
+  gap: 10px;
 }
-.body-chart__sizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 8px;
-  margin: 0;
+
+.check-result__followup { justify-self: start; }
+
+/* ---------- recent checks ---------- */
+
+.check__recent h2 { font-size: var(--type-title); }
+.check__recent ul {
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
-.body-chart__size {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-}
-.body-chart__size .size-chip {
-  min-width: 56px;
-  min-height: 40px;
-  padding: 0 12px;
-  cursor: default;
-}
-.body-chart__size .size-chip__label {
-  font-size: var(--step-0);
-}
-/* Wraps under its chip rather than widening the row's gaps. */
-.body-chart__marks {
-  max-width: 9ch;
-  line-height: 1.2;
-  text-align: center;
-  font-size: var(--step--1);
-  font-weight: 700;
-  color: var(--ink);
-}
-.check-result__meta .link-button,
-.body-chart__kinds .link-button {
-  padding: 0;
+.check__recent li { border-bottom: 1px solid var(--line); }
+.check__recent-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 0;
   border: 0;
   background: none;
-  font: inherit;
+  text-align: left;
   cursor: pointer;
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+}
+.check__recent-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+.check__recent-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.check__recent-name {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.check__recent-meta {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+@media (min-width: 768px) {
+  .check-result__hero { height: 500px; }
 }

@@ -91,7 +91,7 @@ describe('FitAnswer', () => {
     expect(container.textContent).not.toMatch(/%/);
   });
 
-  it('says the chest is estimated, and "Add your measurement" opens Edit body', () => {
+  it('says the chest is estimated, and "Add your measurement" opens Your size', () => {
     const onEditBody = vi.fn();
     const { container } = answer({ odds: odds({ fits: 0.8, roomier: 0.2 }), onEditBody });
     expect(paragraphs()[3]).toBe('Fair confidence: your chest is estimated from height and weight. Add your measurement');

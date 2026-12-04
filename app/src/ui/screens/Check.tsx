@@ -2,15 +2,15 @@ import { useState } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { BODY_CHARTS } from '@choudo/core/domain/links';
+import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { bodyChartText, brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { ZARA_ON_WEB } from '../../links/service';
 import type { CheckState } from '../../links/useLinkCheck';
-import { BetaTag } from '../components/BetaTag';
 import { GarmentIcon } from '../components/GarmentIcon';
 import { WaitlistLink } from '../components/WaitlistLink';
+import { Wordmark } from '../components/Wordmark';
 import { BodyChartCard } from './check/BodyChartCard';
 import { ResultCard } from './check/ResultCard';
 import './Check.css';
@@ -31,6 +31,11 @@ export interface CheckProps {
   onEditBody: () => void;
   /** A colour chip: store the checked product in that colour. */
   onColor: (garmentId: string, colorCode: string) => void;
+  /** The brand products a pasted link may be one of, and "These fit you better" picks from. */
+  candidates: readonly BrandProduct[];
+  onOpenItem: (item: Garment | BrandProduct) => void;
+  /** Test mode: the measuring tape, as on the item page. */
+  showTape: boolean;
   /** Test mode only: hosts of pasted links Choudo couldn't read. */
   unsupportedHosts?: readonly string[];
 }
@@ -54,6 +59,9 @@ export function Check({
   onTryOn,
   onEditBody,
   onColor,
+  candidates,
+  onOpenItem,
+  showTape,
   unsupportedHosts,
 }: CheckProps) {
   const [text, setText] = useState('');
@@ -65,9 +73,9 @@ export function Check({
 
   return (
     <main className="check">
-      <header className="screen-head">
+      <header className="check__head">
+        <Wordmark />
         <h1>{CHECK_TEXT.title}</h1>
-        <BetaTag />
       </header>
 
       <form
@@ -78,32 +86,30 @@ export function Check({
           if (!loading) onCheck(text);
         }}
       >
-        <label className="visually-hidden" htmlFor="check-link">
-          {fieldText.field}
-        </label>
-        <input
-          id="check-link"
-          className="check__input"
-          type="url"
-          inputMode="url"
-          enterKeyHint="go"
-          autoCapitalize="none"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={fieldText.field}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button type="submit" className="button button--primary" aria-disabled={loading}>
-          {CHECK_TEXT.submit}
-        </button>
-        <p className="check__scope">{fieldText.scope}</p>
+        <label htmlFor="check-link">{CHECK_TEXT.fieldLabel}</label>
+        <div className="check__field">
+          <input
+            id="check-link"
+            type="url"
+            inputMode="url"
+            enterKeyHint="go"
+            autoCapitalize="none"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={fieldText.field}
+            aria-describedby="check-scope"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="submit" aria-disabled={loading}>
+            {CHECK_TEXT.submit}
+          </button>
+        </div>
+        <p id="check-scope" className="check__scope">{fieldText.scope}</p>
       </form>
 
-      <p className="check__waitlist">
-        <WaitlistLink />
-      </p>
+      <WaitlistLink className="check__waitlist" />
 
       <div aria-live="polite" className="check__status">
         {state.kind === 'loading' && <p data-testid="check-loading">{brandText(state.brand).loading}</p>}
@@ -133,7 +139,17 @@ export function Check({
         />
       )}
 
-      {state.kind === 'body-chart' && <BodyChartCard key={state.link.url} link={state.link} model={model} onEditBody={onEditBody} />}
+      {state.kind === 'body-chart' && (
+        <BodyChartCard
+          key={state.link.url}
+          link={state.link}
+          model={model}
+          candidates={candidates}
+          onOpenItem={onOpenItem}
+          onEditBody={onEditBody}
+          showTape={showTape}
+        />
+      )}
 
       {others.length > 0 && (
         <section className="check__recent" aria-labelledby="check-recent-title" data-testid="check-recent">
