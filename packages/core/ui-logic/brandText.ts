@@ -4,7 +4,7 @@
  */
 
 import type { BodyModel } from '../domain/body';
-import { BODY_CHARTS, bodyChartAnswer, type BrandProduct } from '../domain/links';
+import { BODY_CHARTS, bodyChartAnswer, type BodyChartAnswer, type BrandProduct } from '../domain/links';
 import { bodyChartBody, bodyChartHeadline, bodyChartLoose, bodyChartOtherRange, bodyChartTrust } from './checkText';
 
 export interface BrandAnswer {
@@ -16,15 +16,21 @@ export interface BrandAnswer {
   trust: { level: 'fair' | 'rough'; line: string };
 }
 
+/** Where the body falls on the brand's chart, and the size to buy of the ones the piece comes in. */
+export function brandChartAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes'>, model: BodyModel): BodyChartAnswer {
+  const chart = BODY_CHARTS[product.chartKey];
+  const body = bodyChartBody(model);
+  // The piece's own sizes, not the chart's usual ones for its handle.
+  const sold = { sizes: chart.sizes, ranges: [{ sizes: product.sizes }, ...chart.ranges] };
+  // Never null: the body model has every measurement a chart uses.
+  return bodyChartAnswer(sold, product.handle, product.kind, body.cm, body.estimated)!;
+}
+
 /** The answer on a brand product's card. */
 export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock'>, model: BodyModel): BrandAnswer {
   const chart = BODY_CHARTS[product.chartKey];
-  const body = bodyChartBody(model);
-  // Never null: the body model has every measurement a chart uses.
-  // The piece's own sizes, not the chart's usual ones for its handle.
-  const sold = { sizes: chart.sizes, ranges: [{ sizes: product.sizes }, ...chart.ranges] };
-  const answer = bodyChartAnswer(sold, product.handle, product.kind, body.cm, body.estimated)!;
-  const { level, line } = bodyChartTrust(chart, answer, body.estimated, model.measurements.bodyType);
+  const answer = brandChartAnswer(product, model);
+  const { level, line } = bodyChartTrust(chart, answer, bodyChartBody(model).estimated, model.measurements.bodyType);
   const size = answer.kind === 'size' ? answer.size : '';
   const missing =
     size === '' || product.sizesInStock.includes(size)

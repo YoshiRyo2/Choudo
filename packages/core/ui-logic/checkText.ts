@@ -110,7 +110,7 @@ export interface CheckReads {
 }
 
 /** "a", "a or b", "a, b or c". */
-const listWords = (items: readonly string[], last: 'or' | 'and'): string =>
+export const listWords = (items: readonly string[], last: 'or' | 'and'): string =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items[items.length - 1]!}`;
 
 /** A body-chart brand in the scope line: the region its store is. */
