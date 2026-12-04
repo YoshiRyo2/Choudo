@@ -87,6 +87,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const garments = useMemo(() => publicGarments(GARMENTS, { includeSamples }), [includeSamples]);
   // Brands' own products, in For you and the Closet only: on the public site only with the flag.
   const brandProducts = includeSamples || BRAND_FEED_ON_WEB ? BRAND_PRODUCTS : NO_BRAND_PRODUCTS;
+  const hasBrandFeed = brandProducts.length > 0;
   // Garments read from pasted links (the Check tab), newest first: also its 7-day cache.
   const [fetchedList, setFetchedList] = usePersistentState<StoredFetched[]>(STORAGE_KEYS.fetched, [], isFetchedList);
   const [unsupportedHosts, setUnsupportedHosts] = usePersistentState<string[]>(STORAGE_KEYS.unsupportedHosts, [], isStringList);
@@ -123,7 +124,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const closet = useCloset();
   /** The main tabs, Your size, or the fit-reference step (opened from Your size). */
   const [screen, setScreen] = useState<'tabs' | 'body' | 'fit'>('tabs');
-  const [tab, setTab] = useState<Tab>(openingTab(brandProducts.length > 0));
+  const [tab, setTab] = useState<Tab>(openingTab(hasBrandFeed));
   /** Where Back goes from the Fitting room: the tab it was opened from. */
   const [fittingReturn, setFittingReturn] = useState<Tab>(tab);
   /** The Saved section on show, kept so Back from an outfit returns to it. */
@@ -157,6 +158,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
     return (
       <BodyScreen
         initial={body}
+        hasBrandFeed={hasBrandFeed}
         units={units}
         onDone={(input, u) => {
           setBody(input);

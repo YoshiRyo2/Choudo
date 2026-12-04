@@ -27,6 +27,8 @@ import './BodyScreen.css';
 
 interface BodyScreenProps {
   initial: BodyInput | null;
+  /** The app opens on For you (brand products to show), not on Check: the first run says what comes next. */
+  hasBrandFeed: boolean;
   units: UnitSystem;
   onDone: (input: BodyInput, units: UnitSystem) => void;
   /** Present when there's a saved body to go back to. */
@@ -59,6 +61,21 @@ const OVERRIDE_HINT: Record<OverrideField, string> = {
   inseam: 'Crotch to floor, no shoes',
 };
 
+/** What the screen says: editing, or a first run that leads to For you or to Check. */
+const COPY = {
+  editing: { title: 'Your size', lede: 'Change anything here and every answer updates.', submit: 'Save' },
+  feed: {
+    title: 'Clothes from every brand, in your size.',
+    lede: 'Tell us your size once. Every piece then says which size to buy.',
+    submit: 'Show me clothes that fit',
+  },
+  check: {
+    title: 'Know your size before you buy.',
+    lede: 'Tell us your size once. Then paste a product link to see which size to buy.',
+    submit: 'Start checking sizes',
+  },
+};
+
 /** Asked for up front; the inseam is under More measurements. */
 const GIRTH_FIELDS: readonly OverrideField[] = ['chest', 'waist', 'hips'];
 
@@ -69,7 +86,7 @@ const overrideHint = (field: OverrideField, bodyType: BodyType) =>
   field === 'chest' && bodyType === 'womens' ? 'Fullest part, tape level all round' : OVERRIDE_HINT[field];
 
 /** Your size: the first thing a new visitor sees, and where they change it later. */
-export function BodyScreen({ initial, units, onDone, onCancel, fitReference, testMode }: BodyScreenProps) {
+export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fitReference, testMode }: BodyScreenProps) {
   const [form, setForm] = useState<BodyForm>(() =>
     initial ? inputToForm(initial, units) : { ...EMPTY_FORM, units },
   );
@@ -89,6 +106,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
     [input],
   );
 
+  const copy = COPY[initial ? 'editing' : hasBrandFeed ? 'feed' : 'check'];
   const womens = form.bodyType === 'womens';
   const metric = form.units === 'metric';
   const lengthUnit = metric ? 'cm' : 'in';
@@ -149,18 +167,14 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
         <header className="body-screen__intro">
           <Wordmark />
           <div className="body-screen__title">
-            <h1>{initial ? 'Your size' : 'Clothes from every brand, in your size.'}</h1>
+            <h1>{copy.title}</h1>
             {!initial && (
               <span className="body-screen__tag" aria-hidden="true">
                 <HangTag size="?" note="your size" />
               </span>
             )}
           </div>
-          <p className="body-screen__lede">
-            {initial
-              ? 'Change anything here and every answer updates.'
-              : 'Tell us your size once. Every piece then says which size to buy.'}
-          </p>
+          <p className="body-screen__lede">{copy.lede}</p>
         </header>
 
         <div className="field-row">
@@ -329,7 +343,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
 
         <div className="body-screen__actions">
           <button type="submit" className="button button--primary" aria-disabled={!canSubmit}>
-            {initial ? 'Save' : 'Show me clothes that fit'}
+            {copy.submit}
           </button>
           {onCancel && (
             <button type="button" className="button button--quiet" onClick={onCancel}>

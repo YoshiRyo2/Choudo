@@ -11,7 +11,7 @@ const MENS: BodyInput = { heightCm: 176, weightKg: 80, bodyType: 'mens' };
 function open(initial: BodyInput | null) {
   const onDone = vi.fn();
   const onCancel = vi.fn();
-  render(<BodyScreen initial={initial} units="metric" onDone={onDone} onCancel={initial ? onCancel : undefined} />);
+  render(<BodyScreen initial={initial} hasBrandFeed units="metric" onDone={onDone} onCancel={initial ? onCancel : undefined} />);
   return { onDone, onCancel };
 }
 const title = () => screen.getByRole('heading', { level: 1 }).textContent;

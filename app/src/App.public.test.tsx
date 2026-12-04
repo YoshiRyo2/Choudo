@@ -56,6 +56,17 @@ describe('the public site', () => {
     folders: localStorage.getItem(STORAGE_KEYS.folders),
   });
 
+  it('a first visit promises a size check, and goes to it', () => {
+    localStorage.clear();
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Know your size before you buy.');
+    expect(screen.getByText('Tell us your size once. Then paste a product link to see which size to buy.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '165' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start checking sizes' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What size should I buy?');
+  });
+
   it('opens on Check a link, with all four items in the bar', () => {
     render(<App />);
     const bar = within(screen.getByRole('navigation', { name: 'Sections' }));

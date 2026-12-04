@@ -28,7 +28,7 @@
 - Tab bar, in this order: `For you` (tab `discover`), `Check a link` (tab `check`), `Saved` (tab `closet`), `Your size` (opens the body screen; not a tab). The Fitting room is no longer in the bar.
 - Analytics: add one fixed event `check-opened` to `STEP_EVENTS`; `TAB_EVENTS` counts `check`, `discover`, `closet` and `fitting` each once per session (tracker's existing de-dup). Update the event list in CLAUDE.md. No new data in any event.
 - Exact copy:
-  - Your size, first run: h1 `Clothes from every brand, in your size.`; lede `Tell us your size once. Every piece then says which size to buy.`; submit `Show me clothes that fit`.
+  - Your size, first run: h1 `Clothes from every brand, in your size.`; lede `Tell us your size once. Every piece then says which size to buy.`; submit `Show me clothes that fit`. Without a brand feed (the public site for now; added in review): h1 `Know your size before you buy.`; lede `Tell us your size once. Then paste a product link to see which size to buy.`; submit `Start checking sizes`.
   - Your size, editing: h1 `Your size`; lede `Change anything here and every answer updates.`; submit `Save`; cancel `Cancel` (existing).
   - Measurements heading (h2): `Bust, waist and hips` (women's) / `Chest, waist and hips` (men's). Note under it: `Optional. With your own numbers, most answers go from a rough guess to Fair or Good. A soft tape over light clothing is enough.`
   - Disclosure: `More measurements (inseam, bra size)` (women's) / `More measurements (inseam)` (men's).
