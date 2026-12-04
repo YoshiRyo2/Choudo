@@ -309,7 +309,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
 
         <div className="body-screen__actions">
           <button type="submit" className="button button--primary" aria-disabled={!canSubmit}>
-            {initial ? 'Save and go to fitting room' : 'Go to fitting room'}
+            {initial ? 'Save' : 'Show me clothes that fit'}
           </button>
           {onCancel && (
             <button type="button" className="button button--quiet" onClick={onCancel}>

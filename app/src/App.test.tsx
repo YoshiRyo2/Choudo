@@ -89,3 +89,18 @@ describe('getting around', () => {
     expect(tab()).toBe('Saved');
   });
 });
+
+describe('a first visit', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('goes straight to the app, without the fit-reference step', () => {
+    render(<App />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '165' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
+    expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('For you');
+  });
+});

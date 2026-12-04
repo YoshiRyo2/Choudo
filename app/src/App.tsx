@@ -121,9 +121,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   );
   const model = useMemo(() => (body ? estimateBody(body) : null), [body]);
   const closet = useCloset();
-  /** The main tabs, Edit body, or the fit-reference step (and where it goes back to). */
+  /** The main tabs, Your size, or the fit-reference step (opened from Your size). */
   const [screen, setScreen] = useState<'tabs' | 'body' | 'fit'>('tabs');
-  const [fitReturn, setFitReturn] = useState<'tabs' | 'body'>('tabs');
   const [tab, setTab] = useState<Tab>(openingTab(brandProducts.length > 0));
   /** Where Back goes from the Fitting room: the tab it was opened from. */
   const [fittingReturn, setFittingReturn] = useState<Tab>(tab);
@@ -142,13 +141,12 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         units={units}
         anchor={anchor}
         style={fitStyle}
-        skipLabel={fitReturn === 'tabs' ? 'Skip for now' : 'Cancel'}
         onDone={(a, s) => {
           setAnchor(a);
           setFitStyle(s);
-          setScreen(fitReturn);
+          setScreen('body');
         }}
-        onSkip={() => setScreen(fitReturn)}
+        onSkip={() => setScreen('body')}
       />
     );
   }
@@ -162,13 +160,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         onDone={(input, u) => {
           setBody(input);
           setUnits(u);
-          // First time through, offer the fit-reference step once.
-          if (firstTime && !anchor && !fitStyle) {
-            setFitReturn('tabs');
-            setScreen('fit');
-          } else {
-            setScreen('tabs');
-          }
+          if (firstTime) setTab(openingTab(brandProducts.length > 0));
+          setScreen('tabs');
         }}
         onCancel={body ? () => setScreen('tabs') : undefined}
         testMode={body && DEV_TOOLS ? { on: testMode, onChange: setTestMode } : undefined}
@@ -183,7 +176,6 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
                     setBody(input);
                     setUnits(u);
                   }
-                  setFitReturn('body');
                   setScreen('fit');
                 },
                 onRemove: () => {
