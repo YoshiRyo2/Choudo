@@ -28,7 +28,7 @@ import { usePersistentState } from './usePersistentState';
 const now = () => new Date().toISOString();
 
 /**
- * Discover's swipes plus the Closet's folders and saved outfits, kept on the
+ * For you's saves plus the Closet's folders and saved outfits, kept on the
  * device. A thin wrapper: the rules live in feed.ts and closet.ts.
  */
 export function useCloset() {

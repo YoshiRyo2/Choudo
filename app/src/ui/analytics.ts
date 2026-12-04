@@ -32,7 +32,7 @@ const STEP_EVENTS = [
   'waitlist-opened',
   /** "Buying this? We'll ask how it fits" (the fit follow-up form) was tapped. */
   'fit-followup-opened',
-  /** "Shop at …" on a brand product (Discover or the Closet) was tapped. Never the product, brand or size. */
+  /** "Shop at …" on a brand product (For you or the Closet) was tapped. Never the product, brand or size. */
   'brand-shop-opened',
 ] as const;
 

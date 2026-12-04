@@ -16,7 +16,7 @@
 
 /* Arms a step towards peach, so the torso's shape reads where they overlap. */
 .mannequin__arm {
-  fill: color-mix(in srgb, var(--form) 55%, var(--peach-tint));
+  fill: color-mix(in srgb, var(--form) 55%, var(--tint));
 }
 
 .mannequin__seam {

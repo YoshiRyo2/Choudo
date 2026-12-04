@@ -15,8 +15,8 @@ import { AnchorScreen } from './ui/screens/AnchorScreen';
 import { BodyScreen } from './ui/screens/BodyScreen';
 import { Check } from './ui/screens/Check';
 import { Closet } from './ui/screens/Closet';
-import { Discover } from './ui/screens/Discover';
 import { FittingRoom } from './ui/screens/FittingRoom';
+import { ForYou } from './ui/screens/ForYou';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
 import { findFetched, RECENT_CHECKS, readyFetched, replaceFetched, withColor } from '@choudo/core/ui-logic/state/fetched';
 import { addMeasured, readyMeasured, removeMeasured } from '@choudo/core/ui-logic/state/measured';
@@ -46,7 +46,7 @@ import {
 
 /**
  * Enter your body once, then check a product link's size, or move between the fitting
- * room, the Discover feed and your Closet. Everything the user enters is kept in this
+ * room, the For you feed and your Closet. Everything the user enters is kept in this
  * browser's localStorage and never leaves the device: a pasted link's product code goes to
  * the fetch service (links/fetchUniqlo.ts; links/fetchZara.ts only with ZARA_ON_WEB) and on to the brand, nothing else. The production
  * build only counts anonymous visits and the fixed steps in ui/analytics.ts.
@@ -84,7 +84,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   // The garments the app may show: sample rows only in development or Test mode, never on the public site.
   const includeSamples = DEV_TOOLS || testing;
   const garments = useMemo(() => publicGarments(GARMENTS, { includeSamples }), [includeSamples]);
-  // Brands' own products, in Discover and the Closet only: on the public site only with the flag.
+  // Brands' own products, in For you and the Closet only: on the public site only with the flag.
   const brandProducts = includeSamples || BRAND_FEED_ON_WEB ? BRAND_PRODUCTS : NO_BRAND_PRODUCTS;
   // Garments read from pasted links (the Check tab), newest first: also its 7-day cache.
   const [fetchedList, setFetchedList] = usePersistentState<StoredFetched[]>(STORAGE_KEYS.fetched, [], isFetchedList);
@@ -94,7 +94,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const fetched = useMemo(() => readyFetched(fetchedList), [fetchedList]);
   const fromLink = useMemo(() => new Set(fetched.map((f) => f.garment.id)), [fetched]);
   // The Fitting room and the Closet: garments from links first, then the catalogue.
-  // Discover's feed stays the catalogue's (as on the phone).
+  // The For you feed stays the catalogue's (as on the phone).
   const withLinks = useMemo(
     () => [...fetched.map((f) => f.garment), ...garments.filter((g) => !fromLink.has(g.id))],
     [fetched, garments, fromLink],
@@ -272,7 +272,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         />
       )}
       {tab === 'discover' && (
-        <Discover
+        <ForYou
           // A new scope starts a new feed (the feed is fixed while the screen is open).
           key={catalogue}
           catalogue={catalogue}
@@ -286,6 +286,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           closet={closet}
           onTryOn={tryOn}
           onEditBody={editBody}
+          onOpenCheck={() => setTab('check')}
           onOpenCloset={() => setTab('closet')}
         />
       )}

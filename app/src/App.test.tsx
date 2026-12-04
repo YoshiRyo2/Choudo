@@ -3,7 +3,7 @@ import './ui/test/dom';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
-import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
+import { EMPTY_OUTFIT, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 
 describe('the mascot head choice', () => {
   beforeEach(() => {
@@ -38,8 +38,11 @@ describe('the mascot head choice', () => {
 
   it('draws the chosen head on the other screens’ mannequins too', () => {
     localStorage.setItem(STORAGE_KEYS.head, JSON.stringify('bunny'));
+    const outfit = { ...EMPTY_OUTFIT, id: 'o1', name: 'Hoodie day', savedAt: '2026-12-01T00:00:00.000Z', topId: 'gildan-18500', topSize: 'L' };
+    localStorage.setItem(STORAGE_KEYS.outfits, JSON.stringify([outfit]));
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Discover/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Closet/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Outfits' }));
     const heads = [...document.querySelectorAll<SVGGElement>('.mannequin__head')].map((g) => g.dataset.head);
     expect(heads.length).toBeGreaterThan(0);
     expect(new Set(heads)).toEqual(new Set(['bunny']));

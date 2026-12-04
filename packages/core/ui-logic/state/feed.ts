@@ -7,8 +7,8 @@
  */
 
 import type { BodyType } from '../../domain/body';
-import type { CatalogueScope } from '../../domain/garments';
-import type { BrandProduct } from '../../domain/links';
+import type { CatalogueScope, Garment, GarmentCategory } from '../../domain/garments';
+import type { BrandProduct, PieceKind } from '../../domain/links';
 import type { Swipe } from './stored';
 
 /** Add a swipe, replacing any earlier swipe on the same garment. */
@@ -63,3 +63,8 @@ export function outOfSizeLast<G extends object, P extends Pick<BrandProduct, 'si
   const outOfSize = (item: G | P) => 'sizesInStock' in item && !(item as P).sizesInStock.includes(sizeFor(item as P));
   return [...feed.filter((item) => !outOfSize(item)), ...feed.filter(outOfSize)];
 }
+
+const KIND_CATEGORY: Record<PieceKind, GarmentCategory> = { top: 'top', dress: 'onepiece', bottoms: 'bottom' };
+
+/** A garment's category, or the one a brand product's kind belongs to. */
+export const categoryOf = (item: Garment | BrandProduct): GarmentCategory => ('chartKey' in item ? KIND_CATEGORY[item.kind] : item.category);

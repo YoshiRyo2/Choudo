@@ -181,7 +181,7 @@ abbr.zone__est {
 .readout__hint {
   margin: 0;
   padding: 10px 12px;
-  background: var(--peach-tint);
+  background: var(--tint);
   border-radius: var(--radius-s);
   font-weight: 500;
 }

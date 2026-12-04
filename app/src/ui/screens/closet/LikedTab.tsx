@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
-import { BODY_CHARTS, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { brandAnswer } from '@choudo/core/ui-logic/brandText';
 import { BrandPhoto } from '../../components/BrandPhoto';
 import { GarmentBadge } from '../../components/GarmentBadge';
@@ -12,6 +12,7 @@ import { ShopLink } from '../../components/ShopLink';
 import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
+import { categoryOf } from '@choudo/core/ui-logic/state/feed';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
 import { FoldersButton } from './FolderPicker';
 
@@ -43,9 +44,6 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 
 const FILTER_WORD: Record<Filter, string> = { all: 'garments', top: 'tops', bottom: 'bottoms', outer: 'jackets', onepiece: 'dresses' };
 
-const KIND_CATEGORY: Record<PieceKind, GarmentCategory> = { top: 'top', dress: 'onepiece', bottoms: 'bottom' };
-const categoryOf = (item: Garment | BrandProduct): GarmentCategory => ('chartKey' in item ? KIND_CATEGORY[item.kind] : item.category);
-
 /** Everything you've liked, newest first, filterable by tops, bottoms, jackets and dresses. */
 export function LikedTab({ model, preference, garments, brandProducts, likedIds, onOpen, onUnlike, folderCount, onFolders, onOpenDiscover }: LikedTabProps) {
   const [picked, setFilter] = useState<Filter>('all');
@@ -61,9 +59,9 @@ export function LikedTab({ model, preference, garments, brandProducts, likedIds,
     return (
       <section className="empty-state">
         <h2>Nothing liked yet</h2>
-        <p>Tap the heart in Discover, or swipe right, to keep a garment here.</p>
+        <p>Tap the heart on anything in For you to keep it here.</p>
         <button type="button" className="button button--primary" onClick={onOpenDiscover}>
-          Go to Discover
+          Browse For you
         </button>
       </section>
     );
@@ -115,7 +113,7 @@ function BrandTile({ product, model, onUnlike }: { product: BrandProduct; model:
   const answer = brandAnswer(product, model);
   return (
     <li className="tile">
-      <BrandPhoto product={product} className="tile__photo" />
+      <BrandPhoto product={product} className="tile__photo" sizes="50vw" />
       <span className="tile__brand">{brand}</span>
       <span className="tile__name">{product.title}</span>
       <span className="tile__size">{answer.headline}</span>

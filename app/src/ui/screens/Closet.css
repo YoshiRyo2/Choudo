@@ -80,7 +80,7 @@
   aspect-ratio: 4 / 5;
   margin-bottom: 6px;
   object-fit: cover;
-  background: var(--peach-tint);
+  background: var(--tint);
   border-radius: var(--radius-s);
 }
 /* The heart sits on the photo. */
@@ -145,7 +145,7 @@
   height: 190px;
   margin-bottom: 8px;
   padding-top: 6px;
-  background: var(--peach-tint);
+  background: var(--tint);
   border-radius: var(--radius-s);
 }
 

@@ -23,9 +23,13 @@
   padding: 10px 16px 0;
 }
 
+/* The wordmark, units and Edit body share one row at 375 px. */
+.fitting__bar .segmented__track { gap: 0; }
 .fitting__edit {
   margin-left: auto;
   min-height: 44px;
+  padding: 0;
+  white-space: nowrap;
 }
 
 /* Garment name and brand on the left, Front/Back on the right. */
@@ -66,7 +70,7 @@
   padding: 14px 16px 0;
 }
 
-/* The mannequin stands in front of a 316 px peach-soft circle, head and feet a
+/* The mannequin stands in front of a 316 px tinted circle, head and feet a
    little past its edge. */
 .fitting__stage {
   grid-area: stage;
@@ -83,7 +87,7 @@
   width: 316px;
   height: 316px;
   border-radius: 50%;
-  background: var(--peach-soft);
+  background: var(--tint-strong);
   transform: translate(-50%, -50%);
 }
 /* Fills the stage; the SVG keeps its own aspect ratio, centred. */
@@ -172,8 +176,8 @@
   text-overflow: ellipsis;
 }
 
-/* The ちょうど stamp in the stage's top-right corner, just outside the peach circle so it
-   lands on --bg (stamp ink is 4.5:1 there, not on peach-soft). */
+/* The ちょうど stamp in the stage's top-right corner, just outside the circle so it
+   lands on --bg (stamp ink is 4.5:1 there, not on tint-strong). */
 .fitting__stamp {
   position: absolute;
   top: 2px;

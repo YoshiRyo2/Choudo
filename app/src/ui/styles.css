@@ -1,31 +1,42 @@
-@import '@fontsource/m-plus-rounded-1c/latin-500.css';
-@import '@fontsource/m-plus-rounded-1c/latin-700.css';
-@import '@fontsource/m-plus-rounded-1c/latin-800.css';
+/* Self-hosted (Latin only). Weights stop at 700: anything heavier draws as 700. */
+@font-face {
+  font-family: 'Bodoni Moda';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-opsz-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Hanken Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2') format('woff2');
+}
 
 /*
- * Choudo tokens: soft and playful. Peach and blush on a warm white, plum ink,
- * a cream mannequin with an ink outline, rounded type.
- * Spec: docs/superpowers/specs/2026-11-22-playful-reskin-design.md
+ * Choudo tokens: an editorial hang tag. Near-white ground, plum ink, hairlines; the
+ * photos are the loudest thing on screen. Rules: .ux-profile.md.
  *
  * Colour roles — keep each colour to its job:
- *   brand, peach-soft, peach-tint, blush   fills only; never text colours.
+ *   brand          the hang tag (and the mascot, tape and logo); a fill, never text.
+ *   tint, tint-strong   quiet fills behind drawings, photos still loading and notes.
  *   stamp          the "Suggested" tag on a size pill.
- *   fit-*          fit results only (zone labels, verdicts, size dots, pins).
+ *   fit-*          fit results and confidence words only.
  *   ink            text, primary buttons, outlines. Muted for secondary text.
- * Contrast: ink is >= 7.4:1 on every fill. Muted, fit-* and stamp are >= 4.5:1 on
- * --bg, --surface and --form only (muted also on --peach-tint); never put them on
- * --peach-soft, --brand or --blush.
- * No gradients, no blur, no grey drop shadows: raise things with a --line border.
+ * Contrast: ink is >= 7:1 on every fill. Muted, fit-* and stamp are >= 4.5:1 on
+ * --bg, --surface, --form and --tint only; never put them on --brand or --blush.
+ * No gradients, no blur, no shadows: raise things with a --line hairline.
  */
 :root {
-  --bg: #fff4ee;
+  --bg: #fdfaf9;
   --surface: #ffffff;
   --ink: #2a2140;
   --muted: #6b5f73;
   --brand: #ffb59e;
-  --peach-soft: #ffcfbd;
-  --peach-tint: #ffe2d6;
-  --line: #ffd6c7;
+  --tint-strong: #efe8e5;
+  --tint: #f6f1ef;
+  --line: #ece3e4;
   --blush: #ff9c86;
   --stamp: #c8372d;
   --form: #fff7f2;
@@ -33,15 +44,16 @@
   --field-edge: color-mix(in srgb, var(--ink) 50%, var(--line));
   --fit-good: #2b7353;
   --fit-warn: #a0571a;
-  --fit-bad: #c2362f;
+  --fit-bad: #c8372d;
   --focus: var(--ink);
   /* The dimmed screen behind a sheet. */
   --scrim: color-mix(in srgb, var(--ink) 45%, transparent);
 
-  --font-text: 'M PLUS Rounded 1c', system-ui, sans-serif;
+  --font-text: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-display: 'Bodoni Moda', Didot, serif;
 
-  /* Type scale: headline 42/800, title 22/800, body 16/500, small 13-14/500. */
-  --type-headline: 2.625rem;
+  /* Type scale: headline 36/500, title 22/500, body 16/500, small 13-14/500. */
+  --type-headline: 2.25rem;
   --type-title: 1.375rem;
   --step--1: 0.8125rem;
   --step-0: 1rem;
@@ -49,10 +61,10 @@
   --step-2: var(--type-title);
   --step-3: 1.75rem;
 
-  --radius-s: 12px;
-  --radius-m: 18px;
-  --radius-card: 18px;
-  --radius-sheet: 28px;
+  --radius-s: 4px;
+  --radius-m: 6px;
+  --radius-card: 4px;
+  --radius-sheet: 6px;
   --radius-pill: 999px;
 
   color-scheme: light;
@@ -81,8 +93,9 @@ h1,
 h2,
 h3 {
   margin: 0;
+  font-family: var(--font-display);
   line-height: 1.15;
-  font-weight: 800;
+  font-weight: 500;
 }
 
 button,
@@ -129,25 +142,21 @@ select {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-family: var(--font-text);
-  font-weight: 800;
-  font-size: var(--step-1);
-}
-.wordmark__icon {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.875rem;
+  line-height: 1;
+  letter-spacing: -0.5px;
 }
 
-/* "Beta": ink on the brand peach (a fill only, never text colour). */
+/* "Beta": quiet, so the peach stays the hang tag's. */
 .beta-tag {
   flex: none;
   align-self: center;
   padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--brand);
-  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  color: var(--muted);
   font-family: var(--font-text);
   font-size: var(--step--1);
   font-weight: 800;
@@ -162,12 +171,13 @@ select {
   min-height: 48px;
   padding: 0 22px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-m);
   font-weight: 700;
   cursor: pointer;
 }
 
 .button--primary {
+  min-height: 54px;
   background: var(--ink);
   color: var(--surface);
 }
@@ -218,7 +228,7 @@ select {
   border-color: var(--muted);
 }
 
-/* A screen title row shared by Discover and the Closet. */
+/* A screen title row shared by Check and the Closet. */
 .screen-head {
   display: flex;
   align-items: baseline;
@@ -226,9 +236,7 @@ select {
   padding: 14px 16px 6px;
 }
 .screen-head h1 {
-  font-family: var(--font-text);
-  font-size: var(--step-2);
-  letter-spacing: 0.01em;
+  font-size: 1.875rem;
 }
 .screen-head__action {
   margin-left: auto;
@@ -255,7 +263,7 @@ select {
   color: var(--muted);
 }
 
-/* The secondary pill: a 2 px ink outline on white. */
+/* The secondary button: a 2 px ink outline on white. */
 .button--ink-outline {
   background: var(--surface);
   color: var(--ink);

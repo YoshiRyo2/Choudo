@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// Brand products (Princess Polly, Edikted) in Discover and the Closet.
+// Brand products (Princess Polly, Edikted) in For you and the Closet.
 import './ui/test/dom';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BodyInput } from '@choudo/core/domain/body';
 import type { BrandProduct } from '@choudo/core/domain/links';
@@ -36,69 +36,55 @@ vi.mock('./ui/devTools', () => ({
 const WOMENS: BodyInput = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } };
 const liked: Swipe = { garmentId: 'edikted:1', sizeShown: 'M', liked: true, at: '2026-12-01T00:00:00.000Z' };
 
-function open(tab: 'Discover' | 'Closet', body = WOMENS, more: Record<string, unknown> = {}) {
+function open(tab: 'For you' | 'Closet', body = WOMENS, more: Record<string, unknown> = {}) {
   localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(body));
   for (const [key, value] of Object.entries(more)) localStorage.setItem(key, JSON.stringify(value));
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: new RegExp(tab) }));
 }
-/** Pass every card, to see each one's heading. */
-function headings(): string[] {
-  const seen: string[] = [];
-  for (let i = 0; i < 60; i++) {
-    const heading = screen.getAllByRole('heading', { level: 2 })[0]!.textContent!;
-    if (heading === 'No more garments') return seen;
-    seen.push(heading);
-    fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
-    act(() => void vi.advanceTimersByTime(300));
-  }
-  throw new Error('the feed never ended');
+/** Every card's text, in order. */
+function cards(): string[] {
+  for (let more; (more = screen.queryByRole('button', { name: 'Show more' })); ) fireEvent.click(more);
+  return within(screen.getByRole('list', { name: 'Clothes' }))
+    .queryAllByRole('listitem')
+    .map((card) => card.textContent!);
 }
+const isLaceTop = (card: string) => card.includes('Lace Top');
 
 beforeEach(() => {
-  vi.useFakeTimers();
   localStorage.clear();
   sessionStorage.clear();
   devTools.on = true;
   products.splice(0, products.length, product);
 });
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
+afterEach(cleanup);
 
-it('a women’s body: the second card is the brand’s, with a size and no Fit details; liked, it’s in the Closet', () => {
-  open('Discover');
-  fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
-  act(() => void vi.advanceTimersByTime(300));
-  expect(screen.getByRole('heading', { name: 'Lace Top' })).toBeTruthy();
-  expect(screen.getByText('By Edikted’s chart, you’re an M')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Fit details' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
+it('a women’s body: the second card is the brand’s, with a size; saved, it’s in the Closet', () => {
+  open('For you');
+  expect(cards()[1]).toContain('M for youEdikted');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Like' }));
-  act(() => void vi.advanceTimersByTime(300));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Edikted Lace Top' }));
   const swipes = JSON.parse(localStorage.getItem(STORAGE_KEYS.swipes)!) as Swipe[];
   expect(swipes.at(-1)).toMatchObject({ garmentId: 'edikted:1', sizeShown: 'M', liked: true });
 
-  fireEvent.click(screen.getByRole('button', { name: /Closet/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Closet' }));
   expect(screen.getByText('Lace Top')).toBeTruthy();
 });
 
 it('a men’s body sees brand cards with "all" only', () => {
   const body: BodyInput = { heightCm: 176, weightKg: 80, bodyType: 'mens' };
-  open('Discover', body);
-  expect(headings()).not.toContain('Lace Top');
+  open('For you', body);
+  expect(cards().some(isLaceTop)).toBe(false);
   cleanup();
   localStorage.clear();
-  open('Discover', body, { [STORAGE_KEYS.catalogue]: 'all' });
-  expect(headings()).toContain('Lace Top');
+  open('For you', body, { [STORAGE_KEYS.catalogue]: 'all' });
+  expect(cards().some(isLaceTop)).toBe(true);
 });
 
 it('the public site shows no brand card, not even a liked one', () => {
   devTools.on = false;
-  open('Discover');
-  expect(headings()).not.toContain('Lace Top');
+  open('For you');
+  expect(cards().some(isLaceTop)).toBe(false);
   cleanup();
   open('Closet', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
@@ -121,19 +107,8 @@ it('a liked product gone from the file is skipped, never deleted', () => {
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.swipes)!)).toEqual([liked]);
 });
 
-it('Fit details tapped while a garment flies off never opens over a later card', () => {
-  open('Discover');
-  fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Fit details' }));
-  act(() => void vi.advanceTimersByTime(300));
-  expect(screen.getByRole('heading', { name: 'Lace Top' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
-  act(() => void vi.advanceTimersByTime(300));
-  expect(screen.queryByRole('dialog')).toBeNull();
-});
-
 it('a product sold out in your size is the last card', () => {
   products.splice(0, 1, { ...product, sizesInStock: ['S'] });
-  open('Discover');
-  expect(headings().at(-1)).toBe('Lace Top');
+  open('For you');
+  expect(cards().at(-1)).toContain('Lace Top');
 });

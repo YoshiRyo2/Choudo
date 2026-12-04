@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { estimateBody } from '../domain/body';
+import { preferenceSpec } from '../domain/fit';
+import { findGarment, GARMENTS } from '../domain/garments';
+import type { BrandProduct } from '../domain/links';
+import { brandFeedCard, garmentFeedCard, sizedForText } from './feedCard';
+
+/** FAKE: a made-up product. */
+const top: BrandProduct = {
+  id: 'edikted:1',
+  chartKey: 'edikted',
+  handle: 'lace-top',
+  title: 'Lace Top',
+  url: 'https://edikted.com/products/lace-top',
+  photos: ['https://cdn.shopify.com/a.jpg'],
+  price: { amount: 34.5, currency: 'USD' },
+  sizes: ['XS', 'S', 'M', 'L', 'XL'],
+  sizesInStock: ['S', 'M'],
+  kind: 'top',
+  publishedAt: '2026-11-28T18:00:00.000Z',
+};
+const typed = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } });
+const estimated = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: {} });
+
+describe('brandFeedCard', () => {
+  it('tags your size, and never says more than Fair', () => {
+    expect(brandFeedCard(top, typed)).toEqual({
+      brand: 'Edikted',
+      name: 'Lace Top',
+      price: '$34.50',
+      tag: 'M',
+      line: 'By Edikted’s chart, you’re an M',
+      trust: 'fair',
+    });
+    expect(brandFeedCard(top, estimated).trust).toBe('rough');
+  });
+
+  it('no tag for a size you can’t buy: the line says so', () => {
+    const soldOut = brandFeedCard({ ...top, sizesInStock: ['S'] }, typed);
+    expect([soldOut.tag, soldOut.line]).toEqual([null, 'M was sold out when we last checked.']);
+  });
+
+  it('no tag when you’re bigger than the piece comes in', () => {
+    const big = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 150 } });
+    const card = brandFeedCard(top, big);
+    expect(card.tag).toBeNull();
+    expect(card.line).toMatch(/^Bigger than this piece’s largest size/);
+  });
+});
+
+it('garmentFeedCard: the tag is the recommended size only', () => {
+  const garment = findGarment(GARMENTS.find((g) => g.brand === 'Gildan')!.id)!;
+  const card = garmentFeedCard(garment, typed, preferenceSpec(null, null));
+  expect([card.brand, card.name, card.price]).toEqual([garment.brand, garment.name, null]);
+  expect(card.line.length).toBeGreaterThan(0);
+  if (card.tag === null) expect(card.line).toContain('couldn’t pick one');
+});
+
+it('sizedForText follows the chosen units', () => {
+  const body = { heightCm: 165.1, weightKg: 58.97, bodyType: 'womens' as const, overrides: {} };
+  expect(sizedForText(body, 'imperial')).toBe('Sized for 5′5″, 130 lb');
+  expect(sizedForText(body, 'metric')).toBe('Sized for 165 cm, 59 kg');
+});

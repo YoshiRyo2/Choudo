@@ -34,7 +34,7 @@ export function Sheet({ title, kicker, onClose, children }: SheetProps) {
       onClose={onClose}
       onClick={(e) => {
         // A tap on the dimmed backdrop (the dialog box itself, outside the panel) closes it.
-        if (e.target === ref.current) onClose();
+        if (e.target === ref.current) ref.current?.close();
       }}
     >
       <div className="sheet__panel">
@@ -45,7 +45,7 @@ export function Sheet({ title, kicker, onClose, children }: SheetProps) {
               {title}
             </h2>
           </div>
-          <button type="button" className="sheet__close" onClick={onClose} aria-label="Close">
+          <button type="button" className="sheet__close" onClick={() => ref.current?.close()} aria-label="Close">
             ×
           </button>
         </header>

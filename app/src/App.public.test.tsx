@@ -61,10 +61,10 @@ describe('the public site', () => {
     render(<App />);
     expect(document.body.textContent).not.toMatch(/Fieldline|Corvo/);
 
-    fireEvent.click(screen.getByRole('button', { name: /Discover/ }));
+    fireEvent.click(screen.getByRole('button', { name: /For you/ }));
     expect(document.body.textContent).not.toMatch(/Fieldline|Corvo/);
 
-    fireEvent.click(screen.getByRole('button', { name: /Closet/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Closet' }));
     expect(document.body.textContent).not.toMatch(/Fieldline|Corvo/);
     expect(stored()).toEqual(before);
   });
