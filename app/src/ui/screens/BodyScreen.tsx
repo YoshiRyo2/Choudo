@@ -8,7 +8,7 @@ import {
 } from '@choudo/core/domain/body';
 import { cmToIn, round } from '@choudo/core/domain/units';
 import { AboutSheet } from '../components/AboutSheet';
-import { Mannequin } from '../components/Mannequin/Mannequin';
+import { HangTag } from '../components/HangTag';
 import { FieldError, NumberInput } from '../components/NumberInput';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Wordmark } from '../components/Wordmark';
@@ -18,24 +18,24 @@ import {
   EMPTY_FORM,
   formToInput,
   inputToForm,
-  OVERRIDE_FIELDS,
   switchUnits,
   type BodyForm,
   type OverrideField,
 } from '@choudo/core/ui-logic/screens/bodyForm';
 import { ALL_FIELDS, fieldErrors, forgetIfFixed, reveal, shownErrors, type FormField } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
-import { previewBody } from '@choudo/core/ui-logic/screens/bodyPreview';
 import './BodyScreen.css';
 
 interface BodyScreenProps {
   initial: BodyInput | null;
+  /** The app opens on For you (brand products to show), not on Check: the first run says what comes next. */
+  hasBrandFeed: boolean;
   units: UnitSystem;
   onDone: (input: BodyInput, units: UnitSystem) => void;
   /** Present when there's a saved body to go back to. */
   onCancel?: () => void;
-  /** Edit body only: the tee or style other tops are judged against. */
+  /** Editing only: the tee or style other tops are judged against. */
   fitReference?: FitReferenceProps;
-  /** Edit body only: the hidden switch for the 10-person fit test. */
+  /** Editing only: the hidden switch for the 10-person fit test. */
   testMode?: { on: boolean; onChange: (on: boolean) => void };
 }
 
@@ -61,17 +61,36 @@ const OVERRIDE_HINT: Record<OverrideField, string> = {
   inseam: 'Crotch to floor, no shoes',
 };
 
+/** What the screen says: editing, or a first run that leads to For you or to Check. */
+const COPY = {
+  editing: { title: 'Your size', lede: 'Change anything here and every answer updates.', submit: 'Save' },
+  feed: {
+    title: 'Clothes from every brand, in your size.',
+    lede: 'Tell us your size once. Every piece then says which size to buy.',
+    submit: 'Show me clothes that fit',
+  },
+  check: {
+    title: 'Know your size before you buy.',
+    lede: 'Tell us your size once. Then paste a product link to see which size to buy.',
+    submit: 'Start checking sizes',
+  },
+};
+
+/** Asked for up front; the inseam is under More measurements. */
+const GIRTH_FIELDS: readonly OverrideField[] = ['chest', 'waist', 'hips'];
+
 /** A women's body measures the full bust where a men's measures the chest. */
 const overrideLabel = (field: OverrideField, bodyType: BodyType) =>
   field === 'chest' && bodyType === 'womens' ? 'Full bust' : OVERRIDE_LABEL[field];
 const overrideHint = (field: OverrideField, bodyType: BodyType) =>
   field === 'chest' && bodyType === 'womens' ? 'Fullest part, tape level all round' : OVERRIDE_HINT[field];
 
-export function BodyScreen({ initial, units, onDone, onCancel, fitReference, testMode }: BodyScreenProps) {
+/** Your size: the first thing a new visitor sees, and where they change it later. */
+export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fitReference, testMode }: BodyScreenProps) {
   const [form, setForm] = useState<BodyForm>(() =>
     initial ? inputToForm(initial, units) : { ...EMPTY_FORM, units },
   );
-  const [showTape, setShowTape] = useState(() => Boolean(initial?.overrides));
+  const [showMore, setShowMore] = useState(() => form.overrides.inseam !== '' || form.braSize !== '');
   const [submitted, setSubmitted] = useState(false);
   // Fields whose error may show: each after it loses focus, all after a submit.
   const [revealed, setRevealed] = useState<ReadonlySet<FormField>>(() => new Set());
@@ -87,6 +106,8 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
     [input],
   );
 
+  const copy = COPY[initial ? 'editing' : hasBrandFeed ? 'feed' : 'check'];
+  const womens = form.bodyType === 'womens';
   const metric = form.units === 'metric';
   const lengthUnit = metric ? 'cm' : 'in';
   const set = (patch: Partial<BodyForm>) => setForm((f) => ({ ...f, ...patch }));
@@ -107,6 +128,8 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
     e.preventDefault();
     setSubmitted(true);
     setRevealed((r) => reveal(r, ALL_FIELDS));
+    // An error in there must be seen, or the button looks dead.
+    if (errors.inseam || errors.braSize) setShowMore(true);
     if (input && model && !braProblem) onDone(input, form.units);
   }
 
@@ -118,17 +141,40 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
   };
 
   const fieldError = (name: FormField) => shown[name];
-  const preview = previewBody(model, form.bodyType);
+
+  const overrideField = (field: OverrideField) => (
+    <div key={field} className="tape-grid__item">
+      <NumberInput
+        id={`${formId}-${field}`}
+        label={overrideLabel(field, form.bodyType)}
+        hint={overrideHint(field, form.bodyType)}
+        unit={lengthUnit}
+        value={form.overrides[field]}
+        placeholder={estimate(field)}
+        onChange={(v) => setOverride(field, v)}
+        onBlur={blur(field)}
+        invalid={Boolean(fieldError(field))}
+        errorId={errorId(field)}
+        showLabel
+      />
+      <FieldError id={errorId(field)} message={fieldError(field)} />
+    </div>
+  );
 
   return (
     <main className="body-screen">
       <form className="body-screen__form" onSubmit={submit} noValidate aria-describedby={`${formId}-privacy`}>
         <header className="body-screen__intro">
           <Wordmark />
-          <h1>Your measurements</h1>
-          <p className="body-screen__lede">
-            Height and weight are enough to start. We’ll compare them with each brand’s size chart.
-          </p>
+          <div className="body-screen__title">
+            <h1>{copy.title}</h1>
+            {!initial && (
+              <span className="body-screen__tag" aria-hidden="true">
+                <HangTag size="?" note="your size" />
+              </span>
+            )}
+          </div>
+          <p className="body-screen__lede">{copy.lede}</p>
         </header>
 
         <div className="field-row">
@@ -211,43 +257,31 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
           <FieldError id={errorId('weight')} message={fieldError('weight')} />
         </fieldset>
 
+        <fieldset className="measure">
+          <legend>
+            <h2>{womens ? 'Bust, waist and hips' : 'Chest, waist and hips'}</h2>
+          </legend>
+          <p className="body-screen__note">
+            Optional. With your own numbers, most answers go from a rough guess to Fair or Good. A soft tape over light clothing is
+            enough.
+          </p>
+          <div className="tape-grid">{GIRTH_FIELDS.map(overrideField)}</div>
+        </fieldset>
+
         <section className="tape-section">
           <button
             type="button"
             className="tape-section__toggle"
-            aria-expanded={showTape}
-            aria-controls={`${formId}-tape`}
-            onClick={() => setShowTape((s) => !s)}
+            aria-expanded={showMore}
+            aria-controls={`${formId}-more`}
+            onClick={() => setShowMore((s) => !s)}
           >
-            <span>Have a tape measure? Add your own numbers</span>
+            <span>{womens ? 'More measurements (inseam, bra size)' : 'More measurements (inseam)'}</span>
             <span className="tape-section__chevron" aria-hidden="true" />
           </button>
-          <div id={`${formId}-tape`} className="tape-section__body" hidden={!showTape}>
-            <p className="tape-section__note">
-              Leave any blank to use our estimate (shown in grey). Measure over light clothing,
-              tape snug but not tight.
-            </p>
-            <div className="tape-grid">
-              {OVERRIDE_FIELDS.map((field) => (
-                <div key={field} className="tape-grid__item">
-                  <NumberInput
-                    id={`${formId}-${field}`}
-                    label={overrideLabel(field, form.bodyType)}
-                    hint={overrideHint(field, form.bodyType)}
-                    unit={lengthUnit}
-                    value={form.overrides[field]}
-                    placeholder={estimate(field)}
-                    onChange={(v) => setOverride(field, v)}
-                    onBlur={blur(field)}
-                    invalid={Boolean(fieldError(field))}
-                    errorId={errorId(field)}
-                    showLabel
-                  />
-                  <FieldError id={errorId(field)} message={fieldError(field)} />
-                </div>
-              ))}
-            </div>
-            {form.bodyType === 'womens' && (
+          <div id={`${formId}-more`} className="tape-section__body" hidden={!showMore}>
+            <div className="tape-grid">{overrideField('inseam')}</div>
+            {womens && (
               <div className="bra-size">
                 <div className="number-input">
                   <label htmlFor={`${formId}-bra`} className="number-input__label">
@@ -309,7 +343,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
 
         <div className="body-screen__actions">
           <button type="submit" className="button button--primary" aria-disabled={!canSubmit}>
-            {initial ? 'Save and go to fitting room' : 'Go to fitting room'}
+            {copy.submit}
           </button>
           {onCancel && (
             <button type="button" className="button button--quiet" onClick={onCancel}>
@@ -344,17 +378,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
       </form>
 
       <aside className="body-screen__preview" aria-live="polite">
-        <figure
-          className="body-screen__figure"
-          aria-label={preview.isDefault ? 'Mannequin preview, a typical body until you enter yours' : 'Mannequin preview of your body'}
-        >
-          <Mannequin body={preview.body} showFit={false} />
-        </figure>
-        {model ? (
-          <EstimateList model={model} units={form.units} />
-        ) : (
-          <p className="body-screen__caption">Enter your height and weight to size it to you.</p>
-        )}
+        {model && <EstimateList model={model} units={form.units} />}
       </aside>
     </main>
   );

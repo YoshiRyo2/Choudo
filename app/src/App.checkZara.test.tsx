@@ -21,6 +21,8 @@ import { zaraServiceUrls } from './links/fetchZara';
 import { track } from './ui/analytics';
 
 vi.mock('./links/service', async (original) => ({ ...(await original<typeof import('./links/service')>()), ZARA_ON_WEB: true }));
+// As on the public site today: no brand products, so it opens on Check.
+vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: [] }));
 vi.mock('./ui/analytics', async (original) => ({ ...(await original<typeof import('./ui/analytics')>()), track: vi.fn() }));
 
 const NAVY_URL = 'https://www.zara.com/us/en/interlock-long-sleeve-t-shirt-p04174639.html?v1=616513993';
@@ -59,6 +61,8 @@ function answerWith(by: { search?: () => Promise<Response>; guide?: () => Promis
 function open() {
   store(STORAGE_KEYS.body, WOMENS);
   render(<App />);
+  // Opening on Check counts check-opened; the tests below look at what comes after.
+  vi.mocked(track).mockClear();
 }
 
 const field = () => screen.getByRole('textbox', { name: 'Paste a Uniqlo, Zara, Princess Polly or Edikted link' }) as HTMLInputElement;

@@ -29,6 +29,8 @@ vi.mock('./links/service', async (original) => {
     },
   };
 });
+// As on the public site today: no brand products, so it opens on Check.
+vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: [] }));
 vi.mock('./ui/analytics', async (original) => ({ ...(await original<typeof import('./ui/analytics')>()), track: vi.fn() }));
 
 const TEE_URL = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
@@ -46,6 +48,8 @@ const reply = (body: unknown) => Promise.resolve({ ok: true, status: 200, text: 
 function open() {
   localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(WOMENS));
   render(<App />);
+  // Opening on Check counts check-opened; the tests below look at what comes after.
+  vi.mocked(track).mockClear();
 }
 
 async function checkTee() {

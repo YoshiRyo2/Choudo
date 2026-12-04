@@ -23,8 +23,24 @@
   padding: 10px 16px 0;
 }
 
-/* The wordmark, units and Edit body share one row at 375 px. */
-.fitting__bar .segmented__track { gap: 0; }
+.fitting__back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fitting__back svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .fitting__edit {
   margin-left: auto;
   min-height: 44px;

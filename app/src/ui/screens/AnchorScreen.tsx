@@ -17,8 +17,6 @@ interface AnchorScreenProps {
   onDone: (anchor: Anchor | null, style: FitStyle | null) => void;
   /** Leave without changing anything. */
   onSkip: () => void;
-  /** "Skip for now" the first time, "Cancel" from Edit body. */
-  skipLabel: string;
 }
 
 type Step = 'choose' | 'catalogue' | 'measure' | 'style';
@@ -26,7 +24,7 @@ type Step = 'choose' | 'catalogue' | 'measure' | 'style';
 const ANCHOR_GARMENTS: Garment[] = GARMENTS.filter(canAnchor);
 
 /** "Got a tee that fits the way you like?" — a personal fit reference, or a quick question instead. */
-export function AnchorScreen({ units, anchor, style, onDone, onSkip, skipLabel }: AnchorScreenProps) {
+export function AnchorScreen({ units, anchor, style, onDone, onSkip }: AnchorScreenProps) {
   const [step, setStep] = useState<Step>(() =>
     anchor?.kind === 'catalogue' ? 'catalogue' : anchor?.kind === 'measured' ? 'measure' : style ? 'style' : 'choose',
   );
@@ -76,7 +74,7 @@ export function AnchorScreen({ units, anchor, style, onDone, onSkip, skipLabel }
 
       <div className="anchor-screen__skip">
         <button type="button" className="button button--quiet" onClick={onSkip}>
-          {skipLabel}
+          Cancel
         </button>
       </div>
       <p className="anchor-screen__privacy">Saved on this device only.</p>

@@ -15,9 +15,12 @@ import { reliability } from '@choudo/core/ui-logic/reliability';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { EMPTY_OUTFIT, STORAGE_KEYS, type Outfit, type StoredFetched } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
+import { goToFittingRoom } from './ui/test/fittingRoom';
 import { serviceUrls } from './links/fetchUniqlo';
 import { track } from './ui/analytics';
 
+// As on the public site today: no brand products, so it opens on Check.
+vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: [] }));
 vi.mock('./ui/analytics', async (original) => ({ ...(await original<typeof import('./ui/analytics')>()), track: vi.fn() }));
 
 const TEE_URL = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
@@ -60,6 +63,8 @@ function answerWith(by: { chart?: () => Promise<Response>; product?: () => Promi
 function open(body: BodyInput | null = WOMENS) {
   if (body) store(STORAGE_KEYS.body, body);
   render(<App />);
+  // Opening on Check counts check-opened; the tests below look at what comes after.
+  vi.mocked(track).mockClear();
 }
 
 const field = () => screen.getByRole('textbox', { name: 'Paste a Uniqlo, Princess Polly or Edikted link' }) as HTMLInputElement;
@@ -105,7 +110,7 @@ it('opens on the Check tab with the field, the button and what it works with', (
   expect(field()).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Check size' })).toBeTruthy();
   expect(screen.getByText('Works with Uniqlo US tops for now, and Princess Polly US and Edikted by their body charts.')).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Check/, current: 'page' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Check a link', current: 'page' })).toBeTruthy();
   // Stored data from before the Check tab (no fetched keys) loads fine.
   expect(localStorage.getItem(STORAGE_KEYS.fetched)).toBeNull();
 });
@@ -150,6 +155,14 @@ it('Enter in the field checks (the form submits)', async () => {
   expect(result().getByRole('heading', { name: 'Crew Neck T-Shirt' })).toBeTruthy();
 });
 
+it('Back from the Fitting room returns to Check', async () => {
+  open();
+  await checkLink(TEE_URL);
+  fireEvent.click(result().getByRole('button', { name: 'Try it on' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('button', { name: 'Check a link', current: 'page' })).toBeTruthy();
+});
+
 it('choosing another size changes the headline, why-line and confidence line', async () => {
   open();
   await checkLink(TEE_URL);
@@ -166,7 +179,8 @@ it('Try it on wears it in the shown size and goes to the Fitting room, tagged as
   await checkLink(TEE_URL);
   fireEvent.click(result().getByRole('button', { name: 'Try it on' }));
   expect(read<Outfit>(STORAGE_KEYS.outfit)).toMatchObject({ topId: 'uniqlo-E424873-000', topSize: odds.recommended });
-  expect(screen.getByRole('button', { name: /Fitting room/, current: 'page' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'Fitting room' })).toBeTruthy();
+  expect(within(screen.getByRole('navigation', { name: 'Sections' })).queryByRole('button', { current: 'page' })).toBeNull();
   const tops = within(screen.getByRole('list', { name: 'Tops' }));
   expect(tops.getAllByText('Crew Neck T-Shirt')).toHaveLength(1);
   expect(tops.getAllByText('From your link')).toHaveLength(1);
@@ -320,7 +334,7 @@ it('a stored fetched garment that fails the checks is dropped, and an outfit wea
   store(STORAGE_KEYS.fetched, [broken]);
   store(STORAGE_KEYS.outfit, { ...EMPTY_OUTFIT, topId: 'uniqlo-E424873-000', topSize: 'M' });
   open();
-  fireEvent.click(screen.getByRole('button', { name: /Fitting room/ }));
+  goToFittingRoom();
   expect(screen.queryByText('From your link')).toBeNull();
   expect(screen.queryByText('Crew Neck T-Shirt')).toBeNull();
   // Storage is left as it was.

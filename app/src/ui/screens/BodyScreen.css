@@ -6,9 +6,9 @@
   padding: 20px 16px 40px;
 }
 
-@media (min-width: 760px) {
+@media (min-width: 768px) {
   .body-screen {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
     gap: 48px;
     padding-top: 40px;
     align-items: start;
@@ -25,9 +25,21 @@
   min-width: 0;
 }
 
-.body-screen__intro h1 {
-  margin-top: 18px;
-  font-size: var(--step-3);
+.body-screen__title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+}
+.body-screen__title h1 {
+  font-size: var(--type-headline);
+  line-height: 1.08;
+}
+/* The tag pinned beside the title, not over a photo. */
+.body-screen__tag .hang-tag {
+  position: static;
+  transform: rotate(6deg);
 }
 
 .body-screen__lede {
@@ -51,8 +63,39 @@
 
 .measure legend {
   padding: 0;
-  margin-bottom: 6px;
+  font-size: var(--step--1);
   font-weight: 700;
+  color: var(--muted);
+}
+.measure legend h2 {
+  font-size: var(--step-2);
+  color: var(--ink);
+}
+
+/* Fields here are a line to write on: a Bodoni number over one 1.5 px rule. */
+.body-screen .number-input__box {
+  max-width: none;
+  padding: 0;
+  border-width: 0 0 1.5px;
+  border-radius: 0;
+  background: none;
+}
+.body-screen .number-input__box.is-invalid {
+  box-shadow: inset 0 -1.5px 0 var(--fit-bad);
+}
+/* Your own numbers are bold Bodoni; our estimates are plain, muted Hanken. */
+.body-screen .number-input__box input {
+  font-family: var(--font-display);
+}
+.body-screen .number-input__box input::placeholder {
+  font-family: var(--font-text);
+  font-weight: 400;
+  color: var(--muted);
+}
+.body-screen .number-input__label {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--muted);
 }
 
 .measure__pair {
@@ -60,7 +103,7 @@
   gap: 10px;
 }
 
-/* ---------- optional tape-measure section ---------- */
+/* ---------- optional measurements ---------- */
 
 .tape-section {
   border-top: 1px solid var(--line);
@@ -97,8 +140,8 @@
   padding-bottom: 18px;
 }
 
-.tape-section__note {
-  margin: 0 0 14px;
+.body-screen__note {
+  margin: 4px 0 16px;
   font-size: var(--step--1);
   color: var(--muted);
   max-width: 52ch;
@@ -108,6 +151,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 16px;
+  /* Inputs line up when one hint takes two lines. */
+  align-items: end;
 }
 
 /* ---------- actions ---------- */
@@ -134,8 +179,8 @@
 }
 /* Inline, like a link; padding gives it a 44 px tap target without moving the text. */
 .body-screen__about {
-  margin: -12px 0;
-  padding: 12px 0;
+  margin: -13px 0;
+  padding: 13px 0;
   border: 0;
   background: none;
   font: inherit;
@@ -145,35 +190,16 @@
   cursor: pointer;
 }
 
-/* ---------- preview ---------- */
-
-.body-screen__preview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: end;
-  padding: 16px;
-  background: var(--surface);
-  border-radius: var(--radius-m);
-}
-
-.body-screen__figure {
-  margin: 0;
-  height: min(52dvh, 460px);
-}
-
-/* Beside the typical-body preview, where the estimates go once there's a body. */
-.body-screen__caption {
-  margin: 0;
-  max-width: 13ch;
-  font-size: var(--step--1);
-  color: var(--muted);
-}
+/* ---------- the numbers used ---------- */
 
 .estimates {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
   margin: 0;
+}
+@media (min-width: 768px) {
+  .estimates { grid-template-columns: none; }
 }
 
 .estimates__row dt {

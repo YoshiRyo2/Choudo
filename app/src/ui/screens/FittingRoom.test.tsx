@@ -52,6 +52,7 @@ function Room({ size, testMode = false, stored, catalogue = 'all' }: { size: str
       onSaveOutfit={() => {}}
       nextOutfitName="Outfit 1"
       onUnitsChange={() => {}}
+      onBack={() => {}}
       onEditBody={() => {}}
       head={head}
       onHeadChange={setHead}
@@ -155,6 +156,7 @@ describe('the mascot', () => {
         onSaveOutfit={() => {}}
         nextOutfitName="Outfit 1"
         onUnitsChange={() => {}}
+      onBack={() => {}}
         onEditBody={() => {}}
         head={head}
         onHeadChange={setHead}

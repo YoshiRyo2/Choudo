@@ -16,7 +16,7 @@ import { LikedTab } from './closet/LikedTab';
 import { OutfitsTab } from './closet/OutfitsTab';
 import './Closet.css';
 
-type ClosetTab = 'liked' | 'folders' | 'outfits';
+export type ClosetTab = 'liked' | 'folders' | 'outfits';
 
 /** The item whose folders are being edited, and what to call it. */
 interface Filing {
@@ -25,6 +25,8 @@ interface Filing {
 }
 
 interface ClosetProps {
+  section: ClosetTab;
+  onSectionChange: (section: ClosetTab) => void;
   body: BodyInput;
   preference: PreferenceSpec;
   units: UnitSystem;
@@ -45,6 +47,8 @@ interface ClosetProps {
 
 /** Liked garments, folders of them, and saved outfits. */
 export function Closet({
+  section: tab,
+  onSectionChange: setTab,
   body,
   preference,
   units,
@@ -60,7 +64,6 @@ export function Closet({
 }: ClosetProps) {
   const model = useMemo(() => estimateBody(body), [body]);
   const current = useMemo(() => resolveOutfit(outfit, model, preference, garments, garments), [outfit, model, preference, garments]);
-  const [tab, setTab] = useState<ClosetTab>('liked');
   const [details, setDetails] = useState<Garment | null>(null);
   const [filing, setFiling] = useState<Filing | null>(null);
   const [about, setAbout] = useState(false);
@@ -70,7 +73,7 @@ export function Closet({
   return (
     <main className="closet">
       <header className="screen-head">
-        <h1>Closet</h1>
+        <h1>Saved</h1>
         <button type="button" className="button button--quiet screen-head__action" onClick={() => setAbout(true)}>
           About
         </button>
@@ -78,7 +81,7 @@ export function Closet({
       {about && <AboutSheet onClose={() => setAbout(false)} />}
       <div className="closet__tabs">
         <SegmentedControl
-          label="Closet section"
+          label="Saved section"
           hideLabel
           value={tab}
           options={[

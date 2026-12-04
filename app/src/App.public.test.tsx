@@ -56,6 +56,24 @@ describe('the public site', () => {
     folders: localStorage.getItem(STORAGE_KEYS.folders),
   });
 
+  it('a first visit promises a size check, and goes to it', () => {
+    localStorage.clear();
+    render(<App />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Know your size before you buy.');
+    expect(screen.getByText('Tell us your size once. Then paste a product link to see which size to buy.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '165' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start checking sizes' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What size should I buy?');
+  });
+
+  it('opens on Check a link, with all four items in the bar', () => {
+    render(<App />);
+    const bar = within(screen.getByRole('navigation', { name: 'Sections' }));
+    expect(bar.getAllByRole('button').map((b) => b.textContent)).toEqual(['For you', 'Check a link', 'Saved', 'Your size']);
+    expect(bar.getByRole('button', { current: 'page' }).textContent).toBe('Check a link');
+  });
+
   it('never shows a sample garment, and leaves what is stored alone', () => {
     const before = stored();
     render(<App />);
@@ -64,14 +82,14 @@ describe('the public site', () => {
     fireEvent.click(screen.getByRole('button', { name: /For you/ }));
     expect(document.body.textContent).not.toMatch(/Fieldline|Corvo/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Closet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
     expect(document.body.textContent).not.toMatch(/Fieldline|Corvo/);
     expect(stored()).toEqual(before);
   });
 
   it('skips a saved outfit with a Fieldline item, without a crash, and shows the others', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Closet/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Outfits' }));
     const outfits = screen.getByRole('region', { name: 'Saved outfits' });
     expect(within(outfits).queryByText('Chino day')).toBeNull();
@@ -80,7 +98,7 @@ describe('the public site', () => {
 
   it('skips liked samples and hidden folder items, and counts only what it shows', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Closet/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
     expect(screen.getByRole('radio', { name: 'All 1' })).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Folders' }));
     expect(screen.getByText('1 garment')).toBeTruthy();

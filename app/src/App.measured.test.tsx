@@ -3,6 +3,7 @@ import './ui/test/dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { goToFittingRoom } from './ui/test/fittingRoom';
 import { measuredGarment } from '@choudo/core/ui-logic/state/measured';
 import { STORAGE_KEYS, type FitTestRecord, type StoredMeasured } from '@choudo/core/ui-logic/state/stored';
 
@@ -23,7 +24,7 @@ function openFittingRoom({ testMode = true, body = HEIGHT_WEIGHT as object, meas
   localStorage.setItem(STORAGE_KEYS.testMode, JSON.stringify(testMode));
   localStorage.setItem(STORAGE_KEYS.measured, JSON.stringify(measured));
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /Fitting room/ }));
+  goToFittingRoom();
 }
 
 const sheet = () => screen.getByRole('dialog');
@@ -151,7 +152,11 @@ describe('a measured garment in Test mode', () => {
     expect(stored<unknown[]>(STORAGE_KEYS.measured)).toHaveLength(1);
     expect(stored<unknown[]>(STORAGE_KEYS.fitTests)).toHaveLength(1);
     // The next tester enters their own body.
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your measurements');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Clothes from every brand, in your size.');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '170' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '70' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fitting room');
   });
 
   it('skips a damaged stored entry and still shows the rest', () => {

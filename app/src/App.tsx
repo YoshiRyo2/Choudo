@@ -8,13 +8,13 @@ import { BRAND_PRODUCTS } from './links/brandFeed';
 import { BRAND_FEED_ON_WEB } from './links/service';
 import { useLinkCheck } from './links/useLinkCheck';
 import { track, unsupportedEvent, type TrackEvent } from './ui/analytics';
-import { TabBar, type Tab } from './ui/components/TabBar';
+import { openingTab, TabBar, type Tab } from './ui/components/TabBar';
 import { DEV_TOOLS, devToolsOn } from './ui/devTools';
 import { fitReferenceLine } from '@choudo/core/ui-logic/fitText';
 import { AnchorScreen } from './ui/screens/AnchorScreen';
 import { BodyScreen } from './ui/screens/BodyScreen';
 import { Check } from './ui/screens/Check';
-import { Closet } from './ui/screens/Closet';
+import { Closet, type ClosetTab } from './ui/screens/Closet';
 import { FittingRoom } from './ui/screens/FittingRoom';
 import { ForYou } from './ui/screens/ForYou';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
@@ -63,8 +63,9 @@ export function App() {
 
 const NO_BRAND_PRODUCTS: typeof BRAND_PRODUCTS = [];
 
-/** The step counted when each tab is shown (none for Check, where the site opens: the page view counts it). */
-const TAB_EVENTS: Partial<Record<Tab, TrackEvent>> = {
+/** The step counted when each section is shown. */
+const TAB_EVENTS: Record<Tab, TrackEvent> = {
+  check: 'check-opened',
   fitting: 'fitting-room-opened',
   discover: 'discover-opened',
   closet: 'closet-opened',
@@ -86,6 +87,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const garments = useMemo(() => publicGarments(GARMENTS, { includeSamples }), [includeSamples]);
   // Brands' own products, in For you and the Closet only: on the public site only with the flag.
   const brandProducts = includeSamples || BRAND_FEED_ON_WEB ? BRAND_PRODUCTS : NO_BRAND_PRODUCTS;
+  const hasBrandFeed = brandProducts.length > 0;
   // Garments read from pasted links (the Check tab), newest first: also its 7-day cache.
   const [fetchedList, setFetchedList] = usePersistentState<StoredFetched[]>(STORAGE_KEYS.fetched, [], isFetchedList);
   const [unsupportedHosts, setUnsupportedHosts] = usePersistentState<string[]>(STORAGE_KEYS.unsupportedHosts, [], isStringList);
@@ -120,18 +122,21 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   );
   const model = useMemo(() => (body ? estimateBody(body) : null), [body]);
   const closet = useCloset();
-  /** The main tabs, Edit body, or the fit-reference step (and where it goes back to). */
+  /** The main tabs, Your size, or the fit-reference step (opened from Your size). */
   const [screen, setScreen] = useState<'tabs' | 'body' | 'fit'>('tabs');
-  const [fitReturn, setFitReturn] = useState<'tabs' | 'body'>('tabs');
-  const [tab, setTab] = useState<Tab>('check');
+  const [tab, setTab] = useState<Tab>(openingTab(hasBrandFeed));
+  /** Where Back goes from the Fitting room: the tab it was opened from. */
+  const [fittingReturn, setFittingReturn] = useState<Tab>(tab);
+  /** The Saved section on show, kept so Back from an outfit returns to it. */
+  const [savedSection, setSavedSection] = useState<ClosetTab>('liked');
   const onTabs = body !== null && screen === 'tabs';
   useEffect(() => {
-    if (onTabs && TAB_EVENTS[tab]) track(TAB_EVENTS[tab]);
+    if (onTabs) track(TAB_EVENTS[tab]);
   }, [onTabs, tab]);
-  // A new tab starts at its top (Try it on from far down the Check tab lands on the figure).
+  // Every screen starts at its top (Try it on from far down the Check tab lands on the figure).
   useEffect(() => {
-    if (onTabs) window.scrollTo(0, 0);
-  }, [onTabs, tab]);
+    window.scrollTo(0, 0);
+  }, [onTabs, screen, tab]);
 
   if (body && screen === 'fit') {
     return (
@@ -139,33 +144,26 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         units={units}
         anchor={anchor}
         style={fitStyle}
-        skipLabel={fitReturn === 'tabs' ? 'Skip for now' : 'Cancel'}
         onDone={(a, s) => {
           setAnchor(a);
           setFitStyle(s);
-          setScreen(fitReturn);
+          setScreen('body');
         }}
-        onSkip={() => setScreen(fitReturn)}
+        onSkip={() => setScreen('body')}
       />
     );
   }
 
   if (!body || !model || screen === 'body') {
-    const firstTime = !body;
     return (
       <BodyScreen
         initial={body}
+        hasBrandFeed={hasBrandFeed}
         units={units}
         onDone={(input, u) => {
           setBody(input);
           setUnits(u);
-          // First time through, offer the fit-reference step once.
-          if (firstTime && !anchor && !fitStyle) {
-            setFitReturn('tabs');
-            setScreen('fit');
-          } else {
-            setScreen('tabs');
-          }
+          setScreen('tabs');
         }}
         onCancel={body ? () => setScreen('tabs') : undefined}
         testMode={body && DEV_TOOLS ? { on: testMode, onChange: setTestMode } : undefined}
@@ -180,7 +178,6 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
                     setBody(input);
                     setUnits(u);
                   }
-                  setFitReturn('body');
                   setScreen('fit');
                 },
                 onRemove: () => {
@@ -198,6 +195,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   /** Put an outfit on the mannequin and go and look at it. */
   const wear = (next: Outfit) => {
     setOutfit(next);
+    setFittingReturn(tab);
     setTab('fitting');
   };
   const tryOn = (garment: Garment, size: string) => wear(wearGarment(outfit, garment, size));
@@ -242,6 +240,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           onSaveOutfit={closet.saveOutfit}
           nextOutfitName={nextOutfitName(closet.outfits)}
           onUnitsChange={setUnits}
+          onBack={() => setTab(fittingReturn)}
           onEditBody={editBody}
           head={head}
           onHeadChange={onHeadChange}
@@ -292,6 +291,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
       )}
       {tab === 'closet' && (
         <Closet
+          section={savedSection}
+          onSectionChange={setSavedSection}
           body={body}
           preference={preference}
           units={units}
@@ -306,7 +307,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           onOpenDiscover={() => setTab('discover')}
         />
       )}
-      <TabBar current={tab} onChange={setTab} />
+      <TabBar current={tab} onChange={setTab} onYourSize={editBody} />
     </div>
   );
 }

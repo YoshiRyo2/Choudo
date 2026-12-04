@@ -36,7 +36,7 @@ vi.mock('./ui/devTools', () => ({
 const WOMENS: BodyInput = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } };
 const liked: Swipe = { garmentId: 'edikted:1', sizeShown: 'M', liked: true, at: '2026-12-01T00:00:00.000Z' };
 
-function open(tab: 'For you' | 'Closet', body = WOMENS, more: Record<string, unknown> = {}) {
+function open(tab: 'For you' | 'Saved', body = WOMENS, more: Record<string, unknown> = {}) {
   localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(body));
   for (const [key, value] of Object.entries(more)) localStorage.setItem(key, JSON.stringify(value));
   render(<App />);
@@ -67,7 +67,7 @@ it('a women’s body: the second card is the brand’s, with a size; saved, it�
   const swipes = JSON.parse(localStorage.getItem(STORAGE_KEYS.swipes)!) as Swipe[];
   expect(swipes.at(-1)).toMatchObject({ garmentId: 'edikted:1', sizeShown: 'M', liked: true });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Closet' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
   expect(screen.getByText('Lace Top')).toBeTruthy();
 });
 
@@ -86,12 +86,12 @@ it('the public site shows no brand card, not even a liked one', () => {
   open('For you');
   expect(cards().some(isLaceTop)).toBe(false);
   cleanup();
-  open('Closet', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+  open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
 });
 
 it('a liked product shows as a small card with your size and no folder button', () => {
-  open('Closet', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+  open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
   expect(screen.getByRole('img', { name: 'Lace Top' })).toBeTruthy();
   expect(screen.getByText('By Edikted’s chart, you’re an M')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
@@ -102,7 +102,7 @@ it('a liked product shows as a small card with your size and no folder button', 
 
 it('a liked product gone from the file is skipped, never deleted', () => {
   products.length = 0;
-  open('Closet', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+  open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.swipes)!)).toEqual([liked]);
 });

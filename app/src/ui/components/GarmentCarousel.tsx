@@ -37,7 +37,11 @@ export function GarmentCarousel({ label, garments, selectedId, onSelect, headerA
     const before = track.scrollLeft;
     const call = ++centreCall.current;
     ownScroll.current = true;
-    card.scrollIntoView({ behavior, block: 'nearest', inline: 'center' });
+    const cardRect = card.getBoundingClientRect();
+    const trackRect = track.getBoundingClientRect();
+    const left = before + cardRect.left - trackRect.left - (trackRect.width - cardRect.width) / 2;
+    // scrollTo on the row only, so the page itself never moves.
+    track.scrollTo({ left, behavior });
     // Already in place (or at the row's end), nothing scrolls and no scroll event will clear the
     // flag: drop it if the row hasn't started moving shortly after, so the next swipe still counts.
     // Only for the latest centring: an older one's check mustn't clear a newer one's flag.
