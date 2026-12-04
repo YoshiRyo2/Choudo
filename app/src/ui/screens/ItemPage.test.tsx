@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '../test/dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
@@ -47,6 +47,7 @@ const show = (more: Partial<Props> = {}) => {
     onTryOn: vi.fn(),
     onEditBody: vi.fn(),
     showOdds: false,
+    showTape: false,
     ...more,
   };
   render(<ItemPage {...props} />);
@@ -106,6 +107,18 @@ describe('a brand product', () => {
     expect(pressed()).toBe('M, sold out');
     expect(document.body.textContent!.match(/sold out when we last checked/gi)).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Shop the M at Edikted' })).toBeTruthy();
+  });
+
+  it('the measuring tape, only when asked for, picks sizes too', () => {
+    show();
+    expect(screen.queryByRole('group', { name: /^Where your/ })).toBeNull();
+    cleanup();
+
+    show({ showTape: true });
+    const tape = within(screen.getByRole('group', { name: 'Where your bust falls on Edikted’s sizes' }));
+    fireEvent.click(tape.getByRole('button', { name: 'S' }));
+    expect(pressed()).toBe('S');
+    expect(screen.getByText('By their chart, S is too small for your bust.')).toBeTruthy();
   });
 
   it('shows up to three others in your size, and opens them', () => {

@@ -226,6 +226,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         onTryOn={tryOn}
         onEditBody={editBody}
         showOdds={testing}
+        showTape={DEV_TOOLS || testing}
       />
     );
   }

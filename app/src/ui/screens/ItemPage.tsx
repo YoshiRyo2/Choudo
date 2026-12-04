@@ -3,9 +3,9 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer, priceText, soldOutNote } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, priceText, soldOutNote } from '@choudo/core/ui-logic/brandText';
 import { TRUST_WORD } from '@choudo/core/ui-logic/feedCard';
-import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
+import { brandSizeLine, tapeMarks } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
@@ -18,6 +18,7 @@ import { GarmentIcon } from '../components/GarmentIcon';
 import { HangTag } from '../components/HangTag';
 import { ShopLink } from '../components/ShopLink';
 import { SizeTabs } from '../components/SizeTabs';
+import { SizeTape } from '../components/SizeTape';
 import './ItemPage.css';
 
 interface ItemPageProps {
@@ -35,6 +36,8 @@ interface ItemPageProps {
   onEditBody: () => void;
   /** Test mode: each zone's chances. */
   showOdds: boolean;
+  /** Development and Test mode: the measuring tape, until users have tried it. */
+  showTape: boolean;
 }
 
 /** One piece: its photo, its sizes, and how the picked one fits you. Give it a `key` per item. */
@@ -46,7 +49,7 @@ export function ItemPage({ item, ...props }: ItemPageProps) {
 type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
-function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen }: ItemProps & { product: BrandProduct }) {
+function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen, showTape }: ItemProps & { product: BrandProduct }) {
   const answer = brandAnswer(product, model);
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(answer.size) ? answer.size : null;
@@ -75,6 +78,15 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       onBack={onBack}
     >
       <SizeTabs sizes={product.sizes} selected={size} soldOut={product.sizes.filter((s) => !product.sizesInStock.includes(s))} onSelect={setSize} />
+      {showTape && (
+        <SizeTape
+          brand={brand}
+          sizes={product.sizes}
+          selected={size}
+          marks={tapeMarks(brandChartAnswer(product, model), product, model.measurements.bodyType)}
+          onSelect={setSize}
+        />
+      )}
       <div className="item-page__answer" aria-live="polite">
         <p className="item-page__sentence">{brandSizeLine(product, model, size)}</p>
         {notes.map((note) => (

@@ -8,7 +8,7 @@ import type { BrandProduct } from '@choudo/core/domain/links';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
 
-const { product, products, devTools } = vi.hoisted(() => {
+const { product, products, devTools, flag } = vi.hoisted(() => {
   /** FAKE: a made-up product. */
   const product = {
     id: 'edikted:1',
@@ -23,9 +23,16 @@ const { product, products, devTools } = vi.hoisted(() => {
     kind: 'top',
     publishedAt: '2026-11-28T18:00:00.000Z',
   } satisfies BrandProduct;
-  return { product, products: [product] as BrandProduct[], devTools: { on: true } };
+  return { product, products: [product] as BrandProduct[], devTools: { on: true }, flag: { on: false } };
 });
 vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: products }));
+/** The public site with the brand feed on: no dev tools, no Test mode. */
+vi.mock('./links/service', async (original) => ({
+  ...(await original<typeof import('./links/service')>()),
+  get BRAND_FEED_ON_WEB() {
+    return flag.on;
+  },
+}));
 vi.mock('./ui/devTools', () => ({
   get DEV_TOOLS() {
     return devTools.on;
@@ -55,6 +62,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   devTools.on = true;
+  flag.on = false;
   products.splice(0, products.length, product);
 });
 afterEach(cleanup);
@@ -148,4 +156,18 @@ it('Saved: a liked product opens its item page, and Back returns to Liked', () =
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Saved');
   expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Liked' }).checked).toBe(true);
+});
+
+it('the measuring tape shows in development, never on the public site', () => {
+  const openLaceTop = () => {
+    open('For you');
+    fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+    return screen.queryByRole('group', { name: /^Where your bust falls/ });
+  };
+  expect(openLaceTop()).toBeTruthy();
+  cleanup();
+  devTools.on = false;
+  flag.on = true;
+  expect(openLaceTop()).toBeNull();
+  expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
 });
