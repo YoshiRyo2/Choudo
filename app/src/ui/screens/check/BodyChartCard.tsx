@@ -31,7 +31,7 @@ import { FollowUpLink } from '../../components/FollowUpLink';
 export interface BodyChartCardProps {
   link: BodyChartLink;
   model: BodyModel;
-  /** "Add your measurement" opens Edit body. */
+  /** "Add your measurement" opens Your size. */
   onEditBody: () => void;
 }
 

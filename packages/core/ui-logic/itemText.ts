@@ -39,6 +39,9 @@ export function brandSizeLine(
   return `By their chart, ${size} ${clauses.join(' but ')}.${soldOut}`;
 }
 
+/** The size the Shop button names: the picked one, when you can buy it. */
+export const shopSize = (picked: string, inStock: readonly string[]): string | undefined => (inStock.includes(picked) ? picked : undefined);
+
 /** Where each measurement falls along a tape of the piece's sizes, one equal cell each: 0 its start, 1 its end. */
 export function tapeMarks(answer: BodyChartAnswer, product: Pick<BrandProduct, 'chartKey' | 'sizes'>, bodyType: BodyType): { label: string; at: number }[] {
   const labels = chartLabels(product);

@@ -3,7 +3,7 @@ import { estimateBody, type BodyInput } from '../domain/body';
 import type { BrandProduct } from '../domain/links';
 import { brandChartAnswer } from './brandText';
 import { bodyChartWhy } from './checkText';
-import { brandSizeLine, tapeMarks } from './itemText';
+import { brandSizeLine, shopSize, tapeMarks } from './itemText';
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 /** FAKE: a made-up product, sized by Edikted's real chart. */
@@ -62,6 +62,13 @@ describe('brandSizeLine', () => {
 
   it('a men’s body has a chest', () => {
     expect(brandSizeLine(top, bodyWith({ chestCm: 87 }, 'mens'), 'S')).toBe('By their chart, S is too small for your chest.');
+  });
+});
+
+describe('shopSize', () => {
+  it('names the picked size only when you can buy it', () => {
+    expect(shopSize('M', ['S', 'M'])).toBe('M');
+    expect(shopSize('XS', ['S', 'M'])).toBeUndefined();
   });
 });
 

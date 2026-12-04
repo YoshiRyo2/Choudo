@@ -340,7 +340,7 @@ describe('odds wording', () => {
 describe('preferenceNote', () => {
   it('says what the verdict is compared with', () => {
     expect(preferenceNote(preferenceSpec(null, 'slim'))).toBe('Compared with how you like tees: slim.');
-    expect(preferenceNote(preferenceSpec(null, null))).toMatch(/^Assuming you like a regular fit/);
+    expect(preferenceNote(preferenceSpec(null, null))).toBe('Assuming you like a regular fit. Tell us how you like tees under Your size.');
     expect(preferenceNote(preferenceSpec({ kind: 'measured', chestFlatCm: 53, lengthCm: 74 }, null))).toBe('Compared with the tee you measured.');
     expect(preferenceNote(preferenceSpec({ kind: 'catalogue', garmentId: 'gildan-5000', size: 'M' }, null))).toBe(
       'Compared with the tee you own and like.',

@@ -5,7 +5,7 @@ import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { brandAnswer, brandChartAnswer, brandTrust, priceText, soldOutNote } from '@choudo/core/ui-logic/brandText';
 import { TRUST_WORD } from '@choudo/core/ui-logic/feedCard';
-import { brandSizeLine, tapeMarks } from '@choudo/core/ui-logic/itemText';
+import { brandSizeLine, shopSize, tapeMarks } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
@@ -108,7 +108,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
         )}
       </p>
       <div className="item-page__shop">
-        <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : size} />
+        <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopSize(size, product.sizesInStock)} />
         <p>Your measurements never leave your phone.</p>
       </div>
       {others.length > 0 && (

@@ -106,6 +106,14 @@ describe('a brand product', () => {
     show({ item: product(1, { sizesInStock: ['S'] }) });
     expect(pressed()).toBe('M, sold out');
     expect(document.body.textContent!.match(/sold out when we last checked/gi)).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
+  });
+
+  it('Shop names the picked size only when it’s in stock', () => {
+    show({ item: product(1, { sizesInStock: ['S', 'M', 'L', 'XL'] }) });
+    fireEvent.click(screen.getByRole('button', { name: /^XS/ }));
+    expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
+    pick('M');
     expect(screen.getByRole('link', { name: 'Shop the M at Edikted' })).toBeTruthy();
   });
 

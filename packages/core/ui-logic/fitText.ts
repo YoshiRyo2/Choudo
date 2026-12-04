@@ -727,7 +727,7 @@ export function personalOddsText(z: ZoneOdds, garment: Pick<Garment, 'category'>
 export function preferenceNote(spec: PreferenceSpec): string {
   if (spec.source === 'anchor') return spec.anchor?.garmentId ? 'Compared with the tee you own and like.' : 'Compared with the tee you measured.';
   if (spec.source === 'style') return `Compared with how you like tees: ${FIT_STYLE_TEXT[spec.style].label.toLowerCase()}.`;
-  return 'Assuming you like a regular fit. Tell us how you like tees under Edit body.';
+  return 'Assuming you like a regular fit. Tell us how you like tees under Your size.';
 }
 
 // ---------- how far to trust the answer ----------
