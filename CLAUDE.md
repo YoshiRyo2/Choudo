@@ -184,7 +184,8 @@ app/src/
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
                  AboutSheet (from the body screen and the Closet header),
                  ConfirmButton, TapeScale, SegmentedControl, NumberInput
-    state/       usePersistentState (localStorage), useCloset.ts, useBackStack.ts (what's on show, one history entry per opened screen)
+    state/       usePersistentState (localStorage), useCloset.ts, useBackStack.ts (what's on show, one history entry per opened screen),
+                 useScreenScroll.ts (each screen starts at its top; Back from an item page returns to the tile that opened it)
     motion.ts    the figure's hop when the stamp lands (translate only)
     focus.ts     refocus after a remount without a tap-drawn ring (`[data-pointer-focus]`)
     analytics.ts track(event): the fixed GoatCounter events, once per session; a no-op without it

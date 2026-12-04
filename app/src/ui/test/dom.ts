@@ -15,8 +15,12 @@ if (dialog && !dialog.showModal) {
     this.dispatchEvent(new Event('close'));
   };
 }
-// jsdom logs "not implemented" for window.scrollTo (App scrolls a new tab to its top).
-if (globalThis.window) window.scrollTo = () => {};
+// jsdom logs "not implemented" for window.scrollTo: this one only keeps how far down the page is (App moves it).
+if (globalThis.window) {
+  window.scrollTo = ((_x: number, y: number) => {
+    Object.defineProperty(window, 'scrollY', { value: y, configurable: true, writable: true });
+  }) as typeof window.scrollTo;
+}
 if (globalThis.Element) {
   Element.prototype.scrollTo ??= function () {};
   Element.prototype.scrollIntoView ??= function () {};

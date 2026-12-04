@@ -105,6 +105,14 @@ describe('getting around', () => {
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Outfits' }).checked).toBe(true);
   });
 
+  it('the Fitting room starts at its top when opened from an item page, however far down the tab was', () => {
+    render(<App />);
+    window.scrollTo(0, 800);
+    goToFittingRoom();
+    expect(screen.getByRole('heading', { level: 1, name: 'Fitting room' })).toBeTruthy();
+    expect(window.scrollY).toBe(0);
+  });
+
   it('Your size starts at its top, however far down the page you were', () => {
     render(<App />);
     const scrollTo = vi.spyOn(window, 'scrollTo');

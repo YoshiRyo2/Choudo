@@ -28,6 +28,7 @@ import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 import { useBackStack } from './ui/state/useBackStack';
 import { useCloset } from './ui/state/useCloset';
 import { usePersistentState } from './ui/state/usePersistentState';
+import { useScreenScroll } from './ui/state/useScreenScroll';
 import {
   DEFAULT_UNITS,
   EMPTY_OUTFIT,
@@ -144,10 +145,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   useEffect(() => {
     if (onTabs) track(TAB_EVENTS[tab]);
   }, [onTabs, tab]);
-  // Every screen starts at its top (Try it on from far down the Check tab lands on the figure).
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [onTabs, screen, tab, item]);
+  const onTabsClick = useScreenScroll([onTabs, screen, tab, item], item !== null);
 
   if (body && screen === 'fit') {
     return (
@@ -240,7 +238,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         />
       )}
       {/* Kept while an item is open, so Back finds it as it was. */}
-      <div className="app-shell" hidden={item !== null}>
+      <div className="app-shell" hidden={item !== null} onClickCapture={onTabsClick}>
         {tab === 'check' && (
           <Check
             model={model}
