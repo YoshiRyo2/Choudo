@@ -10,6 +10,7 @@ import type { BodyModel, BodyType } from '../../domain/body';
 import type { CatalogueScope, Garment, GarmentCategory } from '../../domain/garments';
 import type { BrandProduct, PieceKind } from '../../domain/links';
 import { brandChartAnswer } from '../brandText';
+import { needsBetterFit } from '../itemText';
 import type { Swipe } from './stored';
 
 /** Add a swipe, replacing any earlier swipe on the same garment. */
@@ -77,4 +78,22 @@ export function alsoFits(item: BrandProduct, candidates: readonly BrandProduct[]
     return answer.kind === 'size' && !answer.loose && p.sizesInStock.includes(answer.size);
   };
   return candidates.filter((p) => p.id !== item.id && p.kind === item.kind && fits(p)).slice(0, n);
+}
+
+/** A pasted link's piece: what the link says, and its kind. */
+type LinkedPiece = Pick<BrandProduct, 'chartKey' | 'handle' | 'kind'>;
+
+const isPiece = (product: BrandProduct, piece: Pick<LinkedPiece, 'chartKey' | 'handle'>) => product.chartKey === piece.chartKey && product.handle === piece.handle;
+
+/** The catalogue's product for a pasted link, if it has it. */
+export const catalogueMatch = (piece: Pick<LinkedPiece, 'chartKey' | 'handle'>, candidates: readonly BrandProduct[]): BrandProduct | null =>
+  candidates.find((p) => isPiece(p, piece)) ?? null;
+
+/** Other products of the same kind where every measurement lands in one size you can buy, in the candidates' order. */
+export function betterFits(piece: LinkedPiece, candidates: readonly BrandProduct[], model: BodyModel, n = 4): BrandProduct[] {
+  const fits = (p: BrandProduct) => {
+    const answer = brandChartAnswer(p, model);
+    return answer.kind === 'size' && !needsBetterFit(answer) && p.sizesInStock.includes(answer.size);
+  };
+  return candidates.filter((p) => p.kind === piece.kind && !isPiece(p, piece) && fits(p)).slice(0, n);
 }

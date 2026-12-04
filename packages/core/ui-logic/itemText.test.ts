@@ -3,7 +3,7 @@ import { estimateBody, type BodyInput } from '../domain/body';
 import type { BrandProduct } from '../domain/links';
 import { brandChartAnswer } from './brandText';
 import { bodyChartWhy } from './checkText';
-import { brandSizeLine, shopSize, tapeMarks } from './itemText';
+import { brandSizeLine, needsBetterFit, shopSize, tapeMarks } from './itemText';
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 /** FAKE: a made-up product, sized by Edikted's real chart. */
@@ -69,6 +69,33 @@ describe('shopSize', () => {
   it('names the picked size only when you can buy it', () => {
     expect(shopSize('M', ['S', 'M'])).toBe('M');
     expect(shopSize('XS', ['S', 'M'])).toBeUndefined();
+  });
+});
+
+describe('needsBetterFit', () => {
+  const needs = (piece: BrandProduct, overrides: BodyInput['overrides']) => needsBetterFit(brandChartAnswer(piece, bodyWith(overrides)));
+
+  it('measurements in one size, or in different ones', () => {
+    expect(needs(dress, { chestCm: 87, waistCm: 71, hipsCm: 96 })).toBe(false);
+    expect(needs(dress, { chestCm: 87, waistCm: 71, hipsCm: 100 })).toBe(true);
+  });
+
+  it('on a boundary counts as the larger size', () => {
+    // 86.4 cm is Edikted's S / M boundary.
+    expect(needs(dress, { chestCm: 86.4, waistCm: 71, hipsCm: 96 })).toBe(false);
+  });
+
+  it('smaller than its smallest size, even with another measurement in it, or bigger than its largest', () => {
+    expect(needs(top, { chestCm: 74 })).toBe(true);
+    expect(needs(dress, { chestCm: 74, waistCm: 62, hipsCm: 86 })).toBe(true);
+    expect(needs(top, { chestCm: 115 })).toBe(true);
+  });
+
+  it('an estimated waist in another size doesn’t count', () => {
+    const model = bodyWith({ chestCm: 87, hipsCm: 96 });
+    const answer = brandChartAnswer(dress, model);
+    expect(answer.places.find((p) => p.measure === 'waist')).toMatchObject({ unused: true, place: { size: 'L' } });
+    expect(needsBetterFit(answer)).toBe(false);
   });
 });
 

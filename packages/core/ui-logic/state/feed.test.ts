@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estimateBody } from '../../domain/body';
 import type { BrandProduct } from '../../domain/links';
-import { alsoFits, brandProductsFor, buildFeed, mixFeed, likedIds, outOfSizeLast, recordSwipe, unlike } from './feed';
+import { alsoFits, betterFits, brandProductsFor, buildFeed, catalogueMatch, mixFeed, likedIds, outOfSizeLast, recordSwipe, unlike } from './feed';
 import type { Swipe } from './stored';
 
 const garments = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
@@ -100,22 +100,23 @@ describe('brand products in the feed', () => {
   });
 });
 
+/** FAKE: made-up tops, sized by Edikted's real chart. */
+const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => ({
+  id: `edikted:${n}`,
+  chartKey: 'edikted',
+  handle: `top-${n}`,
+  title: `Top ${n}`,
+  url: `https://edikted.com/products/top-${n}`,
+  photos: ['https://cdn.shopify.com/a.jpg'],
+  price: null,
+  sizes: ['XS', 'S', 'M', 'L', 'XL'],
+  sizesInStock: ['M'],
+  kind: 'top',
+  publishedAt: '2026-11-28T18:00:00.000Z',
+  ...more,
+});
+
 describe('alsoFits', () => {
-  /** FAKE: made-up tops, sized by Edikted's real chart. */
-  const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => ({
-    id: `edikted:${n}`,
-    chartKey: 'edikted',
-    handle: `top-${n}`,
-    title: `Top ${n}`,
-    url: `https://edikted.com/products/top-${n}`,
-    photos: ['https://cdn.shopify.com/a.jpg'],
-    price: null,
-    sizes: ['XS', 'S', 'M', 'L', 'XL'],
-    sizesInStock: ['M'],
-    kind: 'top',
-    publishedAt: '2026-11-28T18:00:00.000Z',
-    ...more,
-  });
   const bustM = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } });
 
   it('other pieces of the same kind you can buy in your size, in order, three at most', () => {
@@ -135,5 +136,49 @@ describe('alsoFits', () => {
 
   it('leaves out pieces that may be loose', () => {
     expect(alsoFits(product(1), [product(2, { sizes: ['L', 'XL'], sizesInStock: ['L', 'XL'] }), product(3)], bustM).map((p) => p.id)).toEqual(['edikted:3']);
+  });
+});
+
+describe('betterFits', () => {
+  const dress = (n: number, more: Partial<BrandProduct> = {}) => product(n, { kind: 'dress', sizesInStock: ['S', 'M', 'L'], ...more });
+  const body = (chestCm: number, waistCm: number, hipsCm: number) =>
+    estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm, waistCm, hipsCm } });
+  const allM = body(87, 71, 96);
+  const pasted = { chartKey: 'edikted', handle: 'top-1', kind: 'dress' } as const;
+  const ids = (candidates: BrandProduct[], model = allM) => betterFits(pasted, candidates, model).map((p) => p.id);
+
+  it('others of the same kind that fit in one size, in order, four at most', () => {
+    const candidates = [
+      dress(9),
+      // The pasted piece itself.
+      dress(1),
+      product(2),
+      dress(3, { sizesInStock: ['S', 'L'] }),
+      // May be loose, then too small.
+      dress(4, { sizes: ['L', 'XL'], sizesInStock: ['L', 'XL'] }),
+      dress(5, { sizes: ['XS', 'S'], sizesInStock: ['XS', 'S'] }),
+      dress(8),
+      dress(7),
+      dress(6),
+      dress(10),
+    ];
+    expect(ids(candidates)).toEqual(['edikted:9', 'edikted:8', 'edikted:7', 'edikted:6']);
+  });
+
+  it('the same handle at another brand isn’t the pasted piece', () => {
+    expect(ids([dress(1, { id: 'princesspolly:1', chartKey: 'princesspolly', sizes: ['US 4'], sizesInStock: ['US 4'] })], body(86.4, 68.6, 94))).toEqual(['princesspolly:1']);
+  });
+
+  it('nothing when every candidate splits your measurements too', () => {
+    expect(ids([dress(2), dress(3)], body(87, 71, 100))).toEqual([]);
+    expect(ids([])).toEqual([]);
+  });
+});
+
+describe('catalogueMatch', () => {
+  it('the same brand’s product with that handle, or none', () => {
+    const candidates = [product(1, { chartKey: 'princesspolly' }), product(2), product(1)];
+    expect(catalogueMatch({ chartKey: 'edikted', handle: 'top-1' }, candidates)).toBe(candidates[2]);
+    expect(catalogueMatch({ chartKey: 'edikted', handle: 'top-9' }, candidates)).toBeNull();
   });
 });
