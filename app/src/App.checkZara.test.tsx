@@ -60,6 +60,7 @@ function answerWith(by: { search?: () => Promise<Response>; guide?: () => Promis
 
 function open() {
   store(STORAGE_KEYS.body, WOMENS);
+  store(STORAGE_KEYS.units, 'metric');
   render(<App />);
   // Opening on Check counts check-opened; the tests below look at what comes after.
   vi.mocked(track).mockClear();

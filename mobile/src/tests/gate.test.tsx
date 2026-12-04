@@ -46,6 +46,7 @@ test('Edit body in the Fitting room opens the Body screen', async () => {
 test('first run end to end: Body, then Skip for now on the fit reference, lands in the tabs', async () => {
   await renderRouter(appDir, { initialUrl: '/' });
   expect(screen).toHavePathname('/body');
+  await fireEvent.press(screen.getByText('cm, kg'));
   await fireEvent.changeText(screen.getByLabelText('Height'), '170');
   await fireEvent.changeText(screen.getByLabelText('Weight'), '65');
   await fireEvent.press(screen.getByRole('button', { name: 'Go to fitting room' }));

@@ -38,7 +38,7 @@ export const EMPTY_FORM: BodyForm = {
   heightFt: '',
   heightIn: '',
   weight: '',
-  bodyType: 'mens',
+  bodyType: 'womens',
   overrides: { chest: '', waist: '', hips: '', inseam: '' },
   braSize: '',
   braSystem: 'us',

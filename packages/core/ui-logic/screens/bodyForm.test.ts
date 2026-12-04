@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { braSizeProblemText, EMPTY_FORM, formToInput, inputToForm, parseNumber, switchUnits, type BodyForm } from './bodyForm';
+import { DEFAULT_UNITS } from '../state/stored';
 
-const metric: BodyForm = { ...EMPTY_FORM, heightCm: '176', weight: '85' };
+const metric: BodyForm = { ...EMPTY_FORM, bodyType: 'mens', heightCm: '176', weight: '85' };
+
+it('a new visitor starts on women’s clothes and ft/lb', () => {
+  expect(EMPTY_FORM.bodyType).toBe('womens');
+  expect(DEFAULT_UNITS).toBe('imperial');
+});
 
 describe('parseNumber', () => {
   it('reads numbers, commas and blanks', () => {

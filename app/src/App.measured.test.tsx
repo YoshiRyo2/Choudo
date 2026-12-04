@@ -3,6 +3,7 @@ import './ui/test/dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { enterBody } from './ui/test/body';
 import { goToFittingRoom } from './ui/test/fittingRoom';
 import { measuredGarment } from '@choudo/core/ui-logic/state/measured';
 import { STORAGE_KEYS, type FitTestRecord, type StoredMeasured } from '@choudo/core/ui-logic/state/stored';
@@ -21,6 +22,7 @@ function storedTee(tester = 'T01', piece = 1): StoredMeasured {
 
 function openFittingRoom({ testMode = true, body = HEIGHT_WEIGHT as object, measured = [] as StoredMeasured[] } = {}) {
   localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(body));
+  localStorage.setItem(STORAGE_KEYS.units, JSON.stringify('metric'));
   localStorage.setItem(STORAGE_KEYS.testMode, JSON.stringify(testMode));
   localStorage.setItem(STORAGE_KEYS.measured, JSON.stringify(measured));
   render(<App />);
@@ -153,8 +155,7 @@ describe('a measured garment in Test mode', () => {
     expect(stored<unknown[]>(STORAGE_KEYS.fitTests)).toHaveLength(1);
     // The next tester enters their own body.
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Clothes from every brand, in your size.');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '170' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '70' } });
+    enterBody(170, 70);
     fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fitting room');
   });

@@ -62,6 +62,7 @@ function answerWith(by: { chart?: () => Promise<Response>; product?: () => Promi
 
 function open(body: BodyInput | null = WOMENS) {
   if (body) store(STORAGE_KEYS.body, body);
+  store(STORAGE_KEYS.units, 'metric');
   render(<App />);
   // Opening on Check counts check-opened; the tests below look at what comes after.
   vi.mocked(track).mockClear();

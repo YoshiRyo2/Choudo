@@ -450,7 +450,8 @@ or `app/`. The UI only calls their public functions.
   (`zoneName`, `describeZone`, `summarize`, `measureHintText`; `GarmentFit.bodyType`).
 
 ## Body estimates (source of truth is `domain/body/`)
-- `bodyType: "womens" | "mens"` on the body input (men's is the default and v1's).
+- `bodyType: "womens" | "mens"` on the body input. A new visitor's form starts on women's
+  (`EMPTY_FORM`) and in ft/lb (`DEFAULT_UNITS`); anything stored wins. v1 bodies were men's.
 - Men's girths: power law from an ANSUR II-rounded reference body (unchanged since v1).
 - Women's bust, waist, hips and inseam: least-squares on height and weight over the ANSUR II
   female public data (1,986 women), each coefficient cited with R² and residual SD in

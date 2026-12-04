@@ -3,6 +3,7 @@ import './ui/test/dom';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { enterBody } from './ui/test/body';
 import { goToFittingRoom } from './ui/test/fittingRoom';
 import { EMPTY_OUTFIT, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 
@@ -105,19 +106,31 @@ describe('a first visit', () => {
     sessionStorage.clear();
   });
 
+  it('starts on women’s clothes, in feet and pounds', () => {
+    render(<App />);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Women’s clothes' }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'ft, lb' }).checked).toBe(true);
+    expect(screen.getByRole('textbox', { name: 'Feet' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Inches' })).toBeTruthy();
+  });
+
+  it('takes cm and kg after choosing them', () => {
+    render(<App />);
+    enterBody(165, 58);
+    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
+    expect(screen.getByText('Sized for 165 cm, 58 kg')).toBeTruthy();
+  });
+
   it('goes straight to the app, without the fit-reference step', () => {
     render(<App />);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '165' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '60' } });
+    enterBody(165, 60);
     fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
     expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('For you');
   });
 
   it('a bust typed on the first visit survives opening Your size and cancelling', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Women’s clothes' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '165' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '60' } });
+    enterBody(165, 60);
     const bust = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Full bust/ });
     fireEvent.change(bust(), { target: { value: '91' } });
     fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
@@ -130,4 +143,15 @@ describe('a first visit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
     expect(bust().value).toBe('91');
   });
+});
+
+it('a returning visitor keeps their saved body type and units', () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  localStorage.setItem(STORAGE_KEYS.body, JSON.stringify({ heightCm: 176, weightKg: 80, bodyType: 'mens' }));
+  localStorage.setItem(STORAGE_KEYS.units, JSON.stringify('metric'));
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Men’s clothes' }).checked).toBe(true);
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'cm, kg' }).checked).toBe(true);
 });

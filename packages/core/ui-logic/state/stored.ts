@@ -61,6 +61,8 @@ export interface StoredMeasured {
 
 /** Display units. Metric = cm + kg, imperial = in + lb. Storage is always metric. */
 export type UnitSystem = 'metric' | 'imperial';
+/** What a new visitor sees until they choose: Choudo's audience is in the US. */
+export const DEFAULT_UNITS: UnitSystem = 'imperial';
 
 export interface Outfit {
   topId: string | null;
