@@ -127,7 +127,7 @@ it('an Edikted style code: asks what kind of piece; a rough guess from height an
   expect(card().getByRole('button', { name: 'Not bottoms?' })).toBeTruthy();
 
   fireEvent.click(within(trust).getByRole('button', { name: 'Add your measurement' }));
-  expect(screen.getByRole('heading', { level: 1, name: 'Your measurements' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'Your size' })).toBeTruthy();
 });
 
 it('an Edikted link from a collection reads its kind from the collection', async () => {

@@ -103,4 +103,22 @@ describe('a first visit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
     expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('For you');
   });
+
+  it('a bust typed on the first visit survives opening Your size and cancelling', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Women’s clothes' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '165' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '60' } });
+    const bust = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Full bust/ });
+    fireEvent.change(bust(), { target: { value: '91' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
+    fireEvent.change(bust(), { target: { value: '120' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
+    expect(bust().value).toBe('91');
+  });
 });

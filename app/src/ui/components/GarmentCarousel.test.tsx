@@ -11,7 +11,7 @@ const TRACK = 500;
 
 /**
  * Lays the track out: cards CARD wide side by side, the track TRACK wide, offset by its
- * scrollLeft. `scrollIntoView` moves the track only when `moves` says so (the first card can't
+ * scrollLeft. `scrollTo` moves the track (never the page) only when `moves` says so (the first card can't
  * be centred, so a re-centre on it doesn't move the row).
  */
 function layout(track: HTMLElement, moves: () => number | null) {
@@ -21,14 +21,14 @@ function layout(track: HTMLElement, moves: () => number | null) {
       const left = i * CARD - track.scrollLeft;
       return { left, width: CARD, right: left + CARD, top: 0, bottom: 100, height: 100, x: left, y: 0, toJSON: () => ({}) };
     };
-    (child as HTMLElement).scrollIntoView = () => {
-      const to = moves();
-      if (to !== null) {
-        track.scrollLeft = to;
-        fireEvent.scroll(track);
-      }
-    };
   });
+  track.scrollTo = () => {
+    const to = moves();
+    if (to !== null) {
+      track.scrollLeft = to;
+      fireEvent.scroll(track);
+    }
+  };
 }
 
 describe('GarmentCarousel', () => {
