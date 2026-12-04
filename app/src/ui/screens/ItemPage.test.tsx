@@ -136,6 +136,11 @@ describe('a brand product', () => {
     expect(screen.queryByText('Also fits you')).toBeNull();
   });
 
+  it('moves focus to its name, so a screen reader says what opened', () => {
+    show();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
   it('Back and Save', () => {
     const { onBack, onToggleSave } = show({ saved: true });
     const save = screen.getByRole('button', { name: 'Save Edikted Lace Top 1' });

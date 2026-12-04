@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
@@ -19,6 +19,7 @@ import { HangTag } from '../components/HangTag';
 import { ShopLink } from '../components/ShopLink';
 import { SizeTabs } from '../components/SizeTabs';
 import { SizeTape } from '../components/SizeTape';
+import { refocus } from '../focus';
 import './ItemPage.css';
 
 interface ItemPageProps {
@@ -180,6 +181,9 @@ interface ItemFrameProps {
 
 /** What every item page shares: the photo with Back and Save on it, then the piece's name over its sizes. */
 function ItemFrame({ brand, name, price, photo, saved, onToggleSave, onBack, children }: ItemFrameProps) {
+  const title = useRef<HTMLHeadingElement>(null);
+  // The tapped card is gone: start from the name (no ring, it isn't a control).
+  useEffect(() => refocus(title.current!, true), []);
   return (
     <main className="item-page">
       <div className="item-page__photo">
@@ -207,7 +211,9 @@ function ItemFrame({ brand, name, price, photo, saved, onToggleSave, onBack, chi
           <p className="item-page__brand">
             <span>{brand}</span> {price && <span className="num">{price}</span>}
           </p>
-          <h1>{name}</h1>
+          <h1 ref={title} tabIndex={-1}>
+            {name}
+          </h1>
         </header>
         {children}
       </div>

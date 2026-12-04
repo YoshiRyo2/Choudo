@@ -11,7 +11,7 @@ interface SizeTapeProps {
 }
 
 /** Labels closer than this (a share of the tape) would touch on a phone. */
-const LABEL_ROOM = 0.16;
+const LABEL_ROOM = 0.13;
 
 /** A measuring tape of a brand's sizes, marked where you fall on it. */
 export function SizeTape({ brand, sizes, selected, marks, onSelect }: SizeTapeProps) {
