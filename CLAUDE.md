@@ -181,7 +181,7 @@ app/src/
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
                  AboutSheet (from the body screen and the Closet header),
                  ConfirmButton, TapeScale, SegmentedControl, NumberInput
-    state/       usePersistentState (localStorage), useCloset.ts
+    state/       usePersistentState (localStorage), useCloset.ts, useBackStack.ts (what's on show, one history entry per opened screen)
     motion.ts    the figure's hop when the stamp lands (translate only)
     focus.ts     refocus after a remount without a tap-drawn ring (`[data-pointer-focus]`)
     analytics.ts track(event): the fixed GoatCounter events, once per session; a no-op without it
@@ -746,6 +746,8 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   mode or `BRAND_FEED_ON_WEB`), else on Check. The Fitting room opens from a garment or a saved outfit, and its
   Back returns there; the fitting-room outfit, the
   closet data and the fetched list live in `App` so any screen can put clothes on the mannequin.
+  The browser's own Back closes the open screen (item page, Fitting room, Your size, fit reference) and leaves
+  the site only from a main tab: open and close screens through `useBackStack`, which never changes the URL.
   Garments from links come first in the Fitting room (tagged "From your link") and the Closet;
   the For you feed is the catalogue's, as on the phone.
 - For you's cards: `ui-logic/feedCard.ts` picks the hang tag's size (only one you can buy), one fit line and

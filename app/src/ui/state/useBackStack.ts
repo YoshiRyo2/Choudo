@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from 'react';
+
+/** How many screens are open over the main tabs, on each history entry we add (none on the first). */
+type Entry = { choudoDepth: number } | null;
+const entryDepth = (): number => (history.state as Entry)?.choudoDepth ?? 0;
+
+/**
+ * Where the visitor is, with one browser history entry per opened screen, so the browser's or
+ * phone's own Back closes it. The entries never change the page's URL (ui/analytics.ts), and
+ * the places are kept in memory: a reload starts again at `first`.
+ */
+export function useBackStack<T>(first: T) {
+  const [here, setHere] = useState(first);
+  /** The place on each entry. Those past `depth` are kept after a Back, for Forward. */
+  const places = useRef([first]);
+  const depth = useRef(0);
+  /** Stepping off an entry from before a reload (StrictMode runs the effect twice). */
+  const leaving = useRef(false);
+
+  useEffect(() => {
+    const land = () => {
+      const to = entryDepth();
+      const place = places.current[to];
+      if (place === undefined) {
+        // An entry from before a reload: its screen is gone, so step back off it, once.
+        if (!leaving.current) history.go(depth.current - to);
+        leaving.current = true;
+        return;
+      }
+      leaving.current = false;
+      depth.current = to;
+      setHere(() => place);
+    };
+    land();
+    window.addEventListener('popstate', land);
+    return () => window.removeEventListener('popstate', land);
+  }, []);
+
+  /** Changes what's on show without a new entry: a main tab, or one open screen for another. */
+  const replace = (place: T) => {
+    places.current[depth.current] = place;
+    setHere(() => place);
+  };
+  /** Opens a screen over this one. */
+  const open = (place: T) => {
+    depth.current += 1;
+    places.current.length = depth.current;
+    // Else the browser scrolls after a Back, over the app's own scroll to the top.
+    history.scrollRestoration = 'manual';
+    history.pushState({ choudoDepth: depth.current } satisfies Entry, '');
+    replace(place);
+  };
+  /** Closes the open screen: to the place under it, or to `place` instead. */
+  const close = (place = places.current[depth.current - 1]) => {
+    if (depth.current === 0 || place === undefined) return;
+    depth.current -= 1;
+    history.back();
+    replace(place);
+  };
+
+  return { here, open, replace, close };
+}

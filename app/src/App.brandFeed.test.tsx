@@ -7,6 +7,7 @@ import type { BodyInput } from '@choudo/core/domain/body';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
+import { arriveAtApp, browserBack, hasLeftTheSite, historySettled } from './ui/test/browserHistory';
 
 const { product, products, devTools, flag } = vi.hoisted(() => {
   /** FAKE: a made-up product. */
@@ -186,4 +187,37 @@ it('Back finds For you as it was: the same filter, and a card saved meanwhile st
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Tops' }).checked).toBe(true);
   expect(cards().some(isLaceTop)).toBe(true);
+});
+
+it('the browser’s own Back closes an item page, to the tab even from a piece it suggested', async () => {
+  await arriveAtApp();
+  products.push({ ...product, id: 'edikted:2', title: 'Mesh Top', publishedAt: '2026-11-27T18:00:00.000Z' });
+  open('For you');
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Mesh Top/ }));
+  await browserBack();
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('For you');
+  expect(hasLeftTheSite()).toBe(false);
+  await browserBack();
+  expect(hasLeftTheSite()).toBe(true);
+});
+
+it('the browser’s own Back leaves the site after the item page’s Back', async () => {
+  await arriveAtApp();
+  open('For you');
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await historySettled();
+  await browserBack();
+  expect(hasLeftTheSite()).toBe(true);
+});
+
+it('Your size opened from an item page goes back to it', async () => {
+  await arriveAtApp();
+  open('For you', { heightCm: 165, weightKg: 58, bodyType: 'womens' });
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*(Fair|Rough)/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Add your/ }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Your size' })).toBeTruthy();
+  await browserBack();
+  expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
 });
