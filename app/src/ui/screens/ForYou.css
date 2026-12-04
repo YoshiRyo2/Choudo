@@ -1,0 +1,86 @@
+.for-you {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding-bottom: 32px;
+}
+
+.for-you__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px 20px 0;
+}
+.for-you__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.for-you__head svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.for-you__body,
+.for-you__link,
+.for-you__scope {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.for-you__body {
+  gap: 6px;
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+.for-you__link {
+  gap: 10px;
+  margin: 8px 0;
+  border-bottom: 1.5px solid var(--ink);
+  font-size: 0.9375rem;
+}
+.for-you__link svg { color: var(--ink); }
+.for-you__scope {
+  justify-self: start;
+  gap: 4px;
+  font-size: var(--step--1);
+}
+.for-you__scope span {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Every other column hangs 28 px lower. */
+.for-you__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 12px;
+  align-items: start;
+  margin: 0;
+  padding: 4px 12px 28px;
+  list-style: none;
+}
+.for-you__grid > :nth-child(even) { top: 28px; }
+
+.for-you__more {
+  display: flex;
+  margin: 24px auto 0;
+}
+
+@media (min-width: 768px) {
+  .for-you__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px 16px;
+    padding-inline: 20px;
+  }
+}

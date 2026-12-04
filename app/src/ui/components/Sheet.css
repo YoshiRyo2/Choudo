@@ -32,7 +32,7 @@
   font-size: var(--step--1);
   color: var(--muted);
 }
-.sheet__name { font-size: var(--type-title); font-weight: 800; }
+.sheet__name { font-size: var(--type-title); }
 .sheet__close {
   margin-left: auto;
   width: 44px;
@@ -40,7 +40,7 @@
   flex: none;
   border: 0;
   border-radius: 50%;
-  background: var(--peach-tint);
+  background: var(--tint);
   color: var(--ink);
   font-size: 1.5rem;
   line-height: 1;

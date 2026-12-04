@@ -117,7 +117,7 @@
 }
 .check-result__preview {
   padding: 8px 4px 4px;
-  background: var(--peach-tint);
+  background: var(--tint);
   cursor: pointer;
 }
 

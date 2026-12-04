@@ -1,0 +1,98 @@
+.feed-card {
+  position: relative;
+  min-width: 0;
+}
+
+.feed-card__open {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.feed-card__photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-card);
+  background: var(--tint-strong);
+}
+/* The photo keeps its own shape; 2:3 holds its place until it loads. */
+.feed-card__img {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  aspect-ratio: auto 2 / 3;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.feed-card__photo:has(.garment-icon) { aspect-ratio: 2 / 3; }
+.feed-card__photo .garment-icon {
+  width: 55%;
+  height: auto;
+}
+
+.feed-card__brand {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+.feed-card__name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.feed-card__line { margin-top: 2px; }
+.feed-card__trust { font-weight: 700; }
+
+.feed-card__save {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background: var(--surface) padding-box;
+  color: var(--ink);
+  cursor: pointer;
+}
+.feed-card__save svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.feed-card__save[aria-pressed='true'] svg { fill: currentColor; }
+
+/* The tooltip, for a mouse or the keyboard. */
+.feed-card__save::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.75rem;
+  opacity: 0;
+  pointer-events: none;
+}
+.feed-card__save:focus-visible::after { opacity: 1; }
+@media (hover: hover) {
+  .feed-card__save:hover::after { opacity: 1; }
+}

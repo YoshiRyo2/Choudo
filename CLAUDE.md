@@ -25,7 +25,7 @@ well-named modules over clever ones.
   product code (Zara: the link's number and the colour's id) goes out, never
   the body. Fetched garments live on the device (`choudo.fetched.v1`) and **never enter
   seed.json**. Brand photos are never warped onto the mannequin: Check thumbnails stay
-  thumbnails, while Discover's brand cards show the photo as it is.
+  thumbnails, while For you's brand cards (Discover on the phone) show the photo as it is.
   The phone asks the brand directly (Zara: through the fetch service only when Zara answers 403 / 429);
   the website asks the fetch service in `worker/` (neither brand sends a CORS header) and shows photos
   only from `image.uniqlo.com` and `static.zara.net` (`app/src/links/`). **The website reads Zara only
@@ -40,7 +40,7 @@ well-named modules over clever ones.
   `pieceKindOf` (top / dress / bottoms from the handle's or collection's words, else ask),
   `bodyChartAnswer` (each measurement's size, the largest wins, only sizes the piece is sold in).
   Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated).
-- **Brand feed (website only for now).** Discover mixes in real products from the body-chart brands, each with
+- **Brand feed (website only for now).** For you mixes in real products from the body-chart brands, each with
   your size by that brand's chart (`bodyChartAnswer`; never the fit engine, never the mannequin, never seed.json).
   They are a static file, `domain/links/brandProducts.generated.json`, written by `npm run catalogue:sync`
   (`app/scripts/brand-catalogue.mjs`: run by hand on a developer's machine, then committed; never by the site, the
@@ -171,10 +171,10 @@ app/src/
     screens/     Check + check/ResultCard (the phone's Check tab: where the site opens once a body exists),
                  BodyScreen (input), AnchorScreen (fit reference), FittingRoom (browse + size + fit),
                  FitTestPanel (Test mode), measured/ (Test mode: MeasuredPanel, MeasuredSheet, measuredForm.ts),
-                 Discover (swipe feed), Closet + closet/ (Liked, Folders, Outfits tabs)
+                 ForYou (the feed grid; the phone's Discover still swipes), Closet + closet/ (Liked, Folders, Outfits tabs)
     components/  Mannequin/ (Mannequin.tsx: the SVG; MascotHead.tsx: the fit-reactive face, a skin laid out
                  from g.head; skin.test.tsx checks the body and garments are identical under every head),
-                 Stamp/ (the ちょうど seal, useStampDrop), SwipeCard/,
+                 Stamp/ (the ちょうど seal, useStampDrop), FeedCard + HangTag, BrandSheet,
                  FitAnswer ("M fits you", verdict line, why-line in cm, reliability line over the stage),
                  GarmentIcon (card picture: photo or flat drawing),
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
@@ -184,7 +184,7 @@ app/src/
     motion.ts    the figure's hop when the stamp lands (translate only)
     focus.ts     refocus after a remount without a tap-drawn ring (`[data-pointer-focus]`)
     analytics.ts track(event): the fixed GoatCounter events, once per session; a no-op without it
-    styles.css   design tokens (colours, type scale; spec: docs/superpowers/specs/2026-11-22-playful-reskin-design.md)
+    styles.css   design tokens (colours, type scale; rules: .ux-profile.md; the phone keeps the Nov look for now)
   dev/landmarks/ dev-only landmark picker (/dev/landmarks), tops and pants: suggest.ts (landmarks
                  from the outline), seedWrite.ts (writes one "image" into seed.json), pickerModel.ts
                  (a kit per template: place order, labels, diagram)
@@ -734,17 +734,19 @@ production build). Keys from
 before the Choudo rename used the app's old prefix; `migrateAppRename` moves them over
 (when both exist, the `choudo.*` key wins).
 
-## Discover + Closet
+## For you (the phone's Discover) + Closet
 - The Fitting room browses Top / Bottom / Dress / Jacket (Dress only when a dress is on show or
   worn; it opens on Dress when one is worn). A dress takes the place of the top and bottom; a top
   or bottom takes it off. A worn jacket's sizes, odds, hint and fit sheet are worked out over the
   top or dress, and its readout says "With your hoodie under it" plus layer notes.
-- Navigation is a bottom `TabBar` (Check / Fitting room / Discover / Closet; the site opens on
+- Navigation is a bottom `TabBar` (Check / Fitting room / For you / Closet; the site opens on
   Check once a body is stored) with plain state in `App.tsx`; the fitting-room outfit, the
   closet data and the fetched list live in `App` so any screen can put clothes on the mannequin.
   Garments from links come first in the Fitting room (tagged "From your link") and the Closet;
-  Discover's feed is the catalogue's, as on the phone.
-- Discover feed (`buildFeed`): unseen garments in catalogue order, then passed ones oldest
+  the For you feed is the catalogue's, as on the phone.
+- For you's cards: `ui-logic/feedCard.ts` picks the hang tag's size (only one you can buy), one fit line and
+  one confidence word. 24 show at a time.
+- The feed (`buildFeed`): unseen garments in catalogue order, then passed ones oldest
   first; liked ones are left out, and only garments the catalogue toggle shows. The feed is
   fixed when the screen opens (or the toggle changes); at the end it says there are no more
   garments, offering Show all when the toggle hides some. Cards show the recommended size, or the middle size
