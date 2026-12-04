@@ -573,6 +573,14 @@ export function sizeTone(odds: GarmentOdds, sizeLabel: string): FitTone {
 }
 
 /**
+ * The size to call yours (the hang tag's): the recommended one, or null when every size is
+ * a bad fit, since the recommended one is then only the closest.
+ */
+export function yourSize(odds: GarmentOdds): string | null {
+  return odds.sizes.every((s) => sizeTone(odds, s.sizeLabel) === 'bad') ? null : odds.recommended;
+}
+
+/**
  * The headline for one size: the most likely verdict, worded by how sure we are,
  * or "Could go either way: M or L" when this size and another are close. `detail`
  * is the reliability line to carry under it (`reliabilityText`), if any.

@@ -18,6 +18,7 @@ import {
   isJustRight,
   headlineSize,
   sizeTone,
+  yourSize,
   formatDiff,
   garmentTag,
   GRADE_EXPLAINED,
@@ -279,6 +280,24 @@ describe('sizeTone', () => {
       }
     }
     expect(compared).toBeGreaterThan(50);
+  });
+});
+
+describe('yourSize', () => {
+  const tooTight = [sizeOdds('S', { 'too-tight': 1 }), sizeOdds('M', { 'too-tight': 0.9, snugger: 0.1 })];
+  const recommending = (recommended: string | null, ...sizes: SizeOdds[]): GarmentOdds => ({ ...oddsOf(...sizes), recommended });
+
+  it('is the recommended size, even a likely bad fit, when another size isn’t one', () => {
+    expect(yourSize(recommending('M', ...tooTight, sizeOdds('L', { roomier: 1 })))).toBe('M');
+  });
+
+  it('is none when every size is a bad fit: the recommended one is only the closest', () => {
+    expect(yourSize(recommending('M', ...tooTight))).toBeNull();
+    expect(yourSize(recommending('S', sizeOdds('S', { 'much-roomier': 1 })))).toBeNull();
+  });
+
+  it('is none when none is recommended', () => {
+    expect(yourSize(recommending(null, sizeOdds('M', { unknown: 1 })))).toBeNull();
   });
 });
 

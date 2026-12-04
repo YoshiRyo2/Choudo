@@ -3,7 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { brandText, CHECK_TEXT, colourLabel, garmentShopText, productBrand } from '@choudo/core/ui-logic/checkText';
-import { sizeTone } from '@choudo/core/ui-logic/fitText';
+import { yourSize } from '@choudo/core/ui-logic/fitText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { middleSize } from '@choudo/core/ui-logic/state/outfit';
@@ -37,8 +37,7 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
   const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
   const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
   const [size, setSize] = useState(() => odds.recommended ?? middleSize(garment));
-  // When every size is a bad fit, the one recommended is only the closest: not yours.
-  const yours = odds.sizes.every((s) => sizeTone(odds, s.sizeLabel) === 'bad') ? null : odds.recommended;
+  const yours = yourSize(odds);
   const colorName = product.colorName ? colourLabel(product.colorName) : null;
   const credit = brandText(productBrand(garment)).photoCredit;
 
