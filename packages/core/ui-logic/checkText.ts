@@ -180,6 +180,14 @@ export const BODY_CHART_TEXT = {
   sizes: 'Their sizes',
 } as const;
 
+const KIND_PLURAL: Record<PieceKind, string> = { top: 'tops', dress: 'dresses', bottoms: 'bottoms' };
+
+/** Under a piece that's loose, too big or between sizes: others that fit in one size. */
+export const BETTER_FITS_TEXT = {
+  title: 'These fit you better',
+  why: (kind: PieceKind): string => `Similar ${KIND_PLURAL[kind]} where your measurements land in one size`,
+} as const;
+
 /** The chip that lets you change a kind guessed from the link: "Not a dress?". */
 export const notKindText = (kind: PieceKind): string => (kind === 'bottoms' ? 'Not bottoms?' : `Not a ${PIECE_KIND_LABEL[kind].toLowerCase()}?`);
 

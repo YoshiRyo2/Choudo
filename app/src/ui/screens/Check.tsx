@@ -59,6 +59,9 @@ export function Check({
   onTryOn,
   onEditBody,
   onColor,
+  candidates,
+  onOpenItem,
+  showTape,
   unsupportedHosts,
 }: CheckProps) {
   const [text, setText] = useState('');
@@ -136,7 +139,17 @@ export function Check({
         />
       )}
 
-      {state.kind === 'body-chart' && <BodyChartCard key={state.link.url} link={state.link} model={model} onEditBody={onEditBody} />}
+      {state.kind === 'body-chart' && (
+        <BodyChartCard
+          key={state.link.url}
+          link={state.link}
+          model={model}
+          candidates={candidates}
+          onOpenItem={onOpenItem}
+          onEditBody={onEditBody}
+          showTape={showTape}
+        />
+      )}
 
       {others.length > 0 && (
         <section className="check__recent" aria-labelledby="check-recent-title" data-testid="check-recent">

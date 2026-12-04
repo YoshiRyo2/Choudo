@@ -86,28 +86,64 @@
 
 .check-result {
   display: grid;
-  gap: 16px;
-  padding: 16px;
-  background: var(--surface);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+/* The brand's photo as it is, cropped to the frame; the tag hangs off its bottom edge. */
+.check-result__hero {
+  position: relative;
+  width: min(100%, 288px);
+  aspect-ratio: 4 / 5;
   border-radius: var(--radius-card);
-  box-shadow: 0 0 0 1.5px var(--line);
+  background: var(--tint-strong);
 }
-.check-result p {
-  margin: 0;
+.check-result__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
 }
-.check-result__brand,
+.check-result__credit {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 4px 10px;
+  border-radius: 0 var(--radius-card) 0 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.check-result .hang-tag {
+  top: auto;
+  bottom: -14px;
+  left: auto;
+  right: 20px;
+}
+.check-result .hang-tag__size { font-size: 1.75rem; }
+.check-result .hang-tag__for { font-size: 0.75rem; }
+
+.check-result__brand {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.check-result header h2 {
+  margin-top: 4px;
+  font-size: 1.625rem;
+  overflow-wrap: anywhere;
+}
+.check-result__meta,
 .check-result__label,
 .check-result__note,
 .check-result figcaption {
-  font-size: var(--step--1);
   color: var(--muted);
-}
-.check-result__name {
-  font-size: var(--step-1);
-}
-.check-result__meta {
   font-size: var(--step--1);
 }
+.check-result__yours { font-weight: 700; }
 /* Inside the card the answer is one step under the product's photo, not the Fitting room's poster size. */
 .check-result .fit-answer__headline {
   font-size: var(--step-3);
@@ -234,10 +270,7 @@
   justify-self: start;
 }
 
-/* ---------- a body-chart result (Princess Polly, Edikted): no photo, no drawing ---------- */
-
-.body-chart__kinds,
-.body-chart__sizes-block {
+.body-chart__kinds {
   display: grid;
   gap: 8px;
 }
@@ -250,50 +283,8 @@
   font: inherit;
   color: inherit;
 }
-.body-chart__kind-row .size-chip.is-selected {
-  color: var(--surface);
-}
-.body-chart__sizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.body-chart__size {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-}
-.body-chart__size .size-chip {
-  min-width: 56px;
-  min-height: 40px;
-  padding: 0 12px;
-  cursor: default;
-}
-.body-chart__size .size-chip__label {
-  font-size: var(--step-0);
-}
-/* Wraps under its chip rather than widening the row's gaps. */
-.body-chart__marks {
-  max-width: 9ch;
-  line-height: 1.2;
-  text-align: center;
-  font-size: var(--step--1);
-  font-weight: 700;
-  color: var(--ink);
-}
-.check-result__meta .link-button,
-.body-chart__kinds .link-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.body-chart__kind-row .size-chip.is-selected { color: var(--surface); }
+
+@media (min-width: 768px) {
+  .check-result__hero { width: 400px; }
 }

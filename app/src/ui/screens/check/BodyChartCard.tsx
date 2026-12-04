@@ -1,63 +1,66 @@
-import { useMemo, useState } from 'react';
-import type { BodyModel, BodyType } from '@choudo/core/domain/body';
-import {
-  bodyChartAnswer,
-  bodyChartName,
-  BODY_CHARTS,
-  PIECE_KINDS,
-  pieceKindOf,
-  soldSizes,
-  type BodyChart,
-  type BodyChartAnswer,
-  type BodyMeasure,
-  type BodyChartLink,
-  type PieceKind,
-} from '@choudo/core/domain/links';
-import {
-  BODY_CHART_TEXT,
-  bodyChartBody,
-  bodyChartHeadline,
-  bodyChartLoose,
-  bodyChartMarks,
-  bodyChartOtherRange,
-  bodyChartText,
-  bodyChartTrust,
-  bodyChartWhy,
-  notKindText,
-  PIECE_KIND_LABEL,
-} from '@choudo/core/ui-logic/checkText';
+import { useState } from 'react';
+import type { BodyModel } from '@choudo/core/domain/body';
+import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { brandAnswer, brandChartAnswer, brandTrust, priceText } from '@choudo/core/ui-logic/brandText';
+import { BODY_CHART_TEXT, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
+import { needsBetterFit, shopSize } from '@choudo/core/ui-logic/itemText';
+import { betterFits, catalogueMatch } from '@choudo/core/ui-logic/state/feed';
+import { BrandFit } from '../../components/BrandFit';
+import { BrandPhoto } from '../../components/BrandPhoto';
 import { FollowUpLink } from '../../components/FollowUpLink';
+import { SizeTag } from '../../components/HangTag';
+import { ShopLink } from '../../components/ShopLink';
+import { BetterFits } from './BetterFits';
 
 export interface BodyChartCardProps {
   link: BodyChartLink;
   model: BodyModel;
+  /** The brand products the link may be one of, and "These fit you better" picks from. */
+  candidates: readonly BrandProduct[];
+  onOpenItem: (item: BrandProduct) => void;
   /** "Add your measurement" opens Your size. */
   onEditBody: () => void;
+  /** Test mode: the measuring tape. */
+  showTape: boolean;
 }
 
 /**
- * A body-chart brand's product (Princess Polly, Edikted): the size by the brand's body chart, why in
- * the chart's own terms, how far to trust it (fair at most), and the piece's sizes with yours marked.
- * Nothing is fetched, so no photo, no drawing and no "Try it on". Give it a `key` per link.
+ * A body-chart brand's product (Princess Polly, Edikted), size by size by the brand's body chart. Nothing
+ * is fetched: its photo, price and stock show only when Choudo's catalogue has it. Give it a `key` per link.
  */
-export function BodyChartCard({ link, model, onEditBody }: BodyChartCardProps) {
+export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody, showTape }: BodyChartCardProps) {
   const chart = BODY_CHARTS[link.chart];
   const text = bodyChartText(chart);
-  const guessed = useMemo(() => pieceKindOf(link), [link]);
-  const [kind, setKind] = useState<PieceKind | null>(guessed);
-  const [picking, setPicking] = useState(guessed === null);
-  const body = useMemo(() => bodyChartBody(model), [model]);
-  const bodyType = model.measurements.bodyType;
-  const answer: BodyChartAnswer | null = useMemo(() => (kind ? bodyChartAnswer(chart, link.handle, kind, body.cm, body.estimated) : null), [chart, link, kind, body]);
-  const sizes = soldSizes(chart, link.handle).sizes;
+  const match = catalogueMatch({ chartKey: link.chart, handle: link.handle }, candidates);
+  const [kind, setKind] = useState<PieceKind | null>(() => match?.kind ?? pieceKindOf(link));
+  const [picking, setPicking] = useState(kind === null);
+  /** The size picked for this kind; your size until then. */
+  const [picked, setPicked] = useState<string | null>(null);
+
+  // Without stock to go by, nothing is marked sold out.
+  const sizes = [...soldSizes(chart, link.handle).sizes];
+  const piece = kind && { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind };
+  const answer = piece && brandAnswer(piece, model);
+  const yours = piece && answer && piece.sizes.includes(answer.size) ? answer.size : null;
+  const size = picked ?? yours ?? (match?.sizes ?? sizes)[0]!;
+  const better = piece && needsBetterFit(brandChartAnswer(piece, model)) ? betterFits(piece, candidates, model) : [];
+  const basis = piece && brandTrust(piece, model).basis;
 
   return (
     <section className="check-result" aria-labelledby="body-chart-name" data-testid="body-chart-result">
-      <div className="check-result__product">
-        <p className="check-result__brand">{chart.name}</p>
-        <h2 id="body-chart-name" className="check-result__name">
-          {bodyChartName(link.handle) ?? text.unnamed}
-        </h2>
+      {match && (
+        <div className="check-result__hero">
+          <BrandPhoto product={match} className="check-result__img" sizes="(min-width: 768px) 400px, 288px" />
+          <span className="check-result__credit">Photo: {chart.name}, shown unchanged</span>
+          {yours !== null && <SizeTag size={size} yours={yours} />}
+        </div>
+      )}
+
+      <header>
+        <p className="check-result__brand">
+          <span>{chart.name}</span> {match?.price && <span className="num">{priceText(match.price)}</span>}
+        </p>
+        <h2 id="body-chart-name">{match?.title ?? bodyChartName(link.handle) ?? text.unnamed}</h2>
         {kind && !picking && (
           <p className="check-result__meta">
             {PIECE_KIND_LABEL[kind]} ·{' '}
@@ -66,13 +69,11 @@ export function BodyChartCard({ link, model, onEditBody }: BodyChartCardProps) {
             </button>
           </p>
         )}
-      </div>
+      </header>
 
       {picking && (
         <div className="body-chart__kinds">
-          <p className="check-result__label" id="body-chart-kind-label">
-            {BODY_CHART_TEXT.askKind}
-          </p>
+          <p id="body-chart-kind-label">{BODY_CHART_TEXT.askKind}</p>
           <div className="body-chart__kind-row" role="group" aria-labelledby="body-chart-kind-label">
             {PIECE_KINDS.map((k) => (
               <button
@@ -83,6 +84,7 @@ export function BodyChartCard({ link, model, onEditBody }: BodyChartCardProps) {
                 data-testid={`kind-${k}`}
                 onClick={() => {
                   setKind(k);
+                  setPicked(null);
                   setPicking(false);
                 }}
               >
@@ -93,77 +95,27 @@ export function BodyChartCard({ link, model, onEditBody }: BodyChartCardProps) {
         </div>
       )}
 
-      {answer && <ChartAnswer chart={chart} answer={answer} estimated={body.estimated} bodyType={bodyType} onEditBody={onEditBody} />}
-
-      {answer && (
-        <div className="body-chart__sizes-block">
-          <p className="check-result__label" id="body-chart-sizes-label">
-            {BODY_CHART_TEXT.sizes}
-          </p>
-          <ol className="body-chart__sizes" aria-labelledby="body-chart-sizes-label" data-testid="body-chart-sizes">
-            {sizes.map((size) => {
-              const marks = bodyChartMarks(answer, size, bodyType);
-              const suggested = answer.kind === 'size' && answer.size === size;
-              return (
-                <li key={size} className="body-chart__size">
-                  <span className={`size-chip${suggested ? ' is-selected' : ''}`} aria-current={suggested ? 'true' : undefined}>
-                    <span className="size-chip__label">{size}</span>
-                  </span>
-                  {marks.length > 0 && <span className="body-chart__marks">{marks.join(', ')}</span>}
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+      {piece && answer && (
+        <>
+          {/* No photo to pin the size to. */}
+          {!match && yours !== null && <p className="check-result__yours">{answer.headline}</p>}
+          <BrandFit product={piece} model={model} yours={yours} size={size} onSelect={setPicked} showTape={showTape} onEditBody={onEditBody} />
+          {basis && <p className="check-result__meta">{basis}</p>}
+        </>
       )}
 
-      {answer && <FollowUpLink productUrl={link.url} suggestedSize={answer.kind === 'size' ? answer.size : null} />}
-
-      <p className="check-result__note">{text.noTryOn}</p>
-
       <div className="check-result__actions">
-        <a className="button button--ink-outline" href={link.url} target="_blank" rel="noopener noreferrer">
-          {text.openAt}
-        </a>
-      </div>
-    </section>
-  );
-
-}
-
-/** The answer, the why-line, a loose / other-range line, and how far to trust it. */
-function ChartAnswer({
-  chart,
-  answer,
-  estimated,
-  bodyType,
-  onEditBody,
-}: {
-  chart: BodyChart;
-  answer: BodyChartAnswer;
-  estimated: readonly BodyMeasure[];
-  bodyType: BodyType;
-  onEditBody: () => void;
-}) {
-  const trust = bodyChartTrust(chart, answer, estimated, bodyType);
-  const extra = bodyChartLoose(chart, answer) ?? bodyChartOtherRange(answer);
-  return (
-    <div className="fit-answer" aria-live="polite" data-testid="body-chart-answer">
-      <p className={`fit-answer__headline${answer.kind === 'size' ? '' : ' is-fallback'}`}>{bodyChartHeadline(chart, answer)}</p>
-      <p className="fit-answer__why">{bodyChartWhy(answer, bodyType)}</p>
-      {extra && <p className="fit-answer__why">{extra}</p>}
-      <p className={`fit-answer__trust is-${trust.level}`} data-testid="body-chart-trust">
-        {trust.line}
-        {trust.action && (
-          <>
-            {' '}
-            <button type="button" className="link-button" onClick={onEditBody}>
-              {trust.action}
-            </button>
-          </>
+        {match ? (
+          <ShopLink product={match} className="button button--primary" size={yours === null ? undefined : shopSize(size, match.sizesInStock)} />
+        ) : (
+          <a className="button button--primary" href={link.url} target="_blank" rel="noopener noreferrer">
+            {text.openAt}
+          </a>
         )}
-      </p>
-      {trust.basis && <p className="fit-answer__trust">{trust.basis}</p>}
-    </div>
+        {answer && <FollowUpLink productUrl={link.url} suggestedSize={answer.size || null} />}
+      </div>
+
+      {kind && better.length > 0 && <BetterFits items={better} kind={kind} model={model} onOpenItem={onOpenItem} />}
+    </section>
   );
 }
