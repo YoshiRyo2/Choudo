@@ -23,7 +23,6 @@ import { Sheet } from '../components/Sheet';
 import { SizePicker } from '../components/SizePicker';
 import { Stamp } from '../components/Stamp/Stamp';
 import { useStampDrop } from '../components/Stamp/useStampDrop';
-import { Wordmark } from '../components/Wordmark';
 import { fittingHeadline, isJustRight } from '@choudo/core/ui-logic/fitText';
 import { clickedByPointer, refocus } from '../focus';
 import { hop } from '../motion';
@@ -58,6 +57,8 @@ interface FittingRoomProps {
   /** Default name for the next saved outfit, e.g. "Outfit 3". */
   nextOutfitName: string;
   onUnitsChange: (units: UnitSystem) => void;
+  /** Back to the tab it was opened from. */
+  onBack: () => void;
   onEditBody: () => void;
   /** The mascot head (a drawing choice, stored by App) and the picker's change. */
   head: HeadKind;
@@ -107,6 +108,7 @@ export function FittingRoom({
   onSaveOutfit,
   nextOutfitName,
   onUnitsChange,
+  onBack,
   onEditBody,
   head,
   onHeadChange,
@@ -213,7 +215,12 @@ export function FittingRoom({
     <main className="fitting">
       <h1 className="visually-hidden">Fitting room</h1>
       <header className="fitting__bar">
-        <Wordmark />
+        <button type="button" className="fitting__back" onClick={onBack}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          Back
+        </button>
         <SegmentedControl
           label="Units"
           hideLabel
@@ -323,7 +330,7 @@ export function FittingRoom({
       )}
 
       {saving && (
-        <Sheet title={saving === 'saved' ? 'Saved to your Closet' : 'Save this outfit'} onClose={() => setSaving(null)}>
+        <Sheet title={saving === 'saved' ? 'Outfit saved' : 'Save this outfit'} onClose={() => setSaving(null)}>
           {saving === 'naming' ? (
             <NameForm
               label="Name"
@@ -337,7 +344,7 @@ export function FittingRoom({
               }}
             />
           ) : (
-            <p className="fitting__saved">Find it under Closet → Outfits.</p>
+            <p className="fitting__saved">Find it in Saved, under Outfits.</p>
           )}
         </Sheet>
       )}

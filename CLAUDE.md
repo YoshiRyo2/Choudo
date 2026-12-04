@@ -14,7 +14,7 @@ well-named modules over clever ones.
 - **Analytics = GoatCounter, web production build only** (site code `choudo`, no cookies).
   It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
   up) and fixed events, each once per session: `fitting-room-opened`,
-  `fit-details-opened`, `discover-opened`, `closet-opened`, `garment-saved`, `link-checked`,
+  `fit-details-opened`, `discover-opened`, `check-opened`, `closet-opened`, `garment-saved`, `link-checked`,
   `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, and `unsupported-<shop>` for a
   link it can't read, the shop a key from core's fixed list (`domain/links/shopKey.ts`; `zara`,
   `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, garment names,
@@ -653,7 +653,7 @@ needs them).
 ## Fit test sessions (closet sessions, laptop only)
 Test mode exists only under `npm run dev`; the live site never has it.
 1. From `app/`: `npm run dev`, open http://localhost:5173, enter a body, then Edit body → switch on
-   **Test mode**. Go to the Fitting room.
+   **Test mode**. Go to the Fitting room (For you → a drawn garment → Try it in the fitting room).
 2. Measure the tester's own piece **laid flat**, exactly as each field's hint says (the fit-test
    gate assumes it matches a brand chart's method). **Add a measured garment** (Measured garments
    panel): tester (e.g. T01), piece (next free number), type, sizing, the size on the tag, stretch,
@@ -739,8 +739,10 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   worn; it opens on Dress when one is worn). A dress takes the place of the top and bottom; a top
   or bottom takes it off. A worn jacket's sizes, odds, hint and fit sheet are worked out over the
   top or dress, and its readout says "With your hoodie under it" plus layer notes.
-- Navigation is a bottom `TabBar` (Check / Fitting room / For you / Closet; the site opens on
-  Check once a body is stored) with plain state in `App.tsx`; the fitting-room outfit, the
+- Navigation is a bottom `TabBar` (For you / Check a link / Saved / Your size, which opens the body screen)
+  with plain state in `App.tsx`. The app opens on For you when it has brand products (`openingTab`: dev, Test
+  mode or `BRAND_FEED_ON_WEB`), else on Check. The Fitting room opens from a garment or a saved outfit, and its
+  Back returns there; the fitting-room outfit, the
   closet data and the fetched list live in `App` so any screen can put clothes on the mannequin.
   Garments from links come first in the Fitting room (tagged "From your link") and the Closet;
   the For you feed is the catalogue's, as on the phone.

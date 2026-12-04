@@ -3,6 +3,7 @@ import './ui/test/dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { goToFittingRoom } from './ui/test/fittingRoom';
 import { measuredGarment } from '@choudo/core/ui-logic/state/measured';
 import { STORAGE_KEYS, type FitTestRecord, type StoredMeasured } from '@choudo/core/ui-logic/state/stored';
 
@@ -23,7 +24,7 @@ function openFittingRoom({ testMode = true, body = HEIGHT_WEIGHT as object, meas
   localStorage.setItem(STORAGE_KEYS.testMode, JSON.stringify(testMode));
   localStorage.setItem(STORAGE_KEYS.measured, JSON.stringify(measured));
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /Fitting room/ }));
+  goToFittingRoom();
 }
 
 const sheet = () => screen.getByRole('dialog');

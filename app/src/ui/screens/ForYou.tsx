@@ -164,7 +164,7 @@ export function ForYou({
             )}
             {likedCount > 0 && (
               <button type="button" className="button button--primary" onClick={onOpenCloset}>
-                See your {likedCount} liked in the Closet
+                See your {likedCount} saved
               </button>
             )}
           </section>

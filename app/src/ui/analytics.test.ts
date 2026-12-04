@@ -41,6 +41,7 @@ describe('track', () => {
       'fitting-room-opened',
       'fit-details-opened',
       'discover-opened',
+      'check-opened',
       'closet-opened',
       'garment-saved',
       'link-checked',
@@ -140,6 +141,10 @@ describe('track', () => {
     expect((globalThis as { goatcounter?: unknown }).goatcounter).toBeUndefined();
     expect(() => track('fitting-room-opened')).not.toThrow();
   });
+});
+
+it('counts the Check tab being opened', () => {
+  expect(TRACK_EVENTS).toContain('check-opened');
 });
 
 describe('what the app sends', () => {

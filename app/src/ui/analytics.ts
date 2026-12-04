@@ -20,6 +20,7 @@ const STEP_EVENTS = [
   'fitting-room-opened',
   'fit-details-opened',
   'discover-opened',
+  'check-opened',
   'closet-opened',
   'garment-saved',
   /** A pasted link gave a size chart. Never the link, the product or a size. */

@@ -70,7 +70,7 @@ export function Closet({
   return (
     <main className="closet">
       <header className="screen-head">
-        <h1>Closet</h1>
+        <h1>Saved</h1>
         <button type="button" className="button button--quiet screen-head__action" onClick={() => setAbout(true)}>
           About
         </button>
@@ -78,7 +78,7 @@ export function Closet({
       {about && <AboutSheet onClose={() => setAbout(false)} />}
       <div className="closet__tabs">
         <SegmentedControl
-          label="Closet section"
+          label="Saved section"
           hideLabel
           value={tab}
           options={[

@@ -3,6 +3,7 @@ import './ui/test/dom';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { goToFittingRoom } from './ui/test/fittingRoom';
 import { EMPTY_OUTFIT, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 
 describe('the mascot head choice', () => {
@@ -13,10 +14,10 @@ describe('the mascot head choice', () => {
   });
 
   const drawnHead = () => document.querySelector<SVGGElement>('.mannequin__head')?.dataset.head;
-  /** The site opens on Check; the head picker is in the Fitting room. */
+  /** The head picker is in the Fitting room. */
   const openFittingRoom = () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Fitting room/ }));
+    goToFittingRoom();
   };
 
   it('starts on the cloud', () => {
@@ -41,7 +42,7 @@ describe('the mascot head choice', () => {
     const outfit = { ...EMPTY_OUTFIT, id: 'o1', name: 'Hoodie day', savedAt: '2026-12-01T00:00:00.000Z', topId: 'gildan-18500', topSize: 'L' };
     localStorage.setItem(STORAGE_KEYS.outfits, JSON.stringify([outfit]));
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Closet/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Outfits' }));
     const heads = [...document.querySelectorAll<SVGGElement>('.mannequin__head')].map((g) => g.dataset.head);
     expect(heads.length).toBeGreaterThan(0);
@@ -52,5 +53,39 @@ describe('the mascot head choice', () => {
     localStorage.setItem(STORAGE_KEYS.head, JSON.stringify('cat'));
     openFittingRoom();
     expect(drawnHead()).toBe('cloud');
+  });
+});
+
+describe('getting around', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem(STORAGE_KEYS.body, JSON.stringify({ heightCm: 165, weightKg: 62, bodyType: 'womens' }));
+  });
+  const tab = () => screen.getByRole('button', { current: 'page' }).textContent;
+
+  it('opens on For you when there are brand products', () => {
+    render(<App />);
+    expect(tab()).toBe('For you');
+  });
+
+  it('Back from the Fitting room returns to For you when you came from Fit details there', () => {
+    render(<App />);
+    goToFittingRoom();
+    expect(screen.getByRole('heading', { level: 1, name: 'Fitting room' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(tab()).toBe('For you');
+  });
+
+  it('Back from the Fitting room returns to Saved when you came from an outfit there', () => {
+    const outfit = { ...EMPTY_OUTFIT, id: 'o1', name: 'Hoodie day', savedAt: '2026-12-01T00:00:00.000Z', topId: 'gildan-18500', topSize: 'L' };
+    localStorage.setItem(STORAGE_KEYS.outfits, JSON.stringify([outfit]));
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Outfits' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Fitting room' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(tab()).toBe('Saved');
   });
 });

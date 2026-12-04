@@ -10,6 +10,8 @@ import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
 import { track } from './ui/analytics';
 
+// As on the public site today: no brand products, so it opens on Check.
+vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: [] }));
 vi.mock('./ui/analytics', async (original) => ({ ...(await original<typeof import('./ui/analytics')>()), track: vi.fn() }));
 
 const PP_DRESS = 'https://us.princesspolly.com/products/lucky-one-lace-mini-dress-black';
@@ -29,6 +31,8 @@ let fetchMock: Mock;
 function open(body: BodyInput = TYPED) {
   localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(body));
   render(<App />);
+  // Opening on Check counts check-opened; the tests below look at what comes after.
+  vi.mocked(track).mockClear();
 }
 
 async function checkLink(text: string) {
