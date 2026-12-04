@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import { preferenceSpec, type Anchor, type FitStyle } from '@choudo/core/domain/fit';
 import { findGarment, GARMENTS, publicGarments, type CatalogueScope, type Garment } from '@choudo/core/domain/garments';
+import type { BrandProduct } from '@choudo/core/domain/links';
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import { MascotHeadContext } from './ui/components/Mannequin/MascotHead';
 import { BRAND_PRODUCTS } from './links/brandFeed';
@@ -17,7 +18,9 @@ import { Check } from './ui/screens/Check';
 import { Closet, type ClosetTab } from './ui/screens/Closet';
 import { FittingRoom } from './ui/screens/FittingRoom';
 import { ForYou } from './ui/screens/ForYou';
+import { ItemPage } from './ui/screens/ItemPage';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
+import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
 import { findFetched, RECENT_CHECKS, readyFetched, replaceFetched, withColor } from '@choudo/core/ui-logic/state/fetched';
 import { addMeasured, readyMeasured, removeMeasured } from '@choudo/core/ui-logic/state/measured';
 import { useMeasuredList } from './ui/state/useMeasuredList';
@@ -130,6 +133,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const [fittingReturn, setFittingReturn] = useState<Tab>(tab);
   /** The Saved section on show, kept so Back from an outfit returns to it. */
   const [savedSection, setSavedSection] = useState<ClosetTab>('liked');
+  /** The item page on show, over the tab it was opened from. */
+  const [item, setItem] = useState<BrandProduct | null>(null);
   const onTabs = body !== null && screen === 'tabs';
   useEffect(() => {
     if (onTabs) track(TAB_EVENTS[tab]);
@@ -137,7 +142,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   // Every screen starts at its top (Try it on from far down the Check tab lands on the figure).
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [onTabs, screen, tab]);
+  }, [onTabs, screen, tab, item]);
 
   if (body && screen === 'fit') {
     return (
@@ -203,6 +208,21 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   // The result as the rest of the app has it (the one ready list), once it's stored; the check's own copy until then.
   const checkedId = link.state.kind === 'result' ? link.state.fetched.garment.id : null;
   const checked = checkedId ? fetched.find((f) => f.garment.id === checkedId) : undefined;
+
+  if (item) {
+    return (
+      <ItemPage
+        key={item.id}
+        item={item}
+        model={model}
+        candidates={brandProductsFor(brandProducts, body.bodyType, catalogue)}
+        saved={closet.liked.includes(item.id)}
+        onToggleSave={(size) => closet.toggle(item.id, size)}
+        onBack={() => setItem(null)}
+        onOpen={setItem}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -284,6 +304,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           brandProducts={brandProducts}
           showOdds={testing}
           closet={closet}
+          onOpenItem={setItem}
           onTryOn={tryOn}
           onEditBody={editBody}
           onOpenCheck={() => setTab('check')}

@@ -23,6 +23,7 @@ import {
   type SavedOutfit,
   type Swipe,
 } from '@choudo/core/ui-logic/state/stored';
+import { track } from '../analytics';
 import { usePersistentState } from './usePersistentState';
 
 const now = () => new Date().toISOString();
@@ -37,19 +38,27 @@ export function useCloset() {
   const [outfits, setOutfits] = usePersistentState<SavedOutfit[]>(STORAGE_KEYS.outfits, [], isSavedOutfitList);
   const liked = useMemo(() => likedIds(swipes), [swipes]);
 
+  /** Unliking also takes the garment out of every folder. */
+  const unlikeEverywhere = (garmentId: string) => {
+    setSwipes(unlike(swipes, garmentId, now()));
+    setFolders(removeEverywhere(folders, { kind: 'garment', id: garmentId }));
+  };
+
   return {
     swipes,
     folders,
     outfits,
     /** Liked garment ids, most recent first. */
     liked,
-    swipe(garmentId: string, sizeShown: string, isLike: boolean) {
-      setSwipes(recordSwipe(swipes, { garmentId, sizeShown, liked: isLike, at: now() }));
-    },
-    /** Unliking also takes the garment out of every folder. */
-    unlike(garmentId: string) {
-      setSwipes(unlike(swipes, garmentId, now()));
-      setFolders(removeEverywhere(folders, { kind: 'garment', id: garmentId }));
+    unlike: unlikeEverywhere,
+    /** The heart: save it, or take it back. */
+    toggle(id: string, size: string) {
+      if (liked.includes(id)) {
+        unlikeEverywhere(id);
+        return;
+      }
+      setSwipes(recordSwipe(swipes, { garmentId: id, sizeShown: size, liked: true, at: now() }));
+      track('garment-saved');
     },
     createFolder(name: string): string {
       const id = makeId();

@@ -294,3 +294,22 @@ select {
 a.button {
   text-decoration: none;
 }
+
+/* An icon button's tooltip, for a mouse or the keyboard (the button is positioned). */
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.75rem;
+  opacity: 0;
+  pointer-events: none;
+}
+[data-tip]:focus-visible::after { opacity: 1; }
+@media (hover: hover) {
+  [data-tip]:hover::after { opacity: 1; }
+}

@@ -50,6 +50,7 @@ describe('track', () => {
       'waitlist-opened',
       'fit-followup-opened',
       'brand-shop-opened',
+      'item-opened',
       ...SHOP_KEYS.map((key) => `unsupported-${key}`),
     ]);
     expect(TRACK_EVENTS).toContain('unsupported-princesspolly');
@@ -159,7 +160,7 @@ describe('what the app sends', () => {
 
   it('calls track only with a fixed event name, written out as a literal', () => {
     const args = sources.flatMap(([, text]) => [...text.matchAll(/\btrack\(([^)]*)\)/g)].map((m) => m[1]!.trim()));
-    // FitSheet, Discover's like, App's tabs (looked up in a table of literals), the Check tab's three and
+    // FitSheet, the item page, saving (useCloset), App's tabs (looked up in a table of literals), the Check tab's three and
     // its shop's key (a fixed list), and the two form links (WaitlistLink and the follow-up, shared by both result cards).
     // The regex stops at the first ")", so the shop's call reads "unsupportedEvent(shop".
     expect(args.sort()).toEqual([
@@ -168,6 +169,7 @@ describe('what the app sends', () => {
       "'fit-details-opened'",
       "'fit-followup-opened'",
       "'garment-saved'",
+      "'item-opened'",
       "'link-checked'",
       "'link-unsupported'",
       "'waitlist-opened'",

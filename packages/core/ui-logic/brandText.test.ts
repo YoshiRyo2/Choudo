@@ -73,5 +73,6 @@ describe('wording', () => {
   });
   it('the shop button names the brand', () => {
     expect(shopAtText(dress)).toBe('Shop at Princess Polly');
+    expect(shopAtText(dress, 'US 4')).toBe('Shop the US 4 at Princess Polly');
   });
 });

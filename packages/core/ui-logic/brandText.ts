@@ -26,6 +26,8 @@ export function brandChartAnswer(product: Pick<BrandProduct, 'chartKey' | 'handl
   return bodyChartAnswer(sold, product.handle, product.kind, body.cm, body.estimated)!;
 }
 
+export const soldOutNote = (size: string): string => `${size} was sold out when we last checked.`;
+
 /** The answer on a brand product's card. */
 export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock'>, model: BodyModel): BrandAnswer {
   const chart = BODY_CHARTS[product.chartKey];
@@ -36,7 +38,7 @@ export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 
     size === '' || product.sizesInStock.includes(size)
       ? null
       : product.sizes.includes(size)
-        ? `${size} was sold out when we last checked.`
+        ? soldOutNote(size)
         : `This piece doesn’t come in ${size}.`;
   const notes = [bodyChartLoose(chart, answer), bodyChartOtherRange(answer), missing].filter((note) => note !== null);
   return { size, headline: bodyChartHeadline(chart, answer), notes, trust: { level, line } };
@@ -49,4 +51,6 @@ export function priceText(price: BrandProduct['price']): string | null {
   return price.amount.toLocaleString('en-US', { style: 'currency', currency: price.currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-export const shopAtText = (product: Pick<BrandProduct, 'chartKey'>): string => `Shop at ${BODY_CHARTS[product.chartKey].name}`;
+/** "Shop at Edikted", "Shop the M at Edikted". */
+export const shopAtText = (product: Pick<BrandProduct, 'chartKey'>, size?: string): string =>
+  `Shop ${size ? `the ${size} ` : ''}at ${BODY_CHARTS[product.chartKey].name}`;

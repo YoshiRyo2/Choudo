@@ -112,3 +112,31 @@ it('a product sold out in your size is the last card', () => {
   open('For you');
   expect(cards().at(-1)).toContain('Lace Top');
 });
+
+it('tapping a card opens its item page; one it suggests opens too, and Back returns to For you at the top', () => {
+  products.push({ ...product, id: 'edikted:2', title: 'Mesh Top', publishedAt: '2026-11-27T18:00:00.000Z' });
+  open('For you');
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+  expect(screen.queryByRole('navigation')).toBeNull();
+
+  const scrollTo = vi.spyOn(window, 'scrollTo');
+  fireEvent.click(screen.getByRole('button', { name: /Mesh Top/ }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Mesh Top' })).toBeTruthy();
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+  expect(scrollTo).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('For you');
+  expect(scrollTo).toHaveBeenCalledTimes(2);
+  scrollTo.mockRestore();
+});
+
+it('saving on the item page keeps it in Saved', () => {
+  open('For you');
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Edikted Lace Top' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  expect(screen.getByText('Lace Top')).toBeTruthy();
+});

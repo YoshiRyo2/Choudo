@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import '../test/dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import type { BrandProduct } from '@choudo/core/domain/links';
+import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
+import { track } from '../analytics';
+import { ItemPage } from './ItemPage';
+
+vi.mock('../analytics', async (original) => ({ ...(await original<typeof import('../analytics')>()), track: vi.fn() }));
+beforeEach(() => vi.mocked(track).mockClear());
+
+/** FAKE: made-up products, sized by Edikted's real chart. */
+const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => ({
+  id: `edikted:${n}`,
+  chartKey: 'edikted',
+  handle: `lace-top-${n}`,
+  title: `Lace Top ${n}`,
+  url: `https://edikted.com/products/lace-top-${n}`,
+  photos: ['https://cdn.shopify.com/a.jpg'],
+  price: { amount: 34.5, currency: 'USD' },
+  sizes: ['XS', 'S', 'M', 'L', 'XL'],
+  sizesInStock: ['XS', 'S', 'M', 'L', 'XL'],
+  kind: 'top',
+  publishedAt: '2026-11-28T18:00:00.000Z',
+  ...more,
+});
+const bust = (chestCm: number, overrides: BodyInput['overrides'] = {}) =>
+  estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm, ...overrides } });
+const bustM = bust(87);
+
+type Props = Parameters<typeof ItemPage>[0];
+const show = (more: Partial<Props> = {}) => {
+  const props: Props = {
+    item: product(1),
+    model: bustM,
+    candidates: [],
+    saved: false,
+    onToggleSave: vi.fn(),
+    onBack: vi.fn(),
+    onOpen: vi.fn(),
+    ...more,
+  };
+  render(<ItemPage {...props} />);
+  return props;
+};
+const tag = () => document.querySelector('.hang-tag')?.textContent;
+const pressed = () => within(screen.getByRole('group', { name: 'Sizes' })).getByRole('button', { pressed: true }).textContent;
+const pick = (size: string) => fireEvent.click(screen.getByRole('button', { name: size }));
+
+describe('a brand product', () => {
+  it('opens on your size: its tag, why, how far to trust it, and where to buy it', () => {
+    show();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Lace Top 1');
+    expect(pressed()).toBe('M');
+    expect(tag()).toBe('M your size');
+    expect(screen.getByText(brandSizeLine(product(1), bustM, 'M'))).toBeTruthy();
+    expect(document.body.textContent).toContain('Fair confidence: based on Edikted’s body chart, not this piece’s own measurements.');
+    expect(screen.getByText('Photo: Edikted, shown unchanged')).toBeTruthy();
+    expect(screen.getByText('$34.50')).toBeTruthy();
+    expect(screen.getByText('Your measurements never leave your phone.')).toBeTruthy();
+    expect(vi.mocked(track).mock.calls).toEqual([['item-opened']]);
+  });
+
+  it('another size changes the tag, the sentence and the shop button', () => {
+    show();
+    pick('S');
+    expect(tag()).toBe('S trying on');
+    expect(screen.getByText('By their chart, S is too small for your bust.')).toBeTruthy();
+    const shop = screen.getByRole<HTMLAnchorElement>('link', { name: 'Shop the S at Edikted' });
+    expect([shop.href, shop.target, shop.rel]).toEqual(['https://edikted.com/products/lace-top-1', '_blank', 'noopener noreferrer']);
+    fireEvent.click(shop);
+    expect(vi.mocked(track)).toHaveBeenCalledWith('brand-shop-opened');
+  });
+
+  it('bigger than it comes in: no tag, every size too small, and why no size is yours', () => {
+    show({ model: bust(104) });
+    expect(tag()).toBeUndefined();
+    expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
+    expect(screen.getByText('Bigger than this piece’s largest size (XL) by their chart.')).toBeTruthy();
+    for (const size of product(1).sizes) {
+      pick(size);
+      expect(screen.getByText(`By their chart, ${size} is too small for your bust.`)).toBeTruthy();
+    }
+    expect(tag()).toBeUndefined();
+  });
+
+  it('your size isn’t one it’s made in: opens on the first in stock, and says so', () => {
+    show({ item: product(1, { sizes: ['XS', 'S', 'L'], sizesInStock: ['S', 'L'] }) });
+    expect(pressed()).toBe('S');
+    expect(tag()).toBeUndefined();
+    expect(screen.getByText('This piece doesn’t come in M.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
+  });
+
+  it('your size is sold out: still the one picked, said once, with the shop link', () => {
+    show({ item: product(1, { sizesInStock: ['S'] }) });
+    expect(pressed()).toBe('M, sold out');
+    expect(document.body.textContent!.match(/sold out when we last checked/gi)).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Shop the M at Edikted' })).toBeTruthy();
+  });
+
+  it('shows up to three others in your size, and opens them', () => {
+    const { onOpen, item } = show({ candidates: [1, 2, 3, 4, 5].map((n) => product(n)) });
+    const others = within(screen.getByRole('region', { name: 'Also fits you' })).getAllByRole('button');
+    expect(others).toHaveLength(3);
+    expect(others[0]!.textContent).toBe('Edikted M for you');
+    expect(others.map((o) => within(o).getByRole<HTMLImageElement>('img').alt)).not.toContain((item as BrandProduct).title);
+    fireEvent.click(others[0]!);
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(product(2));
+  });
+
+  it('has no “Also fits you” without any', () => {
+    show();
+    expect(screen.queryByText('Also fits you')).toBeNull();
+  });
+
+  it('Back and Save', () => {
+    const { onBack, onToggleSave } = show({ saved: true });
+    const save = screen.getByRole('button', { name: 'Save Edikted Lace Top 1' });
+    expect(save.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(save);
+    expect(onToggleSave).toHaveBeenCalledExactlyOnceWith('M');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+});
