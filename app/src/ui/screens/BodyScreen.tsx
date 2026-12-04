@@ -140,6 +140,9 @@ export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fit
     return String(round(metric ? cm : cmToIn(cm), metric ? 0 : 1));
   };
 
+  const estimateNote = (field: OverrideField) =>
+    estimate(field) === '' ? undefined : `Our estimate: ${estimate(field)} ${lengthUnit}. Leave blank to use it.`;
+
   const fieldError = (name: FormField) => shown[name];
 
   const overrideField = (field: OverrideField) => (
@@ -151,6 +154,7 @@ export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fit
         unit={lengthUnit}
         value={form.overrides[field]}
         placeholder={estimate(field)}
+        estimateNote={estimateNote(field)}
         onChange={(v) => setOverride(field, v)}
         onBlur={blur(field)}
         invalid={Boolean(fieldError(field))}

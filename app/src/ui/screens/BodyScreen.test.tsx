@@ -91,3 +91,34 @@ describe('a men’s body', () => {
     expect(screen.queryByText(/bra size/i)).toBeNull();
   });
 });
+
+describe('the estimates in the boxes', () => {
+  const marked = (name: RegExp) => field(name)!.closest('.number-input__box')!.textContent!.includes('est.');
+
+  it('are marked until you type your own number, and again once you clear it', () => {
+    open(WOMENS);
+    expect([marked(/^Full bust/), marked(/^Waist/), marked(/^Hips/)]).toEqual([true, true, true]);
+    fireEvent.change(field(/^Full bust/)!, { target: { value: '91' } });
+    expect([marked(/^Full bust/), marked(/^Waist/)]).toEqual([false, true]);
+    fireEvent.change(field(/^Full bust/)!, { target: { value: '' } });
+    expect(marked(/^Full bust/)).toBe(true);
+  });
+
+  it('are read out with their unit', () => {
+    open(WOMENS);
+    const bust = field(/^Full bust/)!.getAttribute('placeholder');
+    const description = `Our estimate: ${bust} cm. Leave blank to use it.`;
+    expect(screen.getByRole('textbox', { name: /^Full bust/, description })).toBeTruthy();
+  });
+
+  it('aren’t there before height and weight are', () => {
+    open(null);
+    expect(screen.queryByText('est.')).toBeNull();
+    expect(screen.queryByText(/^Our estimate/)).toBeNull();
+  });
+
+  it('are marked on a men’s chest too', () => {
+    open(MENS);
+    expect(marked(/^Chest/)).toBe(true);
+  });
+});
