@@ -227,7 +227,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           onTryOn={tryOn}
           onEditBody={editBody}
           showOdds={testing}
-          showTape={DEV_TOOLS || testing}
+          showTape={testing}
         />
       )}
       {/* Kept while an item is open, so Back finds it as it was. */}

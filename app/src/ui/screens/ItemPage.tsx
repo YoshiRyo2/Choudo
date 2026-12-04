@@ -37,7 +37,7 @@ interface ItemPageProps {
   onEditBody: () => void;
   /** Test mode: each zone's chances. */
   showOdds: boolean;
-  /** Development and Test mode: the measuring tape, until users have tried it. */
+  /** Test mode: the measuring tape, until users have tried it. */
   showTape: boolean;
 }
 

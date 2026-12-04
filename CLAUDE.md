@@ -754,7 +754,7 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   Back returns to that tab), on your size. A brand product: a sentence for whichever size is picked (`brandSizeLine`:
   the chart's places, no thresholds of its own), Shop, and "Also fits you" (`alsoFits`). A garment: `FitReadout` and
   "Try … in the fitting room". `FitSheet` is the Fitting room's only.
-  The measuring tape (`SizeTape`, `tapeMarks`) shows in development and Test mode only, until users have tried it.
+  The measuring tape (`SizeTape`, `tapeMarks`) shows in Test mode only, until users have tried it.
 - The feed (`buildFeed`): unseen garments in catalogue order, then passed ones oldest
   first; liked ones are left out, and only garments the catalogue toggle shows. The feed is
   fixed when the screen opens (or the toggle changes); at the end it says there are no more

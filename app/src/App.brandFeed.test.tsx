@@ -23,7 +23,7 @@ const { product, products, devTools, flag } = vi.hoisted(() => {
     kind: 'top',
     publishedAt: '2026-11-28T18:00:00.000Z',
   } satisfies BrandProduct;
-  return { product, products: [product] as BrandProduct[], devTools: { on: true }, flag: { on: false } };
+  return { product, products: [product] as BrandProduct[], devTools: { on: true, testing: false }, flag: { on: false } };
 });
 vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: products }));
 /** The public site with the brand feed on: no dev tools, no Test mode. */
@@ -37,7 +37,7 @@ vi.mock('./ui/devTools', () => ({
   get DEV_TOOLS() {
     return devTools.on;
   },
-  devToolsOn: () => false,
+  devToolsOn: () => devTools.testing,
 }));
 
 const WOMENS: BodyInput = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } };
@@ -62,6 +62,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   devTools.on = true;
+  devTools.testing = false;
   flag.on = false;
   products.splice(0, products.length, product);
 });
@@ -158,18 +159,23 @@ it('Saved: a liked product opens its item page, and Back returns to Liked', () =
   expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Liked' }).checked).toBe(true);
 });
 
-it('the measuring tape shows in development, never on the public site', () => {
+it('the measuring tape shows in Test mode only', () => {
   const openLaceTop = () => {
     open('For you');
     fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
-    return screen.queryByRole('group', { name: /^Where your bust falls/ });
+    expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+    const tape = screen.queryByRole('group', { name: /^Where your bust falls/ });
+    cleanup();
+    return tape;
   };
+  devTools.testing = true;
   expect(openLaceTop()).toBeTruthy();
-  cleanup();
+  devTools.testing = false;
+  expect(openLaceTop()).toBeNull();
+  // The public site, with the brand feed on.
   devTools.on = false;
   flag.on = true;
   expect(openLaceTop()).toBeNull();
-  expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
 });
 
 it('Back finds For you as it was: the same filter, and a card saved meanwhile still there', () => {
