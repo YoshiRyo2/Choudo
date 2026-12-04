@@ -1,31 +1,52 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
+import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
+import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { brandAnswer, priceText, soldOutNote } from '@choudo/core/ui-logic/brandText';
 import { TRUST_WORD } from '@choudo/core/ui-logic/feedCard';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
+import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
+import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
+import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
 import { BrandPhoto } from '../components/BrandPhoto';
+import { FitReadout } from '../components/FitReadout';
+import { OddsNote, tryInFittingRoom } from '../components/FitSheet';
+import { GarmentIcon } from '../components/GarmentIcon';
 import { HangTag } from '../components/HangTag';
 import { ShopLink } from '../components/ShopLink';
 import { SizeTabs } from '../components/SizeTabs';
 import './ItemPage.css';
 
 interface ItemPageProps {
-  item: BrandProduct;
+  item: Garment | BrandProduct;
   model: BodyModel;
+  preference: PreferenceSpec;
+  units: UnitSystem;
   /** The brand products "Also fits you" picks from. */
   candidates: readonly BrandProduct[];
   saved: boolean;
   onToggleSave: (size: string) => void;
   onBack: () => void;
   onOpen: (item: BrandProduct) => void;
+  onTryOn: (garment: Garment, size: string) => void;
+  onEditBody: () => void;
+  /** Test mode: each zone's chances. */
+  showOdds: boolean;
 }
 
 /** One piece: its photo, its sizes, and how the picked one fits you. Give it a `key` per item. */
-export function ItemPage({ item: product, model, candidates, saved, onToggleSave, onBack, onOpen }: ItemPageProps) {
+export function ItemPage({ item, ...props }: ItemPageProps) {
   useEffect(() => track('item-opened'), []);
+  return 'chartKey' in item ? <BrandItem product={item} {...props} /> : <GarmentItem garment={item} {...props} />;
+}
+
+type ItemProps = Omit<ItemPageProps, 'item'>;
+
+/** A brand's own product, sized by the brand's body chart. */
+function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen }: ItemProps & { product: BrandProduct }) {
   const answer = brandAnswer(product, model);
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(answer.size) ? answer.size : null;
@@ -46,7 +67,7 @@ export function ItemPage({ item: product, model, candidates, saved, onToggleSave
         <>
           <BrandPhoto product={product} className="item-page__img" sizes="(min-width: 768px) 50vw, 100vw" />
           <span className="item-page__credit">Photo: {brand}, shown unchanged</span>
-          {yours !== null && <HangTag size={size} note={size === yours ? 'your size' : 'trying on'} />}
+          {yours !== null && <SizeTag size={size} yours={yours} />}
         </>
       }
       saved={saved}
@@ -86,6 +107,53 @@ export function ItemPage({ item: product, model, candidates, saved, onToggleSave
     </ItemFrame>
   );
 }
+
+/** A catalogue garment, sized by the fit engine. */
+function GarmentItem({ garment, model, preference, units, saved, onToggleSave, onBack, onTryOn, onEditBody, showOdds }: ItemProps & { garment: Garment }) {
+  const suggested = useMemo(() => suggestedFit(model, garment, preference), [model, garment, preference]);
+  const [size, setSize] = useState(suggested.fit.sizeLabel);
+  const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
+  const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
+  const hint = useMemo(() => measurementHint(model, garment, preference, { current: odds.recommended }), [model, garment, preference, odds]);
+
+  return (
+    <ItemFrame
+      brand={garment.brand}
+      name={garment.name}
+      price={null}
+      photo={
+        <>
+          <GarmentIcon garment={garment} />
+          {suggested.recommended && <SizeTag size={size} yours={suggested.fit.sizeLabel} />}
+        </>
+      }
+      saved={saved}
+      onToggleSave={() => onToggleSave(size)}
+      onBack={onBack}
+    >
+      <SizeTabs sizes={fits.map((f) => f.sizeLabel)} selected={size} soldOut={[]} onSelect={setSize} />
+      <FitReadout
+        garment={garment}
+        fit={fits.find((f) => f.sizeLabel === size)!}
+        units={units}
+        odds={odds}
+        preference={preference}
+        hint={hint}
+        showOdds={showOdds}
+        bustFromBra={model.bra?.setsBust === true}
+        onEditBody={onEditBody}
+      />
+      {showOdds && <OddsNote odds={odds} />}
+      <div className="item-page__try">
+        <button type="button" className="button button--primary" onClick={() => onTryOn(garment, size)}>
+          {tryInFittingRoom(size)}
+        </button>
+      </div>
+    </ItemFrame>
+  );
+}
+
+const SizeTag = ({ size, yours }: { size: string; yours: string }) => <HangTag size={size} note={size === yours ? 'your size' : 'trying on'} />;
 
 interface ItemFrameProps {
   brand: string;

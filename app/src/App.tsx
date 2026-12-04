@@ -134,7 +134,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   /** The Saved section on show, kept so Back from an outfit returns to it. */
   const [savedSection, setSavedSection] = useState<ClosetTab>('liked');
   /** The item page on show, over the tab it was opened from. */
-  const [item, setItem] = useState<BrandProduct | null>(null);
+  const [item, setItem] = useState<Garment | BrandProduct | null>(null);
   const onTabs = body !== null && screen === 'tabs';
   useEffect(() => {
     if (onTabs) track(TAB_EVENTS[tab]);
@@ -202,6 +202,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const wear = (next: Outfit) => {
     setOutfit(next);
     setFittingReturn(tab);
+    setItem(null);
     setTab('fitting');
   };
   const tryOn = (garment: Garment, size: string) => wear(wearGarment(outfit, garment, size));
@@ -215,11 +216,16 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         key={item.id}
         item={item}
         model={model}
+        preference={preference}
+        units={units}
         candidates={brandProductsFor(brandProducts, body.bodyType, catalogue)}
         saved={closet.liked.includes(item.id)}
         onToggleSave={(size) => closet.toggle(item.id, size)}
         onBack={() => setItem(null)}
         onOpen={setItem}
+        onTryOn={tryOn}
+        onEditBody={editBody}
+        showOdds={testing}
       />
     );
   }
@@ -302,10 +308,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           units={units}
           garments={garments}
           brandProducts={brandProducts}
-          showOdds={testing}
           closet={closet}
           onOpenItem={setItem}
-          onTryOn={tryOn}
           onEditBody={editBody}
           onOpenCheck={() => setTab('check')}
           onOpenCloset={() => setTab('closet')}
@@ -317,15 +321,12 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           onSectionChange={setSavedSection}
           body={body}
           preference={preference}
-          units={units}
           garments={withLinks}
           brandProducts={brandProducts}
-          showOdds={testing}
           closet={closet}
           outfit={outfit}
-          onTryOn={tryOn}
+          onOpenItem={setItem}
           onWear={wear}
-          onEditBody={editBody}
           onOpenDiscover={() => setTab('discover')}
         />
       )}

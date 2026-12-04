@@ -70,7 +70,20 @@ describe('getting around', () => {
     expect(tab()).toBe('For you');
   });
 
-  it('Back from the Fitting room returns to For you when you came from Fit details there', () => {
+  it('a liked garment opens its item page, and Back from trying it on returns to Saved', () => {
+    const like = { garmentId: 'gildan-5000', sizeShown: 'L', liked: true, at: '2026-12-01T00:00:00.000Z' };
+    localStorage.setItem(STORAGE_KEYS.swipes, JSON.stringify([like]));
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+    fireEvent.click(document.querySelector('.tile__main')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Try .* in the fitting room$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(tab()).toBe('Saved');
+  });
+
+  it('Back from the Fitting room returns to For you when you came from an item page there', () => {
     render(<App />);
     goToFittingRoom();
     expect(screen.getByRole('heading', { level: 1, name: 'Fitting room' })).toBeTruthy();

@@ -32,6 +32,11 @@
   color: var(--muted);
   font-size: 0.75rem;
 }
+/* A garment's little drawing (or photo), bigger. */
+.item-page__photo .garment-icon {
+  width: 200px;
+  height: auto;
+}
 /* The tag hangs off the photo's bottom edge. */
 .item-page .hang-tag {
   top: auto;
@@ -111,6 +116,17 @@
   gap: 10px;
 }
 
+/* A garment's fit is long: the main action stays in reach while it scrolls. */
+.item-page__try {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  margin-inline: -20px;
+  padding: 10px 20px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
 .item-page__also {
   padding-top: 20px;
   border-top: 1px solid var(--line);
@@ -159,4 +175,8 @@
     height: min(calc(100dvh - 60px), 800px);
   }
   .item-page__details { padding: 8px 0 0 40px; }
+  .item-page__try {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
 }

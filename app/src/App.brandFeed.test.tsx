@@ -140,3 +140,12 @@ it('saving on the item page keeps it in Saved', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
   expect(screen.getByText('Lace Top')).toBeTruthy();
 });
+
+it('Saved: a liked product opens its item page, and Back returns to Liked', () => {
+  open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top By Edikted/ }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Saved');
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Liked' }).checked).toBe(true);
+});

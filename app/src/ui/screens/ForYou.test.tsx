@@ -45,7 +45,6 @@ function Feed({ products, onOpenCheck = () => {}, onOpenItem = () => {} }: { pro
       brandProducts={products}
       closet={useCloset()}
       onOpenItem={onOpenItem}
-      onTryOn={() => {}}
       onEditBody={() => {}}
       onOpenCheck={onOpenCheck}
       onOpenCloset={() => {}}

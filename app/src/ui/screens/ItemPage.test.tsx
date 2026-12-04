@@ -3,6 +3,8 @@ import '../test/dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import { preferenceSpec } from '@choudo/core/domain/fit';
+import { findGarment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { track } from '../analytics';
@@ -35,11 +37,16 @@ const show = (more: Partial<Props> = {}) => {
   const props: Props = {
     item: product(1),
     model: bustM,
+    preference: preferenceSpec(null, null),
+    units: 'metric',
     candidates: [],
     saved: false,
     onToggleSave: vi.fn(),
     onBack: vi.fn(),
     onOpen: vi.fn(),
+    onTryOn: vi.fn(),
+    onEditBody: vi.fn(),
+    showOdds: false,
     ...more,
   };
   render(<ItemPage {...props} />);
@@ -124,5 +131,32 @@ describe('a brand product', () => {
     expect(onToggleSave).toHaveBeenCalledExactlyOnceWith('M');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a catalogue garment', () => {
+  const garment = findGarment('gildan-5000')!;
+  const headline = () => document.querySelector('.readout__headline')!.textContent;
+
+  it('opens on the recommended size, with its whole fit, and tries on the picked one', () => {
+    const { onTryOn } = show({ item: garment });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(garment.name);
+    const yours = pressed()!;
+    expect(tag()).toBe(`${yours} your size`);
+    const first = headline();
+    expect(first).toBeTruthy();
+    expect(screen.queryByText(/^Photo:/)).toBeNull();
+    expect(screen.queryByText('Also fits you')).toBeNull();
+
+    pick('3XL');
+    expect(tag()).toBe('3XL trying on');
+    expect(headline()).not.toBe(first);
+    fireEvent.click(screen.getByRole('button', { name: 'Try 3XL in the fitting room' }));
+    expect(onTryOn).toHaveBeenCalledExactlyOnceWith(garment, '3XL');
+  });
+
+  it('shows each label’s chances in Test mode only', () => {
+    show({ item: garment, showOdds: true });
+    expect(screen.getByText(/^Chances come from/)).toBeTruthy();
   });
 });

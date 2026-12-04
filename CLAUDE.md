@@ -750,9 +750,10 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   the For you feed is the catalogue's, as on the phone.
 - For you's cards: `ui-logic/feedCard.ts` picks the hang tag's size (only one you can buy), one fit line and
   one confidence word. 24 show at a time.
-- A brand product opens its item page (`ItemPage`, over the tab it came from, with no tab bar; Back returns to that
-  tab): your size picked, a sentence for whichever size is picked (`brandSizeLine`: the chart's places, no thresholds
-  of its own), Shop, and "Also fits you" (`alsoFits`).
+- Tapping a piece in For you or Saved opens its item page (`ItemPage`, over the tab it came from, with no tab bar;
+  Back returns to that tab), on your size. A brand product: a sentence for whichever size is picked (`brandSizeLine`:
+  the chart's places, no thresholds of its own), Shop, and "Also fits you" (`alsoFits`). A garment: `FitReadout` and
+  "Try … in the fitting room". `FitSheet` is the Fitting room's only.
 - The feed (`buildFeed`): unseen garments in catalogue order, then passed ones oldest
   first; liked ones are left out, and only garments the catalogue toggle shows. The feed is
   fixed when the screen opens (or the toggle changes); at the end it says there are no more
