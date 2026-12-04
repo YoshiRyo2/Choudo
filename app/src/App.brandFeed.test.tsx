@@ -123,7 +123,7 @@ it('a product sold out in your size is the last card', () => {
   expect(cards().at(-1)).toContain('Lace Top');
 });
 
-it('tapping a card opens its item page; one it suggests opens too, and Back returns to For you at the top', () => {
+it('tapping a card opens its item page; one it suggests opens too, each at its top, and Back returns to For you', () => {
   products.push({ ...product, id: 'edikted:2', title: 'Mesh Top', publishedAt: '2026-11-27T18:00:00.000Z' });
   open('For you');
   fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
@@ -187,6 +187,49 @@ it('Back finds For you as it was: the same filter, and a card saved meanwhile st
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Tops' }).checked).toBe(true);
   expect(cards().some(isLaceTop)).toBe(true);
+});
+
+it('Back returns to where For you was, on the card that opened the item, even from a piece it suggested', () => {
+  products.push({ ...product, id: 'edikted:2', title: 'Mesh Top', publishedAt: '2026-11-27T18:00:00.000Z' });
+  open('For you');
+  window.scrollTo(0, 800);
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  expect(window.scrollY).toBe(0);
+  fireEvent.click(screen.getByRole('button', { name: /Mesh Top/ }));
+  expect(window.scrollY).toBe(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(window.scrollY).toBe(800);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+});
+
+it('the browser’s own Back returns to where Saved was, on the tile that opened the item', async () => {
+  await arriveAtApp();
+  open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+  window.scrollTo(0, 800);
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top By Edikted/ }));
+  expect(window.scrollY).toBe(0);
+  await browserBack();
+  expect(window.scrollY).toBe(800);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: /Lace Top By Edikted/ }));
+});
+
+it('a piece unliked on its item page: Back still returns to where Saved was', () => {
+  open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked, { ...liked, garmentId: 'gildan-5000' }] });
+  window.scrollTo(0, 800);
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top By Edikted/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Edikted Lace Top' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.queryByText('Lace Top')).toBeNull();
+  expect(window.scrollY).toBe(800);
+});
+
+it('another tab starts at its top after Back from an item', () => {
+  open('For you');
+  window.scrollTo(0, 800);
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  expect(window.scrollY).toBe(0);
 });
 
 it('the browser’s own Back closes an item page, to the tab even from a piece it suggested', async () => {

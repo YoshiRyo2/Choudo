@@ -45,7 +45,7 @@ export function useBackStack<T>(first: T) {
   const open = (place: T) => {
     depth.current += 1;
     places.current.length = depth.current;
-    // Else the browser scrolls after a Back, over the app's own scroll to the top.
+    // Else the browser scrolls after a Back, over the app's own scroll (useScreenScroll).
     history.scrollRestoration = 'manual';
     history.pushState({ choudoDepth: depth.current } satisfies Entry, '');
     replace(place);

@@ -267,6 +267,18 @@ describe('These fit you better', () => {
     expect(vi.mocked(track)).toHaveBeenCalledWith('item-opened');
   });
 
+  it('Back from a tile’s page returns to where the results were, on that tile', async () => {
+    feed.products = [1, 2, 3].map((n) => polly(n));
+    open(SPLIT);
+    await checkLink(DRESS);
+    window.scrollTo(0, 800);
+    fireEvent.click(within(better()!).getAllByRole('button')[1]!);
+    expect(window.scrollY).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(window.scrollY).toBe(800);
+    expect(document.activeElement).toBe(within(better()!).getAllByRole('button')[1]);
+  });
+
   it('not when they’re all in one size, nor when no other piece fits better', async () => {
     feed.products = [polly(1), edikted(2)];
     open(ALL_M);
