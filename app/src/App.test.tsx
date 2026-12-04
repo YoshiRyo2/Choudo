@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { enterBody } from './ui/test/body';
+import { arriveAtApp, browserBack, browserForward, hasLeftTheSite, historySettled } from './ui/test/browserHistory';
 import { goToFittingRoom } from './ui/test/fittingRoom';
 import { EMPTY_OUTFIT, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 
@@ -110,6 +111,110 @@ describe('getting around', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
     scrollTo.mockRestore();
+  });
+});
+
+describe('the browser’s own Back', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem(STORAGE_KEYS.body, JSON.stringify({ heightCm: 165, weightKg: 62, bodyType: 'womens' }));
+    await arriveAtApp();
+  });
+  const tab = () => screen.getByRole('button', { current: 'page' }).textContent;
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+  it('leaves the site from a main tab, however many tabs you looked at', async () => {
+    render(<App />);
+    click('Saved');
+    click('Check a link');
+    await browserBack();
+    expect(hasLeftTheSite()).toBe(true);
+  });
+
+  it('closes Your size', async () => {
+    render(<App />);
+    click('Saved');
+    click('Your size');
+    await browserBack();
+    expect(tab()).toBe('Saved');
+    expect(hasLeftTheSite()).toBe(false);
+  });
+
+  it('closes the fit-reference step, then Your size', async () => {
+    render(<App />);
+    click('Your size');
+    const yourSize = heading();
+    click('Add a tee you like');
+    expect(heading()).not.toBe(yourSize);
+    await browserBack();
+    expect(heading()).toBe(yourSize);
+    await browserBack();
+    expect(tab()).toBe('For you');
+    expect(hasLeftTheSite()).toBe(false);
+  });
+
+  it('closes the Fitting room, back to the tab the garment’s page was opened from', async () => {
+    render(<App />);
+    goToFittingRoom();
+    await browserBack();
+    expect(tab()).toBe('For you');
+    await browserBack();
+    expect(hasLeftTheSite()).toBe(true);
+  });
+
+  it('leaves the scroll to the app, which starts every screen at its top', () => {
+    render(<App />);
+    click('Your size');
+    expect(history.scrollRestoration).toBe('manual');
+  });
+
+  it('leaves the site after Your size was cancelled or saved in the app', async () => {
+    render(<App />);
+    click('Your size');
+    click('Cancel');
+    await historySettled();
+    click('Your size');
+    click('Save');
+    await historySettled();
+    expect(tab()).toBe('For you');
+    await browserBack();
+    expect(hasLeftTheSite()).toBe(true);
+  });
+
+  it('leaves the site from a tab picked in the Fitting room', async () => {
+    render(<App />);
+    goToFittingRoom();
+    click('Saved');
+    await historySettled();
+    expect(tab()).toBe('Saved');
+    await browserBack();
+    expect(hasLeftTheSite()).toBe(true);
+  });
+
+  it('then Forward opens the screen again', async () => {
+    render(<App />);
+    goToFittingRoom();
+    await browserBack();
+    expect(tab()).toBe('For you');
+    await browserForward();
+    expect(heading()).toBe('Fitting room');
+    click('Back');
+    expect(tab()).toBe('For you');
+  });
+
+  it('leaves the site after a reload, which starts on the opening tab', async () => {
+    render(<App />);
+    click('Your size');
+    cleanup();
+    render(<App />);
+    await historySettled();
+    expect(tab()).toBe('For you');
+    await browserForward();
+    expect(tab()).toBe('For you');
+    await browserBack();
+    expect(hasLeftTheSite()).toBe(true);
   });
 });
 
