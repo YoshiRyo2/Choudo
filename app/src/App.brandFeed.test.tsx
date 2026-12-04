@@ -171,3 +171,13 @@ it('the measuring tape shows in development, never on the public site', () => {
   expect(openLaceTop()).toBeNull();
   expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
 });
+
+it('Back finds For you as it was: the same filter, and a card saved meanwhile still there', () => {
+  open('For you');
+  fireEvent.click(screen.getByRole('radio', { name: 'Tops' }));
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Edikted Lace Top' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Tops' }).checked).toBe(true);
+  expect(cards().some(isLaceTop)).toBe(true);
+});

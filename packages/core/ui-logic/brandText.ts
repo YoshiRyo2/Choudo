@@ -26,13 +26,17 @@ export function brandChartAnswer(product: Pick<BrandProduct, 'chartKey' | 'handl
   return bodyChartAnswer(sold, product.handle, product.kind, body.cm, body.estimated)!;
 }
 
+/** How far to trust a brand product's answer, and what would make it surer. */
+export const brandTrust = (product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes'>, model: BodyModel) =>
+  bodyChartTrust(BODY_CHARTS[product.chartKey], brandChartAnswer(product, model), bodyChartBody(model).estimated, model.measurements.bodyType);
+
 export const soldOutNote = (size: string): string => `${size} was sold out when we last checked.`;
 
 /** The answer on a brand product's card. */
 export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock'>, model: BodyModel): BrandAnswer {
   const chart = BODY_CHARTS[product.chartKey];
   const answer = brandChartAnswer(product, model);
-  const { level, line } = bodyChartTrust(chart, answer, bodyChartBody(model).estimated, model.measurements.bodyType);
+  const { level, line } = brandTrust(product, model);
   const size = answer.kind === 'size' ? answer.size : '';
   const missing =
     size === '' || product.sizesInStock.includes(size)

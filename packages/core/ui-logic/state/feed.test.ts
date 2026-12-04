@@ -132,4 +132,8 @@ describe('alsoFits', () => {
     ];
     expect(alsoFits(product(1), candidates, bustM).map((p) => p.id)).toEqual(['edikted:9', 'edikted:8', 'edikted:7']);
   });
+
+  it('leaves out pieces that may be loose', () => {
+    expect(alsoFits(product(1), [product(2, { sizes: ['L', 'XL'], sizesInStock: ['L', 'XL'] }), product(3)], bustM).map((p) => p.id)).toEqual(['edikted:3']);
+  });
 });

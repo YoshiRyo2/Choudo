@@ -3,7 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer, brandChartAnswer, priceText, soldOutNote } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, brandTrust, priceText, soldOutNote } from '@choudo/core/ui-logic/brandText';
 import { TRUST_WORD } from '@choudo/core/ui-logic/feedCard';
 import { brandSizeLine, tapeMarks } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
@@ -50,7 +50,7 @@ export function ItemPage({ item, ...props }: ItemPageProps) {
 type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
-function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen, showTape }: ItemProps & { product: BrandProduct }) {
+function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
   const answer = brandAnswer(product, model);
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(answer.size) ? answer.size : null;
@@ -60,7 +60,8 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
 
   // Without a size of yours, why not goes with every size. The sentence already says when one is sold out.
   const notes = yours === null ? [answer.headline, ...answer.notes] : size === yours ? answer.notes.filter((n) => n !== soldOutNote(size)) : [];
-  const [trustLead, trustWhy] = answer.trust.line.split(/(?=:)/);
+  const trust = brandTrust(product, model);
+  const [trustLead, trustWhy] = trust.line.split(/(?=:)/);
 
   return (
     <ItemFrame
@@ -95,8 +96,16 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
         ))}
       </div>
       <p className="item-page__trust">
-        <strong className={`tone-${TRUST_WORD[answer.trust.level].tone}`}>{trustLead}</strong>
+        <strong className={`tone-${TRUST_WORD[trust.level].tone}`}>{trustLead}</strong>
         {trustWhy}
+        {trust.action && (
+          <>
+            {' '}
+            <button type="button" className="link-button" onClick={onEditBody}>
+              {trust.action}
+            </button>
+          </>
+        )}
       </p>
       <div className="item-page__shop">
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : size} />

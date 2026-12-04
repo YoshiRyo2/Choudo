@@ -136,6 +136,15 @@ describe('a brand product', () => {
     expect(screen.queryByText('Also fits you')).toBeNull();
   });
 
+  it('offers Your size when a measurement is missing, and only then', () => {
+    show();
+    expect(screen.queryByRole('button', { name: 'Add your measurement' })).toBeNull();
+    cleanup();
+    const { onEditBody } = show({ item: product(1, { kind: 'dress' }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Add your measurement' }));
+    expect(onEditBody).toHaveBeenCalledOnce();
+  });
+
   it('moves focus to its name, so a screen reader says what opened', () => {
     show();
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));

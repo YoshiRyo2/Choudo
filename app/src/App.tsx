@@ -210,128 +210,128 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const checkedId = link.state.kind === 'result' ? link.state.fetched.garment.id : null;
   const checked = checkedId ? fetched.find((f) => f.garment.id === checkedId) : undefined;
 
-  if (item) {
-    return (
-      <ItemPage
-        key={item.id}
-        item={item}
-        model={model}
-        preference={preference}
-        units={units}
-        candidates={brandProductsFor(brandProducts, body.bodyType, catalogue)}
-        saved={closet.liked.includes(item.id)}
-        onToggleSave={(size) => closet.toggle(item.id, size)}
-        onBack={() => setItem(null)}
-        onOpen={setItem}
-        onTryOn={tryOn}
-        onEditBody={editBody}
-        showOdds={testing}
-        showTape={DEV_TOOLS || testing}
-      />
-    );
-  }
-
   return (
-    <div className="app-shell">
-      {tab === 'check' && (
-        <Check
+    <>
+      {item && (
+        <ItemPage
+          key={item.id}
+          item={item}
           model={model}
           preference={preference}
           units={units}
-          hasFitReference={preference.source === 'anchor'}
-          state={checked ? { kind: 'result', fetched: checked } : link.state}
-          recent={fetched.slice(0, RECENT_CHECKS)}
-          onCheck={link.check}
-          onRetry={link.retry}
-          onOpenRecent={link.showStored}
+          candidates={brandProductsFor(brandProducts, body.bodyType, catalogue)}
+          saved={closet.liked.includes(item.id)}
+          onToggleSave={(size) => closet.toggle(item.id, size)}
+          onBack={() => setItem(null)}
+          onOpen={setItem}
           onTryOn={tryOn}
           onEditBody={editBody}
-          onColor={(garmentId, code) => {
-            // Stored with the entry: the preview, the Fitting room and "Try it on" all draw it in this colour.
-            const entry = findFetched(fetchedList, garmentId);
-            if (entry) setFetchedList(replaceFetched(fetchedList, withColor(entry, code)));
-          }}
-          unsupportedHosts={testing ? unsupportedHosts : undefined}
+          showOdds={testing}
+          showTape={DEV_TOOLS || testing}
         />
       )}
-      {tab === 'fitting' && (
-        <FittingRoom
-          body={body}
-          preference={preference}
-          units={units}
-          garments={fittingGarments}
-          fromLink={fromLink}
-          outfit={outfit}
-          catalogue={catalogue}
-          onCatalogueChange={setCatalogue}
-          onOutfitChange={setOutfit}
-          onSaveOutfit={closet.saveOutfit}
-          nextOutfitName={nextOutfitName(closet.outfits)}
-          onUnitsChange={setUnits}
-          onBack={() => setTab(fittingReturn)}
-          onEditBody={editBody}
-          head={head}
-          onHeadChange={onHeadChange}
-          testing={
-            testing
-              ? {
-                  records: fitTests,
-                  anchor,
-                  onAdd: (record) => setFitTests([...fitTests, record]),
-                  onClear: () => setFitTests([]),
-                  measured: import.meta.env.DEV
-                    ? {
-                        list: measuredList,
-                        ready: measured,
-                        onSave: (entry) => setMeasuredList(addMeasured(measuredList, entry)),
-                        onDelete: (id) => setMeasuredList(removeMeasured(measuredList, id)),
-                        // Each tester enters their own body; measured garments and results stay.
-                        onNextTester: () => {
-                          setAnchor(null);
-                          setFitStyle(null);
-                          setBody(null);
-                        },
-                      }
-                    : undefined,
-                }
-              : undefined
-          }
-        />
-      )}
-      {tab === 'discover' && (
-        <ForYou
-          // A new scope starts a new feed (the feed is fixed while the screen is open).
-          key={catalogue}
-          catalogue={catalogue}
-          onCatalogueChange={setCatalogue}
-          body={body}
-          preference={preference}
-          units={units}
-          garments={garments}
-          brandProducts={brandProducts}
-          closet={closet}
-          onOpenItem={setItem}
-          onEditBody={editBody}
-          onOpenCheck={() => setTab('check')}
-          onOpenCloset={() => setTab('closet')}
-        />
-      )}
-      {tab === 'closet' && (
-        <Closet
-          section={savedSection}
-          onSectionChange={setSavedSection}
-          body={body}
-          preference={preference}
-          garments={withLinks}
-          brandProducts={brandProducts}
-          closet={closet}
-          outfit={outfit}
-          onOpenItem={setItem}
-          onWear={wear}
-          onOpenDiscover={() => setTab('discover')}
-        />
-      )}
-      <TabBar current={tab} onChange={setTab} onYourSize={editBody} />
-    </div>
+      {/* Kept while an item is open, so Back finds it as it was. */}
+      <div className="app-shell" hidden={item !== null}>
+        {tab === 'check' && (
+          <Check
+            model={model}
+            preference={preference}
+            units={units}
+            hasFitReference={preference.source === 'anchor'}
+            state={checked ? { kind: 'result', fetched: checked } : link.state}
+            recent={fetched.slice(0, RECENT_CHECKS)}
+            onCheck={link.check}
+            onRetry={link.retry}
+            onOpenRecent={link.showStored}
+            onTryOn={tryOn}
+            onEditBody={editBody}
+            onColor={(garmentId, code) => {
+              // Stored with the entry: the preview, the Fitting room and "Try it on" all draw it in this colour.
+              const entry = findFetched(fetchedList, garmentId);
+              if (entry) setFetchedList(replaceFetched(fetchedList, withColor(entry, code)));
+            }}
+            unsupportedHosts={testing ? unsupportedHosts : undefined}
+          />
+        )}
+        {tab === 'fitting' && (
+          <FittingRoom
+            body={body}
+            preference={preference}
+            units={units}
+            garments={fittingGarments}
+            fromLink={fromLink}
+            outfit={outfit}
+            catalogue={catalogue}
+            onCatalogueChange={setCatalogue}
+            onOutfitChange={setOutfit}
+            onSaveOutfit={closet.saveOutfit}
+            nextOutfitName={nextOutfitName(closet.outfits)}
+            onUnitsChange={setUnits}
+            onBack={() => setTab(fittingReturn)}
+            onEditBody={editBody}
+            head={head}
+            onHeadChange={onHeadChange}
+            testing={
+              testing
+                ? {
+                    records: fitTests,
+                    anchor,
+                    onAdd: (record) => setFitTests([...fitTests, record]),
+                    onClear: () => setFitTests([]),
+                    measured: import.meta.env.DEV
+                      ? {
+                          list: measuredList,
+                          ready: measured,
+                          onSave: (entry) => setMeasuredList(addMeasured(measuredList, entry)),
+                          onDelete: (id) => setMeasuredList(removeMeasured(measuredList, id)),
+                          // Each tester enters their own body; measured garments and results stay.
+                          onNextTester: () => {
+                            setAnchor(null);
+                            setFitStyle(null);
+                            setBody(null);
+                          },
+                        }
+                      : undefined,
+                  }
+                : undefined
+            }
+          />
+        )}
+        {tab === 'discover' && (
+          <ForYou
+            // A new scope starts a new feed (the feed is fixed while the screen is open).
+            key={catalogue}
+            catalogue={catalogue}
+            onCatalogueChange={setCatalogue}
+            body={body}
+            preference={preference}
+            units={units}
+            garments={garments}
+            brandProducts={brandProducts}
+            closet={closet}
+            onOpenItem={setItem}
+            onEditBody={editBody}
+            onOpenCheck={() => setTab('check')}
+            onOpenCloset={() => setTab('closet')}
+          />
+        )}
+        {tab === 'closet' && (
+          <Closet
+            section={savedSection}
+            onSectionChange={setSavedSection}
+            body={body}
+            preference={preference}
+            garments={withLinks}
+            brandProducts={brandProducts}
+            closet={closet}
+            outfit={outfit}
+            onOpenItem={setItem}
+            onWear={wear}
+            onOpenDiscover={() => setTab('discover')}
+          />
+        )}
+        <TabBar current={tab} onChange={setTab} onYourSize={editBody} />
+      </div>
+    </>
   );
 }
