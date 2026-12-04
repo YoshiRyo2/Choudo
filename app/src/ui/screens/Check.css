@@ -144,9 +144,9 @@
   font-size: var(--step--1);
 }
 /* A 44 px target in a line of text. */
-.check-result__meta .link-button {
+.check-result .link-button {
   min-height: 44px;
-  margin-block: -8px;
+  margin-block: -12px;
 }
 .check-result__yours { font-weight: 700; }
 /* A garment without a photo: its little drawing, bigger. */

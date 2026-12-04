@@ -146,7 +146,8 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  fetched.ts (the fetched list: addFetched max 30 newest first, 7-day isFresh, readyFetched
                  drops rows that fail the seed checks; withColor / replaceFetched: a colour chip's choice,
                  stored with the entry; addUnsupportedHost max 50)
-    itemText.ts  the item page: a sentence for every size (brandSizeLine), where you fall on the sizes (tapeMarks)
+    itemText.ts  the item page: a sentence for every size (brandSizeLine), where you fall on the sizes (tapeMarks),
+                 whether another piece may fit better (needsBetterFit)
     brandText.ts what a brand product's card says (brandAnswer: the Check tab's sentences; priceText, shopAtText)
     checkText.ts the Check tab's wording and its blameless error lines (linkError, canRetry), brand-aware:
                  checkErrorText(error, brand, reads), brandText(brand) (loading, Open at, photo credit), productBrand;
@@ -169,13 +170,15 @@ app/src/
                  useLinkCheck.ts (parse, dispatch by brand, fetch, store;
                  the stored lists come from App, which keeps them and builds the one ready list)
   ui/            React (app icons and favicon: app/public/, made by npm run icons)
-    screens/     Check + check/ResultCard (the phone's Check tab: where the site opens without brand products),
+    screens/     Check + check/ (ResultCard: Uniqlo and Zara; BodyChartCard + BetterFits: the body-chart brands; where the
+                 site opens without brand products),
                  BodyScreen (input), AnchorScreen (fit reference), FittingRoom (browse + size + fit),
                  FitTestPanel (Test mode), measured/ (Test mode: MeasuredPanel, MeasuredSheet, measuredForm.ts),
                  ForYou (the feed grid; the phone's Discover still swipes), ItemPage (one piece, size by size), Closet + closet/ (Liked, Folders, Outfits tabs)
     components/  Mannequin/ (Mannequin.tsx: the SVG; MascotHead.tsx: the fit-reactive face, a skin laid out
                  from g.head; skin.test.tsx checks the body and garments are identical under every head),
                  Stamp/ (the ちょうど seal, useStampDrop), FeedCard + HangTag, SizeTabs, SizeTape,
+                 BrandFit (a brand piece's tabs, tape, sentence and trust line: the item page and Check),
                  FitAnswer ("M fits you", verdict line, why-line in cm, reliability line over the stage),
                  GarmentIcon (card picture: photo or flat drawing),
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
@@ -757,6 +760,10 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   the chart's places, no thresholds of its own), Shop, and "Also fits you" (`alsoFits`). A garment: `FitReadout` and
   "Try … in the fitting room". `FitSheet` is the Fitting room's only.
   The measuring tape (`SizeTape`, `tapeMarks`) shows in Test mode only, until users have tried it.
+- Check a link's result looks like an item page, with no mannequin (Try it on opens the Fitting room). A body-chart link
+  the catalogue has (`catalogueMatch`) gets its photo, price and stock. When its answer is loose, too big or split between
+  sizes, "These fit you better" lists pieces where every measurement lands in one size (`betterFits`): always another
+  brand's, since a brand has one chart.
 - The feed (`buildFeed`): unseen garments in catalogue order, then passed ones oldest
   first; liked ones are left out, and only garments the catalogue toggle shows. The feed is
   fixed when the screen opens (or the toggle changes); at the end it says there are no more

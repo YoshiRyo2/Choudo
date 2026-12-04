@@ -204,7 +204,8 @@ it('Shop is a link to the product page, in a new tab with no opener or referrer'
 });
 
 it('every size too small: no tag, every size still opens, and the link only names the shop', async () => {
-  const big: BodyInput = { heightCm: 190, weightKg: 190, bodyType: 'mens' };
+  // Their largest is very likely too tight, though not certainly.
+  const big: BodyInput = { ...WOMENS, overrides: { chestCm: 104 } };
   open(big);
   await checkLink(TEE_URL);
   expect(tag()).toBeUndefined();
