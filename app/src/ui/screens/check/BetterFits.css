@@ -2,9 +2,11 @@
   padding-top: 20px;
   border-top: 1px solid var(--line);
 }
-.better-fits h2 { font-size: var(--type-title); }
+.better-fits h2 {
+  margin-bottom: 4px;
+  font-size: var(--type-title);
+}
 .better-fits p {
-  margin: 4px 0 0;
   color: var(--muted);
   font-size: var(--step--1);
 }

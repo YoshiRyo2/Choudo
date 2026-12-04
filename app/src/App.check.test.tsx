@@ -217,6 +217,15 @@ it('every size too small: no tag, every size still opens, and the link only name
   expect(result().getByRole('link', { name: 'Open at Uniqlo' }).getAttribute('href')).toBe(TEE_URL);
 });
 
+it('the best bet is likeliest too tight, but not every size is a bad fit: still your size', async () => {
+  const between: BodyInput = { heightCm: 158, weightKg: 60, bodyType: 'womens' };
+  const best = garmentOdds(estimateBody(between), tee, preference).recommended;
+  open(between);
+  await checkLink(TEE_URL);
+  expect(tag()).toBe(`${best} your size`);
+  expect(result().getByRole('link', { name: `Shop the ${best} at Uniqlo` })).toBeTruthy();
+});
+
 it('a second check of the same product within 7 days reads the stored copy', async () => {
   open();
   await checkLink(TEE_URL);

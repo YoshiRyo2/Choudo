@@ -189,6 +189,10 @@ it('bigger than a regular piece’s sizes: says so and points to the Curve range
   await checkLink(PP_DRESS);
   expect(card().getByText('Bigger than this piece’s largest size (US 12) by their chart.')).toBeTruthy();
   expect(card().getByText('Their Curve range goes up to US 20.')).toBeTruthy();
+  // That comes first, then the sizes, opened on the closest.
+  const text = screen.getByTestId('body-chart-result').textContent!;
+  expect(text.indexOf('Their Curve range')).toBeLessThan(text.indexOf('US 0'));
+  expect(pressed()).toBe('US 12');
   const href = new URL((screen.getByTestId('fit-followup') as HTMLAnchorElement).href);
   expect(href.searchParams.has('entry.448297407')).toBe(false);
 });

@@ -73,7 +73,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       onToggleSave={() => onToggleSave(size)}
       onBack={onBack}
     >
-      <BrandFit product={product} model={model} yours={yours} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
+      <BrandFit product={product} model={model} yours={yours} tagged={yours !== null} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <div className="item-page__shop">
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopSize(size, product.sizesInStock)} />
         <p>Your measurements never leave your phone.</p>

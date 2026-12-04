@@ -12,6 +12,8 @@ interface BrandFitProps {
   model: BodyModel;
   /** Your size, when it's one the piece is made in. */
   yours: string | null;
+  /** Your size is pinned to the photo, so it isn't said again. */
+  tagged: boolean;
   size: string;
   onSelect: (size: string) => void;
   showTape: boolean;
@@ -19,15 +21,24 @@ interface BrandFitProps {
 }
 
 /** A brand's piece, size by size: its tabs, how the picked one fits by the brand's chart, and how far to trust that. */
-export function BrandFit({ product, model, yours, size, onSelect, showTape, onEditBody }: BrandFitProps) {
+export function BrandFit({ product, model, yours, tagged, size, onSelect, showTape, onEditBody }: BrandFitProps) {
   const answer = brandAnswer(product, model);
-  // Without a size of yours, why not goes with every size. The sentence already says when one is sold out.
-  const notes = yours === null ? [answer.headline, ...answer.notes] : size === yours ? answer.notes.filter((n) => n !== soldOutNote(size)) : [];
+  // Without a size of yours, why not comes first.
+  const first = [...(tagged ? [] : [answer.headline]), ...(yours === null ? answer.notes : [])];
+  // The sentence already says when one is sold out.
+  const notes = size === yours ? answer.notes.filter((n) => n !== soldOutNote(size)) : [];
   const trust = brandTrust(product, model);
   const [trustLead, trustWhy] = trust.line.split(/(?=:)/);
 
   return (
     <>
+      {first.length > 0 && (
+        <div className="brand-fit__first">
+          {first.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
       <SizeTabs sizes={product.sizes} selected={size} soldOut={product.sizes.filter((s) => !product.sizesInStock.includes(s))} onSelect={onSelect} />
       {showTape && (
         <SizeTape

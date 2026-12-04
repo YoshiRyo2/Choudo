@@ -38,7 +38,7 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
   const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
   const [size, setSize] = useState(() => odds.recommended ?? middleSize(garment));
   // When every size is a bad fit, the one recommended is only the closest: not yours.
-  const yours = odds.recommended !== null && sizeTone(odds, odds.recommended) !== 'bad' ? odds.recommended : null;
+  const yours = odds.sizes.every((s) => sizeTone(odds, s.sizeLabel) === 'bad') ? null : odds.recommended;
   const colorName = product.colorName ? colourLabel(product.colorName) : null;
   const credit = brandText(productBrand(garment)).photoCredit;
 

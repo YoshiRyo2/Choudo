@@ -1,7 +1,10 @@
+.brand-fit__first,
 .brand-fit__answer {
   display: grid;
   gap: 8px;
 }
+.brand-fit__first > :first-child { font-weight: 700; }
+.brand-fit__first p,
 .brand-fit__answer p,
 .brand-fit__trust {
   margin: 0;

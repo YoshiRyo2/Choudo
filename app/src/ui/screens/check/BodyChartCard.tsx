@@ -42,8 +42,10 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
   const piece = kind && { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind };
   const answer = piece && brandAnswer(piece, model);
   const yours = piece && answer && piece.sizes.includes(answer.size) ? answer.size : null;
-  const size = picked ?? yours ?? (match?.sizes ?? sizes)[0]!;
-  const better = piece && needsBetterFit(brandChartAnswer(piece, model)) ? betterFits(piece, candidates, model) : [];
+  const places = piece && brandChartAnswer(piece, model);
+  // Too big for every size: the largest is the closest.
+  const size = picked ?? yours ?? (places?.kind === 'too-big' ? places.largest : (match?.sizes ?? sizes)[0]!);
+  const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, model) : [];
   const basis = piece && brandTrust(piece, model).basis;
 
   return (
@@ -97,9 +99,16 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
 
       {piece && answer && (
         <>
-          {/* No photo to pin the size to. */}
-          {!match && yours !== null && <p className="check-result__yours">{answer.headline}</p>}
-          <BrandFit product={piece} model={model} yours={yours} size={size} onSelect={setPicked} showTape={showTape} onEditBody={onEditBody} />
+          <BrandFit
+            product={piece}
+            model={model}
+            yours={yours}
+            tagged={match !== null && yours !== null}
+            size={size}
+            onSelect={setPicked}
+            showTape={showTape}
+            onEditBody={onEditBody}
+          />
           {basis && <p className="check-result__meta">{basis}</p>}
         </>
       )}
