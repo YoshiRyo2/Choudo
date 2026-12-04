@@ -9,6 +9,8 @@ export interface NumberInputProps {
   onChange: (value: string) => void;
   onBlur?: () => void;
   placeholder?: string;
+  /** The placeholder is our estimate: marks it "est." while the box is blank, and is read out. */
+  estimateNote?: string;
   hint?: string;
   invalid?: boolean;
   /** The id of this field's error message (a FieldError), read out while invalid. */
@@ -26,12 +28,16 @@ export function NumberInput({
   onChange,
   onBlur,
   placeholder,
+  estimateNote,
   hint,
   invalid,
   errorId,
   showLabel,
   autoFocus,
 }: NumberInputProps) {
+  const isEstimate = Boolean(estimateNote && placeholder && value === '');
+  const estimateId = `${id}-estimate`;
+  const describedBy = [invalid && errorId, isEstimate && estimateId].filter(Boolean).join(' ');
   return (
     <div className="number-input">
       <label htmlFor={id} className={showLabel ? 'number-input__label' : 'visually-hidden'}>
@@ -49,13 +55,23 @@ export function NumberInput({
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
           aria-invalid={invalid || undefined}
-          aria-describedby={invalid && errorId ? errorId : undefined}
+          aria-describedby={describedBy || undefined}
           autoFocus={autoFocus}
         />
+        {isEstimate && (
+          <span className="number-input__est" aria-hidden="true">
+            est.
+          </span>
+        )}
         <span className="number-input__unit" aria-hidden="true">
           {unit}
         </span>
       </div>
+      {isEstimate && (
+        <span id={estimateId} className="visually-hidden">
+          {estimateNote}
+        </span>
+      )}
     </div>
   );
 }

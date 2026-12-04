@@ -59,6 +59,14 @@
   font-weight: 500;
 }
 
+/* Marks the placeholder as our estimate, between it and the unit. */
+.number-input__est {
+  margin-right: 6px;
+  font-family: var(--font-text);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
 .number-input__unit {
   font-family: var(--font-text);
   color: var(--muted);

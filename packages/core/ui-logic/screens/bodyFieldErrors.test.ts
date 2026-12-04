@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_FORM, type BodyForm } from './bodyForm';
 import { ALL_FIELDS, fieldErrors, forgetIfFixed, reveal, shownErrors, type FormField } from './bodyFieldErrors';
 
-const form = (patch: Partial<BodyForm>): BodyForm => ({ ...EMPTY_FORM, ...patch });
+const form = (patch: Partial<BodyForm>): BodyForm => ({ ...EMPTY_FORM, bodyType: 'mens', ...patch });
 
 describe('fieldErrors', () => {
   it('checks a field on its own, even when the others are still empty', () => {

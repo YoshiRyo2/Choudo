@@ -17,6 +17,7 @@ beforeEach(() => {
 
 test('Edit body, change the height, Cancel: nothing saved changes', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
+  Storage.setItemSync(STORAGE_KEYS.units, JSON.stringify('metric'));
   await renderRouter(appDir, { initialUrl: '/fitting-room' });
   await press('Edit body');
   await fireEvent.changeText(screen.getByLabelText('Height'), '180');
@@ -36,6 +37,7 @@ test('About Choudo opens the About sheet', async () => {
 
 test('first run with no fit reference: saving goes on to the fit reference', async () => {
   await renderRouter(appDir, { initialUrl: '/' });
+  await fireEvent.press(screen.getByText('cm, kg'));
   await fireEvent.changeText(screen.getByLabelText('Height'), '170');
   await fireEvent.changeText(screen.getByLabelText('Weight'), '65');
   await press('Go to fitting room');

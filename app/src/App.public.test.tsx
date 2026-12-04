@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_OUTFIT, STORAGE_KEYS, type Folder, type SavedOutfit, type Swipe } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
+import { enterBody } from './ui/test/body';
 
 // The production build (GitHub Pages): no dev tools, so no sample garments.
 vi.mock('./ui/devTools', () => ({ DEV_TOOLS: false, devToolsOn: () => false }));
@@ -61,8 +62,7 @@ describe('the public site', () => {
     render(<App />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Know your size before you buy.');
     expect(screen.getByText('Tell us your size once. Then paste a product link to see which size to buy.')).toBeTruthy();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '165' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '60' } });
+    enterBody(165, 60);
     fireEvent.click(screen.getByRole('button', { name: 'Start checking sizes' }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What size should I buy?');
   });

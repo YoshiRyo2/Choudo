@@ -25,6 +25,7 @@ import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 import { useCloset } from './ui/state/useCloset';
 import { usePersistentState } from './ui/state/usePersistentState';
 import {
+  DEFAULT_UNITS,
   EMPTY_OUTFIT,
   isAnchor,
   isBoolean,
@@ -73,7 +74,7 @@ const TAB_EVENTS: Record<Tab, TrackEvent> = {
 
 function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: HeadKind) => void }) {
   const [body, setBody] = usePersistentState<BodyInput | null>(STORAGE_KEYS.body, null, isStoredBody);
-  const [units, setUnits] = usePersistentState<UnitSystem>(STORAGE_KEYS.units, 'metric', isUnitSystem);
+  const [units, setUnits] = usePersistentState<UnitSystem>(STORAGE_KEYS.units, DEFAULT_UNITS, isUnitSystem);
   const [outfit, setOutfit] = usePersistentState<Outfit>(STORAGE_KEYS.outfit, EMPTY_OUTFIT, isOutfit);
   const [anchor, setAnchor] = usePersistentState<Anchor | null>(STORAGE_KEYS.anchor, null, isAnchor);
   const [fitStyle, setFitStyle] = usePersistentState<FitStyle | null>(STORAGE_KEYS.fitStyle, null, isFitStyle);

@@ -53,9 +53,8 @@ test('switching to ft, lb converts what was typed', async () => {
   expect(screen.getByLabelText('Weight').props.value).toBe(expected.weight);
 });
 
-test("women's clothes: the tape section asks for the full bust and a bra size", async () => {
+test("women's clothes, where a new visitor starts: the tape section asks for the full bust and a bra size", async () => {
   await renderScreen();
-  await fireEvent.press(screen.getByText('Women’s clothes'));
   await press('Have a tape measure? Add your own numbers');
   expect(screen.getByText('Full bust')).toBeTruthy();
   expect(screen.getByLabelText('Bra size')).toBeTruthy();
@@ -63,6 +62,7 @@ test("women's clothes: the tape section asks for the full bust and a bra size", 
 
 test("men's clothes: chest, and no bra size", async () => {
   await renderScreen();
+  await fireEvent.press(screen.getByText('Men’s clothes'));
   await press('Have a tape measure? Add your own numbers');
   expect(screen.getByText('Chest')).toBeTruthy();
   expect(screen.queryByLabelText('Bra size')).toBeNull();
@@ -80,7 +80,7 @@ test('a valid body shows the estimates beside the mannequin', async () => {
 test('the mannequin preview: a typical body until height and weight are valid, then yours', async () => {
   await renderScreen();
   const typical = screen.getByLabelText('Mannequin preview, a typical body until you enter yours');
-  expect(within(typical).getByLabelText(/^Mannequin, 176 cm tall/)).toBeTruthy();
+  expect(within(typical).getByLabelText(/^Mannequin, 163 cm tall/)).toBeTruthy();
   expect(screen.queryByLabelText('Mannequin preview of your body')).toBeNull();
   await type('Height', '170');
   expect(screen.getByLabelText('Mannequin preview, a typical body until you enter yours')).toBeTruthy();
