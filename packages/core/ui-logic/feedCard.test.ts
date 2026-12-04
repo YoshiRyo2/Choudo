@@ -56,6 +56,12 @@ it('garmentFeedCard: the tag is the recommended size only', () => {
   if (card.tag === null) expect(card.line).toContain('couldn’t pick one');
 });
 
+it('garmentFeedCard: no tag when every size is a bad fit, and the line says why', () => {
+  const big = estimateBody({ heightCm: 165, weightKg: 110, bodyType: 'womens', overrides: { chestCm: 130 } });
+  const card = garmentFeedCard(findGarment('landsend-surplice-dress')!, big, preferenceSpec(null, null));
+  expect([card.tag, card.line]).toEqual([null, 'Very likely too tight']);
+});
+
 it('sizedForText follows the chosen units', () => {
   const body = { heightCm: 165.1, weightKg: 58.97, bodyType: 'womens' as const, overrides: {} };
   expect(sizedForText(body, 'imperial')).toBe('Sized for 5′5″, 130 lb');

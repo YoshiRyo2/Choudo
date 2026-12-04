@@ -754,7 +754,8 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   Garments from links come first in the Fitting room (tagged "From your link") and the Closet;
   the For you feed is the catalogue's, as on the phone.
 - For you's cards: `ui-logic/feedCard.ts` picks the hang tag's size (only one you can buy), one fit line and
-  one confidence word. 24 show at a time.
+  one confidence word. 24 show at a time. A garment's tag, here, on its item page and in Check a link, is `yourSize`
+  (fitText.ts): none when every size is a bad fit.
 - Tapping a piece in For you or Saved opens its item page (`ItemPage`, over the tab it came from, with no tab bar;
   Back returns to that tab), on your size. A brand product: a sentence for whichever size is picked (`brandSizeLine`:
   the chart's places, no thresholds of its own), Shop, and "Also fits you" (`alsoFits`). A garment: `FitReadout` and

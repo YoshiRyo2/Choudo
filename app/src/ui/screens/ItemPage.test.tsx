@@ -94,6 +94,14 @@ describe('a brand product', () => {
     expect(tag()).toBeUndefined();
   });
 
+  it('bigger than it comes in: opens on the largest size, the closest, even sold out', () => {
+    show({ model: bust(104) });
+    expect(pressed()).toBe('XL');
+    cleanup();
+    show({ model: bust(104), item: product(1, { sizesInStock: ['S', 'M'] }) });
+    expect(pressed()).toBe('XL, sold out');
+  });
+
   it('your size isn’t one it’s made in: opens on the first in stock, and says so', () => {
     show({ item: product(1, { sizes: ['XS', 'S', 'L'], sizesInStock: ['S', 'L'] }) });
     expect(pressed()).toBe('S');
@@ -188,6 +196,16 @@ describe('a catalogue garment', () => {
     expect(headline()).not.toBe(first);
     fireEvent.click(screen.getByRole('button', { name: 'Try 3XL in the fitting room' }));
     expect(onTryOn).toHaveBeenCalledExactlyOnceWith(garment, '3XL');
+  });
+
+  it('every size a bad fit: no tag on any size, and it opens on the closest', () => {
+    const big = estimateBody({ heightCm: 165, weightKg: 110, bodyType: 'womens', overrides: { chestCm: 130 } });
+    show({ item: findGarment('landsend-surplice-dress')!, model: big });
+    expect(pressed()).toBe('XL');
+    expect(headline()).toBe('Very likely too tight in XL');
+    expect(tag()).toBeUndefined();
+    pick('M');
+    expect(tag()).toBeUndefined();
   });
 
   it('shows each label’s chances in Test mode only', () => {

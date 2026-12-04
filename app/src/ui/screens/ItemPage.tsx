@@ -3,11 +3,12 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer, priceText } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
+import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { shopSize } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
-import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
+import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
 import { BrandFit } from '../components/BrandFit';
@@ -53,7 +54,9 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
   const suggested = brandAnswer(product, model).size;
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(suggested) ? suggested : null;
-  const [size, setSize] = useState(yours ?? product.sizesInStock[0] ?? product.sizes[0]!);
+  const places = brandChartAnswer(product, model);
+  // Too big for every size: the largest is the closest.
+  const [size, setSize] = useState(yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!)));
   const brand = BODY_CHARTS[product.chartKey].name;
   const others = alsoFits(product, candidates, model);
 
@@ -99,11 +102,11 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
 
 /** A catalogue garment, sized by the fit engine. */
 function GarmentItem({ garment, model, preference, units, saved, onToggleSave, onBack, onTryOn, onEditBody, showOdds }: ItemProps & { garment: Garment }) {
-  const suggested = useMemo(() => suggestedFit(model, garment, preference), [model, garment, preference]);
-  const [size, setSize] = useState(suggested.fit.sizeLabel);
+  const [size, setSize] = useState(() => defaultSize(model, garment, preference));
   const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
   const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
   const hint = useMemo(() => measurementHint(model, garment, preference, { current: odds.recommended }), [model, garment, preference, odds]);
+  const yours = yourSize(odds);
 
   return (
     <ItemFrame
@@ -113,7 +116,7 @@ function GarmentItem({ garment, model, preference, units, saved, onToggleSave, o
       photo={
         <>
           <GarmentIcon garment={garment} />
-          {suggested.recommended && <SizeTag size={size} yours={suggested.fit.sizeLabel} />}
+          {yours !== null && <SizeTag size={size} yours={yours} />}
         </>
       }
       saved={saved}

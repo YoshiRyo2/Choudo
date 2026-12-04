@@ -9,7 +9,7 @@ import type { Garment } from '../domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '../domain/links';
 import { cmToFeetInches, kgToLb } from '../domain/units';
 import { brandAnswer, priceText } from './brandText';
-import { sizeLine, verdictLine } from './fitText';
+import { sizeLine, verdictLine, yourSize } from './fitText';
 import { reliability, type ReliabilityLevel } from './reliability';
 import { garmentOdds } from './state/odds';
 import { suggestedFit } from './state/outfit';
@@ -50,12 +50,13 @@ export function brandFeedCard(product: BrandProduct, model: BodyModel): FeedCard
 /** A catalogue garment, sized by the fit engine. */
 export function garmentFeedCard(garment: Garment, model: BodyModel, preference: PreferenceSpec): FeedCard {
   const { fit, recommended } = suggestedFit(model, garment, preference);
+  const odds = garmentOdds(model, garment, preference);
   return {
     brand: garment.brand,
     name: garment.name,
     price: null,
-    tag: recommended ? fit.sizeLabel : null,
-    line: recommended ? verdictLine(garmentOdds(model, garment, preference), fit.sizeLabel, garment).headline : sizeLine(fit.sizeLabel, false),
+    tag: yourSize(odds),
+    line: recommended ? verdictLine(odds, fit.sizeLabel, garment).headline : sizeLine(fit.sizeLabel, false),
     trust: reliability(fit, garment, { hasFitReference: preference.source === 'anchor' }).level,
   };
 }
