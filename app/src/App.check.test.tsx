@@ -80,6 +80,8 @@ async function checkLink(text: string) {
 }
 
 const result = () => within(screen.getByTestId('check-result'));
+const sizeTabs = () => within(result().getByRole('group', { name: 'Sizes' }));
+const tag = () => screen.getByTestId('check-result').querySelector('.hang-tag')?.textContent;
 const errorText = () => screen.getByTestId('check-error').textContent;
 const answer = () => {
   const card = screen.getByTestId('check-result');
@@ -165,11 +167,14 @@ it('Back from the Fitting room returns to Check', async () => {
   expect(screen.getByRole('button', { name: 'Check a link', current: 'page' })).toBeTruthy();
 });
 
-it('choosing another size changes the headline, why-line and confidence line', async () => {
+it('opens on your size, pinned to the photo; another size changes the tag, the answer and the shop link', async () => {
   open();
   await checkLink(TEE_URL);
   const other = fits.map((f) => f.sizeLabel).find((s) => s !== odds.recommended)!;
-  fireEvent.click(result().getByRole('radio', { name: new RegExp(`^${other}\\b`) }));
+  expect(tag()).toBe(`${odds.recommended} your size`);
+  fireEvent.click(sizeTabs().getByRole('button', { name: other }));
+  expect(tag()).toBe(`${other} trying on`);
+  expect(result().getByRole('link', { name: `Shop the ${other} at Uniqlo` })).toBeTruthy();
   const lines = linesFor(other);
   expect(answer().headline).toBe(lines.headline);
   expect(answer().why).toBe(lines.why);
@@ -189,13 +194,26 @@ it('Try it on wears it in the shown size and goes to the Fitting room, tagged as
   expect(tops.getByRole('button', { name: /Crew Neck T-Shirt/, pressed: true })).toBeTruthy();
 });
 
-it('Open at Uniqlo is a link to the product page, in a new tab with no opener or referrer', async () => {
+it('Shop is a link to the product page, in a new tab with no opener or referrer', async () => {
   open();
   await checkLink(BLACK_URL);
-  const linkEl = result().getByRole('link', { name: 'Open at Uniqlo' });
+  const linkEl = result().getByRole('link', { name: `Shop the ${odds.recommended} at Uniqlo` });
   expect(linkEl.getAttribute('href')).toBe(BLACK_URL);
   expect(linkEl.getAttribute('target')).toBe('_blank');
   expect(linkEl.getAttribute('rel')).toBe('noopener noreferrer');
+});
+
+it('every size too small: no tag, every size still opens, and the link only names the shop', async () => {
+  const big: BodyInput = { heightCm: 190, weightKg: 190, bodyType: 'mens' };
+  open(big);
+  await checkLink(TEE_URL);
+  expect(tag()).toBeUndefined();
+  for (const { sizeLabel } of fits) {
+    fireEvent.click(sizeTabs().getByRole('button', { name: sizeLabel }));
+    expect(sizeTabs().getByRole('button', { pressed: true }).textContent).toBe(sizeLabel);
+  }
+  expect(tag()).toBeUndefined();
+  expect(result().getByRole('link', { name: 'Open at Uniqlo' }).getAttribute('href')).toBe(TEE_URL);
 });
 
 it('a second check of the same product within 7 days reads the stored copy', async () => {
@@ -343,16 +361,16 @@ it('a stored fetched garment that fails the checks is dropped, and an outfit wea
   expect(read<Outfit>(STORAGE_KEYS.outfit).topId).toBe('uniqlo-E424873-000');
 });
 
-describe('the real look: photo, drawing, colour', () => {
-  it("Uniqlo's photo for the link's colour, as it is and credited; Choudo's drawing beside it in that colour; the cut in words", async () => {
+describe('the photo and its colours', () => {
+  it("Uniqlo's photo for the link's colour, as it is and credited, with no drawing of it on you; the cut in words", async () => {
     open();
     await checkLink(BLACK_URL);
     const photo = result().getByTestId('check-photo') as HTMLImageElement;
     expect(photo.getAttribute('src')).toBe('https://image.uniqlo.com/UQ/ST3/us/imagesgoods/424873/item/usgoods_09_424873_3x4.jpg');
     expect(photo.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(result().getByText('Photo: Uniqlo')).toBeTruthy();
-    expect(result().getByText('On you')).toBeTruthy();
-    expect(paints(result().getByTestId('check-preview'), colorHex('BLACK'))).toBe(true);
+    expect(result().queryByText(/^On you/)).toBeNull();
+    expect(result().queryByRole('button', { name: /^On you/ })).toBeNull();
     expect(result().getByText('$14.90 · Black · Crew Neck · Short sleeve · Regular fit')).toBeTruthy();
     expect(result().getByText('Colour: Black')).toBeTruthy();
     expect(result().queryByTestId('other-sleeve')).toBeNull();
@@ -372,20 +390,19 @@ describe('the real look: photo, drawing, colour', () => {
     expect(document.querySelector('img[src*="example.net"]')).toBeNull();
   });
 
-  it('a colour chip recolours the drawing and the photo, and is stored with the product', async () => {
+  it('a colour chip changes the photo, and is stored with the product', async () => {
     open();
     await checkLink(BLACK_URL);
     fireEvent.click(result().getByRole('button', { name: 'White' }));
-    expect(paints(result().getByTestId('check-preview'), colorHex('WHITE'))).toBe(true);
     expect(result().getByTestId('check-photo').getAttribute('src')).toBe('https://image.uniqlo.com/UQ/ST3/us/imagesgoods/424873/item/usgoods_00_424873_3x4.jpg');
     expect(read<StoredFetched[]>(STORAGE_KEYS.fetched)[0]!.product).toMatchObject({ colorCode: '00', colorName: 'WHITE', garment: { color: colorHex('WHITE') } });
   });
 
-  it('a click on the drawing wears the chosen colour in the Fitting room', async () => {
+  it('Try it on wears the chosen colour in the Fitting room', async () => {
     open();
     await checkLink(BLACK_URL);
     fireEvent.click(result().getByRole('button', { name: 'Navy' }));
-    fireEvent.click(result().getByTestId('check-preview'));
+    fireEvent.click(result().getByRole('button', { name: 'Try it on' }));
     expect(read<Outfit>(STORAGE_KEYS.outfit)).toMatchObject({ topId: 'uniqlo-E424873-000', topSize: odds.recommended });
     expect(paints(screen.getByRole('region', { name: 'Mannequin' }), colorHex('NAVY'))).toBe(true);
   });

@@ -13,6 +13,7 @@ import {
   brandText,
   canRetry,
   CHECK_TEXT,
+  garmentShopText,
   checkErrorText,
   checkFieldText,
   colourLabel,
@@ -319,5 +320,12 @@ describe('colourLabel', () => {
     expect(colourLabel('OFF WHITE')).toBe('Off White');
     expect(colourLabel('DARK  GRAY')).toBe('Dark Gray');
     expect(colourLabel('black')).toBe('Black');
+  });
+});
+
+describe('garmentShopText', () => {
+  it('names the size when there is one to buy', () => {
+    expect(garmentShopText('Uniqlo', 'M')).toBe('Shop the M at Uniqlo');
+    expect(garmentShopText('Uniqlo')).toBe('Open at Uniqlo');
   });
 });

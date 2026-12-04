@@ -66,6 +66,9 @@ export function brandText(brand: LinkBrand): { loading: string; openAt: string; 
   };
 }
 
+/** A checked garment's link to its page: "Shop the M at Uniqlo", or "Open at Uniqlo" without a size to buy. */
+export const garmentShopText = (brand: string, size?: string): string => (size ? `Shop the ${size} at ${brand}` : `Open at ${brand}`);
+
 /** The brand a checked product came from (its garment's `brand`, "Uniqlo" or "Zara"). */
 export const productBrand = (garment: { brand: string }): LinkBrand => (garment.brand === BRAND_NAME.zara ? 'zara' : 'uniqlo');
 

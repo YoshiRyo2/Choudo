@@ -16,6 +16,7 @@
 .check h1 {
   font-size: var(--type-headline);
   letter-spacing: -0.5px;
+  text-wrap: balance;
 }
 
 .check__form {
@@ -91,14 +92,18 @@
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
-/* The brand's photo as it is, cropped to the frame; the tag hangs off its bottom edge. */
+/* The brand's photo as it is, cropped to the frame. The tag stays at its top, so a phone shows your size first. */
 .check-result__hero {
   position: relative;
-  width: min(100%, 288px);
+  justify-self: start;
+  max-width: 100%;
+  height: 360px;
   aspect-ratio: 4 / 5;
   border-radius: var(--radius-card);
   background: var(--tint-strong);
 }
+/* Uniqlo's photos are 3:4, with words in the corners: shown whole. */
+.check-result__hero.is-garment { aspect-ratio: 3 / 4; }
 .check-result__img {
   display: block;
   width: 100%;
@@ -117,10 +122,8 @@
   font-size: 0.75rem;
 }
 .check-result .hang-tag {
-  top: auto;
-  bottom: -14px;
   left: auto;
-  right: 20px;
+  right: 10px;
 }
 .check-result .hang-tag__size { font-size: 1.75rem; }
 .check-result .hang-tag__for { font-size: 0.75rem; }
@@ -136,94 +139,76 @@
   font-size: 1.625rem;
   overflow-wrap: anywhere;
 }
-.check-result__meta,
-.check-result__label,
-.check-result__note,
-.check-result figcaption {
+.check-result__meta {
   color: var(--muted);
   font-size: var(--step--1);
 }
+/* A 44 px target in a line of text. */
+.check-result__meta .link-button {
+  min-height: 44px;
+  margin-block: -8px;
+}
 .check-result__yours { font-weight: 700; }
-/* Inside the card the answer is one step under the product's photo, not the Fitting room's poster size. */
-.check-result .fit-answer__headline {
-  font-size: var(--step-3);
-  line-height: 1.15;
+/* A garment without a photo: its little drawing, bigger. */
+.check-result__hero .garment-icon {
+  position: absolute;
+  inset: 0;
+  width: 160px;
+  height: auto;
+  margin: auto;
 }
-.check-result .fit-answer__headline.is-fallback {
-  font-size: var(--type-title);
-}
+/* One step under the piece's photo, not the Fitting room's poster size. */
+.check-result .fit-answer__headline { font-size: var(--step-3); }
+.check-result .fit-answer__headline.is-fallback { font-size: var(--type-title); }
 
-/* The photo (3:4, as Uniqlo's) and the drawing side by side, the same height. */
-.check-result__pictures {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.check-result__picture {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  text-align: center;
-}
-.check-result__frame {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3 / 4;
-  width: 100%;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: var(--form);
-}
-.check-result__photo {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.check-result__preview {
-  padding: 8px 4px 4px;
-  background: var(--tint);
-  cursor: pointer;
-}
-
-.check-result__colours {
-  display: grid;
-  gap: 8px;
-}
 .check-result__swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  margin: 2px -6px 0;
 }
-/* A 44 px ring; the chip inside is the colour Choudo draws. */
+/* A 44 px target; the circle inside is the colour Choudo draws. */
 .check-result__swatch {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
+  border: 0;
   background: none;
   cursor: pointer;
 }
 .check-result__swatch span {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--field-edge);
 }
-.check-result__swatch.is-selected {
-  border-color: var(--ink);
+.check-result__swatch[aria-pressed='true'] span {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
+
+.body-chart__kinds {
+  display: grid;
+  gap: 8px;
+}
+.body-chart__kind-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.body-chart__kind-row .size-chip {
+  font: inherit;
+  color: inherit;
+}
+.body-chart__kind-row .size-chip.is-selected { color: var(--surface); }
 
 .check-result__actions {
   display: grid;
   gap: 10px;
 }
-.check-result__actions a {
-  text-decoration: none;
-}
+
+.check-result__followup { justify-self: start; }
 
 /* ---------- recent checks ---------- */
 
@@ -266,25 +251,6 @@
   font-size: var(--step--1);
 }
 
-.check-result__followup {
-  justify-self: start;
-}
-
-.body-chart__kinds {
-  display: grid;
-  gap: 8px;
-}
-.body-chart__kind-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.body-chart__kind-row .size-chip {
-  font: inherit;
-  color: inherit;
-}
-.body-chart__kind-row .size-chip.is-selected { color: var(--surface); }
-
 @media (min-width: 768px) {
-  .check-result__hero { width: 400px; }
+  .check-result__hero { height: 500px; }
 }

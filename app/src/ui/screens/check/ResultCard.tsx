@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { brandText, CHECK_TEXT, colourLabel, productBrand } from '@choudo/core/ui-logic/checkText';
-import { fittingHeadline } from '@choudo/core/ui-logic/fitText';
+import { brandText, CHECK_TEXT, colourLabel, garmentShopText, productBrand } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { middleSize } from '@choudo/core/ui-logic/state/outfit';
@@ -12,8 +11,8 @@ import { productPhoto } from '../../../links/fetchUniqlo';
 import { FitAnswer } from '../../components/FitAnswer';
 import { FollowUpLink } from '../../components/FollowUpLink';
 import { GarmentIcon } from '../../components/GarmentIcon';
-import { Mannequin } from '../../components/Mannequin/Mannequin';
-import { SizePicker } from '../../components/SizePicker';
+import { SizeTag } from '../../components/HangTag';
+import { SizeTabs } from '../../components/SizeTabs';
 
 export interface ResultCardProps {
   fetched: ReadyFetched;
@@ -23,63 +22,39 @@ export interface ResultCardProps {
   hasFitReference: boolean;
   onTryOn: (garment: Garment, size: string) => void;
   onEditBody: () => void;
-  /** Another of the product's colours: stored with the entry, so the preview and "Try it on" use it. */
+  /** Another of the product's colours: stored with the entry, so the photo and "Try it on" use it. */
   onColor: (colorCode: string) => void;
 }
 
 /**
- * One checked product (the phone's ResultCard): name and price; the brand's photo, large and as
- * it is ("Photo: Uniqlo" / "Photo: Zara"), beside Choudo's own drawing of it on you in the product's colour
- * and cut; the answer for the suggested size; a chip per colour and per size. Give it a `key`
- * per garment so a new product starts on its own suggested size.
+ * One checked product: the brand's photo with your size pinned to it, its sizes, how the picked one fits
+ * (the fit engine's answer), its colours, and where to buy it or try it on. Give it a `key` per garment
+ * so a new product starts on its own suggested size.
  */
 export function ResultCard({ fetched, model, preference, units, hasFitReference, onTryOn, onEditBody, onColor }: ResultCardProps) {
   const { garment, product } = fetched;
   const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
   const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
   const [size, setSize] = useState(() => odds.recommended ?? middleSize(garment));
-  const fit = fits.find((f) => f.sizeLabel === size);
-  const face = fittingHeadline(odds, size, garment).tone;
+  // When no size is ever liked, the one recommended is only the closest: not yours.
+  const yours = odds.sizes.some((s) => s.sizeLabel === odds.recommended && s.likes > 0) ? odds.recommended : null;
   const colorName = product.colorName ? colourLabel(product.colorName) : null;
-  const brand = brandText(productBrand(garment));
+  const credit = brandText(productBrand(garment)).photoCredit;
 
   return (
     <section className="check-result" aria-labelledby="check-result-name" data-testid="check-result">
-      <div className="check-result__product">
-        <p className="check-result__brand">{garment.brand}</p>
-        <h2 id="check-result-name" className="check-result__name">
-          {garment.name}
-        </h2>
-        <p className="check-result__meta">{[product.priceText, colorName, product.cutText].filter(Boolean).join(' · ')}</p>
+      <div className="check-result__hero is-garment">
+        <ProductPhoto key={product.imageUrl} garment={garment} url={product.imageUrl} name={garment.name} credit={credit} />
+        {yours !== null && <SizeTag size={size} yours={yours} />}
       </div>
 
-      <div className="check-result__pictures">
-        <figure className="check-result__picture">
-          <div className="check-result__frame">
-            <ProductPhoto garment={garment} url={product.imageUrl} name={garment.name} credit={brand.photoCredit} />
-          </div>
-          <figcaption>{brand.photoCredit}</figcaption>
-        </figure>
-        <figure className="check-result__picture">
-          <button
-            type="button"
-            className="check-result__frame check-result__preview"
-            aria-label={`${CHECK_TEXT.onYou}: ${CHECK_TEXT.tryOn}, ${size}`}
-            data-testid="check-preview"
-            onClick={() => onTryOn(garment, size)}
-          >
-            <Mannequin
-              body={model.measurements}
-              top={{ garment, sizeLabel: size, ...(fit ? { fit } : {}) }}
-              showFit={false}
-              frame="body"
-              showHeightTape={false}
-              face={face}
-            />
-          </button>
-          <figcaption>{CHECK_TEXT.onYou}</figcaption>
-        </figure>
-      </div>
+      <header>
+        <p className="check-result__brand">{garment.brand}</p>
+        <h2 id="check-result-name">{garment.name}</h2>
+        <p className="check-result__meta">{[product.priceText, colorName, product.cutText].filter(Boolean).join(' · ')}</p>
+      </header>
+
+      <SizeTabs sizes={fits.map((f) => f.sizeLabel)} selected={size} soldOut={[]} onSelect={setSize} />
 
       <FitAnswer
         garment={garment}
@@ -92,72 +67,66 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
         onEditBody={onEditBody}
       />
 
-      <FollowUpLink productUrl={product.productUrl} suggestedSize={odds.recommended} />
-
       {product.colors && product.colors.length > 1 && (
         <div className="check-result__colours">
-          <p className="check-result__label" id="check-colour-label">
+          <p className="check-result__meta" id="check-colour-label">
             {colorName ? `${CHECK_TEXT.colour}: ${colorName}` : CHECK_TEXT.colour}
           </p>
           <div className="check-result__swatches" role="group" aria-labelledby="check-colour-label">
-            {product.colors.map((c) => {
-              const selected = c.code === product.colorCode;
-              return (
-                <button
-                  key={c.code}
-                  type="button"
-                  className={`check-result__swatch${selected ? ' is-selected' : ''}`}
-                  aria-label={colourLabel(c.name)}
-                  aria-pressed={selected}
-                  data-testid={`colour-${c.code}`}
-                  onClick={() => onColor(c.code)}
-                >
-                  <span style={{ background: c.hex }} />
-                </button>
-              );
-            })}
+            {product.colors.map((c) => (
+              <button
+                key={c.code}
+                type="button"
+                className="check-result__swatch"
+                aria-label={colourLabel(c.name)}
+                aria-pressed={c.code === product.colorCode}
+                data-testid={`colour-${c.code}`}
+                onClick={() => onColor(c.code)}
+              >
+                <span style={{ background: c.hex }} />
+              </button>
+            ))}
           </div>
         </div>
       )}
 
-      <SizePicker fits={fits} selected={size} recommended={odds.recommended} odds={odds} onSelect={setSize} />
-
       {product.otherSleeve && (
-        <p className="check-result__note" data-testid="other-sleeve">
+        <p className="check-result__meta" data-testid="other-sleeve">
           {CHECK_TEXT.otherSleeve}
         </p>
       )}
 
       <div className="check-result__actions">
-        <button type="button" className="button button--primary" onClick={() => onTryOn(garment, size)}>
+        <a className="button button--primary" href={product.productUrl} target="_blank" rel="noopener noreferrer">
+          {garmentShopText(garment.brand, yours === null ? undefined : size)}
+        </a>
+        <button type="button" className="button button--ink-outline" onClick={() => onTryOn(garment, size)}>
           {CHECK_TEXT.tryOn}
         </button>
-        <a className="button button--ink-outline" href={product.productUrl} target="_blank" rel="noopener noreferrer">
-          {brand.openAt}
-        </a>
+        <FollowUpLink productUrl={product.productUrl} suggestedSize={odds.recommended} />
       </div>
     </section>
   );
 }
 
-/**
- * The brand's photo as it is: fitted into its frame (contained, never cropped or recoloured),
- * and only from Uniqlo's or Zara's image host; the flat drawing without one or on an error.
- */
+/** The brand's photo, only from Uniqlo's or Zara's image host, credited; the flat drawing without one or on an error. */
 function ProductPhoto({ garment, url, name, credit }: { garment: Garment; url: string | null; name: string; credit: string }) {
   const [failed, setFailed] = useState(false);
   const src = productPhoto(url);
   if (!src || failed) return <GarmentIcon garment={garment} />;
   return (
-    <img
-      className="check-result__photo"
-      data-testid="check-photo"
-      src={src}
-      alt={`${name}, ${credit}`}
-      referrerPolicy="no-referrer"
-      loading="lazy"
-      decoding="async"
-      onError={() => setFailed(true)}
-    />
+    <>
+      <img
+        className="check-result__img"
+        data-testid="check-photo"
+        src={src}
+        alt={`${name}, ${credit}`}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+      <span className="check-result__credit">{credit}</span>
+    </>
   );
 }

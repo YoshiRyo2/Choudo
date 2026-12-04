@@ -122,8 +122,7 @@ describe('the Check tab', () => {
   it('keeps the suggested size when another size is picked', async () => {
     open();
     await checkTee();
-    const other = screen.getAllByRole('radio').find((r) => r.getAttribute('aria-checked') !== 'true')!;
-    fireEvent.click(other);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Sizes' })).getAllByRole('button', { pressed: false })[0]!);
     expect(new URL((screen.getByTestId('fit-followup') as HTMLAnchorElement).href).searchParams.get('entry.448297407')).toBe(suggested);
   });
 
