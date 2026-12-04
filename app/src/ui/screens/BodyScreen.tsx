@@ -110,6 +110,8 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
     e.preventDefault();
     setSubmitted(true);
     setRevealed((r) => reveal(r, ALL_FIELDS));
+    // An error in there must be seen, or the button looks dead.
+    if (errors.inseam || errors.braSize) setShowMore(true);
     if (input && model && !braProblem) onDone(input, form.units);
   }
 

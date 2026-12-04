@@ -83,11 +83,13 @@
 .body-screen .number-input__box.is-invalid {
   box-shadow: inset 0 -1.5px 0 var(--fit-bad);
 }
+/* Your own numbers are bold Bodoni; our estimates are plain, muted Hanken. */
 .body-screen .number-input__box input {
   font-family: var(--font-display);
-  font-weight: 500;
 }
 .body-screen .number-input__box input::placeholder {
+  font-family: var(--font-text);
+  font-weight: 400;
   color: var(--muted);
 }
 .body-screen .number-input__label {

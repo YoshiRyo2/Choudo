@@ -57,16 +57,16 @@
 - Produces: `FittingRoom` gains `onBack: () => void`, rendered as a `Back` button at the start of `fitting__bar`.
 - App: `tab` starts at `openingTab(brandProducts.length > 0)`; new state `fittingReturn: Tab` set to the current tab whenever `wear`/`tryOn` moves to `'fitting'`; `onBack={() => setTab(fittingReturn)}`; `onYourSize={editBody}`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `TabBar.test.tsx`: buttons in order `For you`, `Check a link`, `Saved`, `Your size`; no `Fitting room` button; `current="discover"` marks only For you `aria-current="page"`; `current="fitting"` marks none; clicking `Your size` calls `onYourSize` and not `onChange`; `openingTab(true) === 'discover'`, `openingTab(false) === 'check'`.
   - App (dev, brand products present): with a saved body, the `For you` tab is current on open.
   - `App.public.test.tsx` (public build, flag off): with a saved body, `Check a link` is current on open (Review Focus 1).
   - App: on Check, "Try it on" opens the Fitting room (its heading), no tab is current, and `Back` returns to Check with `Check a link` current; wearing an outfit from Saved, then `Back`, returns to Saved (Review Focus 2).
   - `analytics.test.ts`: `TRACK_EVENTS` includes `check-opened`.
-- [ ] **Step 2:** Run `cd app && npx vitest run src/ui/components/TabBar.test.tsx src/App.test.tsx src/App.check.test.tsx src/App.public.test.tsx src/ui/analytics.test.ts`: expect FAIL.
-- [ ] **Step 3: Implement.** Icons: keep the grid (For you), the chain link (Check a link), a heart for Saved (the save icon's path from `FeedCard.tsx`), and a tape-measure-like icon for Your size (`M6 3h12M6 3v18M18 3v18M6 9h4M6 15h4`). Update the other App tests that clicked the old tabs. CLAUDE.md: the tab list, the opening-tab rule, `check-opened`.
-- [ ] **Step 4:** Run the tests again, then `npm run check` at the root: PASS.
-- [ ] **Step 5:** Commit `feat(app): For you opens first when it has brand products; new tab bar; Fitting room with Back`
+- [x] **Step 2:** Run `cd app && npx vitest run src/ui/components/TabBar.test.tsx src/App.test.tsx src/App.check.test.tsx src/App.public.test.tsx src/ui/analytics.test.ts`: expect FAIL.
+- [x] **Step 3: Implement.** Icons: keep the grid (For you), the chain link (Check a link), a heart for Saved (the save icon's path from `FeedCard.tsx`), and a tape-measure-like icon for Your size (`M6 3h12M6 3v18M18 3v18M6 9h4M6 15h4`). Update the other App tests that clicked the old tabs. CLAUDE.md: the tab list, the opening-tab rule, `check-opened`.
+- [x] **Step 4:** Run the tests again, then `npm run check` at the root: PASS.
+- [x] **Step 5:** Commit `feat(app): For you opens first when it has brand products; new tab bar; Fitting room with Back`
 
 ### Task 2: First run goes straight to the app
 
@@ -80,13 +80,13 @@
 - Consumes: `openingTab` (Task 1).
 - Behaviour: `onDone` on first run sets the body and goes to `'tabs'` at `openingTab(...)`; it no longer opens the fit-reference step (`AnchorScreen`). The fit reference stays reachable from the body screen when editing (existing `fitReference` section).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - Fresh visitor (no stored body): fill height and weight, press `Show me clothes that fit` → the opening tab is shown and no fit-reference heading appears.
   - Stored body: the app opens on the opening tab, not the body screen (Review Focus 3).
-- [ ] **Step 2:** Run `cd app && npx vitest run src/App.test.tsx`: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4:** Run: PASS.
-- [ ] **Step 5:** Commit `feat(app): first run goes straight to the app; fit reference stays in Your size`
+- [x] **Step 2:** Run `cd app && npx vitest run src/App.test.tsx`: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4:** Run: PASS.
+- [x] **Step 5:** Commit `feat(app): first run goes straight to the app; fit reference stays in Your size`
 
 ### Task 3: The Your size screen
 
@@ -102,26 +102,26 @@
 - Produces: `HangTag({ size, note = 'for you' }: { size: string; note?: string })`; `note` replaces the "for you" text. Existing callers unchanged.
 - BodyScreen: first run (`initial === null`) vs editing, per the copy in Global Constraints. Layout: header (Wordmark; h1; lede; on first run only, `<span aria-hidden="true"><HangTag size="?" note="your size" /></span>` beside the h1, rotated +6° in CSS); units and "Size me in" controls (existing); height; weight; the Bust/Chest, waist and hips fieldset always open (the three `OVERRIDE_FIELDS` except `inseam`, existing placeholders showing the estimate); a disclosure (the existing `tape-section__toggle` pattern, collapsed unless one of its fields has a value) holding inseam and, for women's, bra size; fit reference (editing only, existing); submit; privacy line (existing). The Mannequin preview figure is removed; `EstimateList` stays (below the form on narrow screens, beside it at ≥ 768 px). Measurement inputs use Bodoni for the typed value, labels in Hanken 12–13 px muted, a 1.5 px bottom border at ≥ 3:1 (`--field-edge`), per the brief.
 
-- [ ] **Step 1: Write the failing tests** (`BodyScreen.test.tsx`)
+- [x] **Step 1: Write the failing tests** (`BodyScreen.test.tsx`)
   - First run: h1 `Clothes from every brand, in your size.`, submit `Show me clothes that fit`, the `?` hang tag is present and `aria-hidden`.
   - Editing (`initial` given): h1 `Your size`, submit `Save`, `Cancel` calls `onCancel`.
   - Women's: `Full bust`, `Waist`, `Hips` inputs visible without opening anything; heading `Bust, waist and hips`; `Inseam` and `Bra size` hidden until `More measurements (inseam, bra size)` is pressed; the disclosure starts open when `initial.overrides.inseamCm` is set.
   - Men's: heading `Chest, waist and hips`; disclosure `More measurements (inseam)`; no bra size field (Review Focus 4).
   - No element with the accessible name `Mannequin preview…`.
   - App-level (in `App.test.tsx`): type a bust on first run, open `Your size`, press `Cancel` → back on the same tab, and reopening `Your size` shows the bust unchanged (Review Focus 5).
-- [ ] **Step 2:** Run `cd app && npx vitest run src/ui/screens/BodyScreen.test.tsx src/App.test.tsx`: FAIL.
-- [ ] **Step 3: Implement.** Keep validation, units switching, bra-size rules and error behaviour exactly as they are; this task moves and relabels fields, it doesn't change them.
-- [ ] **Step 4:** Run: PASS. Then `npm run dev`, check the screen at 375 px and 1280 px (`viewports`) for first run and editing, women's and men's.
-- [ ] **Step 5:** Commit `feat(app): Your size, the editorial body screen with bust, waist and hips up front`
+- [x] **Step 2:** Run `cd app && npx vitest run src/ui/screens/BodyScreen.test.tsx src/App.test.tsx`: FAIL.
+- [x] **Step 3: Implement.** Keep validation, units switching, bra-size rules and error behaviour exactly as they are; this task moves and relabels fields, it doesn't change them.
+- [x] **Step 4:** Run: PASS. Then `npm run dev`, check the screen at 375 px and 1280 px (`viewports`) for first run and editing, women's and men's.
+- [x] **Step 5:** Commit `feat(app): Your size, the editorial body screen with bust, waist and hips up front`
 
 ### Task 4: Final checks and PR
 
-- [ ] `npm run check` at the root passes (re-run `mobile/src/tests/check-route.test.tsx` alone if its first test times out).
-- [ ] `cd app && npm run build && npm run dist:check` pass.
-- [ ] `git diff --stat origin/main -- mobile/ packages/core/domain/` is empty.
-- [ ] `vectorlab-ux-skills:ux-audit` on For you (tab bar), Check (tab bar), the Fitting room (Back) and Your size (first run and editing); fix what it finds.
-- [ ] If run with executing-plans, one whole-branch review with `superpowers:requesting-code-review` before pushing.
-- [ ] Push, open a PR into main: "Redesign PR 2: For you as home, new tab bar, Your size". Body: the opening-tab rule (and that the public site still opens on Check until `BRAND_FEED_ON_WEB`), the new bar, Fitting room with Back, first run skipping the fit-reference step, the Your size screen, the new `check-opened` event, and what's next (item page with size tabs and the optional measuring tape; Check restyle with "These fit you better"; the phone app).
+- [x] `npm run check` at the root passes (re-run `mobile/src/tests/check-route.test.tsx` alone if its first test times out).
+- [x] `cd app && npm run build && npm run dist:check` pass.
+- [x] `git diff --stat origin/main -- mobile/ packages/core/domain/` is empty.
+- [x] `vectorlab-ux-skills:ux-audit` on For you (tab bar), Check (tab bar), the Fitting room (Back) and Your size (first run and editing); fix what it finds.
+- [x] If run with executing-plans, one whole-branch review with `superpowers:requesting-code-review` before pushing.
+- [x] Push, open a PR into main: "Redesign PR 2: For you as home, new tab bar, Your size". Body: the opening-tab rule (and that the public site still opens on Check until `BRAND_FEED_ON_WEB`), the new bar, Fitting room with Back, first run skipping the fit-reference step, the Your size screen, the new `check-opened` event, and what's next (item page with size tabs and the optional measuring tape; Check restyle with "These fit you better"; the phone app).
 
 ## Ryo, after merging
 

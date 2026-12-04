@@ -153,6 +153,10 @@ describe('a measured garment in Test mode', () => {
     expect(stored<unknown[]>(STORAGE_KEYS.fitTests)).toHaveLength(1);
     // The next tester enters their own body.
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Clothes from every brand, in your size.');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Height' }), { target: { value: '170' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Weight' }), { target: { value: '70' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fitting room');
   });
 
   it('skips a damaged stored entry and still shows the rest', () => {

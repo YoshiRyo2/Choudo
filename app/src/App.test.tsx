@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import './ui/test/dom';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { goToFittingRoom } from './ui/test/fittingRoom';
 import { EMPTY_OUTFIT, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
@@ -87,6 +87,15 @@ describe('getting around', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Fitting room' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(tab()).toBe('Saved');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Outfits' }).checked).toBe(true);
+  });
+
+  it('Your size starts at its top, however far down the page you were', () => {
+    render(<App />);
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
   });
 });
 

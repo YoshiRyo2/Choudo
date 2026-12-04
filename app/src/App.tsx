@@ -14,7 +14,7 @@ import { fitReferenceLine } from '@choudo/core/ui-logic/fitText';
 import { AnchorScreen } from './ui/screens/AnchorScreen';
 import { BodyScreen } from './ui/screens/BodyScreen';
 import { Check } from './ui/screens/Check';
-import { Closet } from './ui/screens/Closet';
+import { Closet, type ClosetTab } from './ui/screens/Closet';
 import { FittingRoom } from './ui/screens/FittingRoom';
 import { ForYou } from './ui/screens/ForYou';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
@@ -126,14 +126,16 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const [tab, setTab] = useState<Tab>(openingTab(brandProducts.length > 0));
   /** Where Back goes from the Fitting room: the tab it was opened from. */
   const [fittingReturn, setFittingReturn] = useState<Tab>(tab);
+  /** The Saved section on show, kept so Back from an outfit returns to it. */
+  const [savedSection, setSavedSection] = useState<ClosetTab>('liked');
   const onTabs = body !== null && screen === 'tabs';
   useEffect(() => {
     if (onTabs) track(TAB_EVENTS[tab]);
   }, [onTabs, tab]);
-  // A new tab starts at its top (Try it on from far down the Check tab lands on the figure).
+  // Every screen starts at its top (Try it on from far down the Check tab lands on the figure).
   useEffect(() => {
-    if (onTabs) window.scrollTo(0, 0);
-  }, [onTabs, tab]);
+    window.scrollTo(0, 0);
+  }, [onTabs, screen, tab]);
 
   if (body && screen === 'fit') {
     return (
@@ -152,7 +154,6 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   }
 
   if (!body || !model || screen === 'body') {
-    const firstTime = !body;
     return (
       <BodyScreen
         initial={body}
@@ -160,7 +161,6 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         onDone={(input, u) => {
           setBody(input);
           setUnits(u);
-          if (firstTime) setTab(openingTab(brandProducts.length > 0));
           setScreen('tabs');
         }}
         onCancel={body ? () => setScreen('tabs') : undefined}
@@ -289,6 +289,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
       )}
       {tab === 'closet' && (
         <Closet
+          section={savedSection}
+          onSectionChange={setSavedSection}
           body={body}
           preference={preference}
           units={units}

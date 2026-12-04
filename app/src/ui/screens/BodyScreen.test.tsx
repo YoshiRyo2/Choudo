@@ -71,6 +71,17 @@ describe('a women’s body', () => {
   });
 });
 
+it('Save opens More measurements when a value in there is wrong', () => {
+  const { onDone } = open(WOMENS);
+  const more = () => screen.getByRole('button', { name: /^More measurements/ });
+  fireEvent.click(more());
+  fireEvent.change(field(/^Inseam/)!, { target: { value: '500' } });
+  fireEvent.click(more());
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onDone).not.toHaveBeenCalled();
+  expect(field(/^Inseam/)!.getAttribute('aria-invalid')).toBe('true');
+});
+
 describe('a men’s body', () => {
   it('asks for the chest, and never for a bra size', () => {
     open(MENS);

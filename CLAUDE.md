@@ -168,7 +168,7 @@ app/src/
                  useLinkCheck.ts (parse, dispatch by brand, fetch, store;
                  the stored lists come from App, which keeps them and builds the one ready list)
   ui/            React (app icons and favicon: app/public/, made by npm run icons)
-    screens/     Check + check/ResultCard (the phone's Check tab: where the site opens once a body exists),
+    screens/     Check + check/ResultCard (the phone's Check tab: where the site opens without brand products),
                  BodyScreen (input), AnchorScreen (fit reference), FittingRoom (browse + size + fit),
                  FitTestPanel (Test mode), measured/ (Test mode: MeasuredPanel, MeasuredSheet, measuredForm.ts),
                  ForYou (the feed grid; the phone's Discover still swipes), Closet + closet/ (Liked, Folders, Outfits tabs)
