@@ -84,9 +84,9 @@
   border-radius: var(--radius-s);
 }
 /* The heart sits on the photo. */
-.tile__photo ~ .tile__actions .tile__unlike { background: var(--surface); }
+.tile__main:has(.tile__photo) ~ .tile__actions .tile__unlike { background: var(--surface); }
 /* "Shop at Princess Polly" takes two lines in a narrow tile. */
-.tile__photo ~ .tile__actions .button { padding: 4px 12px; line-height: 1.2; text-align: center; }
+.tile__main:has(.tile__photo) ~ .tile__actions .button { padding: 4px 12px; line-height: 1.2; text-align: center; }
 
 .tile__brand {
   margin: 0;

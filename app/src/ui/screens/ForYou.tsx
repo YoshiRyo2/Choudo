@@ -10,10 +10,7 @@ import { shownLikes } from '@choudo/core/ui-logic/state/closet';
 import { brandProductsFor, buildFeed, categoryOf, mixFeed, outOfSizeLast } from '@choudo/core/ui-logic/state/feed';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
-import { track } from '../analytics';
-import { BrandSheet } from '../components/BrandSheet';
 import { FeedCard } from '../components/FeedCard';
-import { FitSheet } from '../components/FitSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Wordmark } from '../components/Wordmark';
 import type { Closet } from '../state/useCloset';
@@ -30,10 +27,8 @@ interface ForYouProps {
   garments: readonly Garment[];
   /** Brands' own products (empty where they aren't shown): mixed into the feed, sized by the brand's body chart. */
   brandProducts: readonly BrandProduct[];
-  /** Test mode: the fit sheet shows each zone's chances. */
-  showOdds?: boolean;
   closet: Closet;
-  onTryOn: (garment: Garment, size: string) => void;
+  onOpenItem: (item: Garment | BrandProduct) => void;
   onEditBody: () => void;
   onOpenCheck: () => void;
   onOpenCloset: () => void;
@@ -60,9 +55,8 @@ export function ForYou({
   units,
   garments,
   brandProducts,
-  showOdds,
   closet,
-  onTryOn,
+  onOpenItem,
   onEditBody,
   onOpenCheck,
   onOpenCloset,
@@ -76,22 +70,12 @@ export function ForYou({
   });
   const [filter, setFilter] = useState<Filter>('all');
   const [count, setCount] = useState(PAGE);
-  const [open, setOpen] = useState<Garment | BrandProduct | null>(null);
 
   const filters = FILTERS.filter((f) => f.value === 'all' || feed.some((item) => categoryOf(item) === f.value));
   const matching = filter === 'all' ? feed : feed.filter((item) => categoryOf(item) === filter);
   const shown = matching.slice(0, count);
   const likedCount = shownLikes(closet.liked, [...garments, ...brandProducts]).length;
   const scope = catalogueToggle(body.bodyType, catalogue);
-
-  function toggleSaved(id: string, size: string) {
-    if (closet.liked.includes(id)) {
-      closet.unlike(id);
-      return;
-    }
-    closet.swipe(id, size, true);
-    track('garment-saved');
-  }
 
   return (
     <main className="for-you">
@@ -137,8 +121,8 @@ export function ForYou({
               item={item}
               card={card}
               saved={closet.liked.includes(item.id)}
-              onOpen={() => setOpen(item)}
-              onSave={() => toggleSaved(item.id, size)}
+              onOpen={() => onOpenItem(item)}
+              onSave={() => closet.toggle(item.id, size)}
             />
           );
         })}
@@ -169,21 +153,6 @@ export function ForYou({
             )}
           </section>
         )
-      )}
-
-      {open && 'chartKey' in open && <BrandSheet product={open} model={model} onClose={() => setOpen(null)} />}
-      {open && !('chartKey' in open) && (
-        <FitSheet
-          garment={open}
-          model={model}
-          preference={preference}
-          size={suggestedFit(model, open, preference).fit.sizeLabel}
-          units={units}
-          onClose={() => setOpen(null)}
-          onTryOn={(size) => onTryOn(open, size)}
-          onEditBody={onEditBody}
-          showOdds={showOdds}
-        />
       )}
     </main>
   );

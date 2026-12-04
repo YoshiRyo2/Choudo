@@ -6,9 +6,10 @@
  * stored list stays as long as the catalogue at most.
  */
 
-import type { BodyType } from '../../domain/body';
+import type { BodyModel, BodyType } from '../../domain/body';
 import type { CatalogueScope, Garment, GarmentCategory } from '../../domain/garments';
 import type { BrandProduct, PieceKind } from '../../domain/links';
+import { brandChartAnswer } from '../brandText';
 import type { Swipe } from './stored';
 
 /** Add a swipe, replacing any earlier swipe on the same garment. */
@@ -68,3 +69,12 @@ const KIND_CATEGORY: Record<PieceKind, GarmentCategory> = { top: 'top', dress: '
 
 /** A garment's category, or the one a brand product's kind belongs to. */
 export const categoryOf = (item: Garment | BrandProduct): GarmentCategory => ('chartKey' in item ? KIND_CATEGORY[item.kind] : item.category);
+
+/** Other products of the same kind you can buy in your size (none that may be loose), in the candidates' order. */
+export function alsoFits(item: BrandProduct, candidates: readonly BrandProduct[], model: BodyModel, n = 3): BrandProduct[] {
+  const fits = (p: BrandProduct) => {
+    const answer = brandChartAnswer(p, model);
+    return answer.kind === 'size' && !answer.loose && p.sizesInStock.includes(answer.size);
+  };
+  return candidates.filter((p) => p.id !== item.id && p.kind === item.kind && fits(p)).slice(0, n);
+}

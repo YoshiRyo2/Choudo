@@ -8,7 +8,7 @@ import type { BrandProduct } from '@choudo/core/domain/links';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
 
-const { product, products, devTools } = vi.hoisted(() => {
+const { product, products, devTools, flag } = vi.hoisted(() => {
   /** FAKE: a made-up product. */
   const product = {
     id: 'edikted:1',
@@ -23,14 +23,21 @@ const { product, products, devTools } = vi.hoisted(() => {
     kind: 'top',
     publishedAt: '2026-11-28T18:00:00.000Z',
   } satisfies BrandProduct;
-  return { product, products: [product] as BrandProduct[], devTools: { on: true } };
+  return { product, products: [product] as BrandProduct[], devTools: { on: true, testing: false }, flag: { on: false } };
 });
 vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: products }));
+/** The public site with the brand feed on: no dev tools, no Test mode. */
+vi.mock('./links/service', async (original) => ({
+  ...(await original<typeof import('./links/service')>()),
+  get BRAND_FEED_ON_WEB() {
+    return flag.on;
+  },
+}));
 vi.mock('./ui/devTools', () => ({
   get DEV_TOOLS() {
     return devTools.on;
   },
-  devToolsOn: () => false,
+  devToolsOn: () => devTools.testing,
 }));
 
 const WOMENS: BodyInput = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } };
@@ -55,6 +62,8 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   devTools.on = true;
+  devTools.testing = false;
+  flag.on = false;
   products.splice(0, products.length, product);
 });
 afterEach(cleanup);
@@ -111,4 +120,70 @@ it('a product sold out in your size is the last card', () => {
   products.splice(0, 1, { ...product, sizesInStock: ['S'] });
   open('For you');
   expect(cards().at(-1)).toContain('Lace Top');
+});
+
+it('tapping a card opens its item page; one it suggests opens too, and Back returns to For you at the top', () => {
+  products.push({ ...product, id: 'edikted:2', title: 'Mesh Top', publishedAt: '2026-11-27T18:00:00.000Z' });
+  open('For you');
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+  expect(screen.queryByRole('navigation')).toBeNull();
+
+  const scrollTo = vi.spyOn(window, 'scrollTo');
+  fireEvent.click(screen.getByRole('button', { name: /Mesh Top/ }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Mesh Top' })).toBeTruthy();
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+  expect(scrollTo).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('For you');
+  expect(scrollTo).toHaveBeenCalledTimes(2);
+  scrollTo.mockRestore();
+});
+
+it('saving on the item page keeps it in Saved', () => {
+  open('For you');
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Edikted Lace Top' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  expect(screen.getByText('Lace Top')).toBeTruthy();
+});
+
+it('Saved: a liked product opens its item page, and Back returns to Liked', () => {
+  open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top By Edikted/ }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Saved');
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Liked' }).checked).toBe(true);
+});
+
+it('the measuring tape shows in Test mode only', () => {
+  const openLaceTop = () => {
+    open('For you');
+    fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+    const tape = screen.queryByRole('group', { name: /^Where your bust falls/ });
+    cleanup();
+    return tape;
+  };
+  devTools.testing = true;
+  expect(openLaceTop()).toBeTruthy();
+  devTools.testing = false;
+  expect(openLaceTop()).toBeNull();
+  // The public site, with the brand feed on.
+  devTools.on = false;
+  flag.on = true;
+  expect(openLaceTop()).toBeNull();
+});
+
+it('Back finds For you as it was: the same filter, and a card saved meanwhile still there', () => {
+  open('For you');
+  fireEvent.click(screen.getByRole('radio', { name: 'Tops' }));
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*Fair/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save Edikted Lace Top' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Tops' }).checked).toBe(true);
+  expect(cards().some(isLaceTop)).toBe(true);
 });

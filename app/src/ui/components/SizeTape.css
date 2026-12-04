@@ -1,0 +1,59 @@
+/* Ruler ticks along the top edge, one every 7 px. */
+.size-tape__strip {
+  position: relative;
+  display: flex;
+  height: 46px;
+  border-radius: var(--radius-s);
+  background: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 7px) top / 100% 8px no-repeat var(--tape);
+}
+
+.size-tape__size {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 0 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Over the marks, so one in the middle of a size doesn't strike its label out. */
+.size-tape__size span {
+  position: relative;
+  z-index: 1;
+  padding: 0 2px;
+  background: var(--tape);
+}
+.size-tape__size[aria-pressed='true'] { background: var(--ink); }
+.size-tape__size[aria-pressed='true'] span {
+  background: var(--ink);
+  color: var(--tape);
+}
+
+/* The tape-coloured edge keeps it visible on the picked size's ink. */
+.size-tape__mark {
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--stamp);
+  outline: 1px solid var(--tape);
+  pointer-events: none;
+}
+
+.size-tape__labels {
+  display: grid;
+  margin-top: 4px;
+}
+.size-tape__label {
+  position: relative;
+  grid-column: 1;
+  justify-self: start;
+  color: var(--stamp);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.3;
+}

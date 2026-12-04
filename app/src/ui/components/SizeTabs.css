@@ -1,0 +1,28 @@
+/* For you's filter tabs, for sizes: a long row wraps, so every size shows. */
+.size-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.size-tabs__tab {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.size-tabs__tab[aria-pressed='true'] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+.size-tabs__tab.is-sold-out .size-tabs__label { text-decoration: line-through; }

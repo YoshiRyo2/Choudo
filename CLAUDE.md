@@ -15,7 +15,7 @@ well-named modules over clever ones.
   It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
   up) and fixed events, each once per session: `fitting-room-opened`,
   `fit-details-opened`, `discover-opened`, `check-opened`, `closet-opened`, `garment-saved`, `link-checked`,
-  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, and `unsupported-<shop>` for a
+  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, `item-opened`, and `unsupported-<shop>` for a
   link it can't read, the shop a key from core's fixed list (`domain/links/shopKey.ts`; `zara`,
   `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, garment names,
   links, hosts or stored data. Only `ui/analytics.ts`
@@ -146,6 +146,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  fetched.ts (the fetched list: addFetched max 30 newest first, 7-day isFresh, readyFetched
                  drops rows that fail the seed checks; withColor / replaceFetched: a colour chip's choice,
                  stored with the entry; addUnsupportedHost max 50)
+    itemText.ts  the item page: a sentence for every size (brandSizeLine), where you fall on the sizes (tapeMarks)
     brandText.ts what a brand product's card says (brandAnswer: the Check tab's sentences; priceText, shopAtText)
     checkText.ts the Check tab's wording and its blameless error lines (linkError, canRetry), brand-aware:
                  checkErrorText(error, brand, reads), brandText(brand) (loading, Open at, photo credit), productBrand;
@@ -171,10 +172,10 @@ app/src/
     screens/     Check + check/ResultCard (the phone's Check tab: where the site opens without brand products),
                  BodyScreen (input), AnchorScreen (fit reference), FittingRoom (browse + size + fit),
                  FitTestPanel (Test mode), measured/ (Test mode: MeasuredPanel, MeasuredSheet, measuredForm.ts),
-                 ForYou (the feed grid; the phone's Discover still swipes), Closet + closet/ (Liked, Folders, Outfits tabs)
+                 ForYou (the feed grid; the phone's Discover still swipes), ItemPage (one piece, size by size), Closet + closet/ (Liked, Folders, Outfits tabs)
     components/  Mannequin/ (Mannequin.tsx: the SVG; MascotHead.tsx: the fit-reactive face, a skin laid out
                  from g.head; skin.test.tsx checks the body and garments are identical under every head),
-                 Stamp/ (the ちょうど seal, useStampDrop), FeedCard + HangTag, BrandSheet,
+                 Stamp/ (the ちょうど seal, useStampDrop), FeedCard + HangTag, SizeTabs, SizeTape,
                  FitAnswer ("M fits you", verdict line, why-line in cm, reliability line over the stage),
                  GarmentIcon (card picture: photo or flat drawing),
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
@@ -749,6 +750,11 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   the For you feed is the catalogue's, as on the phone.
 - For you's cards: `ui-logic/feedCard.ts` picks the hang tag's size (only one you can buy), one fit line and
   one confidence word. 24 show at a time.
+- Tapping a piece in For you or Saved opens its item page (`ItemPage`, over the tab it came from, with no tab bar;
+  Back returns to that tab), on your size. A brand product: a sentence for whichever size is picked (`brandSizeLine`:
+  the chart's places, no thresholds of its own), Shop, and "Also fits you" (`alsoFits`). A garment: `FitReadout` and
+  "Try … in the fitting room". `FitSheet` is the Fitting room's only.
+  The measuring tape (`SizeTape`, `tapeMarks`) shows in Test mode only, until users have tried it.
 - The feed (`buildFeed`): unseen garments in catalogue order, then passed ones oldest
   first; liked ones are left out, and only garments the catalogue toggle shows. The feed is
   fixed when the screen opens (or the toggle changes); at the end it says there are no more

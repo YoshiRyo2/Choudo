@@ -21,7 +21,8 @@
  * Colour roles — keep each colour to its job:
  *   brand          the hang tag (and the mascot, tape and logo); a fill, never text.
  *   tint, tint-strong   quiet fills behind drawings, photos still loading and notes.
- *   stamp          the "Suggested" tag on a size pill.
+ *   stamp          the "Suggested" tag on a size pill, and the measuring tape's marks.
+ *   tape           the item page's measuring tape only.
  *   fit-*          fit results and confidence words only.
  *   ink            text, primary buttons, outlines. Muted for secondary text.
  * Contrast: ink is >= 7:1 on every fill. Muted, fit-* and stamp are >= 4.5:1 on
@@ -39,6 +40,7 @@
   --line: #ece3e4;
   --blush: #ff9c86;
   --stamp: #c8372d;
+  --tape: #f2c12e;
   --form: #fff7f2;
   /* Text-field edges: 3:1 on white, so a field reads as a field (WCAG 1.4.11). */
   --field-edge: color-mix(in srgb, var(--ink) 50%, var(--line));
@@ -293,4 +295,23 @@ select {
 /* A link drawn as a button. */
 a.button {
   text-decoration: none;
+}
+
+/* An icon button's tooltip, for a mouse or the keyboard (the button is positioned). */
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.75rem;
+  opacity: 0;
+  pointer-events: none;
+}
+[data-tip]:focus-visible::after { opacity: 1; }
+@media (hover: hover) {
+  [data-tip]:hover::after { opacity: 1; }
 }

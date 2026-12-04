@@ -35,6 +35,8 @@ const STEP_EVENTS = [
   'fit-followup-opened',
   /** "Shop at …" on a brand product (For you or the Closet) was tapped. Never the product, brand or size. */
   'brand-shop-opened',
+  /** A piece's item page was opened (For you or Saved). Never the product, brand or size. */
+  'item-opened',
 ] as const;
 
 /** The step events, then one `unsupported-<shop>` per shop key (the total stays `link-unsupported`). */

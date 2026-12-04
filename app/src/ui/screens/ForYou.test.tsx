@@ -33,7 +33,7 @@ const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => (
 });
 const body: BodyInput = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } };
 
-function Feed({ products, onOpenCheck = () => {} }: { products: BrandProduct[]; onOpenCheck?: () => void }) {
+function Feed({ products, onOpenCheck = () => {}, onOpenItem = () => {} }: { products: BrandProduct[]; onOpenCheck?: () => void; onOpenItem?: (item: unknown) => void }) {
   return (
     <ForYou
       catalogue="matching"
@@ -44,7 +44,7 @@ function Feed({ products, onOpenCheck = () => {} }: { products: BrandProduct[]; 
       garments={[]}
       brandProducts={products}
       closet={useCloset()}
-      onTryOn={() => {}}
+      onOpenItem={onOpenItem}
       onEditBody={() => {}}
       onOpenCheck={onOpenCheck}
       onOpenCloset={() => {}}
@@ -84,15 +84,11 @@ it('shows 24 at a time', () => {
   expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
 });
 
-it('opening a brand product shows the whole answer and its shop, in a new tab', () => {
-  render(<Feed products={[product(1)]} />);
+it('tapping a brand product opens it', () => {
+  const onOpenItem = vi.fn();
+  render(<Feed products={[product(1)]} onOpenItem={onOpenItem} />);
   fireEvent.click(within(cards()[0]!).getByRole('button', { name: /Lace Top 1.*Fair/ }));
-  const sheet = within(screen.getByRole('dialog'));
-  expect(sheet.getByText(/^Fair confidence/)).toBeTruthy();
-  const shop = sheet.getByRole('link', { name: 'Shop at Edikted' }) as HTMLAnchorElement;
-  expect([shop.href, shop.target, shop.rel]).toEqual(['https://edikted.com/products/lace-top-1', '_blank', 'noopener noreferrer']);
-  fireEvent.click(shop);
-  expect(vi.mocked(track).mock.calls).toEqual([['brand-shop-opened']]);
+  expect(onOpenItem).toHaveBeenCalledExactlyOnceWith(product(1));
 });
 
 it('the next photo takes over when one doesn’t load', () => {

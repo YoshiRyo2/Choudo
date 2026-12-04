@@ -26,7 +26,7 @@ interface LikedTabProps {
   /** Brands' own products that may be shown: liked ones get a small card, without folders (not supported yet). */
   brandProducts: readonly BrandProduct[];
   likedIds: string[];
-  onOpen: (garment: Garment) => void;
+  onOpen: (item: Garment | BrandProduct) => void;
   onUnlike: (garmentId: string) => void;
   /** How many folders a garment is in. */
   folderCount: (garmentId: string) => number;
@@ -81,7 +81,7 @@ export function LikedTab({ model, preference, garments, brandProducts, likedIds,
       ) : (
         <ul className="tile-grid">
           {shown.map((g) => {
-            if ('chartKey' in g) return <BrandTile key={g.id} product={g} model={model} onUnlike={onUnlike} />;
+            if ('chartKey' in g) return <BrandTile key={g.id} product={g} model={model} onOpen={() => onOpen(g)} onUnlike={onUnlike} />;
             const { fit, recommended } = suggestedFit(model, g, preference);
             const verdict = verdictLine(garmentOdds(model, g, preference), fit.sizeLabel, g);
             return (
@@ -108,20 +108,22 @@ export function LikedTab({ model, preference, garments, brandProducts, likedIds,
 }
 
 /** A liked brand product: its photo, your size by the brand's chart, and where to buy it. */
-function BrandTile({ product, model, onUnlike }: { product: BrandProduct; model: BodyModel; onUnlike: (id: string) => void }) {
+function BrandTile({ product, model, onOpen, onUnlike }: { product: BrandProduct; model: BodyModel; onOpen: () => void; onUnlike: (id: string) => void }) {
   const brand = BODY_CHARTS[product.chartKey].name;
   const answer = brandAnswer(product, model);
   return (
     <li className="tile">
-      <BrandPhoto product={product} className="tile__photo" sizes="50vw" />
-      <span className="tile__brand">{brand}</span>
-      <span className="tile__name">{product.title}</span>
-      <span className="tile__size">{answer.headline}</span>
-      {answer.notes.map((note) => (
-        <span key={note} className="tile__size">
-          {note}
-        </span>
-      ))}
+      <button type="button" className="tile__main" onClick={onOpen}>
+        <BrandPhoto product={product} className="tile__photo" sizes="50vw" />
+        <span className="tile__brand">{brand}</span>
+        <span className="tile__name">{product.title}</span>{' '}
+        <span className="tile__size">{answer.headline}</span>
+        {answer.notes.map((note) => (
+          <span key={note} className="tile__size">
+            {note}
+          </span>
+        ))}
+      </button>
       <div className="tile__actions">
         <ShopLink product={product} className="button button--outline button--small" />
         <UnlikeButton name={`${brand} ${product.title}`} onClick={() => onUnlike(product.id)} />

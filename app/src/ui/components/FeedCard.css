@@ -77,22 +77,3 @@
   stroke-linejoin: round;
 }
 .feed-card__save[aria-pressed='true'] svg { fill: currentColor; }
-
-/* The tooltip, for a mouse or the keyboard. */
-.feed-card__save::after {
-  content: attr(data-tip);
-  position: absolute;
-  top: 100%;
-  right: 0;
-  padding: 4px 8px;
-  border-radius: var(--radius-s);
-  background: var(--ink);
-  color: var(--surface);
-  font-size: 0.75rem;
-  opacity: 0;
-  pointer-events: none;
-}
-.feed-card__save:focus-visible::after { opacity: 1; }
-@media (hover: hover) {
-  .feed-card__save:hover::after { opacity: 1; }
-}

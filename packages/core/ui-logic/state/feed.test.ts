@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { brandProductsFor, buildFeed, mixFeed, likedIds, outOfSizeLast, recordSwipe, unlike } from './feed';
+import { estimateBody } from '../../domain/body';
+import type { BrandProduct } from '../../domain/links';
+import { alsoFits, brandProductsFor, buildFeed, mixFeed, likedIds, outOfSizeLast, recordSwipe, unlike } from './feed';
 import type { Swipe } from './stored';
 
 const garments = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
@@ -95,5 +97,43 @@ describe('brand products in the feed', () => {
     // '' is no size at all: the piece isn't made big enough.
     const sizes: Record<string, string> = { 'edikted:1': 'M', 'edikted:2': 'M', 'princesspolly:1': '' };
     expect(ids(outOfSizeLast<{ id: string }, { id: string; sizesInStock: string[] }>(feed, (p) => sizes[p.id]!))).toEqual(['tee', 'edikted:2', 'passed-jeans', 'edikted:1', 'princesspolly:1']);
+  });
+});
+
+describe('alsoFits', () => {
+  /** FAKE: made-up tops, sized by Edikted's real chart. */
+  const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => ({
+    id: `edikted:${n}`,
+    chartKey: 'edikted',
+    handle: `top-${n}`,
+    title: `Top ${n}`,
+    url: `https://edikted.com/products/top-${n}`,
+    photos: ['https://cdn.shopify.com/a.jpg'],
+    price: null,
+    sizes: ['XS', 'S', 'M', 'L', 'XL'],
+    sizesInStock: ['M'],
+    kind: 'top',
+    publishedAt: '2026-11-28T18:00:00.000Z',
+    ...more,
+  });
+  const bustM = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } });
+
+  it('other pieces of the same kind you can buy in your size, in order, three at most', () => {
+    const candidates = [
+      product(9),
+      product(1),
+      product(2, { kind: 'dress' }),
+      product(3, { sizesInStock: ['L'] }),
+      // Bigger than it comes in: no size.
+      product(4, { sizes: ['XS', 'S'], sizesInStock: ['XS', 'S'] }),
+      product(8),
+      product(7),
+      product(6),
+    ];
+    expect(alsoFits(product(1), candidates, bustM).map((p) => p.id)).toEqual(['edikted:9', 'edikted:8', 'edikted:7']);
+  });
+
+  it('leaves out pieces that may be loose', () => {
+    expect(alsoFits(product(1), [product(2, { sizes: ['L', 'XL'], sizesInStock: ['L', 'XL'] }), product(3)], bustM).map((p) => p.id)).toEqual(['edikted:3']);
   });
 });

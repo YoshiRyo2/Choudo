@@ -1,0 +1,182 @@
+.item-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding-bottom: 40px;
+}
+
+.item-page__photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 470px;
+  border-radius: var(--radius-card);
+  background: var(--tint-strong);
+}
+/* The brand's photo as it is, cropped to the frame. */
+.item-page__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  object-position: 50% 20%;
+}
+.item-page__credit {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 4px 10px;
+  border-radius: 0 var(--radius-card) 0 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+/* A garment's little drawing (or photo), bigger. */
+.item-page__photo .garment-icon {
+  width: 200px;
+  height: auto;
+}
+/* The tag hangs off the photo's bottom edge. */
+.item-page .hang-tag {
+  top: auto;
+  bottom: -14px;
+  left: auto;
+  right: 20px;
+}
+.item-page .hang-tag__size { font-size: 1.75rem; }
+.item-page .hang-tag__for { font-size: 0.75rem; }
+
+.item-page__icon {
+  position: absolute;
+  top: 12px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+.item-page__back { left: 12px; }
+.item-page__save { right: 12px; }
+.item-page__back[data-tip]::after {
+  right: auto;
+  left: 0;
+}
+.item-page__icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.item-page__save[aria-pressed='true'] svg { fill: currentColor; }
+
+.item-page__details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-content: start;
+  padding: 24px 20px 0;
+}
+.item-page__details p { margin: 0; }
+.item-page__brand {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.item-page h1 {
+  margin-top: 4px;
+  font-size: 1.875rem;
+  overflow-wrap: anywhere;
+}
+
+.item-page__answer {
+  display: grid;
+  gap: 8px;
+}
+.item-page__answer .item-page__sentence {
+  font-family: var(--font-display);
+  font-size: 1.3125rem;
+  line-height: 1.3;
+}
+.item-page__trust,
+.item-page__shop p {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+.item-page__shop {
+  display: grid;
+  gap: 10px;
+}
+
+/* A garment's fit is long: the main action stays in reach while it scrolls. */
+.item-page__try {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  margin-inline: -20px;
+  padding: 10px 20px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.item-page__also {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.item-page__also h2 { font-size: var(--type-title); }
+.item-page__also ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.item-page__also button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.item-page__also-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 6px;
+  border-radius: var(--radius-card);
+  background: var(--tint-strong);
+  object-fit: cover;
+}
+.item-page__also-brand { color: var(--muted); }
+
+@media (min-width: 768px) {
+  .item-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 20px 20px 40px;
+  }
+  .item-page__photo {
+    position: sticky;
+    top: 20px;
+    height: min(calc(100dvh - 60px), 800px);
+  }
+  .item-page__details { padding: 8px 0 0 40px; }
+  .item-page__try {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}

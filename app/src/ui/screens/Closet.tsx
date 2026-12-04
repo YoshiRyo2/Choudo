@@ -4,11 +4,10 @@ import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { AboutSheet } from '../components/AboutSheet';
-import { FitSheet } from '../components/FitSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { resolveOutfit, suggestedFit } from '@choudo/core/ui-logic/state/outfit';
+import { resolveOutfit } from '@choudo/core/ui-logic/state/outfit';
 import { foldersContaining } from '@choudo/core/ui-logic/state/closet';
-import type { FolderItem, Outfit, UnitSystem } from '@choudo/core/ui-logic/state/stored';
+import type { FolderItem, Outfit } from '@choudo/core/ui-logic/state/stored';
 import type { Closet as ClosetState } from '../state/useCloset';
 import { FolderPicker } from './closet/FolderPicker';
 import { FoldersTab } from './closet/FoldersTab';
@@ -29,19 +28,15 @@ interface ClosetProps {
   onSectionChange: (section: ClosetTab) => void;
   body: BodyInput;
   preference: PreferenceSpec;
-  units: UnitSystem;
   /** Every garment the app may show (`publicGarments`): likes, folders and outfits that point elsewhere are skipped. */
   garments: readonly Garment[];
   /** Brands' own products that may be shown: liked ones are in the Liked tab only. */
   brandProducts: readonly BrandProduct[];
-  /** Test mode: the fit sheet shows each zone's chances. */
-  showOdds?: boolean;
   closet: ClosetState;
   /** The fitting room's outfit, as stored. */
   outfit: Outfit;
-  onTryOn: (garment: Garment, size: string) => void;
+  onOpenItem: (item: Garment | BrandProduct) => void;
   onWear: (outfit: Outfit) => void;
-  onEditBody: () => void;
   onOpenDiscover: () => void;
 }
 
@@ -51,20 +46,16 @@ export function Closet({
   onSectionChange: setTab,
   body,
   preference,
-  units,
   garments,
   brandProducts,
-  showOdds,
   closet,
   outfit,
-  onTryOn,
+  onOpenItem,
   onWear,
-  onEditBody,
   onOpenDiscover,
 }: ClosetProps) {
   const model = useMemo(() => estimateBody(body), [body]);
   const current = useMemo(() => resolveOutfit(outfit, model, preference, garments, garments), [outfit, model, preference, garments]);
-  const [details, setDetails] = useState<Garment | null>(null);
   const [filing, setFiling] = useState<Filing | null>(null);
   const [about, setAbout] = useState(false);
   const folderCount = (kind: FolderItem['kind']) => (id: string) =>
@@ -100,7 +91,7 @@ export function Closet({
           garments={garments}
           brandProducts={brandProducts}
           likedIds={closet.liked}
-          onOpen={setDetails}
+          onOpen={onOpenItem}
           onUnlike={closet.unlike}
           folderCount={folderCount('garment')}
           onFolders={(g) => setFiling({ item: { kind: 'garment', id: g.id }, title: g.name })}
@@ -130,7 +121,7 @@ export function Closet({
           onRename={closet.renameFolder}
           onDelete={closet.deleteFolder}
           onRemove={closet.removeFromFolder}
-          onOpenGarment={setDetails}
+          onOpenGarment={onOpenItem}
           onWear={onWear}
         />
       )}
@@ -143,20 +134,6 @@ export function Closet({
           onToggle={(folderId) => closet.toggleInFolder(folderId, filing.item)}
           onCreate={(name) => closet.createFolderWith(name, filing.item)}
           onClose={() => setFiling(null)}
-        />
-      )}
-
-      {details && (
-        <FitSheet
-          garment={details}
-          model={model}
-          preference={preference}
-          size={suggestedFit(model, details, preference).fit.sizeLabel}
-          units={units}
-          onClose={() => setDetails(null)}
-          onTryOn={(size) => onTryOn(details, size)}
-          onEditBody={onEditBody}
-          showOdds={showOdds}
         />
       )}
     </main>
