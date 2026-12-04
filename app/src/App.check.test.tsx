@@ -68,7 +68,7 @@ function open(body: BodyInput | null = WOMENS) {
   vi.mocked(track).mockClear();
 }
 
-const field = () => screen.getByRole('textbox', { name: 'Paste a Uniqlo, Princess Polly or Edikted link' }) as HTMLInputElement;
+const field = () => screen.getByRole('textbox', { name: 'Product link' }) as HTMLInputElement;
 
 /** Paste `text` and press Check size, then let the requests finish. */
 async function checkLink(text: string) {
@@ -108,7 +108,8 @@ afterEach(() => {
 it('opens on the Check tab with the field, the button and what it works with', () => {
   open();
   expect(screen.getByRole('heading', { level: 1, name: 'What size should I buy?' })).toBeTruthy();
-  expect(field()).toBeTruthy();
+  expect(field().placeholder).toBe('Paste a Uniqlo, Princess Polly or Edikted link');
+  expect(screen.getByText('Product link').className).not.toContain('visually-hidden');
   expect(screen.getByRole('button', { name: 'Check size' })).toBeTruthy();
   expect(screen.getByText('Works with Uniqlo US tops for now, and Princess Polly US and Edikted by their body charts.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Check a link', current: 'page' })).toBeTruthy();
@@ -118,7 +119,7 @@ it('opens on the Check tab with the field, the button and what it works with', (
 
 it('a first run (no body) gets the Body screen, as before', () => {
   open(null);
-  expect(screen.queryByRole('textbox', { name: 'Paste a Uniqlo, Princess Polly or Edikted link' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Product link' })).toBeNull();
   expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
 });
 

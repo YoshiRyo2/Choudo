@@ -203,6 +203,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
     );
   }
 
+  const candidates = brandProductsFor(brandProducts, body.bodyType, catalogue);
   const editBody = () => open({ ...here, screen: 'body' });
   /** The Fitting room opens over a tab, so picking a tab there closes it. */
   const goToTab = (next: Tab) => (tab === 'fitting' ? close : replace)({ ...here, tab: next });
@@ -227,7 +228,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           model={model}
           preference={preference}
           units={units}
-          candidates={brandProductsFor(brandProducts, body.bodyType, catalogue)}
+          candidates={candidates}
           saved={closet.liked.includes(item.id)}
           onToggleSave={(size) => closet.toggle(item.id, size)}
           onBack={() => close()}
@@ -258,6 +259,9 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
               const entry = findFetched(fetchedList, garmentId);
               if (entry) setFetchedList(replaceFetched(fetchedList, withColor(entry, code)));
             }}
+            candidates={candidates}
+            onOpenItem={openItem}
+            showTape={testing}
             unsupportedHosts={testing ? unsupportedHosts : undefined}
           />
         )}

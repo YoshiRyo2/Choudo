@@ -36,7 +36,7 @@ function open(body: BodyInput = TYPED) {
 }
 
 async function checkLink(text: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Paste a Uniqlo, Princess Polly or Edikted link' }), { target: { value: text } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product link' }), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Check size' }));
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));

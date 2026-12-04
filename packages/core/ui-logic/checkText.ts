@@ -23,6 +23,8 @@ export type { LinkBrand } from '../domain/links';
 
 export const CHECK_TEXT = {
   title: 'What size should I buy?',
+  /** The website's label over the field (the phone's field is its own label). */
+  fieldLabel: 'Product link',
   field: 'Paste a Uniqlo or Zara link',
   paste: 'Paste',
   submit: 'Check size',

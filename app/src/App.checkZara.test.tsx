@@ -66,7 +66,7 @@ function open() {
   vi.mocked(track).mockClear();
 }
 
-const field = () => screen.getByRole('textbox', { name: 'Paste a Uniqlo, Zara, Princess Polly or Edikted link' }) as HTMLInputElement;
+const field = () => screen.getByRole('textbox', { name: 'Product link' }) as HTMLInputElement;
 async function checkLink(text: string) {
   fireEvent.change(field(), { target: { value: text } });
   fireEvent.click(screen.getByRole('button', { name: 'Check size' }));
