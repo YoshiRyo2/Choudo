@@ -188,7 +188,7 @@ export function Discover({
               You’ve seen everything we have for now. New garments will show up here as we add them.
             </ThemedText>
           )}
-          {closet.liked.length > 0 && <Button title={`See your ${closet.liked.length} liked in the Closet`} onPress={onOpenCloset} />}
+          {closet.liked.length > 0 && <Button title={`See your ${closet.liked.length} saved`} onPress={onOpenCloset} />}
         </View>
       )}
     </View>

@@ -153,17 +153,21 @@ describe('editing (the Your size tab)', () => {
     expect(screen.getByRole('header', { name: 'Your fit reference' })).toBeTruthy();
   });
 
-  test('Save saves, says Saved (and announces it), and the next edit clears it', async () => {
+  test('Save saves and announces Saved', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     const { onDone } = await renderScreen({ initial: MENS, units: 'metric', fitReference });
     await type('Height', '180');
     await press('Save');
     expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ heightCm: 180 }), 'metric');
     expect(announce).toHaveBeenCalledWith('Saved');
+    announce.mockRestore();
+  });
+
+  test('saved: the Saved line shows until the next change', async () => {
+    await renderScreen({ initial: MENS, units: 'metric', fitReference, saved: true });
     expect(screen.getByText('Saved')).toBeTruthy();
     await type('Height', '181');
     expect(screen.queryByText('Saved')).toBeNull();
-    announce.mockRestore();
   });
 });
 

@@ -3,6 +3,7 @@ import { fitReferenceLine } from '@choudo/core/ui-logic/fitText';
 import type { BodyInput } from '@choudo/core/domain/body';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { router } from 'expo-router';
+import { useState } from 'react';
 
 import { useBody } from '@/hooks/use-body';
 import { useFitReference } from '@/hooks/use-fit-reference';
@@ -12,14 +13,22 @@ import { BodyScreen } from '@/screens/body';
 
 const findGarment = (id: string) => GARMENTS.find((g) => g.id === id);
 
-/** The Your size tab: the body screen in editing mode. Save stores it and stays on the tab. */
+/**
+ * The Your size tab: the body screen in editing mode. Save stores it and stays on the tab.
+ * Native tabs stay mounted, so the form is keyed on what's stored: a body or units changed
+ * elsewhere (the Fitting room's cm / in) remount it with the new values, and Save never writes
+ * back older ones.
+ */
 export default function YourSizeRoute() {
   const [body, setBody] = useBody();
   const [units, setUnits] = useUnits();
   const fitRef = useFitReference();
   const [testMode, setTestMode] = useTestMode();
+  // The stored values this screen last saved: "Saved" shows while they're still what's stored.
+  const [savedKey, setSavedKey] = useState<string | null>(null);
   // The tabs only show once a body is stored (their layout's gate).
   if (body === null) return null;
+  const storedKey = JSON.stringify([body, units]);
 
   const save = (input: BodyInput, u: UnitSystem) => {
     setBody(input);
@@ -28,9 +37,14 @@ export default function YourSizeRoute() {
 
   return (
     <BodyScreen
+      key={storedKey}
       initial={body}
       units={units}
-      onDone={save}
+      saved={savedKey === storedKey}
+      onDone={(input, u) => {
+        save(input, u);
+        setSavedKey(JSON.stringify([input, u]));
+      }}
       onAbout={() => router.push('/about')}
       testMode={{ on: testMode, onChange: setTestMode }}
       fitReference={{

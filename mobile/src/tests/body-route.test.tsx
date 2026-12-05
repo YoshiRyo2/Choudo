@@ -1,5 +1,5 @@
 import Storage from 'expo-sqlite/kv-store';
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, within, type RenderRouterResult } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { AccessibilityInfo } from 'react-native';
 import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
@@ -17,12 +17,44 @@ beforeEach(() => {
   forgetThisLaunch();
 });
 
-test('Edit body in the Fitting room opens the Your size tab', async () => {
+/** The root stack's route names: one (tabs), never a second copy stacked over a pushed screen. */
+const rootRoutes = () => {
+  const root = (screen as unknown as RenderRouterResult).getRouterState()!.routes[0]!.state as { routes: { name: string }[] };
+  return root.routes.map((r) => r.name);
+};
+
+test('Edit body in the Fitting room goes back to the one tab bar, on Your size', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
-  await renderRouter(appDir, { initialUrl: '/fitting-room' });
+  await renderRouter(appDir, { initialUrl: '/check' });
+  await act(() => router.push('/fitting-room'));
   await press('Edit body');
   expect(screen).toHavePathname('/your-size');
+  expect(rootRoutes()).toEqual(['(tabs)']);
   expect(screen.getByRole('header', { name: 'Your size' })).toBeTruthy();
+});
+
+test('an Add … link in Fit details over the Fitting room goes back to the one tab bar, on Your size', async () => {
+  Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
+  await renderRouter(appDir, { initialUrl: '/check' });
+  await act(() => router.push('/fitting-room'));
+  await act(() => router.push('/fit-details?garmentId=gildan-5000&size=M&from=fitting'));
+  await fireEvent.press(screen.getAllByRole('link', { name: /^Add / })[0]!);
+  expect(screen).toHavePathname('/your-size');
+  expect(rootRoutes()).toEqual(['(tabs)']);
+});
+
+test('units changed in the Fitting room reach the mounted Your size tab, and Save keeps them', async () => {
+  Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
+  Storage.setItemSync(STORAGE_KEYS.units, JSON.stringify('imperial'));
+  await renderRouter(appDir, { initialUrl: '/your-size' });
+  expect(screen.getByLabelText('Feet')).toBeTruthy();
+  await act(() => router.push('/fitting-room'));
+  await fireEvent.press(screen.getByText('cm'));
+  expect(JSON.parse(Storage.getItemSync(STORAGE_KEYS.units)!)).toBe('metric');
+  await act(() => router.back());
+  expect(screen.getByLabelText('Height')).toBeTruthy();
+  await press('Save');
+  expect(JSON.parse(Storage.getItemSync(STORAGE_KEYS.units)!)).toBe('metric');
 });
 
 test('/body with a body stored is the Your size tab', async () => {

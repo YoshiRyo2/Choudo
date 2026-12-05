@@ -90,6 +90,6 @@ test('both families ship, every weight the theme names', () => {
   ]);
 });
 
-test('the copy is really collected (curly quotes, arrows, a brand’s é)', () => {
-  for (const ch of ['’', '“', '→', '·', '−', 'é', '⅝']) expect(used.has(ch)).toBe(true);
+test('the copy is really collected (curly quotes, maths signs, a brand’s é)', () => {
+  for (const ch of ['’', '“', '·', '−', 'é', '⅝']) expect(used.has(ch)).toBe(true);
 });

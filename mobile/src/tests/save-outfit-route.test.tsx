@@ -22,8 +22,8 @@ test('a blank name saves under the next default name, then says where it went', 
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(saved()).toHaveLength(1);
   expect(saved()[0]).toMatchObject({ name: nextOutfitName([]), topId: 'gildan-5000', topSize: 'L' });
-  expect(screen.getByRole('header', { name: 'Saved to your Closet' })).toBeTruthy();
-  expect(screen.getByText('Find it under Closet → Outfits.')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Outfit saved' })).toBeTruthy();
+  expect(screen.getByText('Find it in Saved, under Outfits.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   expect(screen).toHavePathname('/fitting-room');
 });

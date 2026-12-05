@@ -47,6 +47,11 @@ export interface BodyScreenProps {
   initial: BodyInput | null;
   units: UnitSystem;
   onDone: (input: BodyInput, units: UnitSystem) => void;
+  /**
+   * Editing: what's on the form is what was just saved (the route knows; this screen remounts when the
+   * stored body or units change). Shows "Saved" by the button until the next change.
+   */
+  saved?: boolean;
   /** Present when there's a saved body to go back to. */
   onCancel?: () => void;
   /** Editing only: the tee or style other tops are judged against. */
@@ -74,12 +79,12 @@ const GIRTH_FIELDS: readonly OverrideField[] = ['chest', 'waist', 'hips'];
  * Your size, as on the website: the first thing a new user sees (then Check a link), and the Your size
  * tab where they change it later (Save stays on the tab and says Saved).
  */
-export function BodyScreen({ initial, units, onDone, onCancel, fitReference, testMode, onAbout }: BodyScreenProps) {
+export function BodyScreen({ initial, units, onDone, saved = false, onCancel, fitReference, testMode, onAbout }: BodyScreenProps) {
   const [form, setForm] = useState<BodyForm>(() => (initial ? inputToForm(initial, units) : { ...EMPTY_FORM, units }));
   const [showMore, setShowMore] = useState(() => form.overrides.inseam !== '' || form.braSize !== '');
   const [submitted, setSubmitted] = useState(false);
-  // Editing: "Saved" under the button after a save, until the next change.
-  const [saved, setSaved] = useState(false);
+  // Changed since it mounted: the Saved line goes.
+  const [dirty, setDirty] = useState(false);
   // Fields whose error may show: each after it loses focus, all after a submit.
   const [revealed, setRevealed] = useState<ReadonlySet<FormField>>(() => new Set());
 
@@ -99,7 +104,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
   /** Typing into a field: its error hides as soon as it's right, and shows again only on blur. */
   const edit = (field: FormField, next: BodyForm) => {
     setForm(next);
-    setSaved(false);
+    setDirty(true);
     setRevealed((r) => forgetIfFixed(r, field, fieldErrors(next)));
   };
   const setOverride = (field: OverrideField, value: string) =>
@@ -114,7 +119,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
     if (input && model && !braProblem) {
       onDone(input, form.units);
       if (initial) {
-        setSaved(true);
+        setDirty(false);
         AccessibilityInfo.announceForAccessibility('Saved');
       }
       return;
@@ -140,7 +145,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
   /** Any change but typing in a field (units, body type, bra cup letters): the Saved line goes. */
   const change = (next: (f: BodyForm) => BodyForm) => {
     setForm(next);
-    setSaved(false);
+    setDirty(true);
   };
 
   const fieldProps = (field: FormField) => ({
@@ -336,7 +341,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
           {/* Stays ink while height or weight is missing: tapping it says what's needed. */}
           <Button title={copy.submit} onPress={submit} />
           {onCancel && <Button variant="quiet" title="Cancel" onPress={onCancel} />}
-          {saved && (
+          {saved && !dirty && (
             <ThemedText tone="muted" accessibilityLiveRegion="polite">
               Saved
             </ThemedText>
