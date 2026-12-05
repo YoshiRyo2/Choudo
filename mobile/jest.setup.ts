@@ -16,9 +16,14 @@ jest.mock('expo-sqlite/kv-store', () => {
 // The segmented control is SwiftUI on iOS, which Jest can't render: tests get the JS
 // version @expo/ui vendors for the web (same props, a tappable button per segment).
 jest.mock('@expo/ui/community/segmented-control', () => {
-  const { SegmentedControl } = jest.requireActual(
+  const { createElement } = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  const { SegmentedControl: Vendor } = jest.requireActual(
     '../node_modules/@expo/ui/build/community/segmented-control/vendor/SegmentedControl',
   );
+  // The JS twin drops accessibilityLabel; the native control keeps it, so keep it here too.
+  const SegmentedControl = (props: { accessibilityLabel?: string }) =>
+    createElement(View, { accessibilityLabel: props.accessibilityLabel }, createElement(Vendor, props));
   return { __esModule: true, default: SegmentedControl, SegmentedControl };
 });
 

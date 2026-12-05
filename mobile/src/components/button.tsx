@@ -15,14 +15,19 @@ export interface ButtonProps {
   testID?: string;
   /** Fill the row (a sheet's main action) instead of hugging the label. */
   stretch?: boolean;
+  /**
+   * What VoiceOver says, when the title alone is ambiguous on its screen. Start it with the
+   * title, so the name matches what's on screen (Voice Control users say the visible words).
+   */
+  accessibilityLabel?: string;
 }
 
 /** Choudo's pill button: primary = ink fill, outline = ink edge, quiet = underlined text. */
-export function Button({ title, onPress, variant = 'primary', size = 'md', disabled = false, testID, stretch = false }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', size = 'md', disabled = false, testID, stretch = false, accessibilityLabel }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled }}
       onPress={onPress}
       testID={testID}

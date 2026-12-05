@@ -206,7 +206,15 @@ export function FittingRoom({
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
       <View style={styles.back}>
-        <Button variant="quiet" size="sm" title="Back" onPress={onBack} testID="fitting-room-back" />
+        {/* Spoken in full: the mannequin's Front / Back switch has a "Back" too. */}
+        <Button
+          variant="quiet"
+          size="sm"
+          title="Back"
+          accessibilityLabel="Back from the Fitting room"
+          onPress={onBack}
+          testID="fitting-room-back"
+        />
       </View>
       <View style={styles.bar}>
         <Wordmark />

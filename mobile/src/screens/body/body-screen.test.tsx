@@ -154,18 +154,20 @@ describe('editing (the Your size tab)', () => {
   });
 
   test('Save saves and announces Saved', async () => {
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {});
     const { onDone } = await renderScreen({ initial: MENS, units: 'metric', fitReference });
     await type('Height', '180');
     await press('Save');
     expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ heightCm: 180 }), 'metric');
-    expect(announce).toHaveBeenCalledWith('Saved');
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Saved', { queue: true });
     announce.mockRestore();
   });
 
   test('saved: the Saved line shows until the next change', async () => {
     await renderScreen({ initial: MENS, units: 'metric', fitReference, saved: true });
-    expect(screen.getByText('Saved')).toBeTruthy();
+    // Shown, not a live region: the announcement on Save already says it once.
+    expect(screen.getByText('Saved').props.accessibilityLiveRegion).toBeUndefined();
     await type('Height', '181');
     expect(screen.queryByText('Saved')).toBeNull();
   });

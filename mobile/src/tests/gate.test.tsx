@@ -3,10 +3,10 @@ import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-lib
 import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 
 // The real routes. renderRouter resolves this from the working directory (mobile/).
-/** The Fitting room's Back (its mannequin's Front / Back toggle is a second "Back" in Jest's stand-in segmented control). */
+/** The Fitting room's Back: spoken as "Back from the Fitting room", so VoiceOver can tell it from the mannequin's Back side. */
 const backButton = () => {
   const back = screen.getByTestId('fitting-room-back');
-  expect(back).toHaveAccessibleName('Back');
+  expect(back).toHaveAccessibleName('Back from the Fitting room');
   return back;
 };
 const appDir = './src/app';

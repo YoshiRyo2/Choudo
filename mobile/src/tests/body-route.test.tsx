@@ -94,15 +94,19 @@ test('first run: Start checking sizes saves and lands on Check a link, never the
 });
 
 test('the Your size tab: Save stores the body, stays on the tab and says Saved', async () => {
-  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
   Storage.setItemSync(STORAGE_KEYS.units, JSON.stringify('metric'));
   await renderRouter(appDir, { initialUrl: '/your-size' });
+  // React Native's Jest setup already mocks AccessibilityInfo, so the spy is that shared mock:
+  // clear the call from the test before (it presses Save too).
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {});
+  announce.mockClear();
   await fireEvent.changeText(screen.getByLabelText('Height'), '182');
   await press('Save');
   expect(screen).toHavePathname('/your-size');
   expect(storedBody()).toMatchObject({ heightCm: 182 });
-  expect(announce).toHaveBeenCalledWith('Saved');
+  expect(announce).toHaveBeenCalledTimes(1);
+  expect(announce).toHaveBeenCalledWith('Saved', { queue: true });
   expect(screen.getByText('Saved')).toBeTruthy();
   // Try it on from elsewhere now draws the new body.
   await act(() => router.push('/fitting-room'));

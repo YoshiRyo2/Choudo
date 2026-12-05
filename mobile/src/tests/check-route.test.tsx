@@ -18,10 +18,10 @@ import { colorHex } from '@choudo/core/domain/links/colors';
 
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })) }));
 
-/** The Fitting room's Back (its mannequin's Front / Back toggle is a second "Back" in Jest's stand-in segmented control). */
+/** The Fitting room's Back: spoken as "Back from the Fitting room", so VoiceOver can tell it from the mannequin's Back side. */
 const backButton = () => {
   const back = screen.getByTestId('fitting-room-back');
-  expect(back).toHaveAccessibleName('Back');
+  expect(back).toHaveAccessibleName('Back from the Fitting room');
   return back;
 };
 const appDir = './src/app';

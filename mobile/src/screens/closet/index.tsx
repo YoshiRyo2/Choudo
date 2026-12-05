@@ -58,7 +58,7 @@ export function Closet(props: ClosetProps) {
         </View>
       </View>
       <Segmented
-        label="Closet section"
+        label="Saved section"
         hideLabel
         value={section}
         options={[

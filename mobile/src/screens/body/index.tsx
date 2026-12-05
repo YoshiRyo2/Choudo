@@ -120,7 +120,9 @@ export function BodyScreen({ initial, units, onDone, saved = false, onCancel, fi
       onDone(input, form.units);
       if (initial) {
         setDirty(false);
-        AccessibilityInfo.announceForAccessibility('Saved');
+        // Queued, so VoiceOver says it after reading the button it just pressed, not instead of it.
+        // The Saved line below isn't a live region: this is the one announcement.
+        AccessibilityInfo.announceForAccessibilityWithOptions('Saved', { queue: true });
       }
       return;
     }
@@ -342,7 +344,7 @@ export function BodyScreen({ initial, units, onDone, saved = false, onCancel, fi
           <Button title={copy.submit} onPress={submit} />
           {onCancel && <Button variant="quiet" title="Cancel" onPress={onCancel} />}
           {saved && !dirty && (
-            <ThemedText tone="muted" accessibilityLiveRegion="polite">
+            <ThemedText tone="muted">
               Saved
             </ThemedText>
           )}

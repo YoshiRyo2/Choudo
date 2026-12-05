@@ -49,9 +49,11 @@ test('liked in Discover, it shows in Liked; unliked there, it is back in Discove
   expect(screen.getByText(`${feed.length} to go`)).toBeTruthy();
 });
 
-test('the tab is titled Saved', async () => {
+test('the tab is titled Saved, and VoiceOver calls its switcher Saved section', async () => {
   await renderRouter(appDir, { initialUrl: '/closet' });
   expect(screen.getByRole('header', { name: 'Saved' })).toBeTruthy();
+  expect(screen.getByLabelText('Saved section')).toBeTruthy();
+  expect(screen.queryByLabelText('Closet section')).toBeNull();
 });
 
 test('Browse For you goes to Discover', async () => {
