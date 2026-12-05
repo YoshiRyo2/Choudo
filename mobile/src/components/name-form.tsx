@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     borderColor: colors.fieldEdge,
     borderRadius: radius.s,
     backgroundColor: colors.surface,
-    fontFamily: fonts.medium,
+    fontFamily: fonts.text,
     fontSize: 16,
     color: colors.ink,
   },

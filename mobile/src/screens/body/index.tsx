@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
   content: { gap: 22, paddingHorizontal: spacing.md, paddingTop: 20, paddingBottom: 40 },
   heading: { marginTop: 18 },
   lede: { marginTop: spacing.sm },
-  legend: { fontFamily: fonts.bold, marginBottom: 6 },
+  legend: { fontFamily: fonts.textBold, marginBottom: 6 },
   pair: { flexDirection: 'row', gap: 10 },
   tape: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
   tapeToggle: {
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   gridItem: { flexBasis: '45%', flexGrow: 1 },
   bra: { gap: 12, marginTop: 2 },
   fitRef: { gap: 6, paddingBottom: spacing.md, borderBottomWidth: 1, borderColor: colors.line },
-  fitRefTitle: { fontFamily: fonts.bold },
+  fitRefTitle: { fontFamily: fonts.textBold },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   actions: { gap: spacing.xs },
   privacy: { gap: 0 },

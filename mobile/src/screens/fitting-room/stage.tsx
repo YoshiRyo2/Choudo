@@ -78,7 +78,7 @@ const CIRCLE = 316;
 
 const styles = StyleSheet.create({
   stage: { height: 356, marginTop: 8, alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
-  circle: { position: 'absolute', width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: colors.peachSoft },
+  circle: { position: 'absolute', width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: colors.tintStrong },
   figure: { ...StyleSheet.absoluteFill, overflow: 'visible' },
   heads: { position: 'absolute', top: 0, left: 16, gap: 8 },
   round: {

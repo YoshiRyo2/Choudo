@@ -45,7 +45,8 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
-    "@expo-google-fonts/m-plus-rounded-1c": "^0.4.4",
+    "@expo-google-fonts/bodoni-moda": "^0.4.2",
+    "@expo-google-fonts/hanken-grotesk": "^0.4.3",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "30.0.0",
     "@types/node": "^24.19.2",

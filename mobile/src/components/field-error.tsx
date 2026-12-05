@@ -15,5 +15,5 @@ export function FieldError({ message }: { message?: string }) {
 }
 
 const styles = StyleSheet.create({
-  error: { marginTop: spacing.xs + 2, fontFamily: fonts.bold },
+  error: { marginTop: spacing.xs + 2, fontFamily: fonts.textBold },
 });

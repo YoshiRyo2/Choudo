@@ -82,5 +82,5 @@ const styles = StyleSheet.create({
   header: { gap: 14 },
   // .closet__card: a white card with a line edge.
   card: { gap: 12, padding: 14, backgroundColor: colors.surface, borderRadius: radius.m, borderWidth: 1, borderColor: colors.line },
-  now: { fontFamily: fonts.medium, color: colors.ink },
+  now: { fontFamily: fonts.text, color: colors.ink },
 });

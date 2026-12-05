@@ -376,8 +376,8 @@ const styles = StyleSheet.create({
   // Garment name and brand on the left, Front/Back on the right.
   garment: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 10, paddingHorizontal: spacing.md },
   garmentName: { flex: 1, minWidth: 0 },
-  name: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, color: colors.ink },
-  brand: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 19, color: colors.muted },
+  name: { fontFamily: fonts.display, fontSize: 15, lineHeight: 20, color: colors.ink },
+  brand: { fontFamily: fonts.text, fontSize: 14, lineHeight: 19, color: colors.muted },
   view: { width: 132 },
   answer: { paddingTop: 14, paddingHorizontal: spacing.md },
   sizes: { gap: 14, paddingTop: 8, paddingHorizontal: spacing.md },
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.surface,
   },
-  showText: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17, color: colors.ink },
+  showText: { fontFamily: fonts.textBold, fontSize: 13, lineHeight: 17, color: colors.ink },
   pressed: { opacity: 0.7 },
   empty: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 8, paddingVertical: 16 },
 });

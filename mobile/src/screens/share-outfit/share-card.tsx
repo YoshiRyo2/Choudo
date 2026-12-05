@@ -60,10 +60,10 @@ const styles = StyleSheet.create({
   card: { width: CARD_WIDTH, height: CARD_HEIGHT, backgroundColor: colors.bg, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14, overflow: 'hidden' },
   // The Fitting room's stage, smaller: the figure in front of a peach circle.
   stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
-  circle: { position: 'absolute', width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: colors.peachSoft },
+  circle: { position: 'absolute', width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: colors.tintStrong },
   figure: { width: '100%', height: '100%' },
   text: { gap: 2, paddingTop: 10 },
   name: { ...type.title },
-  line: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.ink },
+  line: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: colors.ink },
   mark: { alignItems: 'flex-start', paddingTop: 10, transform: [{ scale: 0.8 }], transformOrigin: 'left center' },
 });

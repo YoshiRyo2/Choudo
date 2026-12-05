@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.fieldEdge,
   },
-  legend: { fontFamily: fonts.bold, marginBottom: spacing.sm },
+  legend: { fontFamily: fonts.textBold, marginBottom: spacing.sm },
   sizes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pill: {
     minWidth: 48,
@@ -107,6 +107,6 @@ const styles = StyleSheet.create({
   },
   pillSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
   pressed: { opacity: 0.7 },
-  pillText: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 22 },
+  pillText: { fontFamily: fonts.textBold, fontSize: 18, lineHeight: 22 },
   pillTextSelected: { color: colors.surface },
 });

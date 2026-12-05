@@ -148,7 +148,7 @@ function Arrow({ direction, label, disabled, onPress }: { direction: 'prev' | 'n
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  title: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 24 },
+  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 24 },
   count: { fontVariant: ['tabular-nums'] },
   arrows: { marginLeft: 'auto', flexDirection: 'row', gap: 14 },
   arrow: {
@@ -182,9 +182,9 @@ const styles = StyleSheet.create({
   cardSelected: { borderColor: colors.ink, borderWidth: 2.5, paddingVertical: 11, paddingHorizontal: 13 },
   pressed: { opacity: 0.7 },
   text: { flex: 1, minWidth: 0 },
-  name: { fontFamily: fonts.bold, lineHeight: 20 },
+  name: { fontFamily: fonts.display, lineHeight: 20 },
   flag: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
   // As GarmentBadge's tag, in ink: where this garment came from, not how far to trust it.
   linkTag: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.ink },
-  linkTagText: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 17, color: colors.ink },
+  linkTagText: { fontFamily: fonts.text, fontSize: 12, lineHeight: 17, color: colors.ink },
 });

@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   outline: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.ink },
   quiet: { backgroundColor: 'transparent', paddingHorizontal: spacing.md - 4 },
   pressed: { opacity: 0.7 },
-  label: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 20 },
+  label: { fontFamily: fonts.textBold, fontSize: 16, lineHeight: 20 },
   smallLabel: { fontSize: 13, lineHeight: 17 },
   onInk: { color: colors.surface },
   onLight: { color: colors.ink },

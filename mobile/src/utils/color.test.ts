@@ -8,9 +8,9 @@ test('mixHex mixes in sRGB like color-mix', () => {
   expect(mixHex('#ff0000', '#0000ff', 0)).toBe('#0000ff');
 });
 
-test("mixHex: the arms' fill, form 55% with peach tint", () => {
-  // g: 247 × .55 + 226 × .45 = 237.55 → ee; b: 242 × .55 + 214 × .45 = 229.4 → e5.
-  expect(mixHex(colors.form, colors.peachTint, 0.55)).toBe('#ffeee5');
+test("mixHex: the arms' fill, form 55% with tint", () => {
+  // r: 255 × .55 + 246 × .45 = 250.95 → fb; g: 247 × .55 + 241 × .45 = 244.3 → f4; b: 242 × .55 + 239 × .45 = 240.65 → f1.
+  expect(mixHex(colors.form, colors.tint, 0.55)).toBe('#fbf4f1');
 });
 
 test('shadeHex scales each channel like CSS brightness(), clamped', () => {

@@ -175,9 +175,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   figure: { height: 460, backgroundColor: colors.surface, borderRadius: radius.m, padding: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  height: { fontFamily: fonts.bold, minWidth: 64, textAlign: 'center' },
+  height: { fontFamily: fonts.textBold, minWidth: 64, textAlign: 'center' },
   slot: { gap: spacing.sm },
-  slotTitle: { fontFamily: fonts.bold },
+  slotTitle: { fontFamily: fonts.textBold },
   chip: {
     minHeight: 44,
     justifyContent: 'center',

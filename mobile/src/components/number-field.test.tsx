@@ -53,7 +53,7 @@ test('FieldError shows its message in bold ink, politely announced', async () =>
   await render(<FieldError message="Enter both numbers to continue." />);
   const text = screen.getByText('Enter both numbers to continue.');
   expect(text.props.accessibilityLiveRegion).toBe('polite');
-  expect(StyleSheet.flatten(text.props.style)).toMatchObject({ color: colors.ink, fontFamily: 'MPLUSRounded1c_700Bold' });
+  expect(StyleSheet.flatten(text.props.style)).toMatchObject({ color: colors.ink, fontFamily: 'HankenGrotesk_700Bold' });
 });
 
 test('FieldError without a message renders nothing', async () => {

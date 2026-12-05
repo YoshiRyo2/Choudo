@@ -23,10 +23,10 @@ export function TeeDiagram() {
       />
       <Line x1={28} y1={46} x2={92} y2={46} stroke={colors.brand} strokeWidth={4} strokeLinecap="round" />
       <Line x1={45} y1={11} x2={45} y2={104} stroke={colors.brand} strokeWidth={4} strokeLinecap="round" />
-      <Text x={70} y={41} textAnchor="middle" fontFamily={fonts.medium} fontSize={10} fill={colors.ink}>
+      <Text x={70} y={41} textAnchor="middle" fontFamily={fonts.text} fontSize={10} fill={colors.ink}>
         chest
       </Text>
-      <Text x={50} y={80} fontFamily={fonts.medium} fontSize={10} fill={colors.ink}>
+      <Text x={50} y={80} fontFamily={fonts.text} fontSize={10} fill={colors.ink}>
         length
       </Text>
     </Svg>

@@ -42,6 +42,6 @@ export function EstimateList({ model, units }: { model: BodyModel; units: UnitSy
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm + 2 },
-  value: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 22 },
+  value: { fontFamily: fonts.textBold, fontSize: 18, lineHeight: 22 },
   source: { fontSize: 12, lineHeight: 16 },
 });

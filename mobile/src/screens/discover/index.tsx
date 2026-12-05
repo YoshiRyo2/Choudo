@@ -234,6 +234,6 @@ const styles = StyleSheet.create({
   like: { backgroundColor: colors.brand },
   pressed: { opacity: 0.7 },
   end: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
-  endTitle: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
+  endTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
   endText: { maxWidth: 300, textAlign: 'center' },
 });

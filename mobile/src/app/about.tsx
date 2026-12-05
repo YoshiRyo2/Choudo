@@ -43,6 +43,6 @@ export default function About() {
 const styles = StyleSheet.create({
   sheet: { backgroundColor: colors.bg },
   content: { gap: spacing.md, padding: spacing.lg, paddingTop: spacing.xl },
-  subheading: { fontFamily: fonts.bold, marginTop: spacing.sm },
+  subheading: { fontFamily: fonts.textBold, marginTop: spacing.sm },
   link: { color: colors.ink, textDecorationLine: 'underline', alignSelf: 'flex-start' },
 });

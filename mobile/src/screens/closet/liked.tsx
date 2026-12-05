@@ -162,6 +162,6 @@ const styles = StyleSheet.create({
   bar: { height: 12, borderRadius: 6, backgroundColor: colors.line },
   heart: { width: 44, height: 44, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
-  emptyTitle: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
+  emptyTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
   emptyText: { maxWidth: 300, textAlign: 'center' },
 });

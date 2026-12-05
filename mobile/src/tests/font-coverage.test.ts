@@ -7,7 +7,7 @@ import ts from 'typescript';
 const MOBILE = join(__dirname, '../..');
 const CORE = join(MOBILE, '../packages/core');
 const FONTS = join(MOBILE, 'assets/fonts');
-const FILES = ['MPLUSRounded1c-Medium.ttf', 'MPLUSRounded1c-Bold.ttf', 'MPLUSRounded1c-ExtraBold.ttf'];
+const FILES = readdirSync(FONTS).filter((name: string) => name.endsWith('.ttf'));
 
 // opentype.js ships no types: just what this test reads.
 const opentype = require('opentype.js') as { parse: (buffer: ArrayBuffer) => { charToGlyphIndex: (ch: string) => number } };
@@ -54,9 +54,20 @@ for (const file of sources) for (const ch of shownText(file)) if (!used.has(ch))
 // Brand, name, and the source note under Fit details (fit-readout.tsx).
 for (const r of rows) for (const ch of r.brand + r.name + (r.source?.notes ?? '')) if (!used.has(ch)) used.set(ch, `seed.json: ${r.brand} ${r.name}`);
 
+/**
+ * Neither family has the prime marks (5′5″ in core's feedCard): iOS draws those two from the system
+ * font, as the website's browser does. Bodoni Moda is for headings and product names only, so the
+ * arrow and fractions that only body text uses (Closet → Outfits, a size chart's ⅝ in) may be missing from it.
+ */
+const SYSTEM_FALLBACK = new Set(['′', '″']);
+const BODY_TEXT_ONLY = new Set(['→', '⅝']);
+const allowedMissing = (file: string, ch: string) => SYSTEM_FALLBACK.has(ch) || (file.startsWith('BodoniModa') && BODY_TEXT_ONLY.has(ch));
+
 test.each(FILES)('%s has every character the app draws', (file) => {
   const font = opentype.parse(new Uint8Array(readFileSync(join(FONTS, file))).buffer);
-  const missing = [...used].filter(([ch]) => !/\s/.test(ch) && font.charToGlyphIndex(ch) === 0).map(([ch, from]) => `${JSON.stringify(ch)} (U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}) from ${from}`);
+  const missing = [...used]
+    .filter(([ch]) => !/\s/.test(ch) && !allowedMissing(file, ch) && font.charToGlyphIndex(ch) === 0)
+    .map(([ch, from]) => `${JSON.stringify(ch)} (U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}) from ${from}`);
   expect(missing).toEqual([]);
 });
 
@@ -65,11 +76,18 @@ test.each(FILES)('%s is a Latin subset, under 400 KB', (file) => {
 });
 
 test('the font licence ships next to the files, and inside each one (so it goes with every copy)', () => {
-  expect(readFileSync(join(FONTS, 'OFL.txt'), 'utf8')).toContain('SIL OPEN FONT LICENSE');
+  for (const licence of ['OFL-BodoniModa.txt', 'OFL-HankenGrotesk.txt']) expect(readFileSync(join(FONTS, licence), 'utf8')).toContain('SIL OPEN FONT LICENSE');
   for (const file of FILES) {
     const font = opentype.parse(new Uint8Array(readFileSync(join(FONTS, file))).buffer) as unknown as { names: { license?: { en?: string }; licenseURL?: { en?: string } } };
     expect(font.names.license?.en).toContain('SIL Open Font License');
   }
+});
+
+test('both families ship, every weight the theme names', () => {
+  expect(FILES.sort()).toEqual([
+    'BodoniModa-Bold.ttf', 'BodoniModa-Medium.ttf', 'BodoniModa-SemiBold.ttf',
+    'HankenGrotesk-Bold.ttf', 'HankenGrotesk-ExtraBold.ttf', 'HankenGrotesk-Medium.ttf', 'HankenGrotesk-SemiBold.ttf',
+  ]);
 });
 
 test('the copy is really collected (curly quotes, arrows, a brand’s é)', () => {

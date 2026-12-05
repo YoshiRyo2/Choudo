@@ -92,5 +92,5 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5 },
   text: { ...type.body, flexShrink: 1, color: colors.ink },
   why: { ...type.body, color: colors.ink },
-  action: { fontFamily: fonts.bold, color: colors.ink, textDecorationLine: 'underline' },
+  action: { fontFamily: fonts.textBold, color: colors.ink, textDecorationLine: 'underline' },
 });

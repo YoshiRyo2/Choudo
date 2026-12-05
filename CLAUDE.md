@@ -189,7 +189,7 @@ app/src/
     motion.ts    the figure's hop when the stamp lands (translate only)
     focus.ts     refocus after a remount without a tap-drawn ring (`[data-pointer-focus]`)
     analytics.ts track(event): the fixed GoatCounter events, once per session; a no-op without it
-    styles.css   design tokens (colours, type scale; rules: .ux-profile.md; the phone keeps the Nov look for now)
+    styles.css   design tokens (colours, type scale; rules: .ux-profile.md; the phone mirrors them in mobile/src/theme)
   dev/landmarks/ dev-only landmark picker (/dev/landmarks), tops and pants: suggest.ts (landmarks
                  from the outline), seedWrite.ts (writes one "image" into seed.json), pickerModel.ts
                  (a kit per template: place order, labels, diagram)
@@ -201,8 +201,8 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
   eas.json       EAS Build profiles: development (dev client), preview (internal, Test mode on),
                  production (autoIncrement); release steps in docs/app-store-release.md
   assets/        images/ (icon.png 1024 px RGB no alpha, splash-icon.png, favicon, Android layers: all
-                 written by app/'s npm run icons), fonts/ (M PLUS Rounded 1c 500/700/800, Latin subsets
-                 from npm run fonts, OFL.txt; src/tests/font-coverage.test.ts checks every character the
+                 written by app/'s npm run icons), fonts/ (Bodoni Moda 500/600/700 and Hanken Grotesk 500–800, Latin
+                 subsets from npm run fonts, OFL-*.txt; src/tests/font-coverage.test.ts checks every character the
                  copy draws is in them)
   src/app/       routes only (Expo Router): _layout.tsx (root Stack in a GestureHandlerRootView: runs
                  migrations, loads the fonts from assets/fonts, holds the splash), (tabs)/ (NativeTabs: Check, Fitting room, Discover, Closet; redirects to
@@ -254,7 +254,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  (the same queue into core's odds cache only, never re-rendering: the Fitting room's and
                  Discover's garments next in line, paused while their tab isn't on screen). forgetThisLaunch()
                  (use-persistent-state) lets route tests start from storage alone.
-  src/theme/     colors, type + fonts (M PLUS Rounded 1c via useFonts), radius, spacing — from styles.css
+  src/theme/     colors, type + fonts (Bodoni Moda display, Hanken Grotesk text; font-files.ts is the useFonts map), radius, spacing — from styles.css
   src/components/ themed-text, button (`disabled` = the web's aria-disabled: dimmed, still pressable),
                  number-field (decimal pad, unit inside; also the bra-size text box), field-error,
                  segmented (@expo/ui's native segmented control, `hideLabel` keeps the label for VoiceOver

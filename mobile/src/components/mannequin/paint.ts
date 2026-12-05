@@ -42,8 +42,8 @@ const pinTone = (color: string) => ({
 export const paint = {
   /** The cream dress form, 2.2 pt ink outline. */
   form,
-  /** Arms a step towards peach, so the torso's shape reads where they overlap. */
-  arm: (unit: number) => ({ ...form(unit), fill: mixHex(colors.form, colors.peachTint, 0.55) }),
+  /** Arms a step towards the tint, so the torso's shape reads where they overlap. */
+  arm: (unit: number) => ({ ...form(unit), fill: mixHex(colors.form, colors.tint, 0.55) }),
   seam: (unit: number) => ({
     stroke: ink,
     strokeOpacity: 0.35,
@@ -96,8 +96,8 @@ export const paint = {
     strip: { fill: colors.surface, stroke: colors.line, strokeWidth: 0.3 },
     tick: { stroke: ink, strokeWidth: 0.25 },
     mark: { stroke: ink, strokeWidth: 0.4 },
-    num: { fill: ink, fontFamily: fonts.bold, fontSize: 2.6 },
-    reading: { fill: ink, fontFamily: fonts.bold, fontSize: 3.6 },
+    num: { fill: ink, fontFamily: fonts.textBold, fontSize: 2.6 },
+    reading: { fill: ink, fontFamily: fonts.textBold, fontSize: 3.6 },
   },
 
   // Mascot heads. `icon`: the head picker's lighter lines.

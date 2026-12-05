@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
-  text: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 17, color: colors.muted },
+  text: { fontFamily: fonts.text, fontSize: 12, lineHeight: 17, color: colors.muted },
   // Dashed = not from a real chart.
   sample: { borderStyle: 'dashed', borderColor: colors.muted },
   estimated: { borderStyle: 'dashed', borderColor: colors.muted },

@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     paddingVertical: 10,
-    fontFamily: fonts.bold,
+    fontFamily: fonts.textBold,
     fontSize: 22,
     color: colors.ink,
   },

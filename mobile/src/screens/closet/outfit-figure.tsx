@@ -35,5 +35,5 @@ export function OutfitFigure({ body, outfit, garments }: { body: BodyMeasurement
 }
 
 const styles = StyleSheet.create({
-  figure: { height: 160, marginBottom: 8, paddingTop: 6, backgroundColor: colors.peachTint, borderRadius: radius.s },
+  figure: { height: 160, marginBottom: 8, paddingTop: 6, backgroundColor: colors.tint, borderRadius: radius.s },
 });
