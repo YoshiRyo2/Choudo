@@ -79,15 +79,15 @@ test('the Your size tab: the fit reference is there and opens its step', async (
   expect(screen).not.toHaveSearchParams({ first: '1' });
 });
 
-test('first run: Start checking sizes saves and lands on Check a link, never the fit reference', async () => {
+test('first run (development, so brand products): Show me clothes that fit saves and lands on For you, never the fit reference', async () => {
   await renderRouter(appDir, { initialUrl: '/' });
   expect(screen).toHavePathname('/body');
-  expect(screen.getByRole('header', { name: 'Know your size before you buy.' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Clothes from every brand, in your size.' })).toBeTruthy();
   await fireEvent.press(screen.getByText('cm, kg'));
   await fireEvent.changeText(screen.getByLabelText('Height'), '170');
   await fireEvent.changeText(screen.getByLabelText('Weight'), '65');
-  await press('Start checking sizes');
-  expect(screen).toHavePathname('/check');
+  await press('Show me clothes that fit');
+  expect(screen).toHavePathname('/discover');
   expect(storedBody()).toMatchObject({ heightCm: 170, weightKg: 65 });
   // Back can't return to the first-run form.
   expect(router.canGoBack()).toBe(false);

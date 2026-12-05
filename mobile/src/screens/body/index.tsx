@@ -45,6 +45,8 @@ import { EstimateList } from './estimate-list';
 export interface BodyScreenProps {
   /** The stored body when editing (the Your size tab); null on the first run. */
   initial: BodyInput | null;
+  /** First run: the app has brand products, so it leads to For you (the feed copy) instead of Check a link. */
+  hasBrandFeed?: boolean;
   units: UnitSystem;
   onDone: (input: BodyInput, units: UnitSystem) => void;
   /**
@@ -76,10 +78,10 @@ const MISSING = 'Enter your height and weight to continue.';
 const GIRTH_FIELDS: readonly OverrideField[] = ['chest', 'waist', 'hips'];
 
 /**
- * Your size, as on the website: the first thing a new user sees (then Check a link), and the Your size
+ * Your size, as on the website: the first thing a new user sees (then For you, or Check a link without brand products), and the Your size
  * tab where they change it later (Save stays on the tab and says Saved).
  */
-export function BodyScreen({ initial, units, onDone, saved = false, onCancel, fitReference, testMode, onAbout }: BodyScreenProps) {
+export function BodyScreen({ initial, hasBrandFeed = false, units, onDone, saved = false, onCancel, fitReference, testMode, onAbout }: BodyScreenProps) {
   const [form, setForm] = useState<BodyForm>(() => (initial ? inputToForm(initial, units) : { ...EMPTY_FORM, units }));
   const [showMore, setShowMore] = useState(() => form.overrides.inseam !== '' || form.braSize !== '');
   const [submitted, setSubmitted] = useState(false);
@@ -97,7 +99,7 @@ export function BodyScreen({ initial, units, onDone, saved = false, onCancel, fi
     [input],
   );
 
-  const copy = BODY_COPY[initial ? 'editing' : 'check'];
+  const copy = BODY_COPY[initial ? 'editing' : hasBrandFeed ? 'feed' : 'check'];
   const womens = form.bodyType === 'womens';
   const metric = form.units === 'metric';
   const lengthUnit = metric ? 'cm' : 'in';

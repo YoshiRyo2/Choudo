@@ -28,6 +28,13 @@ describe('first run', () => {
     expect(screen.getByRole('button', { name: 'Start checking sizes' })).toBeTruthy();
   });
 
+  test('with brand products to show, the feed copy, as on the website', async () => {
+    await renderScreen({ hasBrandFeed: true });
+    expect(screen.getByRole('header', { name: BODY_COPY.feed.title })).toBeTruthy();
+    expect(screen.getByText(BODY_COPY.feed.lede)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show me clothes that fit' })).toBeTruthy();
+  });
+
   test('Women’s clothes and ft, lb are chosen to start with', async () => {
     await renderScreen();
     expect(screen.getByLabelText('Feet')).toBeTruthy();

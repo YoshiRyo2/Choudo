@@ -55,7 +55,7 @@ function answerWith(by: { search?: () => Promise<Response>; guide?: () => Promis
 async function open() {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(WOMENS));
   Storage.setItemSync(STORAGE_KEYS.units, JSON.stringify('metric'));
-  await renderRouter(appDir, { initialUrl: '/' });
+  await renderRouter(appDir, { initialUrl: '/check' });
 }
 
 async function checkLink(text: string) {

@@ -29,12 +29,12 @@ beforeEach(() => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 175, weightKg: 70, bodyType: 'mens' }));
 });
 
-test('four tabs in order: Check a link, For you, Saved, Your size; no Fitting room', async () => {
+test('four tabs in order, as on the website: For you, Check a link, Saved, Your size; no Fitting room', async () => {
   await render(<TabsLayout />);
   const triggers = screen.getAllByTestId('trigger').map((t) => t.props.accessibilityLabel);
-  expect(triggers).toEqual(['check', 'discover', 'closet', 'your-size']);
-  expect(screen.getAllByTestId('label').map((l) => l.props.children)).toEqual(['Check a link', 'For you', 'Saved', 'Your size']);
-  expect(screen.getAllByTestId('icon').map((l) => l.props.children)).toEqual(['link', 'square.grid.2x2', 'heart', 'ruler']);
+  expect(triggers).toEqual(['discover', 'check', 'closet', 'your-size']);
+  expect(screen.getAllByTestId('label').map((l) => l.props.children)).toEqual(['For you', 'Check a link', 'Saved', 'Your size']);
+  expect(screen.getAllByTestId('icon').map((l) => l.props.children)).toEqual(['square.grid.2x2', 'link', 'heart', 'ruler']);
   expect(screen.queryByText('Fitting room')).toBeNull();
   // Unused here, kept so the stand-in's imports type-check.
   void Text;

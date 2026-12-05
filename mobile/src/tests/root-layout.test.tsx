@@ -28,5 +28,5 @@ test('a font that fails to load still hides the splash, and the app draws in the
   mockUseFonts.mockReturnValue([false, new Error('missing font file')]);
   await renderRouter(appDir, { initialUrl: '/' });
   expect(SplashScreen.hideAsync).toHaveBeenCalled();
-  expect(screen).toHavePathname('/check');
+  expect(screen).toHavePathname('/discover');
 });
