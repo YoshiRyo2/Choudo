@@ -72,9 +72,9 @@ export function Liked({ model, preference, garments, likedIds, folderCount, onOp
           Nothing liked yet
         </Text>
         <ThemedText tone="muted" style={styles.emptyText}>
-          Tap the heart in Discover, or swipe right, to keep a garment here.
+          Tap the heart in For you, or swipe right, to keep a garment here.
         </ThemedText>
-        <Button title="Go to Discover" onPress={onOpenDiscover} />
+        <Button title="Browse For you" onPress={onOpenDiscover} />
       </View>
     );
   }

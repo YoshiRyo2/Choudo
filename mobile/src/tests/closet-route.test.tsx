@@ -54,9 +54,9 @@ test('the tab is titled Saved', async () => {
   expect(screen.getByRole('header', { name: 'Saved' })).toBeTruthy();
 });
 
-test('Go to Discover goes to Discover', async () => {
+test('Browse For you goes to Discover', async () => {
   await renderRouter(appDir, { initialUrl: '/closet' });
-  await press('Go to Discover');
+  await press('Browse For you');
   expect(screen).toHavePathname('/discover');
 });
 

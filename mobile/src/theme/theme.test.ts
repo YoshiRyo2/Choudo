@@ -22,8 +22,7 @@ test('colours are styles.css :root, and the old peach fills are gone', () => {
     fieldEdge: '#8b8292',
     placeholder: expect.stringMatching(/^#[0-9a-f]{6}$/),
   });
-  expect(colors).not.toHaveProperty('peachSoft');
-  expect(colors).not.toHaveProperty('peachTint');
+  expect(Object.keys(colors).filter((key) => key.startsWith('peach'))).toEqual([]);
 });
 
 test('corners are the editorial ones', () => {

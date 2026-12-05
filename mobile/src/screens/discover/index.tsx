@@ -135,7 +135,7 @@ export function Discover({
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.head}>
         <Text style={styles.title} accessibilityRole="header">
-          Discover
+          For you
         </Text>
         {current && <ThemedText variant="small" tone="muted" style={styles.meta}>{`${left} to go`}</ThemedText>}
       </View>

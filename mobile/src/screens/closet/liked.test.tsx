@@ -29,8 +29,8 @@ const tiles = () => screen.getAllByTestId(/^garment-tile-/).map((t) => t.props.a
 test('nothing liked yet: the empty state sends you to Discover', async () => {
   const { onOpenDiscover } = await show([]);
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
-  expect(screen.getByText('Tap the heart in Discover, or swipe right, to keep a garment here.')).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: 'Go to Discover' }));
+  expect(screen.getByText('Tap the heart in For you, or swipe right, to keep a garment here.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Browse For you' }));
   expect(onOpenDiscover).toHaveBeenCalled();
 });
 
