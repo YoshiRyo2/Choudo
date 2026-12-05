@@ -1,4 +1,4 @@
-import { router, useIsFocused } from 'expo-router';
+import { Redirect, router, useIsFocused } from 'expo-router';
 import { useContext } from 'react';
 
 import { Button } from '@/components/button';
@@ -12,17 +12,25 @@ import { FittingRoom } from '@/screens/fitting-room';
 import { DEV_TOOLS } from '@/utils/dev-tools';
 import { exportFitTests } from '@/utils/export-fit-tests';
 
+/** Back to whatever opened it (Try it on, a saved outfit, Fit details); on a cold start, home. */
+function back() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+/** The Fitting room, pushed over the tabs from Try it on, a saved outfit or Fit details. */
 export default function FittingRoomRoute() {
   const wardrobe = useWardrobe();
   const [, setHead] = useHead();
   // The root layout provides the stored head, so the whole app draws the same one.
   const head = useContext(MascotHeadContext);
-  // Native tabs stay mounted: work the neighbours' odds out only while this tab is showing.
+  // Work the neighbours' odds out only while it's on screen (not under a sheet's next push).
   const focused = useIsFocused();
   const [testMode] = useTestMode();
   const [fitTests, setFitTests] = useFitTests();
   const { anchor } = useFitReference();
-  if (!wardrobe) return null;
+  // No body yet (a cold start into it): the gate in the tabs sends a first run to Your size.
+  if (!wardrobe) return <Redirect href="/" />;
   return (
     <FittingRoom
       body={wardrobe.body}
@@ -39,7 +47,8 @@ export default function FittingRoomRoute() {
       garments={wardrobe.garments}
       head={head}
       onHeadChange={setHead}
-      onEditBody={() => router.push('/body')}
+      onBack={back}
+      onEditBody={() => router.dismissTo('/your-size')}
       onDetails={(garmentId, size) => router.push({ pathname: '/fit-details', params: { garmentId, size, from: 'fitting' } })}
       onSaveOutfit={() => router.push('/save-outfit')}
       prefetch={focused}

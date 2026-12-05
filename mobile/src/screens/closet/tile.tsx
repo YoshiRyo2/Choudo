@@ -40,10 +40,10 @@ export function Heart({ size = 22 }: { size?: number }) {
 }
 
 export const tileText = StyleSheet.create({
-  brand: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.muted },
-  name: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 19, color: colors.ink },
-  size: { marginTop: 4, fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.ink, fontVariant: ['tabular-nums'] },
-  verdict: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19, marginBottom: 4 },
+  brand: { fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
+  name: { fontFamily: fonts.display, fontSize: 16, lineHeight: 19, color: colors.ink },
+  size: { marginTop: 4, fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.ink, fontVariant: ['tabular-nums'] },
+  verdict: { fontFamily: fonts.textBold, fontSize: 13, lineHeight: 19, marginBottom: 4 },
 });
 
 const styles = StyleSheet.create({

@@ -97,7 +97,7 @@ test('an Edikted style code: asks what kind of piece; a rough guess from height 
   expect(fetchMock).not.toHaveBeenCalled();
 
   await fireEvent.press(answer().getByRole('link', { name: 'Add your measurement' }));
-  expect(screen).toHavePathname('/body');
+  expect(screen).toHavePathname('/your-size');
 });
 
 test('a page on their store that is not a product: asks for a product link, remembers nothing', async () => {

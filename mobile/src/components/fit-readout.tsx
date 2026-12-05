@@ -235,30 +235,30 @@ function TextButton({ title, onPress }: { title: string; onPress: () => void }) 
   );
 }
 
-const small = { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.muted } as const;
+const small = { fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted } as const;
 
 const styles = StyleSheet.create({
   readout: { gap: 16 },
   summary: { paddingLeft: 12, borderLeftWidth: 4 },
   headline: { ...type.title, color: colors.ink },
-  size: { fontFamily: fonts.medium, color: colors.muted },
+  size: { fontFamily: fonts.text, color: colors.muted },
   detail: { marginTop: 4 },
   pref: { marginTop: 4 },
   details: { marginTop: 10 },
   layer: { padding: 12, paddingVertical: 10, borderWidth: 1, borderColor: colors.line, borderRadius: radius.s },
-  over: { fontFamily: fonts.bold },
+  over: { fontFamily: fonts.textBold },
   notes: { marginTop: 6, gap: 2 },
-  hint: { paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colors.peachTint, borderRadius: radius.s },
+  hint: { paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colors.tint, borderRadius: radius.s },
   link: { color: colors.ink, textDecorationLine: 'underline' },
   zones: { gap: 18 },
   zone: { gap: 6 },
   zoneHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  zoneName: { ...type.body, fontFamily: fonts.bold },
-  zoneLabel: { ...type.body, fontFamily: fonts.bold },
-  zoneDiff: { marginLeft: 'auto', fontFamily: fonts.bold, fontSize: 20, lineHeight: 24, color: colors.ink, fontVariant: ['tabular-nums'] },
+  zoneName: { ...type.body, fontFamily: fonts.textBold },
+  zoneLabel: { ...type.body, fontFamily: fonts.textBold },
+  zoneDiff: { marginLeft: 'auto', fontFamily: fonts.textBold, fontSize: 20, lineHeight: 24, color: colors.ink, fontVariant: ['tabular-nums'] },
   numbers: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4 },
   numbersText: small,
-  num: { color: colors.ink, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  num: { color: colors.ink, fontFamily: fonts.textBold, fontVariant: ['tabular-nums'] },
   est: { fontStyle: 'italic' },
   odds: { gap: 2 },
   oddsRow: { flexDirection: 'row', gap: 8 },

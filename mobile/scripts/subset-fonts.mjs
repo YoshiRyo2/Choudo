@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 /**
- * M PLUS Rounded 1c, cut down to the characters the app can draw (it's a Japanese font:
- * the full files are about 3.4 MB each, the Latin subsets a few tens of KB).
+ * Bodoni Moda (display) and Hanken Grotesk (text), cut down to the characters the app can draw:
+ * Latin subsets of the static weights the app uses, a few tens of KB each.
  *
  *   npm run fonts      (from mobile/)
  *
- * Reads the three weights the app uses from @expo-google-fonts/m-plus-rounded-1c and writes
- * assets/fonts/MPLUSRounded1c-{Medium,Bold,ExtraBold}.ttf plus the font's licence (OFL.txt).
- * Ranges: Google Fonts' "latin" subset, the arrows block, the maths signs in the copy and the
- * fractions block. The licence name records stay in each file.
- * The font has no Reserved Font Name, so the subset keeps its name. Outputs are committed;
- * src/tests/font-coverage.test.ts fails if the copy ever uses a character outside them.
+ * Reads @expo-google-fonts/bodoni-moda (500, 600, 700) and @expo-google-fonts/hanken-grotesk
+ * (500, 600, 700, 800) and writes assets/fonts/BodoniModa-*.ttf and HankenGrotesk-*.ttf plus each
+ * family's licence (OFL-BodoniModa.txt, OFL-HankenGrotesk.txt). Google's static Bodoni Moda files are
+ * its one optical size (the variable font's opsz axis isn't in them). Ranges: Google Fonts' "latin"
+ * subset, the arrows block, the maths signs in the copy and the fractions block. The licence name
+ * records stay in each file. Neither font has a Reserved Font Name, so the subsets keep their names.
+ * Outputs are committed; src/tests/font-coverage.test.ts fails if the copy ever uses a character
+ * outside them.
  */
 
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
@@ -20,13 +22,29 @@ import { fileURLToPath } from 'node:url';
 import subsetFont from 'subset-font';
 
 const require = createRequire(import.meta.url);
-const SOURCE = dirname(require.resolve('@expo-google-fonts/m-plus-rounded-1c/package.json'));
+const sourceOf = (pkg) => dirname(require.resolve(`${pkg}/package.json`));
 const OUT = fileURLToPath(new URL('../assets/fonts/', import.meta.url));
 
-const WEIGHTS = [
-  ['500Medium/MPLUSRounded1c_500Medium.ttf', 'MPLUSRounded1c-Medium.ttf'],
-  ['700Bold/MPLUSRounded1c_700Bold.ttf', 'MPLUSRounded1c-Bold.ttf'],
-  ['800ExtraBold/MPLUSRounded1c_800ExtraBold.ttf', 'MPLUSRounded1c-ExtraBold.ttf'],
+const FAMILIES = [
+  {
+    source: sourceOf('@expo-google-fonts/bodoni-moda'),
+    licence: 'OFL-BodoniModa.txt',
+    weights: [
+      ['500Medium/BodoniModa_500Medium.ttf', 'BodoniModa-Medium.ttf'],
+      ['600SemiBold/BodoniModa_600SemiBold.ttf', 'BodoniModa-SemiBold.ttf'],
+      ['700Bold/BodoniModa_700Bold.ttf', 'BodoniModa-Bold.ttf'],
+    ],
+  },
+  {
+    source: sourceOf('@expo-google-fonts/hanken-grotesk'),
+    licence: 'OFL-HankenGrotesk.txt',
+    weights: [
+      ['500Medium/HankenGrotesk_500Medium.ttf', 'HankenGrotesk-Medium.ttf'],
+      ['600SemiBold/HankenGrotesk_600SemiBold.ttf', 'HankenGrotesk-SemiBold.ttf'],
+      ['700Bold/HankenGrotesk_700Bold.ttf', 'HankenGrotesk-Bold.ttf'],
+      ['800ExtraBold/HankenGrotesk_800ExtraBold.ttf', 'HankenGrotesk-ExtraBold.ttf'],
+    ],
+  },
 ];
 
 /** Inclusive code point ranges. */
@@ -49,10 +67,12 @@ const NAME_IDS = [0, 1, 2, 3, 4, 5, 6, 13, 14];
 
 const characters = RANGES.flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, i) => String.fromCodePoint(from + i))).join('');
 
-for (const [from, to] of WEIGHTS) {
-  const subset = await subsetFont(await readFile(join(SOURCE, from)), characters, { targetFormat: 'truetype', preserveNameIds: NAME_IDS });
-  await writeFile(join(OUT, to), subset);
-  console.log(`assets/fonts/${to} (${Math.round(subset.length / 1024)} KB)`);
+for (const { source, licence, weights } of FAMILIES) {
+  for (const [from, to] of weights) {
+    const subset = await subsetFont(await readFile(join(source, from)), characters, { targetFormat: 'truetype', preserveNameIds: NAME_IDS });
+    await writeFile(join(OUT, to), subset);
+    console.log(`assets/fonts/${to} (${Math.round(subset.length / 1024)} KB)`);
+  }
+  await copyFile(join(source, 'LICENSE_FONT'), join(OUT, licence));
+  console.log(`assets/fonts/${licence}`);
 }
-await copyFile(join(SOURCE, 'LICENSE_FONT'), join(OUT, 'OFL.txt'));
-console.log('assets/fonts/OFL.txt');

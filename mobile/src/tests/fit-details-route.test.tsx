@@ -14,6 +14,12 @@ jest.mock('@choudo/core/domain/fit', () => {
 });
 const hint = jest.requireMock('@choudo/core/domain/fit').measurementHint as jest.Mock;
 
+/** The Fitting room's Back: spoken as "Back from the Fitting room", so VoiceOver can tell it from the mannequin's Back side. */
+const backButton = () => {
+  const back = screen.getByTestId('fitting-room-back');
+  expect(back).toHaveAccessibleName('Back from the Fitting room');
+  return back;
+};
 const appDir = './src/app';
 const BODY = { heightCm: 176, weightKg: 75, bodyType: 'mens' } as const;
 const outfit = (): Outfit => JSON.parse(Storage.getItemSync(STORAGE_KEYS.outfit)!) as Outfit;
@@ -48,6 +54,9 @@ test('from browsing: "Try L in the fitting room" wears it and goes to the Fittin
   await fireEvent.press(screen.getByRole('button', { name: 'Try L in the fitting room' }));
   expect(outfit()).toMatchObject({ topId: 'gildan-5000', topSize: 'L' });
   expect(screen).toHavePathname('/fitting-room');
+  // dismissTo replaced the sheet: Back still leads somewhere sensible, the tabs.
+  await fireEvent.press(backButton());
+  expect(screen).toHavePathname('/check');
 });
 
 test('a jacket worn in the Fitting room is read over the top under it', async () => {

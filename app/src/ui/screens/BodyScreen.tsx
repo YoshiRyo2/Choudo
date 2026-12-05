@@ -4,7 +4,6 @@ import {
   validateBodyInput,
   type BodyInput,
   type BodyModel,
-  type BodyType,
 } from '@choudo/core/domain/body';
 import { cmToIn, round } from '@choudo/core/domain/units';
 import { AboutSheet } from '../components/AboutSheet';
@@ -22,6 +21,15 @@ import {
   type BodyForm,
   type OverrideField,
 } from '@choudo/core/ui-logic/screens/bodyForm';
+import {
+  BODY_COPY,
+  estimateNote as estimateNoteText,
+  GIRTH_NOTE,
+  girthHeading,
+  moreMeasurementsLabel,
+  overrideHint,
+  overrideLabel,
+} from '@choudo/core/ui-logic/screens/bodyText';
 import { ALL_FIELDS, fieldErrors, forgetIfFixed, reveal, shownErrors, type FormField } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
 import './BodyScreen.css';
 
@@ -47,43 +55,8 @@ interface FitReferenceProps {
   onRemove: () => void;
 }
 
-const OVERRIDE_LABEL: Record<OverrideField, string> = {
-  chest: 'Chest',
-  waist: 'Waist',
-  hips: 'Hips',
-  inseam: 'Inseam',
-};
-
-const OVERRIDE_HINT: Record<OverrideField, string> = {
-  chest: 'Fullest part, under the arms',
-  waist: 'Where your trousers sit',
-  hips: 'Fullest part of the seat',
-  inseam: 'Crotch to floor, no shoes',
-};
-
-/** What the screen says: editing, or a first run that leads to For you or to Check. */
-const COPY = {
-  editing: { title: 'Your size', lede: 'Change anything here and every answer updates.', submit: 'Save' },
-  feed: {
-    title: 'Clothes from every brand, in your size.',
-    lede: 'Tell us your size once. Every piece then says which size to buy.',
-    submit: 'Show me clothes that fit',
-  },
-  check: {
-    title: 'Know your size before you buy.',
-    lede: 'Tell us your size once. Then paste a product link to see which size to buy.',
-    submit: 'Start checking sizes',
-  },
-};
-
 /** Asked for up front; the inseam is under More measurements. */
 const GIRTH_FIELDS: readonly OverrideField[] = ['chest', 'waist', 'hips'];
-
-/** A women's body measures the full bust where a men's measures the chest. */
-const overrideLabel = (field: OverrideField, bodyType: BodyType) =>
-  field === 'chest' && bodyType === 'womens' ? 'Full bust' : OVERRIDE_LABEL[field];
-const overrideHint = (field: OverrideField, bodyType: BodyType) =>
-  field === 'chest' && bodyType === 'womens' ? 'Fullest part, tape level all round' : OVERRIDE_HINT[field];
 
 /** Your size: the first thing a new visitor sees, and where they change it later. */
 export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fitReference, testMode }: BodyScreenProps) {
@@ -106,7 +79,7 @@ export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fit
     [input],
   );
 
-  const copy = COPY[initial ? 'editing' : hasBrandFeed ? 'feed' : 'check'];
+  const copy = BODY_COPY[initial ? 'editing' : hasBrandFeed ? 'feed' : 'check'];
   const womens = form.bodyType === 'womens';
   const metric = form.units === 'metric';
   const lengthUnit = metric ? 'cm' : 'in';
@@ -141,7 +114,7 @@ export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fit
   };
 
   const estimateNote = (field: OverrideField) =>
-    estimate(field) === '' ? undefined : `Our estimate: ${estimate(field)} ${lengthUnit}. Leave blank to use it.`;
+    estimate(field) === '' ? undefined : estimateNoteText(estimate(field), lengthUnit);
 
   const fieldError = (name: FormField) => shown[name];
 
@@ -263,12 +236,9 @@ export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fit
 
         <fieldset className="measure">
           <legend>
-            <h2>{womens ? 'Bust, waist and hips' : 'Chest, waist and hips'}</h2>
+            <h2>{girthHeading(form.bodyType)}</h2>
           </legend>
-          <p className="body-screen__note">
-            Optional. With your own numbers, most answers go from a rough guess to Fair or Good. A soft tape over light clothing is
-            enough.
-          </p>
+          <p className="body-screen__note">{GIRTH_NOTE}</p>
           <div className="tape-grid">{GIRTH_FIELDS.map(overrideField)}</div>
         </fieldset>
 
@@ -280,7 +250,7 @@ export function BodyScreen({ initial, hasBrandFeed, units, onDone, onCancel, fit
             aria-controls={`${formId}-more`}
             onClick={() => setShowMore((s) => !s)}
           >
-            <span>{womens ? 'More measurements (inseam, bra size)' : 'More measurements (inseam)'}</span>
+            <span>{moreMeasurementsLabel(form.bodyType)}</span>
             <span className="tape-section__chevron" aria-hidden="true" />
           </button>
           <div id={`${formId}-more`} className="tape-section__body" hidden={!showMore}>

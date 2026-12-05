@@ -170,11 +170,11 @@ function Choices<T extends string>({ legend, options, value, onChange }: { legen
 const styles = StyleSheet.create({
   // FitTestPanel.css: a dashed ink frame, so it never passes for part of the app.
   panel: { gap: 12, padding: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, borderRadius: radius.m, backgroundColor: colors.surface },
-  title: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 24, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.ink },
+  title: { fontFamily: fonts.textExtraBold, fontSize: 20, lineHeight: 24, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.ink },
   form: { gap: 12 },
-  size: { fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  size: { fontFamily: fonts.textBold, fontVariant: ['tabular-nums'] },
   tester: { gap: 4 },
-  legend: { fontFamily: fonts.bold },
+  legend: { fontFamily: fonts.textBold },
   input: {
     maxWidth: 160,
     height: 40,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderRadius: radius.s,
     backgroundColor: colors.bg,
-    fontFamily: fonts.medium,
+    fontFamily: fonts.text,
     fontSize: 16,
     color: colors.ink,
   },
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.pill },
   chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
-  chipText: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 20, color: colors.ink },
+  chipText: { fontFamily: fonts.text, fontSize: 16, lineHeight: 20, color: colors.ink },
   chipTextSelected: { color: colors.surface },
   pressed: { opacity: 0.7 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },

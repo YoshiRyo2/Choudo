@@ -199,9 +199,9 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   productText: { gap: 2 },
-  name: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.ink },
+  name: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: colors.ink },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  link: { fontFamily: fonts.bold, color: colors.ink, textDecorationLine: 'underline' },
+  link: { fontFamily: fonts.textBold, color: colors.ink, textDecorationLine: 'underline' },
   block: { gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 10 },
   // The size picker's chip, without its dot.
@@ -217,14 +217,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
-  chipLabel: { fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
+  chipLabel: { fontFamily: fonts.textExtraBold, fontSize: 18, lineHeight: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
   chipLabelSelected: { color: colors.surface },
   // Not tappable: smaller than the picker's chips.
   size: { alignItems: 'center', gap: 4 },
   sizeChip: { minWidth: 56, minHeight: 40, paddingHorizontal: 12 },
   sizeLabel: { fontSize: 16, lineHeight: 20 },
   // Wraps under its chip rather than widening the row.
-  marks: { maxWidth: 72, textAlign: 'center', fontFamily: fonts.bold, fontSize: 12, lineHeight: 15, color: colors.ink },
+  marks: { maxWidth: 72, textAlign: 'center', fontFamily: fonts.textBold, fontSize: 12, lineHeight: 15, color: colors.ink },
   answer: { gap: 6, minWidth: 0 },
   headline: { fontSize: 30, lineHeight: 36, letterSpacing: -0.3 },
   fallback: { lineHeight: 26 },

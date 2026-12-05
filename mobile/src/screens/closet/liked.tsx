@@ -72,9 +72,9 @@ export function Liked({ model, preference, garments, likedIds, folderCount, onOp
           Nothing liked yet
         </Text>
         <ThemedText tone="muted" style={styles.emptyText}>
-          Tap the heart in Discover, or swipe right, to keep a garment here.
+          Tap the heart in For you, or swipe right, to keep a garment here.
         </ThemedText>
-        <Button title="Go to Discover" onPress={onOpenDiscover} />
+        <Button title="Browse For you" onPress={onOpenDiscover} />
       </View>
     );
   }
@@ -162,6 +162,6 @@ const styles = StyleSheet.create({
   bar: { height: 12, borderRadius: 6, backgroundColor: colors.line },
   heart: { width: 44, height: 44, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
-  emptyTitle: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
+  emptyTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
   emptyText: { maxWidth: 300, textAlign: 'center' },
 });

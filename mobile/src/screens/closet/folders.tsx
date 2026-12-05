@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingHorizontal: 16 },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
   pressed: { backgroundColor: colors.form },
-  name: { flex: 1, fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, color: colors.ink },
-  count: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: colors.muted },
+  name: { flex: 1, fontFamily: fonts.textBold, fontSize: 16, lineHeight: 22, color: colors.ink },
+  count: { fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
   chevron: { width: 8, height: 8, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.muted, transform: [{ rotate: '-45deg' }] },
 });

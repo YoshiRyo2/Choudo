@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   selected: { borderColor: colors.ink, borderWidth: 2.5, paddingVertical: 11, paddingHorizontal: 13 },
   pressed: { opacity: 0.7 },
   text: { flex: 1 },
-  name: { fontFamily: fonts.bold },
+  name: { fontFamily: fonts.textBold },
 });
 
 /** Shared spacing for the steps. */

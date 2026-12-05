@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   },
   chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
   pressed: { opacity: 0.7 },
-  label: { fontFamily: fonts.extraBold, fontSize: 18, lineHeight: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
+  label: { fontFamily: fonts.textExtraBold, fontSize: 18, lineHeight: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
   labelSelected: { color: colors.surface },
   dot: { width: 8, height: 8, borderRadius: 4 },
   // A ring of surface keeps the dot readable on the ink chip (box-shadow 0 0 0 1.5px).
@@ -159,5 +159,5 @@ const styles = StyleSheet.create({
     borderColor: colors.stamp,
     borderRadius: radius.pill,
   },
-  suggestedText: { fontFamily: fonts.extraBold, fontSize: 11, lineHeight: 15, letterSpacing: 0.2, color: colors.stamp },
+  suggestedText: { fontFamily: fonts.textExtraBold, fontSize: 11, lineHeight: 15, letterSpacing: 0.2, color: colors.stamp },
 });

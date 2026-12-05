@@ -15,14 +15,19 @@ export interface ButtonProps {
   testID?: string;
   /** Fill the row (a sheet's main action) instead of hugging the label. */
   stretch?: boolean;
+  /**
+   * What VoiceOver says, when the title alone is ambiguous on its screen. Start it with the
+   * title, so the name matches what's on screen (Voice Control users say the visible words).
+   */
+  accessibilityLabel?: string;
 }
 
 /** Choudo's pill button: primary = ink fill, outline = ink edge, quiet = underlined text. */
-export function Button({ title, onPress, variant = 'primary', size = 'md', disabled = false, testID, stretch = false }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', size = 'md', disabled = false, testID, stretch = false, accessibilityLabel }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled }}
       onPress={onPress}
       testID={testID}
@@ -63,7 +68,7 @@ const styles = StyleSheet.create({
   outline: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.ink },
   quiet: { backgroundColor: 'transparent', paddingHorizontal: spacing.md - 4 },
   pressed: { opacity: 0.7 },
-  label: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 20 },
+  label: { fontFamily: fonts.textBold, fontSize: 16, lineHeight: 20 },
   smallLabel: { fontSize: 13, lineHeight: 17 },
   onInk: { color: colors.surface },
   onLight: { color: colors.ink },

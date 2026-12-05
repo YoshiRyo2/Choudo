@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   productText: { gap: 2 },
-  name: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.ink },
+  name: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: colors.ink },
   // The photo (3:4, as Uniqlo's) and the drawing side by side, the same height.
   pictures: { flexDirection: 'row', gap: 10 },
   picture: { flex: 1, gap: 4 },
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.form,
     overflow: 'hidden',
   },
-  preview: { backgroundColor: colors.peachTint },
+  preview: { backgroundColor: colors.tint },
   photo: { width: '100%', height: '100%' },
   caption: { textAlign: 'center' },
   colours: { gap: 8 },

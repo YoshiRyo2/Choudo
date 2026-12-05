@@ -67,10 +67,8 @@ export default function FitDetailsRoute() {
         if (fromFitting) close();
         else router.dismissTo('/fitting-room');
       }}
-      onEditBody={() => {
-        close();
-        router.push('/body');
-      }}
+      // Back to the one tab bar (not a second one over the Fitting room), on Your size.
+      onEditBody={() => router.dismissTo('/your-size')}
     />
   );
 }

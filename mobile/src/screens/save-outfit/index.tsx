@@ -13,17 +13,17 @@ export interface SaveOutfitProps {
   onDone: () => void;
 }
 
-/** Name the outfit on the mannequin and keep it in the Closet (the web Fitting room's save sheet). */
+/** Name the outfit on the mannequin and keep it in Saved (the web Fitting room's save sheet). */
 export function SaveOutfit({ placeholder, onSave, onDone }: SaveOutfitProps) {
   const [saved, setSaved] = useState(false);
   return (
     <View style={styles.sheet}>
       <ThemedText variant="title" accessibilityRole="header">
-        {saved ? 'Saved to your Closet' : 'Save this outfit'}
+        {saved ? 'Outfit saved' : 'Save this outfit'}
       </ThemedText>
       {saved ? (
         <>
-          <ThemedText>Find it under Closet → Outfits.</ThemedText>
+          <ThemedText>Find it in Saved, under Outfits.</ThemedText>
           <Button title="Done" onPress={onDone} />
         </>
       ) : (

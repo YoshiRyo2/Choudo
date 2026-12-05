@@ -135,7 +135,7 @@ export function Discover({
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={styles.head}>
         <Text style={styles.title} accessibilityRole="header">
-          Discover
+          For you
         </Text>
         {current && <ThemedText variant="small" tone="muted" style={styles.meta}>{`${left} to go`}</ThemedText>}
       </View>
@@ -188,7 +188,7 @@ export function Discover({
               You’ve seen everything we have for now. New garments will show up here as we add them.
             </ThemedText>
           )}
-          {closet.liked.length > 0 && <Button title={`See your ${closet.liked.length} liked in the Closet`} onPress={onOpenCloset} />}
+          {closet.liked.length > 0 && <Button title={`See your ${closet.liked.length} saved`} onPress={onOpenCloset} />}
         </View>
       )}
     </View>
@@ -234,6 +234,6 @@ const styles = StyleSheet.create({
   like: { backgroundColor: colors.brand },
   pressed: { opacity: 0.7 },
   end: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
-  endTitle: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
+  endTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
   endText: { maxWidth: 300, textAlign: 'center' },
 });

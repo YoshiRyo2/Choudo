@@ -57,7 +57,7 @@ export function TapeScale({ diffCm, bands, units, kind }: TapeScaleProps) {
         <G key={t.cm}>
           <Line stroke={colors.ink} strokeWidth={0.8} x1={x(t.cm)} x2={x(t.cm)} y1={TAPE_Y} y2={TAPE_Y + (t.major ? 8 : 4.5)} />
           {t.label !== null && (
-            <Text fill={colors.ink} fontFamily={fonts.bold} fontSize={8} x={x(t.cm)} y={TAPE_Y + 17} textAnchor="middle">
+            <Text fill={colors.ink} fontFamily={fonts.textBold} fontSize={8} x={x(t.cm)} y={TAPE_Y + 17} textAnchor="middle">
               {t.label}
             </Text>
           )}

@@ -51,5 +51,5 @@ const styles = StyleSheet.create({
   },
   quiet: { backgroundColor: 'transparent', borderStyle: 'dashed' },
   pressed: { opacity: 0.7 },
-  title: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24 },
+  title: { fontFamily: fonts.textBold, fontSize: 18, lineHeight: 24 },
 });

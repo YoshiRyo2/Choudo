@@ -19,8 +19,8 @@ test('the outline is 2.2 pt on screen at any rendered size', () => {
   expect(paint.form(px(1, 124)).stroke).toBe(colors.ink);
 });
 
-test('arms are a step towards peach', () => {
-  expect(paint.arm(1).fill).toBe(mixHex(colors.form, colors.peachTint, 0.55));
+test('arms are a step towards the tint', () => {
+  expect(paint.arm(1).fill).toBe(mixHex(colors.form, colors.tint, 0.55));
 });
 
 test('garment dashes, in view-box units', () => {

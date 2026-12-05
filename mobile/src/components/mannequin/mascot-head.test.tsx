@@ -91,6 +91,6 @@ describe('HeightTape', () => {
   test('text in the bold rounded face', async () => {
     const tree = await tape(170);
     const font = nodes(tree, 'RNSVGText')[0]!.props.font as { fontFamily: string; fontSize: number };
-    expect(font).toEqual(expect.objectContaining({ fontFamily: 'MPLUSRounded1c_700Bold', fontSize: 2.6 }));
+    expect(font).toEqual(expect.objectContaining({ fontFamily: 'HankenGrotesk_700Bold', fontSize: 2.6 }));
   });
 });

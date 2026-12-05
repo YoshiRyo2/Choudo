@@ -18,6 +18,12 @@ import { colorHex } from '@choudo/core/domain/links/colors';
 
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })) }));
 
+/** The Fitting room's Back: spoken as "Back from the Fitting room", so VoiceOver can tell it from the mannequin's Back side. */
+const backButton = () => {
+  const back = screen.getByTestId('fitting-room-back');
+  expect(back).toHaveAccessibleName('Back from the Fitting room');
+  return back;
+};
 const appDir = './src/app';
 const TEE_URL = 'https://www.uniqlo.com/us/en/products/E424873-000/00';
 const WOMENS: BodyInput = { heightCm: 163, weightKg: 56, bodyType: 'womens' };
@@ -151,6 +157,9 @@ test('Try it on wears it in the shown size and switches to the Fitting room, tag
   expect(stage.getByLabelText(/^Mannequin, 163 cm tall/)).toBeTruthy();
   expect(screen.getAllByText('Crew Neck T-Shirt').length).toBeGreaterThan(0);
   expect(screen.getAllByText('From your link').length).toBeGreaterThan(0);
+  // Pushed over the tabs: Back returns to Check a link.
+  await fireEvent.press(backButton());
+  expect(screen).toHavePathname('/check');
 });
 
 test('Open at Uniqlo opens the product page', async () => {

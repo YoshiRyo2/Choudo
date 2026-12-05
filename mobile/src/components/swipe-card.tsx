@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   },
   // translateY 10, scale 0.94 about the bottom edge (SwipeCard.css .is-next).
   next: { opacity: 0.6, transform: [{ translateY: 10 }, { scale: 0.94 }], transformOrigin: '50% 100%' },
-  stage: { flex: 1, minHeight: 0, paddingTop: 12, paddingHorizontal: 12, backgroundColor: colors.peachTint },
+  stage: { flex: 1, minHeight: 0, paddingTop: 12, paddingHorizontal: 12, backgroundColor: colors.tint },
   stamp: {
     position: 'absolute',
     top: 18,
@@ -244,12 +244,12 @@ const styles = StyleSheet.create({
   },
   like: { left: 16, borderColor: colors.ink, transform: [{ rotate: '-12deg' }] },
   pass: { right: 16, borderColor: colors.muted, transform: [{ rotate: '12deg' }] },
-  stampText: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, textTransform: 'uppercase', letterSpacing: 1.3 },
+  stampText: { fontFamily: fonts.textBold, fontSize: 22, lineHeight: 28, textTransform: 'uppercase', letterSpacing: 1.3 },
   info: { gap: 2, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 16, borderTopWidth: 1, borderTopColor: colors.line },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 23, color: colors.ink },
-  size: { marginTop: 2, fontFamily: fonts.medium, fontSize: 16, lineHeight: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
+  name: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink },
+  size: { marginTop: 2, fontFamily: fonts.text, fontSize: 16, lineHeight: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
   verdict: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  verdictText: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, flexShrink: 1 },
+  verdictText: { fontFamily: fonts.textBold, fontSize: 16, lineHeight: 22, flexShrink: 1 },
 });
