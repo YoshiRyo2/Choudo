@@ -16,7 +16,7 @@ beforeEach(() => {
 test('About has the privacy policy, opened in a Safari window inside the app', async () => {
   await renderRouter('./src/app', { initialUrl: '/about' });
   await act(() => fireEvent.press(screen.getByRole('link', { name: 'Privacy policy' })));
-  expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://yoshiryo2.github.io/Choudo/privacy.html');
+  expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://trychoudo.com/privacy.html');
 });
 
 test('About says a pasted link’s product code is all that goes to Uniqlo or Zara', async () => {

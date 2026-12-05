@@ -16,15 +16,19 @@
 import { UNIQLO_PRODUCT_CODE, uniqloUrls } from '@choudo/core/domain/links/urls';
 import { ZARA_PRODUCT_ID, ZARA_SEO_ID, zaraUrls } from '@choudo/core/domain/links/zaraUrls';
 
-/** Who may read the answers: the site, and the Vite dev (5173) and preview (4173) servers. */
+/**
+ * Who may read the answers: the site, its old address (until the move to trychoudo.com is done),
+ * and the Vite dev (5173) and preview (4173) servers.
+ */
 export const ALLOWED_ORIGINS: readonly string[] = [
+  'https://trychoudo.com',
   'https://yoshiryo2.github.io',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:4173',
 ];
 
-export const USER_AGENT = 'Choudo/1.0 (+https://yoshiryo2.github.io/Choudo/)';
+export const USER_AGENT = 'Choudo/1.0 (+https://trychoudo.com/)';
 export const UPSTREAM_TIMEOUT_MS = 8_000;
 /** How long an ok answer is kept in the Workers cache: 24 h. */
 export const CACHE_SECONDS = 24 * 60 * 60;

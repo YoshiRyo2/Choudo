@@ -41,6 +41,16 @@ describe('distProblems', () => {
     expect(distProblems({ ...clean, indexHtml: html })).toEqual(['index.html: /favicon.ico is outside /Choudo/']);
   });
 
+  it('checks a site served at the root: its own files pass, another site’s script fails', () => {
+    const atRoot = { ...clean, base: '/', indexHtml: indexHtml.replaceAll('/Choudo/', '/') };
+    expect(atRoot.indexHtml).toContain('src="/assets/index-abc.js"');
+    expect(distProblems(atRoot)).toEqual([]);
+    const elsewhere = atRoot.indexHtml.replace('</head>', '<script src="https://cdn.example/x.js"></script>\n</head>');
+    expect(distProblems({ ...atRoot, indexHtml: elsewhere })).toEqual([
+      'index.html: https://cdn.example/x.js is on another site (only https://gc.zgo.at/count.js may be)',
+    ]);
+  });
+
   it('flags an index.html URL with no file behind it', () => {
     const html = indexHtml.replace('index-abc.js', 'index-old.js');
     expect(distProblems({ ...clean, indexHtml: html })).toEqual([
@@ -157,13 +167,13 @@ describe('distProblems', () => {
 });
 
 describe('distProblems: link previews', () => {
-  const siteUrl = 'https://yoshiryo2.github.io/Choudo/';
+  const siteUrl = 'https://trychoudo.com/';
   const tags = `<meta name="description" content="Paste a clothing link, get the size to buy and why." />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Choudo: what size should I buy?" />
 <meta property="og:description" content="Paste a clothing link, get the size to buy and why." />
-<meta property="og:url" content="https://yoshiryo2.github.io/Choudo/" />
-<meta property="og:image" content="https://yoshiryo2.github.io/Choudo/og-image.png" />
+<meta property="og:url" content="https://trychoudo.com/" />
+<meta property="og:image" content="https://trychoudo.com/og-image.png" />
 <meta name="twitter:card" content="summary_large_image" />`;
   const withTags = indexHtml.replace('</head>', `${tags}\n</head>`);
   const preview = { ...clean, indexHtml: withTags, files: [...files, 'og-image.png'], siteUrl };
@@ -185,17 +195,18 @@ describe('distProblems: link previews', () => {
   });
 
   it('flags a relative og:image or og:url, and an image not in dist/', () => {
-    const relative = withTags.replace('content="https://yoshiryo2.github.io/Choudo/og-image.png"', 'content="og-image.png"').replace('content="https://yoshiryo2.github.io/Choudo/"', 'content="./"');
+    const relative = withTags.replace('content="https://trychoudo.com/og-image.png"', 'content="og-image.png"').replace('content="https://trychoudo.com/"', 'content="./"');
     expect(distProblems({ ...preview, indexHtml: relative })).toEqual([
-      'index.html: og:url ./ is not https://yoshiryo2.github.io/Choudo/',
-      'index.html: og:image og-image.png is not an absolute URL under https://yoshiryo2.github.io/Choudo/',
+      'index.html: og:url ./ is not https://trychoudo.com/',
+      'index.html: og:image og-image.png is not an absolute URL under https://trychoudo.com/',
     ]);
-    expect(distProblems({ ...preview, files })).toEqual(['index.html: og:image https://yoshiryo2.github.io/Choudo/og-image.png is not in dist/']);
+    expect(distProblems({ ...preview, files })).toEqual(['index.html: og:image https://trychoudo.com/og-image.png is not in dist/']);
   });
 
   it('the real index.html has every tag, under the real site address', async () => {
     const { readFile } = await import('node:fs/promises');
-    const { PAGES_URL } = await import('../build/pagesBase.ts');
+    const { PAGES_BASE, PAGES_URL } = await import('../build/pagesBase.ts');
+    expect([PAGES_BASE, PAGES_URL]).toEqual(['/', siteUrl]);
     const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
     // Its meta tags only (its other URLs are rewritten under the base by the build).
     const metas = html.match(/<meta [^>]*>/g).join('\n');
