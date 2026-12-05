@@ -53,6 +53,8 @@ export interface FittingRoomProps {
   garments: readonly Garment[];
   head: HeadKind;
   onHeadChange: (head: HeadKind) => void;
+  /** Back to the screen that opened the Fitting room (it's pushed over the tabs, not a tab). */
+  onBack: () => void;
   onEditBody: () => void;
   /** Open Fit details for the garment shown, in its size. */
   onDetails: (garmentId: string, size: string) => void;
@@ -116,6 +118,7 @@ export function FittingRoom({
   garments,
   head,
   onHeadChange,
+  onBack,
   onEditBody,
   onDetails,
   onSaveOutfit,
@@ -202,6 +205,9 @@ export function FittingRoom({
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
+      <View style={styles.back}>
+        <Button variant="quiet" size="sm" title="Back" onPress={onBack} testID="fitting-room-back" />
+      </View>
       <View style={styles.bar}>
         <Wordmark />
         <Segmented
@@ -370,7 +376,8 @@ export function FittingRoom({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingBottom: 0 },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 10, paddingHorizontal: spacing.md },
+  back: { paddingHorizontal: spacing.xs },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 2, paddingHorizontal: spacing.md },
   units: { width: 96 },
   edit: { marginLeft: 'auto' },
   // Garment name and brand on the left, Front/Back on the right.

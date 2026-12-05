@@ -51,7 +51,7 @@ export function Closet(props: ClosetProps) {
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]} testID="closet">
       <View style={styles.head}>
         <Text style={styles.title} accessibilityRole="header">
-          Closet
+          Saved
         </Text>
         <View style={styles.about}>
           <Button size="sm" variant="quiet" title="About" onPress={props.onAbout} />

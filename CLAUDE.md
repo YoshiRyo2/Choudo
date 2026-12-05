@@ -205,8 +205,8 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  subsets from npm run fonts, OFL-*.txt; src/tests/font-coverage.test.ts checks every character the
                  copy draws is in them)
   src/app/       routes only (Expo Router): _layout.tsx (root Stack in a GestureHandlerRootView: runs
-                 migrations, loads the fonts from assets/fonts, holds the splash), (tabs)/ (NativeTabs: Check, Fitting room, Discover, Closet; redirects to
-                 /body until a body is stored), index.tsx (`/` redirects to `/check`: the app opens there), body.tsx (first run, or Edit body), fit-reference.tsx
+                 migrations, loads the fonts from assets/fonts, holds the splash), (tabs)/ (NativeTabs: Check a link, For you (discover), Saved (closet), Your size
+                 (your-size: the body screen, editing); redirects to /body until a body is stored), index.tsx (`/` redirects to `/check`: the app opens there), body.tsx (first run, or Edit body), fit-reference.tsx
                  (`?first=1` on first run: no back swipe, always on to the tabs), about.tsx (form sheet),
                  fit-details.tsx (form sheet `?garmentId=&size=&from=fitting|browse`: from the Fitting
                  room "Done" / "Wear M", a worn jacket fitted over the top under it; from browsing "Try M
@@ -220,9 +220,9 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  dev/mannequin.tsx (the mannequin lab; redirects to /fitting-room unless __DEV__, so never in a store
                  build; the Fitting room shows its button in development only).
                  (tabs)/check.tsx is the Check tab ("What size should I buy?": paste a Uniqlo US or Zara US link,
-                 useLinkCheck; "Try it on" wears it and navigates to /fitting-room; "Open at Uniqlo / Zara" in
-                 expo-web-browser). (tabs)/fitting-room.tsx is the Fitting room (anything that means it
-                 goes to `/fitting-room`; a stale sheet on a cold start goes home, `/`). (tabs)/discover.tsx is Discover: native tabs all
+                 useLinkCheck; "Try it on" wears it and pushes /fitting-room; "Open at Uniqlo / Zara" in
+                 expo-web-browser). fitting-room.tsx is the Fitting room, pushed over the tabs (not a tab) with a
+                 Back button (back, else home `/`); anything that means it goes to `/fitting-room`. (tabs)/discover.tsx is Discover: native tabs all
                  render at launch and stay mounted, so it draws nothing until first opened, then builds a
                  fresh feed when the tab regains focus with swipes changed elsewhere (useFocusEffect bumps
                  `feedKey`), never while it's on screen or when a sheet over it closes; it reads body,

@@ -42,6 +42,7 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.bg },
           }}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="fitting-room" />
           <Stack.Screen name="body" />
           <Stack.Screen name="fit-reference" />
           <Stack.Screen

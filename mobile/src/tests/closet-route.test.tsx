@@ -49,6 +49,11 @@ test('liked in Discover, it shows in Liked; unliked there, it is back in Discove
   expect(screen.getByText(`${feed.length} to go`)).toBeTruthy();
 });
 
+test('the tab is titled Saved', async () => {
+  await renderRouter(appDir, { initialUrl: '/closet' });
+  expect(screen.getByRole('header', { name: 'Saved' })).toBeTruthy();
+});
+
 test('Go to Discover goes to Discover', async () => {
   await renderRouter(appDir, { initialUrl: '/closet' });
   await press('Go to Discover');
@@ -76,6 +81,9 @@ describe('Outfits', () => {
     await press('Open');
     expect(screen).toHavePathname('/fitting-room');
     expect(read<Outfit>(STORAGE_KEYS.outfit, EMPTY_OUTFIT)).toMatchObject({ topId: 'gildan-5000', topSize: 'S' });
+    // Back from the Fitting room returns to Saved.
+    await act(() => fireEvent.press(screen.getByTestId('fitting-room-back')));
+    expect(screen).toHavePathname('/closet');
   });
 
   test('Delete asks first, then the outfit is gone, from its folder too', async () => {

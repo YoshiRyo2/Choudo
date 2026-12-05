@@ -40,7 +40,7 @@ export default function CheckRoute() {
       onOpenRecent={link.showStored}
       onTryOn={(garment, size) => {
         wardrobe.setOutfit(wearGarment(wardrobe.outfit, garment, size));
-        router.navigate('/fitting-room');
+        router.push('/fitting-room');
       }}
       onOpenProduct={(url) => void WebBrowser.openBrowserAsync(url).catch(() => {})}
       onEditBody={() => router.push('/body')}

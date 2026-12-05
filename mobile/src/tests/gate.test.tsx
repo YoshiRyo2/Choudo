@@ -3,6 +3,12 @@ import { fireEvent, renderRouter, screen, within } from 'expo-router/testing-lib
 import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 
 // The real routes. renderRouter resolves this from the working directory (mobile/).
+/** The Fitting room's Back (its mannequin's Front / Back toggle is a second "Back" in Jest's stand-in segmented control). */
+const backButton = () => {
+  const back = screen.getByTestId('fitting-room-back');
+  expect(back).toHaveAccessibleName('Back');
+  return back;
+};
 const appDir = './src/app';
 
 beforeEach(() => {
@@ -21,12 +27,15 @@ test('a stored body opens the Check tab', async () => {
   expect(screen.getByRole('header', { name: 'What size should I buy?' })).toBeTruthy();
 });
 
-test('the Fitting room is its own tab', async () => {
+test('the Fitting room opens on its own, with a Back button home', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 175, weightKg: 70, bodyType: 'mens' }));
   await renderRouter(appDir, { initialUrl: '/fitting-room' });
   expect(screen).toHavePathname('/fitting-room');
   expect(screen.getByRole('button', { name: 'Edit body' })).toBeTruthy();
   expect(within(screen.getByTestId('stage')).getByLabelText(/^Mannequin, 175 cm tall/)).toBeTruthy();
+  // A cold start straight into it: nothing to go back to, so Back goes home (Check a link).
+  await fireEvent.press(backButton());
+  expect(screen).toHavePathname('/check');
 });
 
 test('a corrupt stored body is treated as none', async () => {
