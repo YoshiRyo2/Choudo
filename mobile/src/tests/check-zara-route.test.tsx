@@ -14,7 +14,6 @@ import { reliability } from '@choudo/core/ui-logic/reliability';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { STORAGE_KEYS, type Outfit, type StoredFetched } from '@choudo/core/ui-logic/state/stored';
 
-import { brush, byTestId, nodes, type Node } from '@/components/mannequin/svg-tree';
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
 
 // The Check tab with a Zara link (Uniqlo's are in check-route.test.tsx).
@@ -68,9 +67,6 @@ async function checkLink(text: string) {
 
 const result = () => within(screen.getByTestId('check-result'));
 const errorText = () => within(screen.getByTestId('check-error'));
-/** True when the tree under this testID paints a path in `hex`. */
-const paints = (testID: string, hex: string) =>
-  nodes(byTestId(screen.toJSON() as unknown as Node, testID)!, 'RNSVGPath').some((p) => JSON.stringify(p.props.fill) === JSON.stringify(brush(hex)));
 
 beforeEach(() => {
   Storage.clearSync();
@@ -98,7 +94,8 @@ test('a Zara link: reading Zara’s chart, then the product, the answer, the why
   expect(r.getByText('$17.94 · Navy Blue · Long sleeve')).toBeTruthy();
   expect(r.getByTestId('check-photo').props.source).toEqual({ uri: NAVY_PHOTO });
   expect(r.getByText('Photo: Zara')).toBeTruthy();
-  expect(paints('check-preview', '#252731')).toBe(true);
+  expect(r.getByLabelText(`${odds.recommended}, your size`)).toBeTruthy();
+  expect(screen.queryByTestId('check-preview')).toBeNull();
   const size = odds.recommended!;
   const fit = fits.find((f) => f.sizeLabel === size)!;
   expect(r.getByText(fittingHeadline(odds, size, tee).headline)).toBeTruthy();
@@ -110,12 +107,11 @@ test('a Zara link: reading Zara’s chart, then the product, the answer, the why
   expect(read<StoredFetched[]>(STORAGE_KEYS.fetched).map((e) => e.product.garment.id)).toEqual(['zara-04174639']);
 });
 
-test('a colour chip switches the photo and the drawing, and is stored with the product', async () => {
+test('a colour chip switches the photo, and is stored with the product', async () => {
   await open();
   await checkLink(NAVY_URL);
   await fireEvent.press(result().getByRole('radio', { name: 'Black' }));
   expect(result().getByTestId('check-photo').props.source).toEqual({ uri: BLACK_PHOTO });
-  expect(paints('check-preview', '#121315')).toBe(true);
   expect(read<StoredFetched[]>(STORAGE_KEYS.fetched)[0]!.product).toMatchObject({ colorCode: '800', colorName: 'Black', garment: { color: '#121315' } });
 });
 
@@ -129,10 +125,10 @@ test('Try it on wears it in the Fitting room, tagged as from the link', async ()
   expect(screen.getAllByText('From your link').length).toBeGreaterThan(0);
 });
 
-test('Open at Zara opens the product page', async () => {
+test('Shop the <size> at Zara opens the product page', async () => {
   await open();
   await checkLink(NAVY_URL);
-  await act(() => fireEvent.press(result().getByRole('button', { name: 'Open at Zara' })));
+  await act(() => fireEvent.press(result().getByRole('button', { name: `Shop the ${odds.recommended} at Zara` })));
   expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(NAVY_URL);
 });
 
