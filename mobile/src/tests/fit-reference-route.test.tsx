@@ -11,9 +11,9 @@ beforeEach(() => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
 });
 
-test('a stored tee we no longer list: Edit body falls back to the plain line, the fit reference opens on choose', async () => {
+test('a stored tee we no longer list: Your size falls back to the plain line, the fit reference opens on choose', async () => {
   Storage.setItemSync(STORAGE_KEYS.anchor, JSON.stringify({ kind: 'catalogue', garmentId: 'gone-tee', size: 'M' }));
-  await renderRouter(appDir, { initialUrl: '/body' });
+  await renderRouter(appDir, { initialUrl: '/your-size' });
   expect(screen.getByText('Not set yet, so we assume you like a regular fit.')).toBeTruthy();
   await press('Change');
   expect(screen).toHavePathname('/fit-reference');
@@ -21,16 +21,15 @@ test('a stored tee we no longer list: Edit body falls back to the plain line, th
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
 });
 
-test('from Edit body: a style saves, clears the anchor, and goes back to Edit body', async () => {
+test('from Your size: a style saves, clears the anchor, and goes back to Your size', async () => {
   Storage.setItemSync(STORAGE_KEYS.anchor, JSON.stringify({ kind: 'measured', chestFlatCm: 52, lengthCm: 72 }));
-  await renderRouter(appDir, { initialUrl: '/fitting-room' });
-  await press('Edit body');
+  await renderRouter(appDir, { initialUrl: '/your-size' });
   await press('Change');
   await press('Back');
   await press('Ask me a question instead');
   await fireEvent.press(screen.getByRole('radio', { name: /^Slim/ }));
   await press('Save');
-  expect(screen).toHavePathname('/body');
+  expect(screen).toHavePathname('/your-size');
   expect(Storage.getItemSync(STORAGE_KEYS.anchor)).toBeNull();
   expect(Storage.getItemSync(STORAGE_KEYS.fitStyle)).toBe('"slim"');
   expect(screen.getByText('You like tees slim.')).toBeTruthy();

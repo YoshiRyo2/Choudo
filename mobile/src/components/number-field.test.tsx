@@ -78,3 +78,34 @@ test('Segmented shows its label and reports the chosen value', async () => {
   await fireEvent.press(screen.getByText('ft, lb'));
   expect(onChange).toHaveBeenCalledWith('imperial');
 });
+
+describe('an estimate in the placeholder (estimateNote), as the web NumberInput', () => {
+  const note = 'Our estimate: 92 cm. Leave blank to use it.';
+
+  test('blank: marked est. (printed, not read) and the note is read with the field after its hint', async () => {
+    await render(<NumberField label="Waist" hint="Where your trousers sit" unit="cm" value="" placeholder="92" estimateNote={note} onChangeText={() => {}} />);
+    expect(screen.queryByText('est.')).toBeNull();
+    expect(screen.getByText('est.', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByLabelText('Waist').props.accessibilityHint).toBe(`Where your trousers sit. ${note}`);
+  });
+
+  test('typed in: no est., no note', async () => {
+    await render(<NumberField label="Waist" unit="cm" value="90" placeholder="92" estimateNote={note} onChangeText={() => {}} />);
+    expect(screen.queryByText('est.', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByLabelText('Waist').props.accessibilityHint).toBeUndefined();
+  });
+
+  test('the line variant: a Bodoni number on one rule; our estimate in muted Hanken', async () => {
+    await render(<NumberField label="Waist" unit="cm" value="" placeholder="92" estimateNote={note} onChangeText={() => {}} variant="line" testID="w" />);
+    const blank = StyleSheet.flatten(screen.getByTestId('w').props.style);
+    expect(blank.fontFamily).toBe('HankenGrotesk_500Medium');
+    expect(screen.getByTestId('w').props.placeholderTextColor).toBe(colors.muted);
+    const box = StyleSheet.flatten(screen.getByTestId('w-box').props.style);
+    expect(box).toMatchObject({ borderTopWidth: 0, borderBottomWidth: 1.5 });
+  });
+
+  test('the line variant with a number typed: Bodoni Moda', async () => {
+    await render(<NumberField label="Waist" unit="cm" value="90" onChangeText={() => {}} variant="line" testID="w" />);
+    expect(StyleSheet.flatten(screen.getByTestId('w').props.style).fontFamily).toBe('BodoniModa_600SemiBold');
+  });
+});

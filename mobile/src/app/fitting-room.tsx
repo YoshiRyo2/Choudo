@@ -48,7 +48,7 @@ export default function FittingRoomRoute() {
       head={head}
       onHeadChange={setHead}
       onBack={back}
-      onEditBody={() => router.push('/body')}
+      onEditBody={() => router.navigate('/your-size')}
       onDetails={(garmentId, size) => router.push({ pathname: '/fit-details', params: { garmentId, size, from: 'fitting' } })}
       onSaveOutfit={() => router.push('/save-outfit')}
       prefetch={focused}

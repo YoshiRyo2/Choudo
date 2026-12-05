@@ -206,8 +206,8 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  copy draws is in them)
   src/app/       routes only (Expo Router): _layout.tsx (root Stack in a GestureHandlerRootView: runs
                  migrations, loads the fonts from assets/fonts, holds the splash), (tabs)/ (NativeTabs: Check a link, For you (discover), Saved (closet), Your size
-                 (your-size: the body screen, editing); redirects to /body until a body is stored), index.tsx (`/` redirects to `/check`: the app opens there), body.tsx (first run, or Edit body), fit-reference.tsx
-                 (`?first=1` on first run: no back swipe, always on to the tabs), about.tsx (form sheet),
+                 (your-size: the body screen, editing); redirects to /body until a body is stored), index.tsx (`/` redirects to `/check`: the app opens there), body.tsx (Your size on the first run, then on to `/`; with a body stored it redirects to the tab), fit-reference.tsx
+                 (from Your size; `?first=1` is no longer linked: the first run skips it), about.tsx (form sheet),
                  fit-details.tsx (form sheet `?garmentId=&size=&from=fitting|browse`: from the Fitting
                  room "Done" / "Wear M", a worn jacket fitted over the top under it; from browsing "Try M
                  in the fitting room"; an unknown id closes it), save-outfit.tsx (form sheet: saves the
@@ -256,7 +256,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  (use-persistent-state) lets route tests start from storage alone.
   src/theme/     colors, type + fonts (Bodoni Moda display, Hanken Grotesk text; font-files.ts is the useFonts map), radius, spacing — from styles.css
   src/components/ themed-text, button (`disabled` = the web's aria-disabled: dimmed, still pressable),
-                 number-field (decimal pad, unit inside; also the bra-size text box), field-error,
+                 number-field (decimal pad, unit inside; `estimateNote` marks a blank estimate "est."; `variant="line"` is Your size's rule; also the bra-size text box), hang-tag (decorative), field-error,
                  segmented (@expo/ui's native segmented control, `hideLabel` keeps the label for VoiceOver
                  only; Jest gets its JS twin, jest.setup.ts), wordmark,
                  Fitting room parts, ports of the web components of the same names: garment-icon (bundled
@@ -287,7 +287,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  (DEV_TOOLS = __DEV__ or the preview variant: gates Test mode's switch and panel, never in
                  production; the mannequin lab stays __DEV__ only), export-fit-tests.ts (core's fitTestsCsv
                  to a cache file with expo-file-system, then the share sheet)
-  src/screens/   body/ (BodyScreen + estimate-list; the mannequin preview, a typical body until yours),
+  src/screens/   body/ (BodyScreen: Your size as on the website, copy from core bodyText.ts; first run or the tab; estimate-list under the form),
                  check/ (CheckScreen: field, inline loading, errors with Retry where it helps, recent checks,
                  Test mode's unsupported hosts; result-card.tsx: name, price, colour and cut in words;
                  Uniqlo's photo for the chosen colour, large and as it is ("Photo: Uniqlo"), beside Choudo's

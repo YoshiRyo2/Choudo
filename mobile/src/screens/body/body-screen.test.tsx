@@ -1,38 +1,113 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { EMPTY_FORM, switchUnits } from '@choudo/core/ui-logic/screens/bodyForm';
 import { fieldErrors } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
+import { BODY_COPY, GIRTH_NOTE } from '@choudo/core/ui-logic/screens/bodyText';
 
 import { BodyScreen, type BodyScreenProps } from './index';
 
 const MISSING = 'Enter your height and weight to continue.';
+const MENS = { heightCm: 175, weightKg: 70, bodyType: 'mens' } as const;
 
+/** First run, as the phone starts it: imperial units (DEFAULT_UNITS). */
 async function renderScreen(props: Partial<BodyScreenProps> = {}) {
   const onDone = jest.fn();
-  await render(<BodyScreen initial={null} units="metric" onDone={onDone} {...props} />);
+  await render(<BodyScreen initial={null} units="imperial" onDone={onDone} {...props} />);
   return { onDone };
 }
 
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+const selected = (label: string) => screen.getByRole('button', { name: label }).props.accessibilityState?.selected;
 
-test('an empty form: the button says what is missing and saves nothing', async () => {
-  const { onDone } = await renderScreen();
-  await press('Go to fitting room');
-  expect(screen.getByText(MISSING)).toBeTruthy();
-  expect(onDone).not.toHaveBeenCalled();
+describe('first run', () => {
+  test('the check copy: title, lede and Start checking sizes', async () => {
+    await renderScreen();
+    expect(screen.getByRole('header', { name: BODY_COPY.check.title })).toBeTruthy();
+    expect(screen.getByText(BODY_COPY.check.lede)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start checking sizes' })).toBeTruthy();
+  });
+
+  test('Women’s clothes and ft, lb are chosen to start with', async () => {
+    await renderScreen();
+    expect(screen.getByLabelText('Feet')).toBeTruthy();
+    expect(screen.getByLabelText('Weight')).toBeTruthy();
+    expect(screen.getByText('lb', { includeHiddenElements: true })).toBeTruthy();
+    expect(selected('Women’s clothes')).toBe(true);
+    expect(selected('ft, lb')).toBe(true);
+  });
+
+  test('a decorative hang tag beside the title, hidden from VoiceOver', async () => {
+    await renderScreen();
+    const tag = screen.getByTestId('first-run-tag', { includeHiddenElements: true });
+    expect(tag.props.accessibilityElementsHidden).toBe(true);
+    expect(screen.queryByText('your size')).toBeNull();
+    expect(screen.getByText('your size', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  test('bust, waist and hips are there without opening anything; the inseam waits under More measurements', async () => {
+    await renderScreen();
+    expect(screen.getByRole('header', { name: 'Bust, waist and hips' })).toBeTruthy();
+    expect(screen.getByText(GIRTH_NOTE)).toBeTruthy();
+    expect(screen.getByLabelText('Full bust')).toBeTruthy();
+    expect(screen.getByLabelText('Waist')).toBeTruthy();
+    expect(screen.getByLabelText('Hips')).toBeTruthy();
+    expect(screen.queryByLabelText('Inseam')).toBeNull();
+    expect(screen.queryByLabelText('Bra size')).toBeNull();
+    await press('More measurements (inseam, bra size)');
+    expect(screen.getByLabelText('Inseam')).toBeTruthy();
+    expect(screen.getByLabelText('Bra size')).toBeTruthy();
+  });
+
+  test('no mannequin preview, and no fit reference', async () => {
+    await renderScreen();
+    expect(screen.queryByLabelText(/Mannequin/)).toBeNull();
+    expect(screen.queryByText('Your fit reference')).toBeNull();
+  });
+
+  test('an empty form: the button says what is missing and saves nothing', async () => {
+    const { onDone } = await renderScreen();
+    await press('Start checking sizes');
+    expect(screen.getByText(MISSING)).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  test('5 ft 7 in and 143 lb go to onDone in imperial', async () => {
+    const { onDone } = await renderScreen();
+    await type('Feet', '5');
+    await type('Inches', '7');
+    await type('Weight', '143');
+    await press('Start checking sizes');
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ bodyType: 'womens' }), 'imperial');
+    expect(screen.queryByText(MISSING)).toBeNull();
+  });
 });
 
-test('170 cm and 65 kg go to onDone in metric', async () => {
-  const { onDone } = await renderScreen();
-  await type('Height', '170');
-  await type('Weight', '65');
-  await press('Go to fitting room');
-  expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ heightCm: 170, weightKg: 65 }), 'metric');
-  expect(screen.queryByText(MISSING)).toBeNull();
+test("men's clothes: chest, waist and hips; the disclosure is the inseam only, no bra size", async () => {
+  await renderScreen();
+  await fireEvent.press(screen.getByText('Men’s clothes'));
+  expect(screen.getByRole('header', { name: 'Chest, waist and hips' })).toBeTruthy();
+  expect(screen.getByLabelText('Chest')).toBeTruthy();
+  await press('More measurements (inseam)');
+  expect(screen.getByLabelText('Inseam')).toBeTruthy();
+  expect(screen.queryByLabelText('Bra size')).toBeNull();
+});
+
+test('an empty bust shows est. once height and weight are in; typing hides it', async () => {
+  await renderScreen({ units: 'metric' });
+  expect(screen.queryByText('est.', { includeHiddenElements: true })).toBeNull();
+  await type('Height', '165');
+  await type('Weight', '60');
+  const bust = screen.getByLabelText('Full bust');
+  expect(bust.props.placeholder).toMatch(/^\d+$/);
+  expect(bust.props.accessibilityHint).toContain(`Our estimate: ${bust.props.placeholder} cm. Leave blank to use it.`);
+  expect(screen.getAllByText('est.', { includeHiddenElements: true })).toHaveLength(3);
+  await type('Full bust', '90');
+  expect(screen.getAllByText('est.', { includeHiddenElements: true })).toHaveLength(2);
 });
 
 test("a height error shows after the field loses focus, and hides once it's fixed", async () => {
-  await renderScreen();
+  await renderScreen({ units: 'metric' });
   const message = fieldErrors({ ...EMPTY_FORM, heightCm: '300' }).height!;
   await type('Height', '300');
   expect(screen.queryByText(message)).toBeNull();
@@ -42,8 +117,8 @@ test("a height error shows after the field loses focus, and hides once it's fixe
   expect(screen.queryByText(message)).toBeNull();
 });
 
-test('switching to ft, lb converts what was typed', async () => {
-  await renderScreen();
+test('switching to cm, kg converts what was typed', async () => {
+  await renderScreen({ units: 'metric' });
   await type('Height', '170');
   await type('Weight', '65');
   await fireEvent.press(screen.getByText('ft, lb'));
@@ -53,51 +128,43 @@ test('switching to ft, lb converts what was typed', async () => {
   expect(screen.getByLabelText('Weight').props.value).toBe(expected.weight);
 });
 
-test("women's clothes, where a new visitor starts: the tape section asks for the full bust and a bra size", async () => {
-  await renderScreen();
-  await press('Have a tape measure? Add your own numbers');
-  expect(screen.getByText('Full bust')).toBeTruthy();
-  expect(screen.getByLabelText('Bra size')).toBeTruthy();
+test('a stored inseam opens More measurements', async () => {
+  await renderScreen({ initial: { ...MENS, overrides: { inseamCm: 80 } }, units: 'metric' });
+  expect(screen.getByLabelText('Inseam').props.value).toBe('80');
 });
 
-test("men's clothes: chest, and no bra size", async () => {
-  await renderScreen();
-  await fireEvent.press(screen.getByText('Men’s clothes'));
-  await press('Have a tape measure? Add your own numbers');
-  expect(screen.getByText('Chest')).toBeTruthy();
-  expect(screen.queryByLabelText('Bra size')).toBeNull();
-});
-
-test('a valid body shows the estimates beside the mannequin', async () => {
-  await renderScreen();
-  expect(screen.getByText('Enter your height and weight to size it to you.')).toBeTruthy();
+test('a valid body shows the estimates under the form', async () => {
+  await renderScreen({ units: 'metric' });
   await type('Height', '170');
   await type('Weight', '65');
-  expect(screen.getByText('Waist')).toBeTruthy();
   expect(screen.getAllByText('estimate').length).toBe(4);
 });
 
-test('the mannequin preview: a typical body until height and weight are valid, then yours', async () => {
-  await renderScreen();
-  const typical = screen.getByLabelText('Mannequin preview, a typical body until you enter yours');
-  expect(within(typical).getByLabelText(/^Mannequin, 163 cm tall/)).toBeTruthy();
-  expect(screen.queryByLabelText('Mannequin preview of your body')).toBeNull();
-  await type('Height', '170');
-  expect(screen.getByLabelText('Mannequin preview, a typical body until you enter yours')).toBeTruthy();
-  await type('Weight', '65');
-  const yours = screen.getByLabelText('Mannequin preview of your body');
-  expect(within(yours).getByLabelText(/^Mannequin, 170 cm tall/)).toBeTruthy();
-});
+describe('editing (the Your size tab)', () => {
+  const fitReference = { line: 'No fit reference yet.', isSet: false, onChange: jest.fn(), onRemove: jest.fn() };
 
-test('Cancel calls onCancel, not onDone', async () => {
-  const onCancel = jest.fn();
-  const { onDone } = await renderScreen({
-    initial: { heightCm: 175, weightKg: 70, bodyType: 'mens' },
-    onCancel,
+  test('Your size, its lede and Save; no hang tag, no Cancel', async () => {
+    await renderScreen({ initial: MENS, units: 'metric', fitReference });
+    expect(screen.getByRole('header', { name: 'Your size' })).toBeTruthy();
+    expect(screen.getByText(BODY_COPY.editing.lede)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.queryByTestId('first-run-tag', { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.getByRole('header', { name: 'Your fit reference' })).toBeTruthy();
   });
-  await press('Cancel');
-  expect(onCancel).toHaveBeenCalledTimes(1);
-  expect(onDone).not.toHaveBeenCalled();
+
+  test('Save saves, says Saved (and announces it), and the next edit clears it', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const { onDone } = await renderScreen({ initial: MENS, units: 'metric', fitReference });
+    await type('Height', '180');
+    await press('Save');
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ heightCm: 180 }), 'metric');
+    expect(announce).toHaveBeenCalledWith('Saved');
+    expect(screen.getByText('Saved')).toBeTruthy();
+    await type('Height', '181');
+    expect(screen.queryByText('Saved')).toBeNull();
+    announce.mockRestore();
+  });
 });
 
 test('no Test mode switch without testMode', async () => {

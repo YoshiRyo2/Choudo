@@ -69,7 +69,7 @@ export default function FitDetailsRoute() {
       }}
       onEditBody={() => {
         close();
-        router.push('/body');
+        router.navigate('/your-size');
       }}
     />
   );

@@ -43,7 +43,7 @@ export default function CheckRoute() {
         router.push('/fitting-room');
       }}
       onOpenProduct={(url) => void WebBrowser.openBrowserAsync(url).catch(() => {})}
-      onEditBody={() => router.push('/body')}
+      onEditBody={() => router.navigate('/your-size')}
       onColor={(garmentId, code) => {
         // Stored with the entry: the preview, the Fitting room and "Try it on" all draw it in this colour.
         const entry = findFetched(list, garmentId);

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { estimateBody, validateBodyInput, type BodyInput, type BodyModel, type BodyType } from '@choudo/core/domain/body';
+import { estimateBody, validateBodyInput, type BodyInput, type BodyModel } from '@choudo/core/domain/body';
 import { cmToIn, round } from '@choudo/core/domain/units';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import {
@@ -8,7 +8,6 @@ import {
   EMPTY_FORM,
   formToInput,
   inputToForm,
-  OVERRIDE_FIELDS,
   switchUnits,
   type BodyForm,
   type OverrideField,
@@ -21,30 +20,38 @@ import {
   shownErrors,
   type FormField,
 } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
-
-import { previewBody } from '@choudo/core/ui-logic/screens/bodyPreview';
+import {
+  BODY_COPY,
+  estimateNote,
+  GIRTH_NOTE,
+  girthHeading,
+  moreMeasurementsLabel,
+  overrideHint,
+  overrideLabel,
+} from '@choudo/core/ui-logic/screens/bodyText';
 
 import { Button } from '@/components/button';
 import { FieldError } from '@/components/field-error';
-import { Mannequin } from '@/components/mannequin';
+import { HangTag } from '@/components/hang-tag';
 import { NumberField } from '@/components/number-field';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
-import { colors, fonts, radius, spacing } from '@/theme';
+import { colors, fonts, spacing, type } from '@/theme';
 import { DEV_TOOLS } from '@/utils/dev-tools';
 
 import { EstimateList } from './estimate-list';
 
 export interface BodyScreenProps {
+  /** The stored body when editing (the Your size tab); null on the first run. */
   initial: BodyInput | null;
   units: UnitSystem;
   onDone: (input: BodyInput, units: UnitSystem) => void;
   /** Present when there's a saved body to go back to. */
   onCancel?: () => void;
-  /** Edit body only: the tee or style other tops are judged against. */
+  /** Editing only: the tee or style other tops are judged against. */
   fitReference?: FitReferenceProps;
-  /** Edit body only: the hidden switch for the 10-person fit test. Shown in development only. */
+  /** Editing only: the hidden switch for the 10-person fit test. Shown in development only. */
   testMode?: { on: boolean; onChange: (on: boolean) => void };
   /** Open the About sheet. */
   onAbout?: () => void;
@@ -60,31 +67,19 @@ interface FitReferenceProps {
 
 const MISSING = 'Enter your height and weight to continue.';
 
-const OVERRIDE_LABEL: Record<OverrideField, string> = {
-  chest: 'Chest',
-  waist: 'Waist',
-  hips: 'Hips',
-  inseam: 'Inseam',
-};
+/** Asked for up front; the inseam is under More measurements. */
+const GIRTH_FIELDS: readonly OverrideField[] = ['chest', 'waist', 'hips'];
 
-const OVERRIDE_HINT: Record<OverrideField, string> = {
-  chest: 'Fullest part, under the arms',
-  waist: 'Where your trousers sit',
-  hips: 'Fullest part of the seat',
-  inseam: 'Crotch to floor, no shoes',
-};
-
-/** A women's body measures the full bust where a men's measures the chest. */
-const overrideLabel = (field: OverrideField, bodyType: BodyType) =>
-  field === 'chest' && bodyType === 'womens' ? 'Full bust' : OVERRIDE_LABEL[field];
-const overrideHint = (field: OverrideField, bodyType: BodyType) =>
-  field === 'chest' && bodyType === 'womens' ? 'Fullest part, tape level all round' : OVERRIDE_HINT[field];
-
-/** "Your measurements": height and weight, optional tape numbers, and (editing) the fit reference. */
+/**
+ * Your size, as on the website: the first thing a new user sees (then Check a link), and the Your size
+ * tab where they change it later (Save stays on the tab and says Saved).
+ */
 export function BodyScreen({ initial, units, onDone, onCancel, fitReference, testMode, onAbout }: BodyScreenProps) {
   const [form, setForm] = useState<BodyForm>(() => (initial ? inputToForm(initial, units) : { ...EMPTY_FORM, units }));
-  const [showTape, setShowTape] = useState(() => Boolean(initial?.overrides));
+  const [showMore, setShowMore] = useState(() => form.overrides.inseam !== '' || form.braSize !== '');
   const [submitted, setSubmitted] = useState(false);
+  // Editing: "Saved" under the button after a save, until the next change.
+  const [saved, setSaved] = useState(false);
   // Fields whose error may show: each after it loses focus, all after a submit.
   const [revealed, setRevealed] = useState<ReadonlySet<FormField>>(() => new Set());
 
@@ -96,13 +91,15 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
     () => (input && validateBodyInput(input).length === 0 ? estimateBody(input) : null),
     [input],
   );
-  const preview = useMemo(() => previewBody(model, form.bodyType), [model, form.bodyType]);
 
+  const copy = BODY_COPY[initial ? 'editing' : 'check'];
+  const womens = form.bodyType === 'womens';
   const metric = form.units === 'metric';
   const lengthUnit = metric ? 'cm' : 'in';
   /** Typing into a field: its error hides as soon as it's right, and shows again only on blur. */
   const edit = (field: FormField, next: BodyForm) => {
     setForm(next);
+    setSaved(false);
     setRevealed((r) => forgetIfFixed(r, field, fieldErrors(next)));
   };
   const setOverride = (field: OverrideField, value: string) =>
@@ -116,8 +113,14 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
     setRevealed((r) => reveal(r, ALL_FIELDS));
     if (input && model && !braProblem) {
       onDone(input, form.units);
+      if (initial) {
+        setSaved(true);
+        AccessibilityInfo.announceForAccessibility('Saved');
+      }
       return;
     }
+    // An error in there must be seen, or the button looks dead.
+    if (errors.inseam || errors.braSize) setShowMore(true);
     // iOS has no live regions: say what's wrong out loud.
     const first = ALL_FIELDS.map((f) => errors[f]).find(Boolean);
     AccessibilityInfo.announceForAccessibility(missing ? MISSING : (first ?? MISSING));
@@ -130,11 +133,39 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
     return String(round(metric ? cm : cmToIn(cm), metric ? 0 : 1));
   };
 
+  const estimateNoteFor = (field: OverrideField) => {
+    const value = estimate(field);
+    return value === '' ? undefined : estimateNote(value, lengthUnit);
+  };
+  /** Any change but typing in a field (units, body type, bra cup letters): the Saved line goes. */
+  const change = (next: (f: BodyForm) => BodyForm) => {
+    setForm(next);
+    setSaved(false);
+  };
+
   const fieldProps = (field: FormField) => ({
     onBlur: blur(field),
     invalid: Boolean(shown[field]),
     error: shown[field],
   });
+
+  const overrideField = (field: OverrideField) => (
+    <View key={field} style={styles.gridItem}>
+      <NumberField
+        label={overrideLabel(field, form.bodyType)}
+        hint={overrideHint(field, form.bodyType)}
+        unit={lengthUnit}
+        variant="line"
+        value={form.overrides[field]}
+        placeholder={estimate(field)}
+        estimateNote={estimateNoteFor(field)}
+        onChangeText={(v) => setOverride(field, v)}
+        showLabel
+        {...fieldProps(field)}
+      />
+      <FieldError message={shown[field]} />
+    </View>
+  );
 
   return (
     <ScrollView
@@ -147,11 +178,14 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
       automaticallyAdjustKeyboardInsets>
       <View>
         <Wordmark />
-        <ThemedText variant="title" accessibilityRole="header" style={styles.heading}>
-          Your measurements
-        </ThemedText>
+        <View style={styles.titleRow}>
+          <ThemedText variant="headline" accessibilityRole="header" style={styles.title}>
+            {copy.title}
+          </ThemedText>
+          {!initial && <HangTag size="?" note="your size" style={styles.tag} testID="first-run-tag" />}
+        </View>
         <ThemedText tone="muted" style={styles.lede}>
-          Height and weight are enough to start. We’ll compare them with each brand’s size chart.
+          {copy.lede}
         </ThemedText>
       </View>
 
@@ -162,7 +196,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
           { value: 'metric', label: 'cm, kg' },
           { value: 'imperial', label: 'ft, lb' },
         ]}
-        onChange={(u) => setForm((f) => switchUnits(f, u))}
+        onChange={(u) => change((f) => switchUnits(f, u))}
       />
       <Segmented
         label="Size me in"
@@ -171,7 +205,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
           { value: 'womens', label: 'Women’s clothes' },
           { value: 'mens', label: 'Men’s clothes' },
         ]}
-        onChange={(bodyType) => setForm((f) => ({ ...f, bodyType }))}
+        onChange={(bodyType) => change((f) => ({ ...f, bodyType }))}
       />
 
       <View>
@@ -180,6 +214,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
           <NumberField
             label="Height"
             unit="cm"
+            variant="line"
             value={form.heightCm}
             onChangeText={(heightCm) => edit('height', { ...form, heightCm })}
             autoFocus={!initial}
@@ -190,6 +225,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
             <NumberField
               label="Feet"
               unit="ft"
+              variant="line"
               value={form.heightFt}
               onChangeText={(heightFt) => edit('height', { ...form, heightFt })}
               autoFocus={!initial}
@@ -198,6 +234,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
             <NumberField
               label="Inches"
               unit="in"
+              variant="line"
               value={form.heightIn}
               onChangeText={(heightIn) => edit('height', { ...form, heightIn })}
               {...fieldProps('height')}
@@ -212,6 +249,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
         <NumberField
           label="Weight"
           unit={metric ? 'kg' : 'lb'}
+          variant="line"
           value={form.weight}
           onChangeText={(weight) => edit('weight', { ...form, weight })}
           {...fieldProps('weight')}
@@ -219,45 +257,36 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
         <FieldError message={shown.weight} />
       </View>
 
-      <View style={styles.tape}>
+      <View>
+        <ThemedText variant="title" accessibilityRole="header">
+          {girthHeading(form.bodyType)}
+        </ThemedText>
+        <ThemedText variant="small" tone="muted" style={styles.note}>
+          {GIRTH_NOTE}
+        </ThemedText>
+        <View style={styles.grid}>{GIRTH_FIELDS.map(overrideField)}</View>
+      </View>
+
+      <View style={styles.more}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Have a tape measure? Add your own numbers"
-          accessibilityState={{ expanded: showTape }}
-          onPress={() => setShowTape((s) => !s)}
-          style={({ pressed }) => [styles.tapeToggle, pressed && styles.pressed]}>
-          <ThemedText style={styles.tapeToggleText}>Have a tape measure? Add your own numbers</ThemedText>
-          {/* Drawn, not ⌃ / ⌄: the app's font has neither, so they'd show in the system font. */}
-          <View style={[styles.chevron, showTape ? styles.chevronUp : styles.chevronDown]} />
+          accessibilityLabel={moreMeasurementsLabel(form.bodyType)}
+          accessibilityState={{ expanded: showMore }}
+          onPress={() => setShowMore((s) => !s)}
+          style={({ pressed }) => [styles.moreToggle, pressed && styles.pressed]}>
+          <ThemedText style={styles.moreToggleText}>{moreMeasurementsLabel(form.bodyType)}</ThemedText>
+          {/* Drawn, not ⌃ / ⌄: the app's fonts have neither, so they'd show in the system font. */}
+          <View style={[styles.chevron, showMore ? styles.chevronUp : styles.chevronDown]} />
         </Pressable>
-        {showTape && (
-          <View style={styles.tapeBody}>
-            <ThemedText variant="small" tone="muted">
-              Leave any blank to use our estimate (shown in grey). Measure over light clothing, tape snug but not
-              tight.
-            </ThemedText>
-            <View style={styles.grid}>
-              {OVERRIDE_FIELDS.map((field) => (
-                <View key={field} style={styles.gridItem}>
-                  <NumberField
-                    label={overrideLabel(field, form.bodyType)}
-                    hint={overrideHint(field, form.bodyType)}
-                    unit={lengthUnit}
-                    value={form.overrides[field]}
-                    placeholder={estimate(field)}
-                    onChangeText={(v) => setOverride(field, v)}
-                    showLabel
-                    {...fieldProps(field)}
-                  />
-                  <FieldError message={shown[field]} />
-                </View>
-              ))}
-            </View>
-            {form.bodyType === 'womens' && (
+        {showMore && (
+          <View style={styles.moreBody}>
+            <View style={styles.grid}>{overrideField('inseam')}</View>
+            {womens && (
               <View style={styles.bra}>
                 <NumberField
                   label="Bra size"
                   hint="Optional. Used for your bust if Full bust is blank"
+                  variant="line"
                   value={form.braSize}
                   placeholder="34C"
                   onChangeText={(braSize) => edit('braSize', { ...form, braSize })}
@@ -305,15 +334,20 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
       <View style={styles.actions}>
         <View style={styles.row}>
           {/* Stays ink while height or weight is missing: tapping it says what's needed. */}
-          <Button title={initial ? 'Save and go to fitting room' : 'Go to fitting room'} onPress={submit} />
+          <Button title={copy.submit} onPress={submit} />
           {onCancel && <Button variant="quiet" title="Cancel" onPress={onCancel} />}
+          {saved && (
+            <ThemedText tone="muted" accessibilityLiveRegion="polite">
+              Saved
+            </ThemedText>
+          )}
         </View>
         {submitted && missing && <FieldError message={MISSING} />}
       </View>
 
       <View style={styles.privacy}>
         <ThemedText variant="small" tone="muted">
-          Saved on this device only. No account, no photos, nothing sent anywhere.
+          Your measurements stay on this device. No account, no photos.
         </ThemedText>
         {onAbout && <Button variant="quiet" size="sm" title="About Choudo" onPress={onAbout} />}
       </View>
@@ -337,24 +371,7 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
         </View>
       )}
 
-      <View style={styles.preview}>
-        <View
-          style={styles.figure}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={
-            preview.isDefault ? 'Mannequin preview, a typical body until you enter yours' : 'Mannequin preview of your body'
-          }>
-          <Mannequin body={preview.body} showFit={false} />
-        </View>
-        {model ? (
-          <EstimateList model={model} units={form.units} />
-        ) : (
-          <ThemedText variant="small" tone="muted" style={styles.caption}>
-            Enter your height and weight to size it to you.
-          </ThemedText>
-        )}
-      </View>
+      {model && <EstimateList model={model} units={form.units} />}
     </ScrollView>
   );
 }
@@ -362,12 +379,17 @@ export function BodyScreen({ initial, units, onDone, onCancel, fitReference, tes
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   content: { gap: 22, paddingHorizontal: spacing.md, paddingTop: 20, paddingBottom: 40 },
-  heading: { marginTop: 18 },
-  lede: { marginTop: spacing.sm },
-  legend: { fontFamily: fonts.textBold, marginBottom: 6 },
+  // styles.css .body-screen__title: the title, and on a first run the tag pinned beside it.
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.lg },
+  title: { flex: 1, lineHeight: 39 },
+  tag: { transform: [{ rotate: '6deg' }], marginTop: 4 },
+  lede: { marginTop: spacing.sm, maxWidth: 360 },
+  // .measure legend: small, bold, muted.
+  legend: { ...type.small, fontFamily: fonts.textBold, color: colors.muted, marginBottom: 2 },
+  note: { marginTop: 4, marginBottom: spacing.md },
   pair: { flexDirection: 'row', gap: 10 },
-  tape: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
-  tapeToggle: {
+  more: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
+  moreToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -375,13 +397,13 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingVertical: 14,
   },
-  tapeToggleText: { flex: 1 },
+  moreToggleText: { flex: 1 },
   chevron: { width: 9, height: 9, marginHorizontal: 4, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.ink },
   chevronDown: { transform: [{ translateY: -2 }, { rotate: '45deg' }] },
   chevronUp: { transform: [{ translateY: 2 }, { rotate: '-135deg' }] },
   pressed: { opacity: 0.7 },
-  tapeBody: { paddingBottom: 18, gap: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  moreBody: { paddingBottom: 18, gap: spacing.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: spacing.md },
   gridItem: { flexBasis: '45%', flexGrow: 1 },
   bra: { gap: 12, marginTop: 2 },
   fitRef: { gap: 6, paddingBottom: spacing.md, borderBottomWidth: 1, borderColor: colors.line },
@@ -392,14 +414,4 @@ const styles = StyleSheet.create({
   testers: { gap: spacing.sm },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   switchLabel: { flex: 1 },
-  preview: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.md,
-    padding: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.m,
-  },
-  figure: { flex: 1, height: 360 },
-  caption: { maxWidth: 110 },
 });
