@@ -1,24 +1,31 @@
 import Storage from 'expo-sqlite/kv-store';
-import { act, fireEvent, renderHook, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
-import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
-import { preferenceSpec } from '@choudo/core/domain/fit';
-import { catalogueFor, GARMENTS, type Garment } from '@choudo/core/domain/garments';
-import { buildFeed } from '@choudo/core/ui-logic/state/feed';
-import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
-import { STORAGE_KEYS, type Outfit, type Swipe } from '@choudo/core/ui-logic/state/stored';
+import { catalogueFor, GARMENTS, publicGarments } from '@choudo/core/domain/garments';
+import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 
 import { useCloset } from '@/hooks/use-closet';
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
+import { useBrandProducts } from '@/links/brand-feed';
+import { bustBody } from '@/tests/fixtures/brand-products';
+
+/** For you's route: the tab's feed, its header's ways out, and a store build without brand products. */
+let mockDevTools = false;
+jest.mock('@/utils/dev-tools', () => ({
+  get DEV_TOOLS() {
+    return mockDevTools;
+  },
+}));
 
 const appDir = './src/app';
-const BODY: BodyInput = { heightCm: 170, weightKg: 65, bodyType: 'mens' };
-const matching = catalogueFor(GARMENTS, 'mens', 'matching');
+const BODY = bustBody(87);
+const matching = catalogueFor(GARMENTS, 'womens', 'matching');
+const at = '2026-11-01T00:00:00.000Z';
 const read = <T,>(key: string): T => JSON.parse(Storage.getItemSync(key)!) as T;
-const card = (g: Garment) => screen.queryByLabelText(`${g.brand} ${g.name}`);
-const press = (name: string) => act(() => fireEvent.press(screen.getByRole('button', { name })));
-/** The card's fly-off (220 ms): renderRouter runs on Jest's fake timers. */
-const flyOff = () => act(() => jest.advanceTimersByTime(220));
+const press = (name: string | RegExp) => act(() => fireEvent.press(screen.getByRole('button', { name })));
+const grid = () => within(screen.getByTestId('for-you-grid'));
+const g = globalThis as { __DEV__?: boolean };
+const wasDev = g.__DEV__;
 
 async function open(swipes: Swipe[] = []) {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
@@ -29,77 +36,72 @@ async function open(swipes: Swipe[] = []) {
 beforeEach(() => {
   Storage.clearSync();
   forgetThisLaunch();
+  mockDevTools = false;
 });
 
-test('unliking elsewhere brings the garment back when Discover is opened again', async () => {
-  // Until the Closet tab is built (PR 7), unlike the way it will: through useCloset. Mounted
-  // first, so `screen` stays the app.
-  const closet = await renderHook(() => useCloset());
+afterEach(() => {
+  g.__DEV__ = wasDev;
+});
+
+test('in development: brand products and garments, the brand cards with your size on their tags', async () => {
   await open();
-  const feed = buildFeed(matching, []);
-  const first = feed[0]!;
-  expect(screen.getByText(`${feed.length} to go`)).toBeTruthy();
-  await press('Like');
-  await flyOff();
-  expect(screen.getByText(`${feed.length - 1} to go`)).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'For you' })).toBeTruthy();
+  expect(grid().getAllByText('Edikted').length + grid().getAllByText('Princess Polly').length).toBeGreaterThan(0);
+  expect(grid().getAllByLabelText(/, for you$/).length).toBeGreaterThan(0);
+});
+
+test('a store build (flag off, no Test mode): For you holds the catalogue garments and no brand product', async () => {
+  g.__DEV__ = false;
+  await open();
+  expect(grid().getByRole('button', { name: `${matching[0]!.brand} ${matching[0]!.name}` })).toBeTruthy();
+  expect(grid().queryByText(/Edikted|Princess Polly/)).toBeNull();
+  expect(screen.queryByRole('button', { name: /^(Edikted|Princess Polly) / })).toBeNull();
+});
+
+test('"Sized for …" opens Your size; the link row opens Check a link', async () => {
+  await open();
+  await press(/^Sized for /);
+  expect(screen).toHavePathname('/your-size');
+  await act(() => router.navigate('/discover'));
+  await press('Paste a link you found on TikTok or IG');
+  expect(screen).toHavePathname('/check');
+});
+
+test('unsaving in Saved brings the piece back when For you is opened again', async () => {
+  const closet = await renderHook(() => useCloset());
+  const products = (await renderHook(() => useBrandProducts())).result.current;
+  const product = products.find((p) => p.chartKey === 'edikted')!;
+  await open([{ garmentId: product.id, sizeShown: 'M', liked: true, at }]);
+  expect(screen.queryByRole('button', { name: `Edikted ${product.title}` })).toBeNull();
 
   await act(() => router.navigate('/closet'));
-  await act(() => closet.result.current.unlike(first.id));
+  await act(() => closet.result.current.unlike(product.id));
   await act(() => router.navigate('/discover'));
-
-  // A fresh feed: the unliked garment is back (passed, so at the end), the count is whole again.
-  expect(screen.getByText(`${feed.length} to go`)).toBeTruthy();
+  // A fresh feed: unsaved, it's back (as a pass, so after the pieces not seen yet).
+  await press('Tops');
+  while (screen.queryByRole('button', { name: 'Show more' })) await press('Show more');
+  expect(screen.getByRole('button', { name: `Edikted ${product.title}` })).toBeTruthy();
 });
 
-test('Fit details from a card, then "Try M in the fitting room", wears it in M on the Fitting room', async () => {
-  await open();
-  const first = buildFeed(matching, [])[0]!;
-  expect(first.sizes.some((s) => s.label === 'M')).toBe(true);
-  await press('Fit details');
-  expect(screen).toHavePathname('/fit-details');
-  const size = suggestedFit(estimateBody(BODY), first, preferenceSpec(null, null)).fit.sizeLabel;
-  expect(screen).toHaveSearchParams({ garmentId: first.id, size, from: 'browse' });
-  await act(() => fireEvent.press(screen.getByRole('radio', { name: /^M, / })));
-  await press('Try M in the fitting room');
-  expect(screen).toHavePathname('/fitting-room');
-  const slot = first.category === 'onepiece' ? 'onepiece' : first.category;
-  expect(read<Outfit>(STORAGE_KEYS.outfit)).toMatchObject({ [`${slot}Id`]: first.id, [`${slot}Size`]: 'M' });
-  // The Fitting room shows it (the radio for M is the one checked).
-  expect(screen.getAllByText(first.name).length).toBeGreaterThan(0);
-  expect(screen.getByRole('radio', { name: /^M, / }).props.accessibilityState).toMatchObject({ checked: true });
-});
-
-test('Show all garments at the end of the matching feed stores the scope and starts a new feed', async () => {
-  const at = '2026-11-01T00:00:00.000Z';
-  await open(matching.map((g) => ({ garmentId: g.id, sizeShown: 'M', liked: true, at })));
-  expect(screen.getByText('No more garments')).toBeTruthy();
+test('Show all garments at the end of the feed stores the scope and starts a new feed', async () => {
+  g.__DEV__ = false;
+  const shown = publicGarments(GARMENTS, { includeSamples: false });
+  const yours = catalogueFor(shown, 'womens', 'matching');
+  await open(yours.map((m) => ({ garmentId: m.id, sizeShown: 'M', liked: true, at })));
+  expect(screen.getByRole('header', { name: 'No more garments' })).toBeTruthy();
   await press('Show all garments');
   expect(read(STORAGE_KEYS.catalogue)).toBe('all');
-  const rest = catalogueFor(GARMENTS, 'mens', 'all').filter((g) => !matching.includes(g));
-  expect(rest.length).toBeGreaterThan(0);
-  expect(card(rest[0]!)).toBeTruthy();
-  expect(screen.getByText(`${rest.length} to go`)).toBeTruthy();
+  const rest = catalogueFor(shown, 'womens', 'all').filter((m) => !yours.includes(m));
+  expect(grid().getByRole('button', { name: `${rest[0]!.brand} ${rest[0]!.name}` })).toBeTruthy();
+  while (screen.queryByRole('button', { name: 'Show more' })) await press('Show more');
+  await press(`See your ${yours.length} saved`);
+  expect(screen).toHavePathname('/closet');
 });
 
-
-test('closing Fit details keeps the feed where it was', async () => {
-  await open();
-  const feed = buildFeed(matching, []);
-  await press('Pass');
-  await flyOff();
-  expect(screen.getByText(`${feed.length - 1} to go`)).toBeTruthy();
-  await press('Fit details');
-  expect(screen).toHavePathname('/fit-details');
-  await act(() => router.back());
-  expect(screen).toHavePathname('/discover');
-  // Not rebuilt: the passed card isn't queued again.
-  expect(screen.getByText(`${feed.length - 1} to go`)).toBeTruthy();
-});
-
-test('Discover is not drawn behind the Fitting room until it is first opened', async () => {
+test('For you is not drawn behind the Fitting room until it is first opened', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
   await renderRouter(appDir, { initialUrl: '/fitting-room' });
-  expect(screen.queryByText(/ to go$/)).toBeNull();
+  expect(screen.queryByTestId('for-you-grid')).toBeNull();
   await act(() => router.navigate('/discover'));
-  expect(screen.getByText(/ to go$/)).toBeTruthy();
+  expect(screen.getByTestId('for-you-grid')).toBeTruthy();
 });

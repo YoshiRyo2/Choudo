@@ -51,6 +51,15 @@ export function useCloset() {
       setSwipes(unlike(swipes, garmentId, now()));
       setFolders(removeEverywhere(folders, { kind: 'garment', id: garmentId }));
     },
+    /** The heart (as on the website): save it in the size shown, or, when it's saved, unlike it. */
+    toggle(id: string, size: string) {
+      if (liked.includes(id)) {
+        setSwipes(unlike(swipes, id, now()));
+        setFolders(removeEverywhere(folders, { kind: 'garment', id }));
+        return;
+      }
+      setSwipes(recordSwipe(swipes, { garmentId: id, sizeShown: size, liked: true, at: now() }));
+    },
     createFolder(name: string): string {
       const id = makeId();
       setFolders(createFolder(folders, id, name));

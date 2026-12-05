@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Garment } from '@choudo/core/domain/garments';
-import type { BrandProduct } from '@choudo/core/domain/links';
+import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { TRUST_WORD, type FeedCard as Card } from '@choudo/core/ui-logic/feedCard';
 
 import { colors, fonts, radius } from '@/theme';
@@ -13,7 +13,8 @@ import { toneColor } from './tone';
 
 export interface FeedCardProps {
   item: Garment | BrandProduct;
-  card: Card;
+  /** Null while a garment's odds are still being worked out: its name shows, the fit line fills in. */
+  card: Card | null;
   saved: boolean;
   onOpen: () => void;
   onSave: () => void;
@@ -31,32 +32,44 @@ export function feedCardValue(card: Card): string {
  * how far to trust it. No box: the photo, then the words. The heart saves it.
  */
 export function FeedCard({ item, card, saved, onOpen, onSave, height }: FeedCardProps) {
-  const trust = TRUST_WORD[card.trust];
+  const brand = card?.brand ?? ('chartKey' in item ? BODY_CHARTS[item.chartKey].name : item.brand);
+  const name = card?.name ?? ('chartKey' in item ? item.title : item.name);
+  const trust = card && TRUST_WORD[card.trust];
   return (
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${card.brand} ${card.name}`}
-        accessibilityValue={{ text: feedCardValue(card) }}
+        accessibilityLabel={`${brand} ${name}`}
+        accessibilityValue={card ? { text: feedCardValue(card) } : undefined}
         onPress={onOpen}
         style={({ pressed }) => pressed && styles.pressed}>
         <View style={[styles.photo, { height }]}>
           {'chartKey' in item ? <BrandPhoto product={item} style={StyleSheet.absoluteFill} width={600} /> : <GarmentIcon garment={item} />}
-          {card.tag && <HangTag size={card.tag} style={styles.tag} />}
+          {card?.tag && <HangTag size={card.tag} style={styles.tag} />}
         </View>
         <View style={styles.brandRow}>
           <Text style={styles.small} numberOfLines={1}>
-            {card.brand}
+            {brand}
           </Text>
-          {card.price && <Text style={[styles.small, styles.num]}>{card.price}</Text>}
+          {card?.price && <Text style={[styles.small, styles.num]}>{card.price}</Text>}
         </View>
-        <Text style={styles.name}>{card.name}</Text>
-        <Text style={styles.line}>{card.line}</Text>
-        <Text style={[styles.trust, { color: toneColor[trust.tone] }]}>{trust.word}</Text>
+        <Text style={styles.name}>{name}</Text>
+        {card && trust ? (
+          <>
+            <Text style={styles.line}>{card.line}</Text>
+            <Text style={[styles.trust, { color: toneColor[trust.tone] }]}>{trust.word}</Text>
+          </>
+        ) : (
+          // Bars the height of the two lines, so nothing jumps when they arrive.
+          <View testID="feed-card-pending" style={styles.pending}>
+            <View style={[styles.bar, { width: '80%' }]} />
+            <View style={[styles.bar, { width: '35%' }]} />
+          </View>
+        )}
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Save ${card.brand} ${card.name}`}
+        accessibilityLabel={`Save ${brand} ${name}`}
         accessibilityState={{ selected: saved }}
         onPress={onSave}
         style={({ pressed }) => [styles.save, { top: height - 48 }, pressed && styles.pressed]}>
@@ -95,5 +108,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
+  pending: { gap: 8, paddingTop: 6, paddingBottom: 4 },
+  bar: { height: 10, borderRadius: 5, backgroundColor: colors.line },
   pressed: { opacity: 0.7 },
 });

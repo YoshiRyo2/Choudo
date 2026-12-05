@@ -59,3 +59,13 @@ test('a catalogue garment: its drawing or photo, no price', async () => {
   expect(screen.getByRole('button', { name: `${tee.brand} ${tee.name}` })).toBeTruthy();
   expect(screen.queryByText(/\$/)).toBeNull();
 });
+
+test('a garment whose odds aren’t worked out yet: its name now, bars where the fit line will be', async () => {
+  const tee = findGarment('gildan-5000')!;
+  await render(<FeedCard item={tee} card={null} saved={false} onOpen={jest.fn()} onSave={jest.fn()} height={240} />);
+  expect(screen.getByRole('button', { name: `${tee.brand} ${tee.name}` })).toBeTruthy();
+  expect(screen.getByText(tee.name)).toBeTruthy();
+  expect(screen.getByTestId('feed-card-pending')).toBeTruthy();
+  expect(screen.queryByText(/^(Good|Fair|Rough guess)\.$/)).toBeNull();
+  expect(screen.getByRole('button', { name: `Save ${tee.brand} ${tee.name}` })).toBeTruthy();
+});

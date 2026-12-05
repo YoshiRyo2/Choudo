@@ -17,8 +17,6 @@ const read = <T,>(key: string, fallback: T): T => {
 const press = (name: string) => act(() => fireEvent.press(screen.getByRole('button', { name })));
 /** In the Closet only (the Fitting room, mounted behind it, has a Save outfit button too). */
 const pressInCloset = (name: string) => act(() => fireEvent.press(within(screen.getByTestId('closet')).getByRole('button', { name })));
-/** Discover's card fly-off (renderRouter runs on fake timers). */
-const flyOff = () => act(() => jest.advanceTimersByTime(220));
 const go = (href: '/fitting-room' | '/discover' | '/closet') => act(() => router.navigate(href));
 
 beforeEach(() => {
@@ -34,19 +32,20 @@ test('the Closet draws nothing until it is first opened', async () => {
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
 });
 
-test('liked in Discover, it shows in Liked; unliked there, it is back in Discover', async () => {
-  const feed = buildFeed(matching, []);
-  const first = feed[0]!;
+test('saved in For you, it shows in Liked; unliked there, it is back in For you', async () => {
+  const first = buildFeed(matching, [])[0]!;
+  const inGrid = () => within(screen.getByTestId('for-you-grid'));
   await renderRouter(appDir, { initialUrl: '/discover' });
-  await press('Like');
-  await flyOff();
+  await act(() => fireEvent.press(inGrid().getByRole('button', { name: `Save ${first.brand} ${first.name}` })));
   await go('/closet');
-  expect(screen.getByRole('button', { name: `${first.brand} ${first.name}` })).toBeTruthy();
+  // For you stays mounted behind: look in Saved.
+  expect(within(screen.getByTestId('closet')).getByRole('button', { name: `${first.brand} ${first.name}` })).toBeTruthy();
 
-  await press(`Unlike ${first.brand} ${first.name}`);
+  await pressInCloset(`Unlike ${first.brand} ${first.name}`);
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
   await go('/discover');
-  expect(screen.getByText(`${feed.length} to go`)).toBeTruthy();
+  expect(inGrid().getByRole('button', { name: `${first.brand} ${first.name}` })).toBeTruthy();
+  expect(inGrid().getByRole('button', { name: `Save ${first.brand} ${first.name}` }).props.accessibilityState).toMatchObject({ selected: false });
 });
 
 test('the tab is titled Saved, and VoiceOver calls its switcher Saved section', async () => {

@@ -29,7 +29,7 @@ test('/discover (For you) mounts once opened', async () => {
   await act(() => router.navigate('/discover'));
   expect(screen).toHavePathname('/discover');
   expect(screen.getByRole('header', { name: 'For you' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Like' })).toBeTruthy();
+  expect(screen.getByTestId('for-you-grid')).toBeTruthy();
 });
 
 test('the Fitting room mounts, pushed over the tabs', async () => {
