@@ -79,6 +79,15 @@ test('Liked skips a liked sample; storage keeps the like', async () => {
   expect(stored()).toEqual(before);
 });
 
+test('a liked brand product is skipped in a store build; storage keeps the like', async () => {
+  const liked = [...swipes, { garmentId: 'edikted:11261568417959', sizeShown: 'M', liked: true, at }];
+  Storage.setItemSync(STORAGE_KEYS.swipes, JSON.stringify(liked));
+  await renderRouter(appDir, { initialUrl: '/closet' });
+  expect(inCloset().queryByText(/Edikted/)).toBeNull();
+  expect(inCloset().getByText('All 1')).toBeTruthy();
+  expect(JSON.parse(Storage.getItemSync(STORAGE_KEYS.swipes)!)).toEqual(liked);
+});
+
 test('a stored outfit with a Fieldline item does not crash and is not shown', async () => {
   const before = stored();
   await renderRouter(appDir, { initialUrl: '/closet' });

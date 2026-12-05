@@ -64,7 +64,7 @@ function answerWith(by: { chart?: () => Promise<Response>; product?: () => Promi
 async function open(body: BodyInput = WOMENS) {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(body));
   Storage.setItemSync(STORAGE_KEYS.units, JSON.stringify('metric'));
-  await renderRouter(appDir, { initialUrl: '/' });
+  await renderRouter(appDir, { initialUrl: '/check' });
 }
 
 /** Paste `text` and press Check size, then let the requests finish. */
@@ -232,7 +232,7 @@ describe('errors', () => {
     Storage.setItemSync(STORAGE_KEYS.fetched, JSON.stringify(stored));
     forgetThisLaunch();
     answerWith({ chart: () => Promise.reject(new TypeError('offline')), product: () => Promise.reject(new TypeError('offline')) });
-    await renderRouter(appDir, { initialUrl: '/' });
+    await renderRouter(appDir, { initialUrl: '/check' });
     await checkLink(TEE_URL);
     expect(result().getByRole('header', { name: 'Crew Neck T-Shirt' })).toBeTruthy();
   });

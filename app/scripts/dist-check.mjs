@@ -29,8 +29,8 @@ const { PAGES_BASE, PAGES_URL } = await load('build/pagesBase.ts');
 const { GOATCOUNTER_SCRIPT, GOATCOUNTER_TAG } = await load('build/goatCounter.ts');
 const { SEED_GARMENTS } = await load('../packages/core/domain/garments/garments.ts');
 const { localOnlyFiles } = await load('../packages/core/domain/garments/photo.ts');
-const { FETCH_SERVICE, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, BRAND_IMAGE_HOSTS, BRAND_FEED_ON_WEB, WAITLIST_FORM, FIT_FOLLOWUP_FORM } =
-  await load('src/links/service.ts');
+const { FETCH_SERVICE, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, BRAND_FEED_ON_WEB, WAITLIST_FORM, FIT_FOLLOWUP_FORM } = await load('src/links/service.ts');
+const { BRAND_IMAGE_HOSTS } = await load('../packages/core/ui-logic/state/brandFeed.ts');
 const { BODY_CHARTS } = await load('../packages/core/domain/links/bodyCharts.ts');
 const brandProducts = JSON.parse(readFileSync(resolve(appDir, '../packages/core/domain/links/brandProducts.generated.json'), 'utf8')).products;
 

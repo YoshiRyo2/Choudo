@@ -4,7 +4,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useBody } from '@/hooks/use-body';
 import { colors } from '@/theme';
 
-/** Check a link, For you, Saved, Your size. The Fitting room isn't a tab: Try it on pushes it over them. */
+/** For you, Check a link, Saved, Your size. The Fitting room isn't a tab: Try it on pushes it over them. */
 export default function TabsLayout() {
   const [body] = useBody();
   // First run: nothing to fit until we know the body.
@@ -12,14 +12,14 @@ export default function TabsLayout() {
 
   return (
     <NativeTabs tintColor={colors.ink}>
-      {/* First: the app opens here (src/app/index.tsx redirects to it). */}
-      <NativeTabs.Trigger name="check">
-        <NativeTabs.Trigger.Icon sf="link" md="link" />
-        <NativeTabs.Trigger.Label>Check a link</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
+      {/* The website's order. The app opens on For you, or on Check a link when it has no brand products (src/app/index.tsx). */}
       <NativeTabs.Trigger name="discover">
         <NativeTabs.Trigger.Icon sf="square.grid.2x2" md="grid_view" />
         <NativeTabs.Trigger.Label>For you</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="check">
+        <NativeTabs.Trigger.Icon sf="link" md="link" />
+        <NativeTabs.Trigger.Label>Check a link</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="closet">
         <NativeTabs.Trigger.Icon sf="heart" md="favorite" />

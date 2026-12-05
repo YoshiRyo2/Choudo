@@ -4,7 +4,12 @@ import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment, GARMENTS, publicGarments, type Garment } from '@choudo/core/domain/garments';
 import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
-import { defaultSize, middleSize } from '@choudo/core/ui-logic/state/outfit';
+import { middleSize } from '@choudo/core/ui-logic/state/outfit';
+
+import type { BrandProduct } from '@choudo/core/domain/links';
+import { brandAnswer } from '@choudo/core/ui-logic/brandText';
+
+import { bustM, fakeProduct } from '@/tests/fixtures/brand-products';
 
 import { Liked } from './liked';
 
@@ -19,9 +24,12 @@ async function show(
   likedIds: string[],
   model: BodyModel = estimateBody({ heightCm: 170, weightKg: 65, bodyType: 'mens' }),
   garments: readonly Garment[] = GARMENTS,
+  brandProducts: readonly BrandProduct[] = [],
 ) {
   const props = { onOpen: jest.fn(), onUnlike: jest.fn(), onFolders: jest.fn(), onOpenDiscover: jest.fn() };
-  await render(<Liked model={model} preference={preference} garments={garments} likedIds={likedIds} folderCount={() => 0} {...props} />);
+  await render(
+    <Liked model={model} preference={preference} garments={garments} brandProducts={brandProducts} likedIds={likedIds} folderCount={() => 0} {...props} />,
+  );
   return props;
 }
 const tiles = () => screen.getAllByTestId(/^garment-tile-/).map((t) => t.props.accessibilityLabel);
@@ -92,11 +100,55 @@ describe('tiles fill in one at a time', () => {
     expect(screen.queryAllByTestId('tile-skeleton')).toHaveLength(0);
   });
 
-  test('tapping a tile before its odds are in opens it in its default size', async () => {
+  test('tapping a tile before its odds are in still opens it', async () => {
     const fresh = estimateBody({ heightCm: 166, weightKg: 61, bodyType: 'mens' });
     const { onOpen } = await show([bottom.id], fresh);
     expect(screen.getAllByTestId('tile-skeleton')).toHaveLength(1);
     await fireEvent.press(screen.getByRole('button', { name: `${bottom.brand} ${bottom.name}` }));
-    expect(onOpen).toHaveBeenCalledWith(bottom, defaultSize(fresh, bottom, preference));
+    expect(onOpen).toHaveBeenCalledWith(bottom);
+  });
+});
+
+describe('liked brand products', () => {
+  // A garment tile's odds would fill in after the test: keep the clock still.
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const lace = fakeProduct(1);
+  const dress = fakeProduct(2, { title: 'Slip Dress 2', kind: 'dress' });
+  const womens = (ids: string[], products: readonly BrandProduct[] = [lace, dress]) =>
+    show(ids, bustM, GARMENTS.filter((g) => g.category !== 'onepiece'), products);
+
+  test('one shows with its photo, your size by the brand’s chart, its own Shop, and opens its item page', async () => {
+    const { onOpen } = await womens([lace.id, top.id]);
+    expect(tiles()).toEqual(['Edikted Lace Top 1', `${top.brand} ${top.name}`]);
+    expect(screen.getAllByLabelText('Edikted Lace Top 1').some((el) => el.props.contentFit === 'cover')).toBe(true);
+    expect(screen.getByText(brandAnswer(lace, bustM).headline)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Shop at Edikted' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Add to folder' })).toHaveLength(1);
+    await fireEvent.press(screen.getByTestId(`garment-tile-${lace.id}`));
+    expect(onOpen).toHaveBeenCalledWith(lace);
+  });
+
+  test('the heart unlikes it', async () => {
+    const { onUnlike } = await womens([lace.id]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Unlike Edikted Lace Top 1' }));
+    expect(onUnlike).toHaveBeenCalledWith(lace.id);
+  });
+
+  test('a liked product no longer in the generated file is skipped, never a crash', async () => {
+    await womens(['edikted:gone', lace.id]);
+    expect(tiles()).toEqual(['Edikted Lace Top 1']);
+    expect(screen.getByText('All 1')).toBeTruthy();
+  });
+
+  test('a liked brand dress brings the Dresses filter, even with no dress in the catalogue', async () => {
+    await womens([dress.id, top.id]);
+    await fireEvent.press(screen.getByText('Dresses'));
+    expect(tiles()).toEqual(['Edikted Slip Dress 2']);
+  });
+
+  test('none shown (a store build): a liked one is skipped', async () => {
+    await womens([lace.id, top.id], []);
+    expect(tiles()).toEqual([`${top.brand} ${top.name}`]);
   });
 });

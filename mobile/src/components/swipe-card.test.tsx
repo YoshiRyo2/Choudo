@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
 import {
   GestureHandlerRootView,
   State,
@@ -7,15 +8,16 @@ import {
 } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as Reanimated from 'react-native-reanimated';
-import { estimateBody } from '@choudo/core/domain/body';
-import { preferenceSpec } from '@choudo/core/domain/fit';
-import { findGarment } from '@choudo/core/domain/garments';
 import { tilt, type SwipeOutcome } from '@choudo/core/ui-logic/components/SwipeCard/swipe';
-import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
-import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
-import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
 
 import { decideDrag, leanFor, SwipeCard } from './swipe-card';
+
+/** Reduce Motion, as the system reports it (Reanimated's test mode says off). */
+let mockReduced = false;
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return { __esModule: true, ...actual, default: actual.default, useReducedMotion: () => mockReduced };
+});
 
 test('a drag past a third of the card decides; short and slow snaps back', () => {
   expect(decideDrag(100, 0, 320)).toBe('like');
@@ -34,25 +36,17 @@ test("the card's lean while dragged is swipe.ts's tilt", () => {
   expect(leanFor(50, 0)).toBe(tilt(50, 0));
 });
 
-const model = estimateBody({ heightCm: 170, weightKg: 65, bodyType: 'mens' });
-const preference = preferenceSpec(null, null);
-const tee = findGarment('gildan-5000')!;
-const suggested = suggestedFit(model, tee, preference);
-const verdict = verdictLine(garmentOdds(model, tee, preference), suggested.fit.sizeLabel, tee);
-
 const element = (leaving: SwipeOutcome, interactive: boolean, onDecide: jest.Mock, onOpen: jest.Mock) => (
   <GestureHandlerRootView>
     <SwipeCard
-      garment={tee}
-      body={model.measurements}
-      fit={suggested.fit}
-      recommended={suggested.recommended}
-      verdict={verdict}
+      accessibilityLabel="Edikted Lace Top 1"
+      accessibilityValue="M, for you. By Edikted’s chart, you’re an M. Fair."
       leaving={leaving}
       interactive={interactive}
       onDecide={onDecide}
-      onOpen={onOpen}
-    />
+      onOpen={onOpen}>
+      <Text>Lace Top 1</Text>
+    </SwipeCard>
   </GestureHandlerRootView>
 );
 
@@ -62,7 +56,7 @@ async function show(props: { interactive?: boolean } = {}) {
   const interactive = props.interactive ?? true;
   await render(element(null, interactive, onDecide, onOpen));
   const leave = (leaving: SwipeOutcome) => screen.rerender(element(leaving, interactive, onDecide, onOpen));
-  return { onDecide, onOpen, leave, card: screen.getByLabelText(`${tee.brand} ${tee.name}`) };
+  return { onDecide, onOpen, leave, card: screen.getByLabelText('Edikted Lace Top 1') };
 }
 
 type Drawn = { transform: ({ translateX?: number; rotate?: string })[] };
@@ -70,17 +64,14 @@ type Drawn = { transform: ({ translateX?: number; rotate?: string })[] };
 const drawn = (el: unknown) => (Reanimated.getAnimatedStyle as unknown as (c: unknown) => Drawn)(el);
 const rotation = (el: unknown) => parseFloat(drawn(el).transform.find((t) => t.rotate)!.rotate!);
 
-test('the card shows the brand, name, size line and verdict', async () => {
+test('the card shows what it is given', async () => {
   await show();
-  expect(screen.getByText(tee.brand)).toBeTruthy();
-  expect(screen.getByText(tee.name)).toBeTruthy();
-  expect(screen.getByText(sizeLine(suggested.fit.sizeLabel, suggested.recommended))).toBeTruthy();
-  expect(screen.getByText(verdict.headline)).toBeTruthy();
+  expect(screen.getByText('Lace Top 1')).toBeTruthy();
 });
 
-test('VoiceOver reads the size line and the verdict after the name', async () => {
+test('VoiceOver reads its value after the name', async () => {
   const { card } = await show();
-  expect(card.props.accessibilityValue).toEqual({ text: `${sizeLine(suggested.fit.sizeLabel, suggested.recommended)}. ${verdict.headline}` });
+  expect(card.props.accessibilityValue).toEqual({ text: 'M, for you. By Edikted’s chart, you’re an M. Fair.' });
 });
 
 test('flying off, the card leans over as it goes, not in one jump', async () => {
@@ -99,9 +90,9 @@ test('flying off, the card leans over as it goes, not in one jump', async () => 
   }
 });
 
-test('VoiceOver can like, pass or open Fit details from the card', async () => {
+test('VoiceOver can save, pass or open it from the card', async () => {
   const { onDecide, onOpen, card } = await show();
-  expect(card.props.accessibilityActions.map((a: { label: string }) => a.label)).toEqual(['Like', 'Pass', 'Fit details']);
+  expect(card.props.accessibilityActions.map((a: { label: string }) => a.label)).toEqual(['Save', 'Pass', 'Open']);
   await act(() =>
     fireEvent(card, 'accessibilityAction', {
       nativeEvent: { actionName: 'like' },
@@ -171,7 +162,7 @@ describe('dragging the card', () => {
     expect(onDecide).not.toHaveBeenCalled();
   });
 
-  test('a tap opens Fit details', async () => {
+  test('a tap opens it', async () => {
     const { onOpen } = await show();
     await act(async () =>
       fireGestureHandler<TapGesture>(getByGestureTestId('swipe-tap'), [
@@ -184,9 +175,29 @@ describe('dragging the card', () => {
   });
 });
 
-test('a still press of any length, released within 6 pt, opens Fit details (as the web)', async () => {
+test('a still press of any length, released within 6 pt, opens it (as the web)', async () => {
   await show();
   const tap = getByGestureTestId('swipe-tap') as unknown as { config: { maxDurationMs?: number; maxDist?: number } };
   // Gesture Handler's tap gives up after 500 ms unless told otherwise: a minute is "any length".
   expect(tap.config.maxDurationMs).toBeGreaterThanOrEqual(60_000);
+});
+
+test('under Reduce Motion a drag still decides, but the card neither moves nor leans', async () => {
+  mockReduced = true;
+  try {
+    const { onDecide, card } = await show();
+    await act(async () =>
+      fireGestureHandler<PanGesture>(getByGestureTestId('swipe-pan'), [
+        { state: State.BEGAN, translationX: 0 },
+        { state: State.ACTIVE, translationX: 200 },
+      ]),
+    );
+    expect(drawn(card).transform).toEqual([{ translateX: 0 }, { rotate: '0deg' }]);
+    await act(async () =>
+      fireGestureHandler<PanGesture>(getByGestureTestId('swipe-pan'), [{ state: State.END, translationX: 200, velocityX: 0 }]),
+    );
+    expect(onDecide).toHaveBeenCalledWith('like');
+  } finally {
+    mockReduced = false;
+  }
 });

@@ -3,7 +3,18 @@ import { estimateBody, type BodyInput } from '../domain/body';
 import type { BrandProduct } from '../domain/links';
 import { brandChartAnswer } from './brandText';
 import { bodyChartWhy } from './checkText';
-import { brandSizeLine, needsBetterFit, shopSize, tapeMarks } from './itemText';
+import {
+  ALSO_FITS_YOU,
+  brandSizeLine,
+  forYouLine,
+  MEASUREMENTS_STAY,
+  needsBetterFit,
+  photoCredit,
+  shopSize,
+  sizeTagNote,
+  tapeMarks,
+  tryInFittingRoom,
+} from './itemText';
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 /** FAKE: a made-up product, sized by Edikted's real chart. */
@@ -124,5 +135,20 @@ describe('tapeMarks', () => {
 
   it('a men’s body has a chest', () => {
     expect(tapeMarks(brandChartAnswer(top, bodyWith({ chestCm: 87 }, 'mens')), top, 'mens')[0]!.label).toBe('chest');
+  });
+});
+
+describe('the item page’s fixed words, one copy for the website and the phone', () => {
+  it('says them as the website always has', () => {
+    expect(MEASUREMENTS_STAY).toBe('Your measurements never leave your phone.');
+    expect(ALSO_FITS_YOU).toBe('Also fits you');
+    expect(photoCredit('Edikted')).toBe('Photo: Edikted, shown unchanged');
+    expect(forYouLine('M')).toBe('M for you');
+    expect(tryInFittingRoom('3XL')).toBe('Try 3XL in the fitting room');
+  });
+
+  it('the hang tag says your size, or the one you’re trying on', () => {
+    expect(sizeTagNote('M', 'M')).toBe('your size');
+    expect(sizeTagNote('S', 'M')).toBe('trying on');
   });
 });

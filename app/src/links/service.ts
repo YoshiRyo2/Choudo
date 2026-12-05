@@ -17,13 +17,11 @@ export const ZARA_IMAGE_HOST = 'static.zara.net';
  */
 export const ZARA_ON_WEB = false;
 
-/** Where the brands' product photos are: For you's brand cards show an <img> from no other site. */
-export const BRAND_IMAGE_HOSTS: readonly string[] = ['cdn.shopify.com'];
-
 /**
  * Whether the public site shows brand products (For you's cards, liked ones in the Closet). Off until
  * affiliate approval; development and Test mode always show them. Before turning it on, say in
- * public/privacy.html that For you loads photos from BRAND_IMAGE_HOSTS.
+ * public/privacy.html that For you loads photos from BRAND_IMAGE_HOSTS
+ * (packages/core/ui-logic/state/brandFeed.ts).
  */
 export const BRAND_FEED_ON_WEB: boolean = false;
 

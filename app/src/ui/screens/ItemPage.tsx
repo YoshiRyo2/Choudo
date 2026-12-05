@@ -5,7 +5,7 @@ import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
-import { shopSize } from '@choudo/core/ui-logic/itemText';
+import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopSize } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
@@ -68,7 +68,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       photo={
         <>
           <BrandPhoto product={product} className="item-page__img" sizes="(min-width: 768px) 50vw, 100vw" />
-          <span className="item-page__credit">Photo: {brand}, shown unchanged</span>
+          <span className="item-page__credit">{photoCredit(brand)}</span>
           {yours !== null && <SizeTag size={size} yours={yours} />}
         </>
       }
@@ -79,17 +79,17 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       <BrandFit product={product} model={model} yours={yours} tagged={yours !== null} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <div className="item-page__shop">
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopSize(size, product.sizesInStock)} />
-        <p>Your measurements never leave your phone.</p>
+        <p>{MEASUREMENTS_STAY}</p>
       </div>
       {others.length > 0 && (
         <section className="item-page__also" aria-labelledby="also-fits">
-          <h2 id="also-fits">Also fits you</h2>
+          <h2 id="also-fits">{ALSO_FITS_YOU}</h2>
           <ul>
             {others.map((other) => (
               <li key={other.id}>
                 <button type="button" onClick={() => onOpen(other)}>
                   <BrandPhoto product={other} className="item-page__also-img" sizes="(min-width: 768px) 17vw, 33vw" />
-                  <span className="item-page__also-brand">{BODY_CHARTS[other.chartKey].name}</span> <span>{brandAnswer(other, model).size} for you</span>
+                  <span className="item-page__also-brand">{BODY_CHARTS[other.chartKey].name}</span> <span>{forYouLine(brandAnswer(other, model).size)}</span>
                 </button>
               </li>
             ))}

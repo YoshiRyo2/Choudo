@@ -20,11 +20,10 @@ test('first launch, nothing stored: lands on Body, not the tabs', async () => {
   expect(screen).toHavePathname('/body');
 });
 
-test('a stored body opens the Check tab', async () => {
+test('a stored body opens the tabs: For you in development (it has brand products)', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 175, weightKg: 70, bodyType: 'mens' }));
   await renderRouter(appDir, { initialUrl: '/' });
-  expect(screen).toHavePathname('/check');
-  expect(screen.getByRole('header', { name: 'What size should I buy?' })).toBeTruthy();
+  expect(screen).toHavePathname('/discover');
 });
 
 test('the Fitting room opens on its own, with a Back button home', async () => {
@@ -33,9 +32,9 @@ test('the Fitting room opens on its own, with a Back button home', async () => {
   expect(screen).toHavePathname('/fitting-room');
   expect(screen.getByRole('button', { name: 'Edit body' })).toBeTruthy();
   expect(within(screen.getByTestId('stage')).getByLabelText(/^Mannequin, 175 cm tall/)).toBeTruthy();
-  // A cold start straight into it: nothing to go back to, so Back goes home (Check a link).
+  // A cold start straight into it: nothing to go back to, so Back goes home (For you in development).
   await fireEvent.press(backButton());
-  expect(screen).toHavePathname('/check');
+  expect(screen).toHavePathname('/discover');
 });
 
 test('a corrupt stored body is treated as none', async () => {
@@ -52,14 +51,14 @@ test('Edit body in the Fitting room opens Your size', async () => {
 });
 
 // Last: it saves through the hooks, and what they save lasts the rest of this file.
-test('first run end to end: Your size, then straight to Check a link', async () => {
+test('first run end to end (development): Your size, then straight to For you', async () => {
   await renderRouter(appDir, { initialUrl: '/' });
   expect(screen).toHavePathname('/body');
   await fireEvent.press(screen.getByText('cm, kg'));
   await fireEvent.changeText(screen.getByLabelText('Height'), '170');
   await fireEvent.changeText(screen.getByLabelText('Weight'), '65');
-  await fireEvent.press(screen.getByRole('button', { name: 'Start checking sizes' }));
-  expect(screen).toHavePathname('/check');
+  await fireEvent.press(screen.getByRole('button', { name: 'Show me clothes that fit' }));
+  expect(screen).toHavePathname('/discover');
   expect(JSON.parse(Storage.getItemSync(STORAGE_KEYS.body)!)).toMatchObject({ heightCm: 170, weightKg: 65 });
   expect(Storage.getItemSync(STORAGE_KEYS.anchor)).toBeNull();
 });

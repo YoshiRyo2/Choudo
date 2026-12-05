@@ -56,7 +56,8 @@ test('from browsing: "Try L in the fitting room" wears it and goes to the Fittin
   expect(screen).toHavePathname('/fitting-room');
   // dismissTo replaced the sheet: Back still leads somewhere sensible, the tabs.
   await fireEvent.press(backButton());
-  expect(screen).toHavePathname('/check');
+  // Home: For you in development (it has brand products).
+  expect(screen).toHavePathname('/discover');
 });
 
 test('a jacket worn in the Fitting room is read over the top under it', async () => {
@@ -70,8 +71,8 @@ test('a jacket worn in the Fitting room is read over the top under it', async ()
 
 test('an unknown garment closes the sheet', async () => {
   await renderRouter(appDir, { initialUrl: '/fit-details?garmentId=garment-that-does-not-exist&size=L&from=fitting' });
-  // A cold start: nothing to go back to, so home (the Check tab).
-  expect(screen).toHavePathname('/check');
+  // A cold start: nothing to go back to, so home (For you in development).
+  expect(screen).toHavePathname('/discover');
   expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
 });
 

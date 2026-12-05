@@ -45,6 +45,8 @@ export default function RootLayout() {
           <Stack.Screen name="fitting-room" />
           <Stack.Screen name="body" />
           <Stack.Screen name="fit-reference" />
+          {/* A piece's page, full screen over the tabs (its own Back button on the photo). */}
+          <Stack.Screen name="item/[id]" />
           <Stack.Screen
             name="fit-details"
             options={{

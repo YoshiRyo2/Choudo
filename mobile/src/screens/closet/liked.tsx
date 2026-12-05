@@ -3,21 +3,26 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
+import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import { brandAnswer } from '@choudo/core/ui-logic/brandText';
 import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
-import { defaultSize, suggestedSize } from '@choudo/core/ui-logic/state/outfit';
+import { categoryOf } from '@choudo/core/ui-logic/state/feed';
+import { suggestedSize } from '@choudo/core/ui-logic/state/outfit';
 
+import { BrandPhoto } from '@/components/brand-photo';
 import { Button } from '@/components/button';
 import { FoldersButton } from '@/components/folders-button';
 import { GarmentBadge } from '@/components/garment-badge';
 import { GarmentIcon } from '@/components/garment-icon';
 import { Segmented } from '@/components/segmented';
+import { ShopButton } from '@/components/shop-button';
 import { ThemedText } from '@/components/themed-text';
 import { toneColor } from '@/components/tone';
 import { useOddsQueue } from '@/hooks/use-odds-queue';
-import { colors, fonts, spacing } from '@/theme';
+import { colors, fonts, radius, spacing } from '@/theme';
 
-import { Heart, Tile, TILE_GAP, TileActions, tileText } from './tile';
+import { Heart, Tile, TILE_GAP, TileActions, tileText, useTileWidth } from './tile';
 
 type Filter = 'all' | GarmentCategory;
 
@@ -26,11 +31,14 @@ export interface LikedProps {
   preference: PreferenceSpec;
   /** Every garment the app may show: likes for any other (gone, or a sample in a store build) are skipped. */
   garments: readonly Garment[];
-  /** Liked garment ids, newest first (closet.liked). */
+  /** The brand products the app shows (none in a store build until the flag is on): a like for any other is skipped. */
+  brandProducts: readonly BrandProduct[];
+  /** Liked ids (garments and brand products), newest first (closet.liked). */
   likedIds: string[];
   /** How many folders a garment is in. */
   folderCount: (garmentId: string) => number;
-  onOpen: (garment: Garment, size: string) => void;
+  /** Open its item page. */
+  onOpen: (item: Garment | BrandProduct) => void;
   onUnlike: (garmentId: string) => void;
   onFolders: (garment: Garment) => void;
   onOpenDiscover: () => void;
@@ -50,20 +58,36 @@ const FILTER_WORD: Record<Filter, string> = { all: 'garments', top: 'tops', bott
 
 /**
  * Everything you've liked, newest first, filterable by tops, bottoms, jackets and dresses
- * (the web LikedTab). Each tile's size and verdict fill in as its odds are worked out.
+ * (the web LikedTab): garments and brand products. A garment tile's size and verdict fill in as its
+ * odds are worked out; a brand product says your size by the brand's chart and has its own Shop.
+ * Every tile opens its item page.
  */
-export function Liked({ model, preference, garments, likedIds, folderCount, onOpen, onUnlike, onFolders, onOpenDiscover, active = true }: LikedProps) {
+export function Liked({
+  model,
+  preference,
+  garments,
+  brandProducts,
+  likedIds,
+  folderCount,
+  onOpen,
+  onUnlike,
+  onFolders,
+  onOpenDiscover,
+  active = true,
+}: LikedProps) {
   const [picked, setFilter] = useState<Filter>('all');
-  // Likes for garments the app doesn't show (gone, or a sample in a store build) are skipped; storage keeps them.
-  const liked = useMemo(() => shownLikes(likedIds, garments), [likedIds, garments]);
-  // A category with no garments at all gets no filter.
+  // Likes for pieces the app doesn't show (gone, a sample in a store build, a product no longer in the
+  // generated file) are skipped; storage keeps them.
+  const liked = useMemo(() => shownLikes<Garment | BrandProduct>(likedIds, [...garments, ...brandProducts]), [likedIds, garments, brandProducts]);
+  // A category with nothing in it at all gets no filter.
   const filters = useMemo(() => {
-    const inCatalogue = categoriesIn(garments);
+    const inCatalogue = new Set([...categoriesIn(garments), ...liked.map(categoryOf)]);
     return FILTERS.filter((f) => f.value === 'all' || inCatalogue.has(f.value));
-  }, [garments]);
+  }, [garments, liked]);
   const filter = filters.some((f) => f.value === picked) ? picked : 'all';
-  const shown = useMemo(() => (filter === 'all' ? liked : liked.filter((g) => g.category === filter)), [liked, filter]);
-  const odds = useOddsQueue(model, preference, shown, { active });
+  const shown = useMemo(() => (filter === 'all' ? liked : liked.filter((g) => categoryOf(g) === filter)), [liked, filter]);
+  const shownGarments = useMemo(() => shown.filter((g): g is Garment => !('chartKey' in g)), [shown]);
+  const odds = useOddsQueue(model, preference, shownGarments, { active });
 
   if (liked.length === 0) {
     return (
@@ -100,7 +124,9 @@ export function Liked({ model, preference, garments, likedIds, folderCount, onOp
           {`No liked ${FILTER_WORD[filter]} yet.`}
         </ThemedText>
       }
-      renderItem={({ item: g }) => {
+      renderItem={({ item }) => {
+        if ('chartKey' in item) return <BrandTile product={item} model={model} onOpen={() => onOpen(item)} onUnlike={onUnlike} />;
+        const g = item;
         const o = odds.get(g.id);
         const pick = o ? suggestedSize(o, g) : null;
         const size = pick?.size ?? null;
@@ -112,7 +138,7 @@ export function Liked({ model, preference, garments, likedIds, folderCount, onOp
               accessibilityRole="button"
               accessibilityLabel={`${g.brand} ${g.name}`}
               accessibilityValue={pick && verdict ? { text: `${sizeLine(pick.size, pick.recommended)}. ${verdict.headline}` } : undefined}
-              onPress={() => onOpen(g, size ?? defaultSize(model, g, preference))}
+              onPress={() => onOpen(g)}
               style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
               <View style={styles.icon}>
                 <GarmentIcon garment={g} />
@@ -151,7 +177,47 @@ export function Liked({ model, preference, garments, likedIds, folderCount, onOp
   );
 }
 
+/** A liked brand product (the website's BrandTile): its photo, your size by the brand's chart, and where to buy it. */
+function BrandTile({ product, model, onOpen, onUnlike }: { product: BrandProduct; model: BodyModel; onOpen: () => void; onUnlike: (id: string) => void }) {
+  const width = useTileWidth();
+  const brand = BODY_CHARTS[product.chartKey].name;
+  const answer = brandAnswer(product, model);
+  return (
+    <Tile>
+      <Pressable
+        testID={`garment-tile-${product.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${brand} ${product.title}`}
+        accessibilityValue={{ text: [answer.headline, ...answer.notes].join(' ') }}
+        onPress={onOpen}
+        style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
+        {/* The tile's inner width (10 pt padding either side), 2:3. */}
+        <BrandPhoto product={product} style={[styles.photo, { width: width - 22, height: (width - 22) * 1.5 }]} width={400} />
+        <Text style={tileText.brand}>{brand}</Text>
+        <Text style={tileText.name}>{product.title}</Text>
+        {[answer.headline, ...answer.notes].map((line) => (
+          <Text key={line} style={tileText.size}>
+            {line}
+          </Text>
+        ))}
+      </Pressable>
+      <TileActions>
+        <ShopButton product={product} variant="outline" buttonSize="sm" />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Unlike ${brand} ${product.title}`}
+          onPress={() => onUnlike(product.id)}
+          hitSlop={2}
+          style={({ pressed }) => [styles.heart, pressed && styles.pressed]}>
+          <Heart />
+        </Pressable>
+      </TileActions>
+    </Tile>
+  );
+}
+
 const styles = StyleSheet.create({
+  photo: { marginBottom: 6, borderRadius: radius.s },
   list: { gap: TILE_GAP, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   row: { gap: TILE_GAP, alignItems: 'flex-start' },
   main: { alignItems: 'flex-start', gap: 2 },

@@ -71,3 +71,15 @@ test('usePreference follows the stored fit style, the same object while it is un
   await rerender({});
   expect(result.current).toBe(first);
 });
+
+test('toggle saves in the size shown, and a second toggle unsaves (a pass, out of every folder)', async () => {
+  const { result } = await renderHook(() => useCloset());
+  await act(() => result.current.toggle('edikted:1', 'M'));
+  expect(result.current.liked[0]).toBe('edikted:1');
+  expect(result.current.swipes.find((s) => s.garmentId === 'edikted:1')).toMatchObject({ sizeShown: 'M', liked: true });
+  await act(() => result.current.createFolderWith('Tops', { kind: 'garment', id: 'edikted:1' }));
+  await act(() => result.current.toggle('edikted:1', 'M'));
+  expect(result.current.liked).not.toContain('edikted:1');
+  expect(result.current.swipes.find((s) => s.garmentId === 'edikted:1')).toMatchObject({ liked: false });
+  expect(result.current.folders.find((f) => f.name === 'Tops')!.items).toEqual([]);
+});

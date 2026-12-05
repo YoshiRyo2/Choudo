@@ -28,7 +28,7 @@ let fetchMock: jest.Mock;
 
 async function open(body: BodyInput = TYPED) {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(body));
-  await renderRouter(appDir, { initialUrl: '/' });
+  await renderRouter(appDir, { initialUrl: '/check' });
 }
 
 async function checkLink(text: string) {

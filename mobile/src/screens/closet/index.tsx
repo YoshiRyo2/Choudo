@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
+import type { BrandProduct } from '@choudo/core/domain/links';
 import { foldersContaining } from '@choudo/core/ui-logic/state/closet';
 import type { FolderItem, Outfit } from '@choudo/core/ui-logic/state/stored';
 
@@ -23,10 +24,13 @@ export interface ClosetProps {
   preference: PreferenceSpec;
   /** Every garment the app may show (useGarments): likes, folder items and outfits that point elsewhere are skipped. */
   garments: readonly Garment[];
+  /** The brand products the app shows (useBrandProducts): liked ones show in Liked, not in folders or outfits yet. */
+  brandProducts: readonly BrandProduct[];
   closet: ClosetState;
   /** What's on the mannequin in the Fitting room (resolved). */
   current: Outfit;
-  onOpenGarment: (garment: Garment, size: string) => void;
+  /** Open a liked piece's item page. */
+  onOpenItem: (item: Garment | BrandProduct) => void;
   /** File an item into folders (the folder picker). */
   onFolders: (item: FolderItem, title: string) => void;
   onOpenFolder: (folderId: string) => void;
@@ -75,9 +79,10 @@ export function Closet(props: ClosetProps) {
             model={model}
             preference={preference}
             garments={garments}
+            brandProducts={props.brandProducts}
             likedIds={closet.liked}
             folderCount={folderCount('garment')}
-            onOpen={props.onOpenGarment}
+            onOpen={props.onOpenItem}
             onUnlike={closet.unlike}
             onFolders={(g) => props.onFolders({ kind: 'garment', id: g.id }, g.name)}
             onOpenDiscover={props.onOpenDiscover}
