@@ -3,12 +3,14 @@ import { useCallback, useState } from 'react';
 
 import { useCloset } from '@/hooks/use-closet';
 import { useWardrobe } from '@/hooks/use-wardrobe';
+import { useBrandProducts } from '@/links/brand-feed';
 import { Closet } from '@/screens/closet';
 import { confirmDelete } from '@/utils/confirm-delete';
 
 export default function ClosetRoute() {
   const wardrobe = useWardrobe();
   const closet = useCloset();
+  const brandProducts = useBrandProducts();
   // All native tabs render at launch: like Discover, draw nothing until this one is opened.
   const [opened, setOpened] = useState(false);
   useFocusEffect(useCallback(() => setOpened(true), []));
@@ -20,9 +22,10 @@ export default function ClosetRoute() {
       model={wardrobe.model}
       preference={wardrobe.preference}
       garments={wardrobe.garments}
+      brandProducts={brandProducts}
       closet={closet}
       current={wardrobe.outfit}
-      onOpenGarment={(garment, size) => router.push({ pathname: '/fit-details', params: { garmentId: garment.id, size, from: 'browse' } })}
+      onOpenItem={(item) => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
       onFolders={(item, title) => router.push({ pathname: '/folder-picker', params: { kind: item.kind, id: item.id, title } })}
       onOpenFolder={(id) => router.push({ pathname: '/folder/[id]', params: { id } })}
       onWear={(outfit) => {

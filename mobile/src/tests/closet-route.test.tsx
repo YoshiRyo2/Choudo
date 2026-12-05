@@ -1,12 +1,13 @@
 import Storage from 'expo-sqlite/kv-store';
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { Alert, type AlertButton } from 'react-native';
-import { catalogueFor, GARMENTS } from '@choudo/core/domain/garments';
+import { catalogueFor, findGarment, GARMENTS } from '@choudo/core/domain/garments';
 import { buildFeed } from '@choudo/core/ui-logic/state/feed';
 import { EMPTY_OUTFIT, STORAGE_KEYS, type Folder, type Outfit, type SavedOutfit } from '@choudo/core/ui-logic/state/stored';
 
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
+import { useBrandProducts } from '@/links/brand-feed';
 
 const appDir = './src/app';
 const matching = catalogueFor(GARMENTS, 'mens', 'matching');
@@ -46,6 +47,24 @@ test('saved in For you, it shows in Liked; unliked there, it is back in For you'
   await go('/discover');
   expect(inGrid().getByRole('button', { name: `${first.brand} ${first.name}` })).toBeTruthy();
   expect(inGrid().getByRole('button', { name: `Save ${first.brand} ${first.name}` }).props.accessibilityState).toMatchObject({ selected: false });
+});
+
+test('a liked brand product shows in Saved and opens its item page', async () => {
+  const product = (await renderHook(() => useBrandProducts())).result.current.find((p) => p.chartKey === 'edikted')!;
+  Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } }));
+  Storage.setItemSync(STORAGE_KEYS.swipes, JSON.stringify([{ garmentId: product.id, sizeShown: 'M', liked: true, at: '2026-11-01T00:00:00.000Z' }]));
+  await renderRouter(appDir, { initialUrl: '/closet' });
+  await act(() => fireEvent.press(within(screen.getByTestId('closet')).getByTestId(`garment-tile-${product.id}`)));
+  expect(screen).toHavePathname(`/item/${product.id}`);
+  expect(screen.getByRole('header', { name: product.title })).toBeTruthy();
+});
+
+test('a liked garment opens its item page', async () => {
+  Storage.setItemSync(STORAGE_KEYS.swipes, JSON.stringify([{ garmentId: 'gildan-5000', sizeShown: 'M', liked: true, at: '2026-11-01T00:00:00.000Z' }]));
+  await renderRouter(appDir, { initialUrl: '/closet' });
+  const tee = findGarment('gildan-5000')!;
+  await pressInCloset(`${tee.brand} ${tee.name}`);
+  expect(screen).toHavePathname('/item/gildan-5000');
 });
 
 test('the tab is titled Saved, and VoiceOver calls its switcher Saved section', async () => {
