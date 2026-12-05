@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { estimateBody, type BodyInput, type BodyModel } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
@@ -105,4 +106,11 @@ test('a colour swatch stores the product in that colour', async () => {
   expect(black.props.accessibilityState).toMatchObject({ selected: true });
   await fireEvent.press(card().getByRole('radio', { name: 'White' }));
   expect(props.onColor).toHaveBeenCalledWith('00');
+});
+
+test('the photo is at most 360 pt tall, so the sizes and the answer start on the first screen', async () => {
+  await show(uniqlo);
+  const hero = StyleSheet.flatten(card().getByTestId('check-hero').props.style);
+  expect(hero.height).toBeLessThanOrEqual(360);
+  expect(hero.width).toBe((hero.height * 3) / 4);
 });

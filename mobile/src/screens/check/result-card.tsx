@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
@@ -16,7 +16,7 @@ import { FitAnswer } from '@/components/fit-answer';
 import { GarmentIcon } from '@/components/garment-icon';
 import { HangTag } from '@/components/hang-tag';
 import { SizeTabs } from '@/components/size-tabs';
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, radius, spacing } from '@/theme';
 
 export interface ResultCardProps {
   fetched: ReadyFetched;
@@ -32,6 +32,9 @@ export interface ResultCardProps {
   onColor: (colorCode: string) => void;
 }
 
+/** The photo's largest size (the website's): 3:4, at most 360 pt tall, so the sizes and the answer start on the first screen. */
+const PHOTO_MAX_HEIGHT = 360;
+
 /**
  * One checked Uniqlo or Zara product (the website's ResultCard): the brand's photo with your size pinned
  * to it, its sizes, how the picked one fits (the fit engine's answer), its colours, and where to buy it
@@ -45,10 +48,12 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
   const yours = yourSize(odds);
   const colorName = product.colorName ? colourLabel(product.colorName) : null;
   const credit = brandText(productBrand(garment)).photoCredit;
+  const { width } = useWindowDimensions();
+  const photoWidth = Math.min(width - 2 * spacing.md, (PHOTO_MAX_HEIGHT * 3) / 4);
 
   return (
     <View style={styles.card} testID="check-result">
-      <View style={styles.hero}>
+      <View testID="check-hero" style={[styles.hero, { width: photoWidth, height: (photoWidth * 4) / 3 }]}>
         <ProductPhoto key={product.imageUrl} garment={garment} uri={product.imageUrl} name={garment.name} credit={credit} />
         {yours !== null && <HangTag size={size} note={sizeTagNote(size, yours)} scale="item" style={styles.tag} />}
       </View>
@@ -137,7 +142,7 @@ const styles = StyleSheet.create({
   card: { gap: 20 },
   // Uniqlo's and Zara's photos are 3:4; room under it for the tag hanging off its bottom edge.
   hero: {
-    aspectRatio: 3 / 4,
+    alignSelf: 'center',
     marginBottom: 8,
     alignItems: 'center',
     justifyContent: 'center',
