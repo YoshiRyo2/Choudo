@@ -121,8 +121,8 @@ In App Store Connect → your app → the 1.0 version:
 1. **Name:** Choudo. **Subtitle:** a short line, for example "See how each size fits you".
 2. **Description** and **keywords:** what the app does in plain words (sizes compared with the
    brand's size chart, zone by zone; your measurements stay on your phone).
-3. **Support URL:** `https://yoshiryo2.github.io/Choudo/support.html`
-4. **Privacy policy URL:** `https://yoshiryo2.github.io/Choudo/privacy.html`
+3. **Support URL:** `https://trychoudo.com/support.html`
+4. **Privacy policy URL:** `https://trychoudo.com/privacy.html`
 5. **App Privacy:** choose **Data Not Collected**. (True: nothing leaves the phone; see the
    privacy policy.)
 6. **Age rating:** answer the questionnaire (no to everything applies).

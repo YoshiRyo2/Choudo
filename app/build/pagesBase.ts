@@ -1,8 +1,8 @@
 /**
- * The GitHub Pages project path: the site is served at https://yoshiryo2.github.io/Choudo/.
+ * The path the site is served at: the root of https://trychoudo.com/ (GitHub Pages, custom domain).
  * Used by vite.config.ts (the build's base) and scripts/dist-check.mjs.
  */
-export const PAGES_BASE = '/Choudo/';
+export const PAGES_BASE = '/';
 
 /** The site's full address: link previews (index.html's og:url and og:image) must use it. */
-export const PAGES_URL = `https://yoshiryo2.github.io${PAGES_BASE}`;
+export const PAGES_URL = `https://trychoudo.com${PAGES_BASE}`;

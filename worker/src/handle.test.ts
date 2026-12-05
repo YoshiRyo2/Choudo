@@ -7,7 +7,7 @@ import { ALLOWED_ORIGINS, CACHE_SECONDS, handle, upstreamUrl, USER_AGENT, type D
 
 const CODE = 'E424873-000';
 const BASE = 'https://choudo-fetch.example.workers.dev';
-const SITE = 'https://yoshiryo2.github.io';
+const SITE = 'https://trychoudo.com';
 const OK = JSON.stringify({ status: 'ok', result: { name: 'Crew Neck T-Shirt' } });
 const MISSING = JSON.stringify({ status: 'nok', error: { code: 25 } });
 
@@ -296,10 +296,22 @@ describe('responses', () => {
   });
 });
 
+describe('USER_AGENT', () => {
+  it('names the site, so a brand can see who is asking', () => {
+    expect(USER_AGENT).toContain('https://trychoudo.com/');
+  });
+});
+
 describe('CORS', () => {
-  it('lets exactly the site and the local Vite servers read it', () => {
+  it('lets exactly the site (and its old address, until the move is done) and the local Vite servers read it', () => {
     expect([...ALLOWED_ORIGINS].sort()).toEqual(
-      ['https://yoshiryo2.github.io', 'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173'].sort(),
+      [
+        'https://trychoudo.com',
+        'https://yoshiryo2.github.io',
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:4173',
+      ].sort(),
     );
   });
 
@@ -312,7 +324,18 @@ describe('CORS', () => {
   });
 
   it('gives any other origin (or none) no CORS header', async () => {
-    for (const origin of [undefined, 'https://evil.example', 'https://yoshiryo2.github.io.evil.example', 'http://yoshiryo2.github.io', 'http://localhost:3000', 'null']) {
+    const others = [
+      undefined,
+      'https://evil.example',
+      'https://www.trychoudo.com',
+      'http://trychoudo.com',
+      'https://trychoudo.com.evil.example',
+      'https://yoshiryo2.github.io.evil.example',
+      'http://yoshiryo2.github.io',
+      'http://localhost:3000',
+      'null',
+    ];
+    for (const origin of others) {
       const res = await handle(get(`/uniqlo/${CODE}/details`, origin ? { origin } : {}), deps().d);
       expect(res.headers.get('Access-Control-Allow-Origin'), String(origin)).toBeNull();
     }

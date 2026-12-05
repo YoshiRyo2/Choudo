@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, fonts, spacing } from '@/theme';
 
 /** The privacy policy on the website (app/public/privacy.html), linked from the App Store too. */
-const PRIVACY_URL = 'https://yoshiryo2.github.io/Choudo/privacy.html';
+const PRIVACY_URL = 'https://trychoudo.com/privacy.html';
 
 /** What Choudo is, and that the user's data stays on this phone. A form sheet. */
 export default function About() {

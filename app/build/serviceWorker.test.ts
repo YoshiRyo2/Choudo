@@ -51,8 +51,8 @@ describe('public/sw.js', () => {
   function fetchHandler() {
     const listeners: Record<string, (event: unknown) => void> = {};
     const self = {
-      location: new URL('https://yoshiryo2.github.io/Choudo/sw.js'),
-      registration: { scope: 'https://yoshiryo2.github.io/Choudo/' },
+      location: new URL('https://trychoudo.com/sw.js'),
+      registration: { scope: 'https://trychoudo.com/' },
       addEventListener: (type: string, fn: (event: unknown) => void) => (listeners[type] = fn),
     };
     const pending = () => new Promise(() => {}); // the test only looks at which requests it answers
@@ -70,7 +70,7 @@ describe('public/sw.js', () => {
     expect(handles('https://gc.zgo.at/count.js')).toBe(false);
     expect(handles('https://choudo.goatcounter.com/count?p=fitting-room-opened&e=true&rnd=x')).toBe(false);
     // The site's own files still go through the worker.
-    expect(handles('https://yoshiryo2.github.io/Choudo/assets/index-abc.js')).toBe(true);
-    expect(handles('https://yoshiryo2.github.io/Choudo/?utm_campaign=friends', 'navigate')).toBe(true);
+    expect(handles('https://trychoudo.com/assets/index-abc.js')).toBe(true);
+    expect(handles('https://trychoudo.com/?utm_campaign=friends', 'navigate')).toBe(true);
   });
 });

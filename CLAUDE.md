@@ -321,7 +321,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  does, with their real pixel size)
 app/dev/       landmarks.html + landmarksServer.ts: the picker page and its save endpoint,
                Vite dev server only (apply: 'serve'), never in npm run build
-app/build/     build-only: pagesBase.ts (PAGES_BASE '/Choudo/'), leaveOutLocalPhotos.ts (Vite
+app/build/     build-only: pagesBase.ts (PAGES_BASE '/', PAGES_URL), leaveOutLocalPhotos.ts (Vite
                plugin: deletes local-only photos from dist/), serviceWorker.ts (stamps dist/sw.js),
                goatCounter.ts (adds GoatCounter's script to the production index.html; vite
                preview strips it; never on the dev server or under Vitest)
@@ -644,13 +644,13 @@ npm run test:watch # app unit tests, watch mode
 npm run check      # app only: typecheck + tests + data:check (the root check runs core too)
 npm run data:check # garment data report: grade, warnings, errors, audit per garment
 npm run catalogue:sync # brand products from the stores' public lists (commit the generated file)
-npm run dist:check # after npm run build: URLs under /Choudo/, only GoatCounter loaded from elsewhere, the code names
+npm run dist:check # after npm run build: URLs under the base (/), only GoatCounter loaded from elsewhere, the code names
                    # no site beyond the fetch service, image.uniqlo.com, static.zara.net, www.zara.com and the ones it named before, sw.js, no dev pages or local-only photos
 npm run fit:report # fit-test report from ../data/fit_tests.csv (or a path after --)
 npm run photos     # cut garment photos out into public/garments/ (commit the PNG)
                    # then place landmarks at http://localhost:5173/dev/landmarks?id=<garment>
 npm run icons      # favicon, Apple touch and manifest icons from the SVG masters in app/icons/, and the phone's (mobile/assets/images/)
-npm run build      # typecheck + production build (base /Choudo/; vite preview serves it there)
+npm run build      # typecheck + production build (base /; vite preview serves it there)
 ```
 CI and cloud sessions install from the repo root with `npm ci --ignore-scripts` then
 `npm rebuild esbuild` (no install scripts, so `npm run photos` won't work there; nothing else
@@ -712,9 +712,10 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
 
 ## Deploy (GitHub Pages)
 - Every push to `main` runs `.github/workflows/deploy-pages.yml` from the repo root: install,
-  `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://yoshiryo2.github.io/Choudo/.
-  Pages' source must be "GitHub Actions" (repo settings).
-- Installable PWA: `public/manifest.webmanifest` uses relative URLs (works at `/` and `/Choudo/`).
+  `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://trychoudo.com/.
+  Pages' source must be "GitHub Actions" and its custom domain `trychoudo.com` (repo settings; no `CNAME` file).
+  The old address (`yoshiryo2.github.io`) redirects there; the fetch service's CORS list keeps it until it's removed.
+- Installable PWA: `public/manifest.webmanifest` uses relative URLs (works at any base).
   `public/sw.js` lets it open offline: the build stamps its `BUILD` line (`build/serviceWorker.ts`)
   with a per-build cache name and the files to precache (page, manifest, icons, code, woff2), and
   the worker deletes older caches. Pages load network-first; garment photos network-first, cached
