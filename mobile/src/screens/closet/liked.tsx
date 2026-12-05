@@ -20,7 +20,7 @@ import { ShopButton } from '@/components/shop-button';
 import { ThemedText } from '@/components/themed-text';
 import { toneColor } from '@/components/tone';
 import { useOddsQueue } from '@/hooks/use-odds-queue';
-import { colors, fonts, spacing } from '@/theme';
+import { colors, fonts, radius, spacing } from '@/theme';
 
 import { Heart, Tile, TILE_GAP, TileActions, tileText, useTileWidth } from './tile';
 
@@ -217,7 +217,7 @@ function BrandTile({ product, model, onOpen, onUnlike }: { product: BrandProduct
 }
 
 const styles = StyleSheet.create({
-  photo: { marginBottom: 6, borderRadius: 4 },
+  photo: { marginBottom: 6, borderRadius: radius.s },
   list: { gap: TILE_GAP, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   row: { gap: TILE_GAP, alignItems: 'flex-start' },
   main: { alignItems: 'flex-start', gap: 2 },
