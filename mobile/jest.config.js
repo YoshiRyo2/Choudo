@@ -6,6 +6,10 @@ module.exports = {
   // so Jest sees it at packages/core (outside node_modules) and transforms it anyway.
   preset: 'jest-expo/ios',
   setupFiles: ['<rootDir>/jest.setup.ts'],
+  // A route test's first renderRouter transforms and loads the whole app on a cold cache (CI
+  // always starts cold): ~6 s locally and more on CI's 2-core runner with suites running side by
+  // side, over Jest's 5 s default. Later tests take under 1 s. A real hang still fails, at 30 s.
+  testTimeout: 30_000,
   // Reanimated and Worklets load their web (JS) builds under Jest instead of the native module.
   resolver: 'react-native-reanimated/jest/resolver',
   transform: {
