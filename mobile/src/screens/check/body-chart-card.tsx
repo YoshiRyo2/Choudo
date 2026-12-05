@@ -1,78 +1,90 @@
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { BodyModel, BodyType } from '@choudo/core/domain/body';
-import {
-  bodyChartAnswer,
-  bodyChartName,
-  BODY_CHARTS,
-  PIECE_KINDS,
-  pieceKindOf,
-  soldSizes,
-  type BodyChart,
-  type BodyChartAnswer,
-  type BodyChartLink,
-  type BodyMeasure,
-  type PieceKind,
-} from '@choudo/core/domain/links';
-import {
-  BODY_CHART_TEXT,
-  bodyChartBody,
-  bodyChartHeadline,
-  bodyChartLoose,
-  bodyChartMarks,
-  bodyChartOtherRange,
-  bodyChartText,
-  bodyChartTrust,
-  bodyChartWhy,
-  notKindText,
-  PIECE_KIND_LABEL,
-} from '@choudo/core/ui-logic/checkText';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import type { BodyModel } from '@choudo/core/domain/body';
+import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { brandAnswer, brandChartAnswer, brandTrust, priceText } from '@choudo/core/ui-logic/brandText';
+import { BODY_CHART_TEXT, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
+import { needsBetterFit, photoCredit, shopSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
+import { betterFits, catalogueMatch } from '@choudo/core/ui-logic/state/feed';
 
+import { BrandPhoto } from '@/components/brand-photo';
 import { Button } from '@/components/button';
-import { ThemedText } from '@/components/themed-text';
-import { colors, fonts, radius } from '@/theme';
+import { HangTag } from '@/components/hang-tag';
+import { ShopButton } from '@/components/shop-button';
+import { BrandFit } from '@/screens/item/brand-fit';
+import { colors, fonts, radius, spacing } from '@/theme';
+
+import { BetterFits } from './better-fits';
 
 export interface BodyChartCardProps {
   link: BodyChartLink;
   model: BodyModel;
+  /** The brand products the link may be one of, and "These fit you better" picks from. */
+  candidates: readonly BrandProduct[];
+  onOpenItem: (item: BrandProduct) => void;
+  /** "Open at <brand>": the pasted link, when Choudo's catalogue doesn't have the piece. */
   onOpenProduct: (url: string) => void;
-  /** "Add your measurement" opens Edit body. */
+  /** "Add your measurement" opens Your size. */
   onEditBody: () => void;
+  /** Test mode: the measuring tape. */
+  testing: boolean;
 }
 
+/** The photo's largest size: 4:5, at most 360 pt tall (the website's 288 × 360 on a phone). */
+const PHOTO_MAX_HEIGHT = 360;
+
 /**
- * A body-chart brand's product (Princess Polly, Edikted), the web BodyChartCard: the size by the
- * brand's body chart, why in the chart's own terms, how far to trust it (fair at most), and the
- * piece's sizes with yours marked. Nothing is fetched, so no photo, no drawing and no "Try it on".
+ * A body-chart brand's product (Princess Polly, Edikted), size by size by the brand's body chart (the
+ * website's BodyChartCard). Nothing is fetched: its photo, price and stock show only when Choudo's
+ * catalogue has it. Then, when your measurements land in more than one size, pieces that fit in one.
  * Give it a `key` per link.
  */
-export function BodyChartCard({ link, model, onOpenProduct, onEditBody }: BodyChartCardProps) {
+export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProduct, onEditBody, testing }: BodyChartCardProps) {
   const chart = BODY_CHARTS[link.chart];
   const text = bodyChartText(chart);
-  const guessed = useMemo(() => pieceKindOf(link), [link]);
-  const [kind, setKind] = useState<PieceKind | null>(guessed);
-  const [picking, setPicking] = useState(guessed === null);
-  const body = useMemo(() => bodyChartBody(model), [model]);
-  const bodyType = model.measurements.bodyType;
-  const answer = useMemo(() => (kind ? bodyChartAnswer(chart, link.handle, kind, body.cm, body.estimated) : null), [chart, link, kind, body]);
-  const sizes = soldSizes(chart, link.handle).sizes;
+  const match = catalogueMatch({ chartKey: link.chart, handle: link.handle }, candidates);
+  const [kind, setKind] = useState<PieceKind | null>(() => match?.kind ?? pieceKindOf(link));
+  const [picking, setPicking] = useState(kind === null);
+  /** The size picked for this kind; your size until then. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const { width } = useWindowDimensions();
+  const photoWidth = Math.min(width - 2 * spacing.md, (PHOTO_MAX_HEIGHT * 4) / 5);
+
+  // Without stock to go by, nothing is marked sold out.
+  const sizes = [...soldSizes(chart, link.handle).sizes];
+  const piece = kind && { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind };
+  const answer = piece && brandAnswer(piece, model);
+  const yours = piece && answer && piece.sizes.includes(answer.size) ? answer.size : null;
+  const places = piece && brandChartAnswer(piece, model);
+  // Too big for every size: the largest is the closest.
+  const size = picked ?? yours ?? (places?.kind === 'too-big' ? places.largest : (match?.sizes ?? sizes)[0]!);
+  const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, model) : [];
+  const basis = piece && brandTrust(piece, model).basis;
+  const price = match && priceText(match.price);
 
   return (
     <View style={styles.card} testID="body-chart-result">
-      <View style={styles.productText}>
-        <ThemedText variant="small" tone="muted">
-          {chart.name}
-        </ThemedText>
+      {match && (
+        <View style={[styles.hero, { width: photoWidth, height: (photoWidth * 5) / 4 }]}>
+          <BrandPhoto key={match.id} product={match} style={styles.photo} width={1000} />
+          <Text style={styles.credit}>{photoCredit(chart.name)}</Text>
+          {yours !== null && <HangTag size={size} note={sizeTagNote(size, yours)} scale="item" style={styles.tag} />}
+        </View>
+      )}
+
+      <View>
+        <View style={styles.brandRow}>
+          <Text style={styles.brand}>{chart.name}</Text>
+          {price && <Text style={[styles.brand, styles.num]}>{price}</Text>}
+        </View>
         <Text style={styles.name} accessibilityRole="header">
-          {bodyChartName(link.handle) ?? text.unnamed}
+          {match?.title ?? bodyChartName(link.handle) ?? text.unnamed}
         </Text>
         {kind && !picking && (
-          <View style={styles.meta}>
-            <ThemedText variant="small">{PIECE_KIND_LABEL[kind]} ·</ThemedText>
-            <Pressable accessibilityRole="button" testID="change-kind" hitSlop={10} onPress={() => setPicking(true)}>
-              <ThemedText variant="small" style={styles.link}>
-                {notKindText(kind)}
-              </ThemedText>
+          <View style={styles.kindRow}>
+            <Text style={styles.kind}>{PIECE_KIND_LABEL[kind]} ·</Text>
+            <Pressable accessibilityRole="button" testID="change-kind" onPress={() => setPicking(true)} style={styles.kindLink}>
+              <Text style={styles.link}>{notKindText(kind)}</Text>
             </Pressable>
           </View>
         )}
@@ -80,9 +92,7 @@ export function BodyChartCard({ link, model, onOpenProduct, onEditBody }: BodyCh
 
       {picking && (
         <View style={styles.block}>
-          <ThemedText variant="small" tone="muted">
-            {BODY_CHART_TEXT.askKind}
-          </ThemedText>
+          <Text style={styles.kind}>{BODY_CHART_TEXT.askKind}</Text>
           <View style={styles.chips} accessibilityLabel={BODY_CHART_TEXT.askKind}>
             {PIECE_KINDS.map((k) => {
               const selected = k === kind;
@@ -94,6 +104,7 @@ export function BodyChartCard({ link, model, onOpenProduct, onEditBody }: BodyCh
                   testID={`kind-${k}`}
                   onPress={() => {
                     setKind(k);
+                    setPicked(null);
                     setPicking(false);
                   }}
                   style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}>
@@ -105,128 +116,75 @@ export function BodyChartCard({ link, model, onOpenProduct, onEditBody }: BodyCh
         </View>
       )}
 
-      {answer && <ChartAnswer chart={chart} answer={answer} estimated={body.estimated} bodyType={bodyType} onEditBody={onEditBody} />}
-
-      {answer && (
-        <View style={styles.block}>
-          <ThemedText variant="small" tone="muted">
-            {BODY_CHART_TEXT.sizes}
-          </ThemedText>
-          <View style={styles.chips} testID="body-chart-sizes">
-            {sizes.map((size) => {
-              const marks = bodyChartMarks(answer, size, bodyType);
-              const suggested = answer.kind === 'size' && answer.size === size;
-              return (
-                <View
-                  key={size}
-                  testID={`body-chart-size-${size}`}
-                  accessible
-                  accessibilityLabel={[size, ...marks].join(', ')}
-                  accessibilityState={{ selected: suggested }}
-                  style={styles.size}>
-                  <View style={[styles.chip, styles.sizeChip, suggested && styles.chipSelected]}>
-                    <Text style={[styles.chipLabel, styles.sizeLabel, suggested && styles.chipLabelSelected]}>{size}</Text>
-                  </View>
-                  {marks.length > 0 && <Text style={styles.marks}>{marks.join(', ')}</Text>}
-                </View>
-              );
-            })}
-          </View>
-        </View>
+      {piece && answer && (
+        <>
+          <BrandFit
+            product={piece}
+            model={model}
+            yours={yours}
+            tagged={match !== null && yours !== null}
+            size={size}
+            onSelect={setPicked}
+            showTape={testing}
+            onEditBody={onEditBody}
+          />
+          {basis && <Text style={styles.basis}>{basis}</Text>}
+        </>
       )}
 
-      <ThemedText variant="small" tone="muted">
-        {text.noTryOn}
-      </ThemedText>
-
-      <Button variant="outline" title={text.openAt} onPress={() => onOpenProduct(link.url)} />
-    </View>
-  );
-}
-
-/** The answer, the why-line, a loose / other-range line, and how far to trust it. */
-function ChartAnswer({
-  chart,
-  answer,
-  estimated,
-  bodyType,
-  onEditBody,
-}: {
-  chart: BodyChart;
-  answer: BodyChartAnswer;
-  estimated: readonly BodyMeasure[];
-  bodyType: BodyType;
-  onEditBody: () => void;
-}) {
-  const trust = bodyChartTrust(chart, answer, estimated, bodyType);
-  const extra = bodyChartLoose(chart, answer) ?? bodyChartOtherRange(answer);
-  const sized = answer.kind === 'size';
-  return (
-    <View style={styles.answer} accessibilityLiveRegion="polite" testID="body-chart-answer">
-      {/* The too-big line is a sentence, not a size: title size so it doesn't shout. */}
-      <ThemedText variant={sized ? 'headline' : 'title'} style={sized ? styles.headline : styles.fallback}>
-        {bodyChartHeadline(chart, answer)}
-      </ThemedText>
-      <ThemedText>{bodyChartWhy(answer, bodyType)}</ThemedText>
-      {extra && <ThemedText>{extra}</ThemedText>}
-      <ThemedText variant="small" tone="muted" testID="body-chart-trust">
-        {trust.line}
-        {trust.action && (
-          <>
-            {' '}
-            <ThemedText variant="small" accessibilityRole="link" onPress={onEditBody} style={styles.link}>
-              {trust.action}
-            </ThemedText>
-          </>
-        )}
-      </ThemedText>
-      {trust.basis && (
-        <ThemedText variant="small" tone="muted">
-          {trust.basis}
-        </ThemedText>
+      {match ? (
+        <ShopButton product={match} size={yours === null ? undefined : shopSize(size, match.sizesInStock)} stretch />
+      ) : (
+        <Button title={text.openAt} onPress={() => onOpenProduct(link.url)} stretch />
       )}
+
+      {kind && better.length > 0 && <BetterFits items={better} kind={kind} model={model} onOpenItem={onOpenItem} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 16,
-    padding: 16,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    borderWidth: 1.5,
-    borderColor: colors.line,
+  card: { gap: 20 },
+  // Room under it for the tag hanging off its bottom edge.
+  hero: { alignSelf: 'center', marginBottom: 8 },
+  photo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.s },
+  credit: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderTopRightRadius: radius.card,
+    backgroundColor: colors.bg,
+    fontFamily: fonts.text,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.muted,
   },
-  productText: { gap: 2 },
-  name: { fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: colors.ink },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  link: { fontFamily: fonts.textBold, color: colors.ink, textDecorationLine: 'underline' },
+  tag: { position: 'absolute', bottom: -14, right: 16 },
+  brandRow: { flexDirection: 'row', gap: 12 },
+  brand: { fontFamily: fonts.text, fontSize: 14, lineHeight: 20, color: colors.muted },
+  num: { fontVariant: ['tabular-nums'] },
+  name: { marginTop: 4, fontFamily: fonts.display, fontSize: 26, lineHeight: 31, color: colors.ink },
+  kindRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  kind: { fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
+  kindLink: { minHeight: 44, justifyContent: 'center' },
+  link: { fontFamily: fonts.textSemiBold, fontSize: 13, lineHeight: 19, color: colors.ink, textDecorationLine: 'underline' },
   block: { gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 10 },
-  // The size picker's chip, without its dot.
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 64,
-    minHeight: 48,
+    minHeight: 44,
     paddingHorizontal: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.line,
+    borderWidth: 1.5,
+    borderColor: colors.ink,
     borderRadius: radius.pill,
   },
-  chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
-  chipLabel: { fontFamily: fonts.textExtraBold, fontSize: 18, lineHeight: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
+  chipSelected: { backgroundColor: colors.ink },
+  chipLabel: { fontFamily: fonts.textSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   chipLabelSelected: { color: colors.surface },
-  // Not tappable: smaller than the picker's chips.
-  size: { alignItems: 'center', gap: 4 },
-  sizeChip: { minWidth: 56, minHeight: 40, paddingHorizontal: 12 },
-  sizeLabel: { fontSize: 16, lineHeight: 20 },
-  // Wraps under its chip rather than widening the row.
-  marks: { maxWidth: 72, textAlign: 'center', fontFamily: fonts.textBold, fontSize: 12, lineHeight: 15, color: colors.ink },
-  answer: { gap: 6, minWidth: 0 },
-  headline: { fontSize: 30, lineHeight: 36, letterSpacing: -0.3 },
-  fallback: { lineHeight: 26 },
+  basis: { marginTop: -12, fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
   pressed: { opacity: 0.7 },
 });
