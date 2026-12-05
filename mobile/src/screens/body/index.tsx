@@ -191,7 +191,7 @@ export function BodyScreen({ initial, hasBrandFeed = false, units, onDone, saved
           <ThemedText variant="headline" accessibilityRole="header" style={styles.title}>
             {copy.title}
           </ThemedText>
-          {!initial && <HangTag size="?" note="your size" style={styles.tag} testID="first-run-tag" />}
+          {!initial && <HangTag size="?" note="your size" scale="intro" decorative style={styles.tag} testID="first-run-tag" />}
         </View>
         <ThemedText tone="muted" style={styles.lede}>
           {copy.lede}
