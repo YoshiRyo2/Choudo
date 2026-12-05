@@ -61,6 +61,20 @@ test('a card opens its item page; Also fits you opens another; Back returns to F
   expect(screen.getByTestId('for-you-grid')).toBeTruthy();
 });
 
+test('saving on the item page, then Back: For you is as it was (not rebuilt), the heart filled', async () => {
+  await open();
+  await press('Show more');
+  const before = grid().getAllByRole('button', { name: /^Save / }).length;
+  const card = firstBrandCard();
+  const label = card.props.accessibilityLabel;
+  await act(() => fireEvent.press(card));
+  await press(`Save ${label}`);
+  await press('Back');
+  expect(screen).toHavePathname('/discover');
+  expect(grid().getAllByRole('button', { name: /^Save / })).toHaveLength(before);
+  expect(grid().getByRole('button', { name: `Save ${label}` }).props.accessibilityState).toMatchObject({ selected: true });
+});
+
 test('Back from an item opened in Swipe returns to Swipe, on the same card', async () => {
   await open();
   await press('Swipe');
