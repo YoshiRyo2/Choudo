@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -11,33 +11,23 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import type { BodyMeasurements } from '@choudo/core/domain/body';
-import type { GarmentFit } from '@choudo/core/domain/fit';
-import type { Garment } from '@choudo/core/domain/garments';
 import { DISTANCE_SHARE, MAX_TILT, swipeOutcome, type SwipeOutcome } from '@choudo/core/ui-logic/components/SwipeCard/swipe';
-import { sizeLine, type VerdictLine } from '@choudo/core/ui-logic/fitText';
 
 import { colors, fonts, radius } from '@/theme';
 
-import { GarmentBadge } from './garment-badge';
-import { Mannequin } from './mannequin';
-import { ThemedText } from './themed-text';
-import { toneColor } from './tone';
-
 export interface SwipeCardProps {
-  garment: Garment;
-  body: BodyMeasurements;
-  fit: GarmentFit;
-  /** Whether `fit.sizeLabel` is the recommended size (false = fallback). */
-  recommended: boolean;
-  /** The personal verdict for the size shown. */
-  verdict: VerdictLine;
+  /** What VoiceOver calls the card: the piece's brand and name. */
+  accessibilityLabel: string;
+  /** Read after the name: its size, fit line and how far to trust it (the card is one element to VoiceOver). */
+  accessibilityValue: string;
   /** Set while the card flies off after a decision. */
   leaving: SwipeOutcome;
   /** Only the top card can be dragged. */
   interactive: boolean;
   onDecide: (outcome: 'like' | 'pass') => void;
   onOpen: () => void;
+  /** What the card shows (For you's deck: the photo, its tag and the words). */
+  children: ReactNode;
 }
 
 /** Movement under this (pt) is a tap, not a drag (the web's TAP_SLOP). */
@@ -68,24 +58,28 @@ export function leanFor(dx: number, width: number): number {
 }
 
 const ACTIONS = [
-  { name: 'like', label: 'Like' },
+  { name: 'like', label: 'Save' },
   { name: 'pass', label: 'Pass' },
-  { name: 'details', label: 'Fit details' },
+  { name: 'details', label: 'Open' },
 ];
 
-/** One garment on the user's mannequin (the web SwipeCard). Drag right to like, left to pass, tap for details. */
-export function SwipeCard({ garment, body, fit, recommended, verdict, leaving, interactive, onDecide, onOpen }: SwipeCardProps) {
+/**
+ * One piece, dragged: right saves, left passes, a tap opens it. It leans up to ±14° as it goes and flies
+ * off after a decision; under Reduce Motion it stays put and the deck simply swaps it.
+ */
+export function SwipeCard({ accessibilityLabel, accessibilityValue, leaving, interactive, onDecide, onOpen, children }: SwipeCardProps) {
   const reduceMotion = useReducedMotion();
   const dx = useSharedValue(0);
   const width = useSharedValue(FALLBACK_WIDTH);
   const dragging = useSharedValue(false);
   const gone = useSharedValue(0); // −1 / 1 while flying off
   const lean = useSharedValue(0); // the lean while flying off, eased to ±14° with the slide
-  const worn = { garment, sizeLabel: fit.sizeLabel, fit };
+  const still = useSharedValue(reduceMotion); // Reduce Motion: the drag decides, the card doesn't move
   const enabled = interactive && !leaving;
+  useEffect(() => still.set(reduceMotion), [reduceMotion, still]);
 
   // Fly off to ±1.4 widths with a ±14° lean (SwipeCard.css .is-leaving). Under Reduce Motion
-  // Discover replaces the card at once, so there's nothing to animate.
+  // the deck replaces the card at once, so there's nothing to animate.
   useEffect(() => {
     if (!leaving) {
       // Back in play (a rebuilt feed can keep this card): undo a fly-off cut short.
@@ -149,6 +143,7 @@ export function SwipeCard({ garment, body, fit, recommended, verdict, leaving, i
   );
 
   const cardStyle = useAnimatedStyle(() => {
+    if (still.get()) return { transform: [{ translateX: 0 }, { rotate: '0deg' }] };
     const angle = gone.get() !== 0 ? lean.get() : leanFor(dx.get(), width.get());
     return { transform: [{ translateX: dx.get() }, { rotate: `${angle}deg` }] };
   });
@@ -173,66 +168,43 @@ export function SwipeCard({ garment, body, fit, recommended, verdict, leaving, i
         style={[styles.card, cardStyle]}
         onLayout={(e) => width.set(e.nativeEvent.layout.width)}
         accessible
-        accessibilityLabel={`${garment.brand} ${garment.name}`}
-        // An accessible view's label hides its text from VoiceOver: the size and verdict follow the name.
-        accessibilityValue={{ text: `${sizeLine(fit.sizeLabel, recommended)}. ${verdict.headline}` }}
+        accessibilityLabel={accessibilityLabel}
+        // An accessible view's label hides its text from VoiceOver: the rest follows the name.
+        accessibilityValue={{ text: accessibilityValue }}
         accessibilityActions={ACTIONS}
         onAccessibilityAction={onAccessibilityAction}>
-        <View style={styles.stage}>
-          <Mannequin
-            body={body}
-            top={garment.category === 'top' ? worn : undefined}
-            bottom={garment.category === 'bottom' ? worn : undefined}
-            onepiece={garment.category === 'onepiece' ? worn : undefined}
-            outer={garment.category === 'outer' ? worn : undefined}
-            showFit={false}
-            showHeightTape={false}
-            frame="body"
-            face={verdict.tone}
-          />
-          <Animated.View style={[styles.stamp, styles.like, likeStyle]} pointerEvents="none">
-            <Text style={[styles.stampText, { color: colors.ink }]}>Like</Text>
-          </Animated.View>
-          <Animated.View style={[styles.stamp, styles.pass, passStyle]} pointerEvents="none">
-            <Text style={[styles.stampText, { color: colors.muted }]}>Pass</Text>
-          </Animated.View>
-        </View>
-        <View style={styles.info}>
-          <View style={styles.brandRow}>
-            <ThemedText variant="small" tone="muted">
-              {garment.brand}
-            </ThemedText>
-            <GarmentBadge garment={garment} />
-          </View>
-          <Text style={styles.name}>{garment.name}</Text>
-          <Text style={styles.size}>{sizeLine(fit.sizeLabel, recommended)}</Text>
-          <View style={styles.verdict}>
-            <View style={[styles.dot, { backgroundColor: toneColor[verdict.tone] }]} />
-            <Text style={[styles.verdictText, { color: toneColor[verdict.tone] }]}>{verdict.headline}</Text>
-          </View>
-        </View>
+        {children}
+        <Animated.View style={[styles.stamp, styles.like, likeStyle]} pointerEvents="none">
+          <Text style={[styles.stampText, { color: colors.ink }]}>Save</Text>
+        </Animated.View>
+        <Animated.View style={[styles.stamp, styles.pass, passStyle]} pointerEvents="none">
+          <Text style={[styles.stampText, { color: colors.muted }]}>Pass</Text>
+        </Animated.View>
       </Animated.View>
     </GestureDetector>
   );
 }
 
-/** The card waiting underneath (SwipeCard.css .is-next): a plain stand-in, no second mannequin. */
-export function NextCard() {
-  return <View style={[styles.card, styles.next]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
+/** The card waiting underneath, offset 8 pt (no lean): its own content, out of VoiceOver's way. */
+export function NextCard({ children }: { children: ReactNode }) {
+  return (
+    <View style={[styles.card, styles.next]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  // No box and no shadow: the ground colour and a line hairline, as the website's photos.
   card: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    borderWidth: 1.5,
+    backgroundColor: colors.bg,
+    borderRadius: radius.s,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
     overflow: 'hidden',
   },
-  // translateY 10, scale 0.94 about the bottom edge (SwipeCard.css .is-next).
-  next: { opacity: 0.6, transform: [{ translateY: 10 }, { scale: 0.94 }], transformOrigin: '50% 100%' },
-  stage: { flex: 1, minHeight: 0, paddingTop: 12, paddingHorizontal: 12, backgroundColor: colors.tint },
+  next: { transform: [{ translateY: 8 }] },
   stamp: {
     position: 'absolute',
     top: 18,
@@ -240,16 +212,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderWidth: 3,
     borderRadius: radius.s,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: colors.surface,
   },
   like: { left: 16, borderColor: colors.ink, transform: [{ rotate: '-12deg' }] },
   pass: { right: 16, borderColor: colors.muted, transform: [{ rotate: '12deg' }] },
   stampText: { fontFamily: fonts.textBold, fontSize: 22, lineHeight: 28, textTransform: 'uppercase', letterSpacing: 1.3 },
-  info: { gap: 2, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 16, borderTopWidth: 1, borderTopColor: colors.line },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink },
-  size: { marginTop: 2, fontFamily: fonts.text, fontSize: 16, lineHeight: 22, color: colors.ink, fontVariant: ['tabular-nums'] },
-  verdict: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  verdictText: { fontFamily: fonts.textBold, fontSize: 16, lineHeight: 22, flexShrink: 1 },
 });

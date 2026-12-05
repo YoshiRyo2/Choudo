@@ -18,8 +18,10 @@ import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
 import type { Closet } from '@/hooks/use-closet';
+import { useForYouView, type ForYouView } from '@/hooks/use-for-you-view';
 import { colors, fonts, spacing } from '@/theme';
 
+import { Deck } from './deck';
 import { Grid, GRID_EDGE, type FeedItem } from './grid';
 
 export interface ForYouProps {
@@ -53,6 +55,11 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
   { value: 'onepiece', label: 'Dresses' },
   { value: 'bottom', label: 'Bottoms' },
   { value: 'outer', label: 'Jackets' },
+];
+
+const VIEWS: { value: ForYouView; label: string }[] = [
+  { value: 'grid', label: 'Grid' },
+  { value: 'swipe', label: 'Swipe' },
 ];
 
 /** Cards shown at first, and added by each "Show more". */
@@ -106,6 +113,7 @@ export function ForYou({
   });
   // Fixed until the route asks for a new one or the scope changes, so saving never reshuffles it.
   const [feed, setFeed] = useState(build);
+  const [view, setView] = useForYouView();
   const [filter, setFilter] = useState<Filter>('all');
   const [count, setCount] = useState(PAGE);
   if (feed.key !== feedKey || feed.catalogue !== catalogue || feed.bodyType !== body.bodyType) {
@@ -119,6 +127,9 @@ export function ForYou({
   const shown = matching.slice(0, count);
   const likedCount = shownLikes(closet.liked, [...garments, ...brandProducts]).length;
   const scope = catalogueToggle(body.bodyType, catalogue);
+  const end = (
+    <EndOfFeed bodyType={body.bodyType} catalogue={catalogue} likedCount={likedCount} onShowAll={() => onCatalogueChange('all')} onOpenSaved={onOpenSaved} />
+  );
 
   return (
     <ScrollView
@@ -139,6 +150,7 @@ export function ForYou({
           <Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" size={18} color={colors.ink} />
           <Text style={styles.linkText}>Paste a link you found on TikTok or IG</Text>
         </Pressable>
+        <Segmented label="View" hideLabel value={view} options={VIEWS} onChange={setView} style={styles.view} />
         <Segmented
           label="Filter"
           hideLabel
@@ -160,22 +172,19 @@ export function ForYou({
         </Pressable>
       </View>
 
-      <Grid items={shown} model={model} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
-
-      {shown.length < matching.length ? (
-        <View style={styles.more}>
-          <Button title="Show more" variant="outline" onPress={() => setCount(count + PAGE)} />
-        </View>
+      {view === 'swipe' ? (
+        <Deck items={matching} model={model} preference={preference} closet={closet} onOpenItem={onOpenItem} end={end} active={active} />
       ) : (
-        current === 'all' && (
-          <EndOfFeed
-            bodyType={body.bodyType}
-            catalogue={catalogue}
-            likedCount={likedCount}
-            onShowAll={() => onCatalogueChange('all')}
-            onOpenSaved={onOpenSaved}
-          />
-        )
+        <>
+          <Grid items={shown} model={model} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
+          {shown.length < matching.length ? (
+            <View style={styles.more}>
+              <Button title="Show more" variant="outline" onPress={() => setCount(count + PAGE)} />
+            </View>
+          ) : (
+            current === 'all' && end
+          )}
+        </>
       )}
     </ScrollView>
   );
@@ -245,6 +254,7 @@ const styles = StyleSheet.create({
   scopeValue: { color: colors.ink, textDecorationLine: 'underline' },
   pressed: { opacity: 0.7 },
   more: { alignItems: 'center', marginTop: spacing.lg },
+  view: { marginBottom: 6 },
   end: { alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
   endTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
   endText: { maxWidth: 300, textAlign: 'center' },
