@@ -10,7 +10,6 @@ import { usePreference } from '@/hooks/use-preference';
 import { useUnits } from '@/hooks/use-units';
 import { useBrandProducts } from '@/links/brand-feed';
 import { ForYou } from '@/screens/for-you';
-import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 
 /** For you: the brand products (where shown) and the catalogue's garments, each with your size on it. */
 export default function ForYouRoute() {
@@ -55,12 +54,7 @@ export default function ForYouRoute() {
       garments={garments}
       brandProducts={brandProducts}
       feedKey={feedKey}
-      onOpenItem={(item) => {
-        // Until the item page: a garment opens its fit details.
-        if (!('chartKey' in item)) {
-          router.push({ pathname: '/fit-details', params: { garmentId: item.id, size: defaultSize(model, item, preference), from: 'browse' } });
-        }
-      }}
+      onOpenItem={(item) => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
       onOpenCheck={() => router.navigate('/check')}
       onOpenYourSize={() => router.navigate('/your-size')}
       onOpenSaved={() => router.navigate('/closet')}

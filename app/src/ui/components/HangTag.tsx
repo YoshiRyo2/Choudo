@@ -1,3 +1,4 @@
+import { sizeTagNote } from '@choudo/core/ui-logic/itemText';
 import './HangTag.css';
 
 /** The peach size label pinned to a product photo (and, with a "?", to the first-run screen). */
@@ -10,4 +11,4 @@ export function HangTag({ size, note = 'for you' }: { size: string; note?: strin
 }
 
 /** The tag on one piece's photo: your size, or the one you're looking at. */
-export const SizeTag = ({ size, yours }: { size: string; yours: string }) => <HangTag size={size} note={size === yours ? 'your size' : 'trying on'} />;
+export const SizeTag = ({ size, yours }: { size: string; yours: string }) => <HangTag size={size} note={sizeTagNote(size, yours)} />;

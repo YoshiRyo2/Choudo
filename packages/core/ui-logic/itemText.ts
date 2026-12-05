@@ -60,3 +60,21 @@ export function tapeMarks(answer: BodyChartAnswer, product: Pick<BrandProduct, '
       return { label: measureName(measure, bodyType), at: (smaller + (inside ? 0.5 : 0)) / product.sizes.length };
     });
 }
+
+/** Under the Shop button. */
+export const MEASUREMENTS_STAY = 'Your measurements never leave your phone.';
+
+/** The heading over other pieces in your size. */
+export const ALSO_FITS_YOU = 'Also fits you';
+
+/** On a brand's photo: it's theirs, and it isn't altered. */
+export const photoCredit = (brand: string): string => `Photo: ${brand}, shown unchanged`;
+
+/** Under a piece in "Also fits you": "M for you". */
+export const forYouLine = (size: string): string => `${size} for you`;
+
+/** A garment's main action on its item page (and from browsing, in Fit details). */
+export const tryInFittingRoom = (size: string): string => `Try ${size} in the fitting room`;
+
+/** The hang tag's note on an item page: your size, or the one you're looking at. */
+export const sizeTagNote = (size: string, yours: string): string => (size === yours ? 'your size' : 'trying on');

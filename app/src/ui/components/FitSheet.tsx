@@ -9,6 +9,7 @@ import { track } from '../analytics';
 import { FitReadout } from './FitReadout';
 import { Sheet } from './Sheet';
 import { SizePicker } from './SizePicker';
+import { tryInFittingRoom } from '@choudo/core/ui-logic/itemText';
 
 interface FitSheetProps {
   garment: Garment;
@@ -28,7 +29,7 @@ interface FitSheetProps {
   showOdds?: boolean;
 }
 
-export const tryInFittingRoom = (size: string) => `Try ${size} in the fitting room`;
+export { tryInFittingRoom };
 
 /** A garment's full fit, zone by zone (with each label's chance in Test mode), a size picker and a way to try it on. */
 export function FitSheet({
