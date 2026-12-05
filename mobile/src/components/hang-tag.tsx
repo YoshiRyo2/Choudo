@@ -42,6 +42,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand,
   },
   hole: { width: 5, height: 5, marginBottom: 2, borderRadius: 2.5, backgroundColor: colors.bg },
-  size: { fontFamily: fonts.displayBold, fontSize: 20, lineHeight: 20, color: colors.ink },
-  note: { fontFamily: fonts.textBold, fontSize: 10, lineHeight: 12, color: colors.ink },
+  size: { fontFamily: fonts.displaySemiBold, fontSize: 20, lineHeight: 20, color: colors.ink },
+  note: { fontFamily: fonts.textSemiBold, fontSize: 12, lineHeight: 14, color: colors.ink },
 });

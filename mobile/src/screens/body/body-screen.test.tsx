@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { EMPTY_FORM, switchUnits } from '@choudo/core/ui-logic/screens/bodyForm';
 import { fieldErrors } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
 import { BODY_COPY, GIRTH_NOTE } from '@choudo/core/ui-logic/screens/bodyText';
@@ -182,4 +182,23 @@ test('the Test mode switch, in development, reports changes', async () => {
 test('taps reach buttons while the keyboard is up', async () => {
   await renderScreen();
   expect(screen.getByTestId('body-scroll').props.keyboardShouldPersistTaps).toBe('handled');
+});
+
+describe('type (typography: ≤ 600 weight, ≥ 12 pt)', () => {
+  const styleOf = (text: string) => StyleSheet.flatten(screen.getByText(text, { includeHiddenElements: true }).props.style);
+
+  test('the hang tag: semibold, nothing under 12 pt', async () => {
+    await renderScreen();
+    for (const text of ['?', 'your size']) {
+      expect(styleOf(text).fontFamily).toMatch(/600SemiBold$/);
+      expect(styleOf(text).fontSize).toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  test('field legends, the fit reference title and the estimates are semibold, not bold', async () => {
+    await renderScreen({ initial: MENS, units: 'metric', fitReference: { line: 'x', isSet: false, onChange: jest.fn(), onRemove: jest.fn() } });
+    expect(styleOf('Height').fontFamily).toBe('HankenGrotesk_600SemiBold');
+    expect(styleOf('Your fit reference').fontFamily).toBe('HankenGrotesk_600SemiBold');
+    expect(StyleSheet.flatten(screen.getAllByText(/^\d+ cm$/)[0]!.props.style).fontFamily).toBe('HankenGrotesk_600SemiBold');
+  });
 });

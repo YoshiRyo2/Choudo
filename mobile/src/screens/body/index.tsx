@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   tag: { transform: [{ rotate: '6deg' }], marginTop: 4 },
   lede: { marginTop: spacing.sm, maxWidth: 360 },
   // .measure legend: small, bold, muted.
-  legend: { ...type.small, fontFamily: fonts.textBold, color: colors.muted, marginBottom: 2 },
+  legend: { ...type.small, fontFamily: fonts.textSemiBold, color: colors.muted, marginBottom: 2 },
   note: { marginTop: 4, marginBottom: spacing.md },
   pair: { flexDirection: 'row', gap: 10 },
   more: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   gridItem: { flexBasis: '45%', flexGrow: 1 },
   bra: { gap: 12, marginTop: 2 },
   fitRef: { gap: 6, paddingBottom: spacing.md, borderBottomWidth: 1, borderColor: colors.line },
-  fitRefTitle: { fontFamily: fonts.textBold },
+  fitRefTitle: { fontFamily: fonts.textSemiBold },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   actions: { gap: spacing.xs },
   privacy: { gap: 0 },
