@@ -133,7 +133,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  short + "Mid-length"), same FetchedProduct as Uniqlo; isMissingZaraGuide: Zara's no-guide 404),
                  __fixtures__/ (real Uniqlo and Zara responses; the Uniqlo details one byte for byte). No fetch, no React.
   ui-logic/      the UI's pure helpers, kept at their app/src/ui sub-paths
-    screens/     bodyForm.ts, bodyFieldErrors.ts (per-field checks shown on blur), bodyPreview.ts
+    screens/     bodyForm.ts, bodyText.ts (Your size wording, shared by web and phone), bodyFieldErrors.ts (per-field checks shown on blur), bodyPreview.ts
                  (a typical body until height + weight are valid), anchorForm.ts
     components/  Mannequin/ (geometry.ts, topShape.ts, templates/pants.ts + skirt.ts + jacket.ts + dress.ts + leggings.ts,
                  photoWarp.ts, view.ts: Front/Back is a drawing option only — same body, same fit, same pins;
