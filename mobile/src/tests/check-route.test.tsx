@@ -69,7 +69,7 @@ async function open(body: BodyInput = WOMENS) {
 
 /** Paste `text` and press Check size, then let the requests finish. */
 async function checkLink(text: string) {
-  await fireEvent.changeText(screen.getByLabelText('Paste a Uniqlo, Zara, Princess Polly or Edikted link'), text);
+  await fireEvent.changeText(screen.getByLabelText('Product link'), text);
   await fireEvent.press(screen.getByRole('button', { name: 'Check size' }));
   await act(async () => {
     await Promise.resolve();
@@ -89,7 +89,7 @@ test('opens on the Check tab with the field, the button and what it works with',
   await open();
   expect(screen).toHavePathname('/check');
   expect(screen.getByRole('header', { name: 'What size should I buy?' })).toBeTruthy();
-  expect(screen.getByLabelText('Paste a Uniqlo, Zara, Princess Polly or Edikted link')).toBeTruthy();
+  expect(screen.getByLabelText('Product link')).toBeTruthy();
   expect(screen.getByText('Works with Uniqlo US and Zara US tops for now, and Princess Polly US and Edikted by their body charts.')).toBeTruthy();
   expect(screen.queryByTestId('check-result')).toBeNull();
 });
@@ -105,7 +105,7 @@ test('a Uniqlo link: reading shows inline, then the product, the answer, the why
   const held = new Promise<void>((r) => (release = r));
   answerWith({ chart: () => held.then(() => reply(sizeChart)) });
   await open();
-  await fireEvent.changeText(screen.getByLabelText('Paste a Uniqlo, Zara, Princess Polly or Edikted link'), `Is this my size? ${TEE_URL}?colorDisplayCode=00`);
+  await fireEvent.changeText(screen.getByLabelText('Product link'), `Is this my size? ${TEE_URL}?colorDisplayCode=00`);
   await fireEvent.press(screen.getByRole('button', { name: 'Check size' }));
   expect(screen.getByTestId('check-loading')).toHaveTextContent('Reading Uniqlo’s size chart…');
   await act(async () => {

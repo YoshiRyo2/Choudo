@@ -32,7 +32,7 @@ async function open(body: BodyInput = TYPED) {
 }
 
 async function checkLink(text: string) {
-  await fireEvent.changeText(screen.getByLabelText('Paste a Uniqlo, Zara, Princess Polly or Edikted link'), text);
+  await fireEvent.changeText(screen.getByLabelText('Product link'), text);
   await fireEvent.press(screen.getByRole('button', { name: 'Check size' }));
   await act(async () => {
     await Promise.resolve();

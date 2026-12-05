@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
 import { findFetched, RECENT_CHECKS, replaceFetched, withColor } from '@choudo/core/ui-logic/state/fetched';
 import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 
 import { useFetchedList, useReadyFetched, useUnsupportedHosts } from '@/hooks/use-fetched';
-import { useTestMode } from '@/hooks/use-test-mode';
+import { useTesting, useTestMode } from '@/hooks/use-test-mode';
 import { useWardrobe } from '@/hooks/use-wardrobe';
+import { useBrandProducts } from '@/links/brand-feed';
 import { useLinkCheck } from '@/links/use-link-check';
 import { CheckScreen } from '@/screens/check';
 import { DEV_TOOLS } from '@/utils/dev-tools';
@@ -21,6 +23,8 @@ export default function CheckRoute() {
   const [list, setList] = useFetchedList();
   const [hosts] = useUnsupportedHosts();
   const [testMode] = useTestMode();
+  const testing = useTesting();
+  const brandProducts = useBrandProducts();
   // The result as the rest of the app has it (the context's one ready list), once it's stored;
   // the check's own copy only until then.
   const checked = link.state.kind === 'result' ? link.state.fetched.garment.id : null;
@@ -49,6 +53,9 @@ export default function CheckRoute() {
         const entry = findFetched(list, garmentId);
         if (entry) setList(replaceFetched(list, withColor(entry, code)));
       }}
+      candidates={brandProductsFor(brandProducts, wardrobe.body.bodyType, wardrobe.catalogue)}
+      onOpenItem={(product) => router.push({ pathname: '/item/[id]', params: { id: product.id } })}
+      testing={testing}
       unsupportedHosts={DEV_TOOLS && testMode ? hosts : undefined}
     />
   );

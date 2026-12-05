@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { BODY_CHARTS } from '@choudo/core/domain/links';
+import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { bodyChartText, brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText, type CheckReads } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
@@ -11,6 +11,7 @@ import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { Button } from '@/components/button';
 import { GarmentIcon } from '@/components/garment-icon';
 import { ThemedText } from '@/components/themed-text';
+import { Wordmark } from '@/components/wordmark';
 import type { CheckState } from '@/links/use-link-check';
 import { colors, fonts, radius, spacing, type } from '@/theme';
 
@@ -34,6 +35,12 @@ export interface CheckScreenProps {
   onEditBody: () => void;
   /** A colour chip: store the checked product in that colour. */
   onColor: (garmentId: string, colorCode: string) => void;
+  /** The brand products a pasted link may be one of, and "These fit you better" picks from. */
+  candidates: readonly BrandProduct[];
+  /** A brand product's item page. */
+  onOpenItem: (product: BrandProduct) => void;
+  /** Test mode: the measuring tape, as on the item page. */
+  testing: boolean;
   /** Test mode only: hosts of pasted links Choudo couldn't read. */
   unsupportedHosts?: readonly string[];
 }
@@ -42,8 +49,10 @@ export interface CheckScreenProps {
 const READS: CheckReads = { zara: true, bodyCharts: true };
 
 /**
- * The Check tab, where the app opens: paste a Uniqlo US or Zara US product link, or a Princess Polly
- * US or Edikted one (answered from the brand's body chart), see the size to buy, why, and how far to trust it. Loading and errors show inline, under the field.
+ * Check a link (the website's Check): paste a Uniqlo US or Zara US product link, or a Princess Polly
+ * US or Edikted one (answered from the brand's body chart), see the size to buy, why, and how far to trust it. A form over a detail result: the
+ * labelled, underlined field with Check size at its end (or the keyboard's Go key); loading and errors
+ * show inline under it, errors announced to VoiceOver.
  */
 export function CheckScreen({
   model,
@@ -59,17 +68,27 @@ export function CheckScreen({
   onOpenProduct,
   onEditBody,
   onColor,
+  candidates,
+  onOpenItem,
+  testing,
   unsupportedHosts,
 }: CheckScreenProps) {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const loading = state.kind === 'loading';
   const submit = () => {
+    Keyboard.dismiss();
     if (!loading) onCheck(text);
   };
   const shownId = state.kind === 'result' ? state.fetched.garment.id : null;
   const others = recent.filter((r) => r.garment.id !== shownId);
   const fieldText = checkFieldText(READS);
+  const errorMessage =
+    state.kind === 'error' ? (state.chart ? bodyChartText(BODY_CHARTS[state.chart]).noLink : checkErrorText(state.error, state.brand, READS)) : null;
+  // The live region covers Android; iOS needs the announcement.
+  useEffect(() => {
+    if (errorMessage) AccessibilityInfo.announceForAccessibility(errorMessage);
+  }, [state, errorMessage]);
 
   return (
     <ScrollView
@@ -78,32 +97,45 @@ export function CheckScreen({
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
+      <Wordmark />
       <Text style={styles.title} accessibilityRole="header">
         {CHECK_TEXT.title}
       </Text>
 
       <View style={styles.form}>
-        <TextInput
-          accessibilityLabel={fieldText.field}
-          placeholder={fieldText.field}
-          placeholderTextColor={colors.placeholder}
-          value={text}
-          onChangeText={setText}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="off"
-          keyboardType="url"
-          textContentType="URL"
-          returnKeyType="go"
-          onSubmitEditing={submit}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          style={[styles.input, focused && styles.inputFocused]}
-        />
-        <Button title={CHECK_TEXT.submit} disabled={loading} onPress={submit} />
-        <ThemedText variant="small" tone="muted">
-          {fieldText.scope}
-        </ThemedText>
+        <Text style={styles.label} nativeID="check-link-label">
+          {CHECK_TEXT.fieldLabel}
+        </Text>
+        <View style={[styles.field, focused && styles.fieldFocused]}>
+          <TextInput
+            accessibilityLabel={CHECK_TEXT.fieldLabel}
+            accessibilityLabelledBy="check-link-label"
+            accessibilityHint={fieldText.scope}
+            placeholder={fieldText.field}
+            placeholderTextColor={colors.placeholder}
+            value={text}
+            onChangeText={setText}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="off"
+            keyboardType="url"
+            textContentType="URL"
+            returnKeyType="go"
+            submitBehavior="blurAndSubmit"
+            onSubmitEditing={submit}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            style={styles.input}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: loading }}
+            onPress={submit}
+            style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
+            <Text style={[styles.submitText, loading && styles.submitBusy]}>{CHECK_TEXT.submit}</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.scope}>{fieldText.scope}</Text>
       </View>
 
       {state.kind === 'loading' && (
@@ -112,10 +144,10 @@ export function CheckScreen({
         </ThemedText>
       )}
 
-      {state.kind === 'error' && (
+      {errorMessage !== null && (
         <View style={styles.error} accessibilityLiveRegion="polite" testID="check-error">
-          <ThemedText accessibilityRole="alert">{state.chart ? bodyChartText(BODY_CHARTS[state.chart]).noLink : checkErrorText(state.error, state.brand, READS)}</ThemedText>
-          {canRetry(state.error) && <Button size="sm" variant="outline" title={CHECK_TEXT.retry} onPress={onRetry} />}
+          <ThemedText accessibilityRole="alert">{errorMessage}</ThemedText>
+          {state.kind === 'error' && canRetry(state.error) && <Button size="sm" variant="outline" title={CHECK_TEXT.retry} onPress={onRetry} />}
         </View>
       )}
 
@@ -139,27 +171,27 @@ export function CheckScreen({
       )}
 
       {others.length > 0 && (
-        <View style={styles.recent} testID="check-recent">
+        <View testID="check-recent">
           <Text style={styles.heading} accessibilityRole="header">
             {CHECK_TEXT.recent}
           </Text>
-          {others.map((r) => (
+          {others.map((r, i) => (
             <Pressable
               key={r.garment.id}
               accessibilityRole="button"
               accessibilityLabel={`${r.garment.brand} ${r.garment.name}`}
               onPress={() => onOpenRecent(r.garment.id)}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              style={({ pressed }) => [styles.row, i > 0 && styles.rowRule, pressed && styles.pressed]}>
               <View style={styles.rowIcon}>
                 <GarmentIcon garment={r.garment} />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowName} numberOfLines={1}>
+                <Text style={styles.rowName} numberOfLines={2}>
                   {r.garment.name}
                 </Text>
-                <ThemedText variant="small" tone="muted" numberOfLines={1}>
+                <Text style={styles.rowMeta} numberOfLines={1}>
                   {r.product.priceText ? `${r.garment.brand} · ${r.product.priceText}` : r.garment.brand}
-                </ThemedText>
+                </Text>
               </View>
             </Pressable>
           ))}
@@ -177,38 +209,25 @@ export function CheckScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { gap: 20, paddingTop: 16, paddingHorizontal: spacing.md, paddingBottom: 40 },
-  title: { ...type.title, fontSize: 26, lineHeight: 32 },
-  form: { gap: 10 },
-  input: {
-    height: 48,
-    paddingHorizontal: 14,
-    borderWidth: 1.5,
-    borderColor: colors.fieldEdge,
-    borderRadius: radius.s,
-    backgroundColor: colors.surface,
-    fontFamily: fonts.text,
-    fontSize: 16,
-    color: colors.ink,
-  },
-  inputFocused: { borderColor: colors.ink },
+  content: { gap: spacing.lg, paddingTop: spacing.md, paddingHorizontal: spacing.md, paddingBottom: 40 },
+  title: { ...type.headline, marginTop: -spacing.sm },
+  form: { gap: 6 },
+  label: { fontFamily: fonts.textSemiBold, fontSize: 13, lineHeight: 18, color: colors.ink },
+  // An underline, not a box: the website's .check__field.
+  field: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1.5, borderBottomColor: colors.fieldEdge },
+  fieldFocused: { borderBottomColor: colors.ink },
+  input: { flex: 1, minHeight: 48, paddingVertical: 10, fontFamily: fonts.text, fontSize: 16, color: colors.ink },
+  submit: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingLeft: 12 },
+  submitText: { fontFamily: fonts.textBold, fontSize: 15, lineHeight: 20, color: colors.ink },
+  submitBusy: { color: colors.muted },
+  scope: { fontFamily: fonts.text, fontSize: 12, lineHeight: 17, color: colors.muted },
   error: { gap: 10, alignItems: 'flex-start' },
-  recent: { gap: 8 },
-  heading: { fontFamily: fonts.textBold, fontSize: 15, lineHeight: 20, color: colors.ink },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    backgroundColor: colors.surface,
-    borderRadius: radius.s,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-  },
-  rowIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  rowText: { flex: 1, minWidth: 0 },
-  rowName: { fontFamily: fonts.display, fontSize: 15, lineHeight: 20, color: colors.ink },
+  heading: { marginBottom: 4, fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingVertical: 10 },
+  rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
+  rowIcon: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: radius.s, backgroundColor: colors.tint },
+  rowText: { flex: 1, minWidth: 0, gap: 2 },
+  rowName: { fontFamily: fonts.text, fontSize: 15, lineHeight: 20, color: colors.ink },
+  rowMeta: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: colors.muted },
   pressed: { opacity: 0.7 },
 });
