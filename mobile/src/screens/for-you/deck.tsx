@@ -27,6 +27,10 @@ import type { FeedItem } from './grid';
 const LEAVE_MS = 220;
 /** Room under the photo for brand, name, fit line and trust word. */
 const INFO_HEIGHT = 128;
+/** Pass and Save under the card: 24 above, a 56 pt circle, its word under it. */
+export const DECK_ACTIONS_HEIGHT = 104;
+/** The photo never gets shorter than this, however little room there is. */
+const MIN_PHOTO = 160;
 /** 16 pt either side of the card. */
 const MARGIN = spacing.md;
 
@@ -41,6 +45,8 @@ export interface DeckProps {
   end: ReactNode;
   /** False while For you isn't on screen: the next cards' odds wait. */
   active: boolean;
+  /** The height left on screen under For you's header (pt), once measured: the card and its buttons fit in it. */
+  room?: number;
 }
 
 interface Shown {
@@ -62,10 +68,13 @@ function showing(item: FeedItem, model: BodyModel, preference: PreferenceSpec): 
  * it. A decided piece leaves the deck (it stays in the grid). Under Reduce Motion the card is swapped
  * at once and VoiceOver hears the next one.
  */
-export function Deck({ items, model, preference, closet, onOpenItem, end, active }: DeckProps) {
+export function Deck({ items, model, preference, closet, onOpenItem, end, active, room }: DeckProps) {
   const reduceMotion = useReducedMotion();
   const { width } = useWindowDimensions();
-  const photoHeight = Math.round(((width - 2 * MARGIN) * 5) / 4);
+  // 4:5 of the card's width, shorter when that would push Save and Pass off the screen (cropped, never stretched).
+  const fullPhoto = ((width - 2 * MARGIN) * 5) / 4;
+  const fitPhoto = room === undefined ? fullPhoto : room - INFO_HEIGHT - DECK_ACTIONS_HEIGHT - 4;
+  const photoHeight = Math.round(Math.max(MIN_PHOTO, Math.min(fullPhoto, fitPhoto)));
   const [leaving, setLeaving] = useState<{ item: FeedItem; outcome: 'like' | 'pass' } | null>(null);
 
   // The pieces with no swipe yet, read live: a decision takes the card out at once.
@@ -116,7 +125,7 @@ export function Deck({ items, model, preference, closet, onOpenItem, end, active
 
   return (
     <View testID="for-you-deck">
-      <View style={[styles.stack, { height: photoHeight + INFO_HEIGHT }]} accessibilityLabel="Cards">
+      <View testID="deck-stack" style={[styles.stack, { height: photoHeight + INFO_HEIGHT }]} accessibilityLabel="Cards">
         {next && (
           <View testID="deck-next" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <NextCard key={`next-${next.item.id}`}>
@@ -202,7 +211,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
   line: { marginTop: 2, fontFamily: fonts.text, fontSize: 14, lineHeight: 19, color: colors.ink },
   trust: { fontFamily: fonts.textBold },
-  actions: { flexDirection: 'row', justifyContent: 'center', gap: 40, paddingTop: spacing.md + 8 },
+  actions: { flexDirection: 'row', justifyContent: 'center', gap: 40, height: DECK_ACTIONS_HEIGHT, paddingTop: spacing.md + 8 },
   action: { alignItems: 'center', gap: 6, minWidth: 64 },
   round: { width: 56, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   outline: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.ink },

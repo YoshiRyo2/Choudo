@@ -1,6 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { GestureHandlerRootView, State, type LegacyTapGesture as TapGesture } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -14,7 +14,8 @@ import { useCloset } from '@/hooks/use-closet';
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
 import { bustBody, fakeProduct } from '@/tests/fixtures/brand-products';
 
-import { ForYou, type ForYouProps } from './index';
+import { DECK_ACTIONS_HEIGHT } from './deck';
+import { ForYou, TAB_BAR_HEIGHT, type ForYouProps } from './index';
 
 /** Reduce Motion, as the system reports it (Reanimated's test mode says off). */
 let mockReduced = false;
@@ -188,4 +189,34 @@ test('the switch is remembered on the device', async () => {
   forgetThisLaunch();
   await remount();
   expect(screen.getByTestId('for-you-deck')).toBeTruthy();
+});
+
+describe('the deck fits on one screen, Save and Pass in reach', () => {
+  const flat = (style: unknown) => StyleSheet.flatten(style as never) as { height: number };
+  /** iPhone SE: 375 × 667, a 20 pt status bar, no home indicator. */
+  const SE = { frame: { x: 0, y: 0, width: 375, height: 667 }, insets: { top: 20, left: 0, right: 0, bottom: 0 } };
+
+  test('in Swipe the header is compact: no link row, no Show toggle (Grid keeps them)', async () => {
+    await show();
+    expect(screen.getByRole('button', { name: 'Paste a link you found on TikTok or IG' })).toBeTruthy();
+    await swipeView();
+    expect(screen.queryByRole('button', { name: 'Paste a link you found on TikTok or IG' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Show: / })).toBeNull();
+  });
+
+  test('on an iPhone SE the photo shrinks so the card and its buttons fit above the tab bar', async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={SE}>
+        <GestureHandlerRootView>
+          <Harness brandProducts={[top, dress]} onOpenItem={jest.fn()} />
+        </GestureHandlerRootView>
+      </SafeAreaProvider>,
+    );
+    await swipeView();
+    const head = 150;
+    await act(() => fireEvent(screen.getByTestId('for-you-scroll'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 667 } } }));
+    await act(() => fireEvent(screen.getByTestId('for-you-head'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: head } } }));
+    const visible = 667 - SE.insets.top - TAB_BAR_HEIGHT - head;
+    expect(flat(screen.getByTestId('deck-stack').props.style).height + DECK_ACTIONS_HEIGHT).toBeLessThanOrEqual(visible);
+  });
 });

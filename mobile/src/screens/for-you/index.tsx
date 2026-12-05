@@ -62,6 +62,9 @@ const VIEWS: { value: ForYouView; label: string }[] = [
   { value: 'swipe', label: 'Swipe' },
 ];
 
+/** iOS's tab bar over the bottom safe area (pt): the deck keeps Save and Pass above it. */
+export const TAB_BAR_HEIGHT = 49;
+
 /** Cards shown at first, and added by each "Show more". */
 const PAGE = 24;
 
@@ -114,6 +117,11 @@ export function ForYou({
   // Fixed until the route asks for a new one or the scope changes, so saving never reshuffles it.
   const [feed, setFeed] = useState(build);
   const [view, setView] = useForYouView();
+  // Measured, so the deck can fit the card and its buttons in the room left under the header.
+  const [viewport, setViewport] = useState(0);
+  const [headHeight, setHeadHeight] = useState(0);
+  const room = viewport > 0 && headHeight > 0 ? viewport - insets.top - insets.bottom - TAB_BAR_HEIGHT - headHeight : undefined;
+  const swiping = view === 'swipe';
   const [filter, setFilter] = useState<Filter>('all');
   const [count, setCount] = useState(PAGE);
   if (feed.key !== feedKey || feed.catalogue !== catalogue || feed.bodyType !== body.bodyType) {
@@ -133,9 +141,11 @@ export function ForYou({
 
   return (
     <ScrollView
+      testID="for-you-scroll"
+      onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
       style={styles.screen}
       contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }}>
-      <View style={styles.head}>
+      <View testID="for-you-head" style={styles.head} onLayout={(e) => setHeadHeight(e.nativeEvent.layout.height)}>
         <View style={styles.bar}>
           {/* The page's name for VoiceOver; the wordmark is what shows. */}
           <View accessible accessibilityRole="header" accessibilityLabel="For you">
@@ -146,10 +156,13 @@ export function ForYou({
             <Icon d="M4 20h4L19 9l-4-4L4 16z" size={14} color={colors.muted} />
           </Pressable>
         </View>
-        <Pressable accessibilityRole="button" onPress={onOpenCheck} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-          <Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" size={18} color={colors.ink} />
-          <Text style={styles.linkText}>Paste a link you found on TikTok or IG</Text>
-        </Pressable>
+        {/* In Swipe the header stays compact, so the card and its buttons fit on one screen. */}
+        {!swiping && (
+          <Pressable accessibilityRole="button" onPress={onOpenCheck} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+            <Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" size={18} color={colors.ink} />
+            <Text style={styles.linkText}>Paste a link you found on TikTok or IG</Text>
+          </Pressable>
+        )}
         <Segmented label="View" hideLabel value={view} options={VIEWS} onChange={setView} style={styles.view} />
         <Segmented
           label="Filter"
@@ -161,19 +174,21 @@ export function ForYou({
             setCount(PAGE);
           }}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={scope.accessibleName}
-          onPress={() => onCatalogueChange(scope.next)}
-          style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
-          <Text style={styles.scope}>
-            Show: <Text style={styles.scopeValue}>{scope.label}</Text>
-          </Text>
-        </Pressable>
+        {!swiping && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={scope.accessibleName}
+            onPress={() => onCatalogueChange(scope.next)}
+            style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
+            <Text style={styles.scope}>
+              Show: <Text style={styles.scopeValue}>{scope.label}</Text>
+            </Text>
+          </Pressable>
+        )}
       </View>
 
-      {view === 'swipe' ? (
-        <Deck items={matching} model={model} preference={preference} closet={closet} onOpenItem={onOpenItem} end={end} active={active} />
+      {swiping ? (
+        <Deck items={matching} model={model} preference={preference} closet={closet} onOpenItem={onOpenItem} end={end} active={active} room={room} />
       ) : (
         <>
           <Grid items={shown} model={model} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
