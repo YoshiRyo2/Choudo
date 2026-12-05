@@ -167,7 +167,16 @@ export function CheckScreen({
       )}
 
       {state.kind === 'body-chart' && (
-        <BodyChartCard key={state.link.url} link={state.link} model={model} onOpenProduct={onOpenProduct} onEditBody={onEditBody} />
+        <BodyChartCard
+          key={state.link.url}
+          link={state.link}
+          model={model}
+          candidates={candidates}
+          onOpenItem={onOpenItem}
+          onOpenProduct={onOpenProduct}
+          onEditBody={onEditBody}
+          testing={testing}
+        />
       )}
 
       {others.length > 0 && (

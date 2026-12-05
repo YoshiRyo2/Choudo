@@ -40,7 +40,8 @@ async function checkLink(text: string) {
 }
 
 const card = () => within(screen.getByTestId('body-chart-result'));
-const answer = () => within(screen.getByTestId('body-chart-answer'));
+const tabs = () => within(card().getByLabelText('Sizes')).getAllByRole('button');
+const picked = () => tabs().find((t) => t.props.accessibilityState?.selected)!.props.accessibilityLabel;
 
 beforeEach(() => {
   Storage.clearSync();
@@ -56,17 +57,15 @@ test('a Princess Polly dress: the size by their chart, why, fair confidence, the
   expect(card().getByText('Princess Polly')).toBeTruthy();
   expect(card().getByRole('header', { name: 'Lucky One Lace Mini Dress Black' })).toBeTruthy();
   expect(card().getByRole('button', { name: 'Not a dress?' })).toBeTruthy();
-  expect(answer().getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
-  expect(answer().getByText('Your bust, waist and hips are all in their US 4.')).toBeTruthy();
-  expect(screen.getByTestId('body-chart-trust')).toHaveTextContent(
-    'Fair confidence: based on Princess Polly’s body chart, not this piece’s own measurements.',
-  );
-  expect(screen.getByTestId('body-chart-size-US 4').props.accessibilityState).toEqual({ selected: true });
+  expect(card().getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
+  expect(card().getByText('Your bust, waist and hips are all in their US 4.')).toBeTruthy();
+  expect(card().getByText('Fair confidence: based on Princess Polly’s body chart, not this piece’s own measurements.')).toBeTruthy();
+  expect(picked()).toBe('US 4');
 
-  // No photo, no drawing, no Try it on: one line says why.
+  // Not in the catalogue: no photo, no drawing, no Try it on.
+  expect(card().queryByText(/^Photo:/)).toBeNull();
   expect(card().queryByRole('button', { name: /Try it on/ })).toBeNull();
   expect(screen.queryByTestId('check-preview')).toBeNull();
-  expect(card().getByText('Choudo can’t draw this on you: Princess Polly’s chart measures bodies, not this piece.')).toBeTruthy();
 
   await act(() => fireEvent.press(card().getByRole('button', { name: 'Open at Princess Polly' })));
   expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(PP_DRESS);
@@ -83,20 +82,18 @@ test('an Edikted style code: asks what kind of piece; a rough guess from height 
 
   expect(card().getByRole('header', { name: 'Edikted piece' })).toBeTruthy();
   expect(card().getByText('What kind of piece is it?')).toBeTruthy();
-  expect(screen.queryByTestId('body-chart-answer')).toBeNull();
+  expect(card().queryByLabelText('Sizes')).toBeNull();
 
   await fireEvent.press(card().getByRole('button', { name: 'Bottoms' }));
-  expect(answer().getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
+  expect(card().getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
   // The estimated waist isn't used, so only the hips count toward the guess.
-  expect(answer().getByText(/Your waist is estimated, so it isn’t used\. Add your waist to count it\.$/)).toBeTruthy();
-  expect(screen.getByTestId('body-chart-trust')).toHaveTextContent(
-    'Rough guess: your hips are estimated from height and weight. Add your measurement',
-  );
-  expect(answer().getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
+  expect(card().getByText(/Your waist is estimated, so it isn’t used\. Add your waist to count it\.$/)).toBeTruthy();
+  expect(card().getByText(/^Rough guess: your hips are estimated from height and weight\./)).toBeTruthy();
+  expect(card().getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
   expect(card().getByRole('button', { name: 'Not bottoms?' })).toBeTruthy();
   expect(fetchMock).not.toHaveBeenCalled();
 
-  await fireEvent.press(answer().getByRole('link', { name: 'Add your measurement' }));
+  await fireEvent.press(card().getByRole('button', { name: 'Add your measurement' }));
   expect(screen).toHavePathname('/your-size');
 });
 

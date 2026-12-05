@@ -11,10 +11,13 @@ import { toneColor } from '@/components/tone';
 import { colors, fonts } from '@/theme';
 
 export interface BrandFitProps {
-  product: BrandProduct;
+  /** A catalogue product, or a pasted link's piece Choudo doesn't have (Check a link). */
+  product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock'>;
   model: BodyModel;
   /** Your size, when it's one the piece is made in. */
   yours: string | null;
+  /** Your size is pinned to a photo, so it isn't said again: whenever there's a size of yours, unless there's no photo. */
+  tagged?: boolean;
   size: string;
   onSelect: (size: string) => void;
   showTape: boolean;
@@ -22,10 +25,10 @@ export interface BrandFitProps {
 }
 
 /** A brand's piece, size by size (the website's BrandFit): its tabs, how the picked one fits by the brand's chart, and how far to trust that. */
-export function BrandFit({ product, model, yours, size, onSelect, showTape, onEditBody }: BrandFitProps) {
+export function BrandFit({ product, model, yours, tagged = yours !== null, size, onSelect, showTape, onEditBody }: BrandFitProps) {
   const answer = brandAnswer(product, model);
-  // Without a size of yours (so no tag on the photo), why not comes first.
-  const first = yours === null ? [answer.headline, ...answer.notes] : [];
+  // Without a tag on a photo, the answer comes first; without a size of yours, why not.
+  const first = [...(tagged ? [] : [answer.headline]), ...(yours === null ? answer.notes : [])];
   // The sentence already says when one is sold out.
   const notes = size === yours ? answer.notes.filter((n) => n !== soldOutNote(size)) : [];
   const trust = brandTrust(product, model);
