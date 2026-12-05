@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
   fieldFocused: { borderBottomColor: colors.ink },
   input: { flex: 1, minHeight: 48, paddingVertical: 10, fontFamily: fonts.text, fontSize: 16, color: colors.ink },
   submit: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingLeft: 12 },
-  submitText: { fontFamily: fonts.textBold, fontSize: 15, lineHeight: 20, color: colors.ink },
+  submitText: { fontFamily: fonts.textSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   submitBusy: { color: colors.muted },
   scope: { fontFamily: fonts.text, fontSize: 12, lineHeight: 17, color: colors.muted },
   error: { gap: 10, alignItems: 'flex-start' },
