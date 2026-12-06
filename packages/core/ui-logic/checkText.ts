@@ -5,12 +5,10 @@
 
 import type { BodyModel, BodyType } from '../domain/body';
 import {
-  BODY_CHART_KEYS,
   BODY_CHARTS,
   titleCase,
   type BodyChart,
   type BodyChartAnswer,
-  type BodyChartKey,
   type BodyMeasure,
   type ChartPlace,
   type LinkBrand,
@@ -119,16 +117,18 @@ export const listWords = (items: readonly string[], last: 'or' | 'and'): string 
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items[items.length - 1]!}`;
 
 /** A body-chart brand in the scope line: the region its store is. */
-const CHART_SCOPE: Record<BodyChartKey, string> = { princesspolly: 'Princess Polly US', edikted: 'Edikted' };
+const CHART_SCOPE: Record<'princesspolly' | 'edikted', string> = { princesspolly: 'Princess Polly US', edikted: 'Edikted' };
+/** The body-chart brands the Check tab names (the new brands join with their copy). */
+const CHART_BRANDS = ['princesspolly', 'edikted'] as const;
 
 const siteOf = (chart: Pick<BodyChart, 'store'>): string => chart.store.replace(/^https:\/\//, '');
 
 /** The field, the scope line and the two error lines that name the brands this Check tab reads. */
 function readsText({ zara = true, bodyCharts = false }: CheckReads) {
-  const charts = bodyCharts ? BODY_CHART_KEYS.map((k) => BODY_CHARTS[k]) : [];
+  const charts = bodyCharts ? CHART_BRANDS.map((k) => BODY_CHARTS[k]) : [];
   const names = ['Uniqlo', ...(zara ? ['Zara'] : []), ...charts.map((c) => c.name)];
   const sites = ['uniqlo.com', ...(zara ? ['zara.com'] : []), ...charts.map(siteOf)];
-  const byChart = charts.length > 0 ? `, and ${listWords(charts.map((c) => CHART_SCOPE[c.key]), 'and')} by their body charts` : '';
+  const byChart = charts.length > 0 ? `, and ${listWords(CHART_BRANDS.map((k) => CHART_SCOPE[k]), 'and')} by their body charts` : '';
   return {
     field: `Paste a ${listWords(names, 'or')} link`,
     scope: `Works with ${zara ? 'Uniqlo US and Zara US' : 'Uniqlo US'} tops for now${byChart}.`,

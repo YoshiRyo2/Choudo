@@ -34,7 +34,6 @@ export const DROP_REASONS: readonly DropReason[] = ['noKind', 'noSize', 'labelMi
 const MAX_PHOTOS = 3;
 
 /** What each store's prices are in: /products.json doesn't say. Checked on a product page of each, 3 Dec 2026. */
-const STORE_CURRENCY: Record<BodyChartKey, string> = { princesspolly: 'USD', edikted: 'USD' };
 
 /** Accessories' words: one after the piece's own word means it isn't clothes ("jean-belt"; "boot-cut-jeans" is). */
 const ACCESSORY =
@@ -95,7 +94,7 @@ export function readShopifyProduct(chart: BodyChart, raw: unknown): { product: B
       title: titleCase(title),
       url: `${chart.store}/products/${handle}`,
       photos,
-      price: price > 0 ? { amount: price, currency: STORE_CURRENCY[chart.key] } : null,
+      price: price > 0 ? { amount: price, currency: chart.currency } : null,
       sizes: labels.filter((l) => variants.some((v) => sizeOf(v) === l)),
       sizesInStock: labels.filter((l) => inStock.some((v) => sizeOf(v) === l)),
       kind,

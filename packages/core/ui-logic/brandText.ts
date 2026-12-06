@@ -21,7 +21,7 @@ export function brandChartAnswer(product: Pick<BrandProduct, 'chartKey' | 'handl
   const chart = BODY_CHARTS[product.chartKey];
   const body = bodyChartBody(model);
   // The piece's own sizes, not the chart's usual ones for its handle.
-  const sold = { sizes: chart.sizes, ranges: [{ sizes: product.sizes }, ...chart.ranges] };
+  const sold = { sizes: chart.sizes, unit: chart.unit, ranges: [{ sizes: product.sizes }, ...chart.ranges] };
   // Never null: the body model has every measurement a chart uses.
   return bodyChartAnswer(sold, product.handle, product.kind, body.cm, body.estimated)!;
 }
