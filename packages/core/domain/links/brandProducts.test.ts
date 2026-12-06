@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import edikted from './__fixtures__/shopify-edikted.json';
 import princessPolly from './__fixtures__/shopify-princesspolly.json';
 import { BODY_CHARTS } from './bodyCharts';
-import { fromShopifyProduct, outboundUrl, readShopifyProduct } from './brandProducts';
+import { DROP_REASONS, fromShopifyProduct, outboundUrl, readBrandProduct, readShopifyProduct } from './brandProducts';
 
 const PP = BODY_CHARTS.princesspolly;
 const ED = BODY_CHARTS.edikted;
@@ -172,5 +172,87 @@ describe('what never reaches the feed', () => {
 describe('outboundUrl', () => {
   it('is the plain product link for now', () => {
     expect(outboundUrl({ url: 'https://edikted.com/products/x' })).toBe('https://edikted.com/products/x');
+  });
+});
+
+describe('readBrandProduct: each brand’s products, read with the chart their sizes use', () => {
+  interface Row {
+    labels: string[];
+    option?: string;
+    type?: string;
+    tags?: string[] | string;
+    available?: boolean;
+    more?: Record<string, unknown>;
+  }
+  /** FAKE: a made-up product in the shape each store's /products.json records (option names, labels, product types, tags). */
+  const row = (handle: string, { labels, option = 'Size', type = '', tags = [], available = true, more = {} }: Row) => ({
+    ...raw(handle, labels.map((size) => ({ size, available }))),
+    id: 4242,
+    product_type: type,
+    tags,
+    options: [{ name: option, position: 1, values: labels }],
+    ...more,
+  });
+  const read = (brand: Parameters<typeof readBrandProduct>[0], r: unknown) => {
+    const out = readBrandProduct(brand, r);
+    return 'product' in out ? out.product : out.dropped;
+  };
+
+  it('Princess Polly: letters read with the letter chart, US sizes with the US chart; the id stays princesspolly:<id>', () => {
+    expect(read('princesspolly', row(DRESS, { labels: ['L/XL', 'XS/S', 'S/M', 'M/L'] }))).toMatchObject({
+      id: 'princesspolly:4242',
+      chartKey: 'princesspolly-letters',
+      sizes: ['XS/S', 'S/M', 'M/L', 'L/XL'],
+      price: { amount: 52, currency: 'USD' },
+    });
+    expect(read('princesspolly', row(DRESS, { labels: ['US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12'] }))).toMatchObject({
+      id: 'princesspolly:4242',
+      chartKey: 'princesspolly',
+    });
+    expect(read('princesspolly', row('chain-belt-gold', { labels: ['S/M', 'M/L', 'L/XL'] }))).toBe('noKind');
+    expect(read('princesspolly', row(DRESS, { labels: ['XS', 'S', 'M', 'L'] }))).toBe('labelMismatch');
+  });
+
+  it('a sold-out letter-sized piece is soldOut, not labelMismatch (the furthest any chart got)', () => {
+    expect(read('princesspolly', row(DRESS, { labels: ['XS/S', 'S/M'], available: false }))).toBe('soldOut');
+  });
+
+  it('Oh Polly: "US Size" 0–14 with the numeric chart, "Size" XXS–XXL with the alpha chart', () => {
+    expect(read('ohpolly', row('x-mini-dress', { labels: ['0', '2', '4', '6', '8', '10', '12', '14'], option: 'US Size' }))).toMatchObject({
+      id: 'ohpolly:4242',
+      chartKey: 'ohpolly',
+      url: 'https://us.ohpolly.com/products/x-mini-dress',
+    });
+    expect(read('ohpolly', row('x-mini-dress', { labels: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'] }))).toMatchObject({ chartKey: 'ohpolly-alpha' });
+    expect(read('ohpolly', row('x-mini-dress', { labels: ['XS/S', 'M/L'] }))).toBe('labelMismatch');
+  });
+
+  it('Oh Polly: cup-sized pieces and swim are skipped, never sized; skirts are not', () => {
+    const cup = row('x-corset-top', {
+      labels: ['XS', 'S'],
+      more: { options: [{ name: 'Size', position: 1, values: ['XS', 'S'] }, { name: 'Cup Size', position: 2, values: ['B', 'C'] }] },
+    });
+    expect(read('ohpolly', cup)).toBe('skipped');
+    expect(read('ohpolly', row('x-bikini-top', { labels: ['XS', 'S'], type: 'Swim' }))).toBe('skipped');
+    expect(read('ohpolly', row('x-midi-skirt', { labels: ['XS', 'S'], type: 'Skirts' }))).toMatchObject({ chartKey: 'ohpolly-alpha', kind: 'bottoms' });
+  });
+
+  it('Alo: women’s pieces by the chart; men’s and unisex skipped', () => {
+    const tank = read('alo', row('w2791r-ribbed-delicate-lounge-tank-taupe', { labels: ['XXS', 'XS', 'S', 'M', 'L'], type: 'Women:Tops:Tanks' }));
+    expect(tank).toMatchObject({ id: 'alo:4242', chartKey: 'alo', kind: 'top', url: 'https://www.aloyoga.com/products/w2791r-ribbed-delicate-lounge-tank-taupe' });
+    expect(read('alo', row('m1234-conquer-tee', { labels: ['S', 'M'], type: 'Men:Tops' }))).toBe('skipped');
+    expect(read('alo', row('u1234-accolade-hoodie', { labels: ['XS', 'S'], type: 'Women:Tops:Hoodies', tags: ['Unisex', 'Hoodies'] }))).toBe('skipped');
+    expect(read('alo', row('u1234-accolade-hoodie', { labels: ['XS', 'S'], type: 'Women:Tops:Hoodies', tags: 'Hoodies, Unisex' }))).toBe('skipped');
+  });
+
+  it('White Fox: single sizes by the chart; dual sizes and intimates left out', () => {
+    expect(read('whitefox', row('x-maxi-dress', { labels: ['XXS', 'XS', 'S', 'M', 'L', 'XL'] }))).toMatchObject({ chartKey: 'whitefox', kind: 'dress' });
+    expect(read('whitefox', row('x-oversized-hoodie', { labels: ['XS/S', 'S/M'] }))).toBe('labelMismatch');
+    expect(read('whitefox', row('x-lace-bodysuit', { labels: ['XS', 'S'], type: 'Intimates' }))).toBe('skipped');
+  });
+
+  it('Edikted reads as before, under its own key', () => {
+    expect(read('edikted', edikted.products[0])).toMatchObject({ chartKey: 'edikted', sizes: ['XS', 'S', 'M', 'L', 'XL'] });
+    expect(DROP_REASONS).toEqual(['noKind', 'skipped', 'noSize', 'labelMismatch', 'soldOut', 'unreadable']);
   });
 });

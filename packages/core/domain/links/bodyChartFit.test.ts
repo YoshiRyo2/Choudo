@@ -10,6 +10,7 @@ const FAKE_RANGES = {
     { label: 'C', bust: [34, 36], waist: [29, 31], hips: [39, 41] },
   ] satisfies PrintedSize[],
   ranges: [{ sizes: ['A', 'B', 'C'] }] as SizeRange[],
+  unit: 'in' as const,
 };
 /** FAKE: one number per size. */
 const FAKE_POINTS = {
@@ -19,6 +20,7 @@ const FAKE_POINTS = {
     { label: 'P3', bust: 36, waist: 30, hips: 40 },
   ] satisfies PrintedSize[],
   ranges: [{ sizes: ['P1', 'P2', 'P3'] }] as SizeRange[],
+  unit: 'in' as const,
 };
 /** FAKE: a "Big" range for handles ending -big, sold in C only. */
 const FAKE_TWO_RANGES = { ...FAKE_RANGES, ranges: [{ name: 'Big', handle: /-big$/, sizes: ['C'] }, { sizes: ['A', 'B'] }] as SizeRange[] };
@@ -56,6 +58,10 @@ describe('pieceKindOf', () => {
     expect(pieceKindOf({ handle: 's19743_burgundy' })).toBeNull();
     expect(pieceKindOf({ handle: 'amallea-faux-fur-collar-longline-coat-black' })).toBeNull();
   });
+
+  it('reads Alo’s colon-separated product types', () => {
+    expect(pieceKindOf({ handle: 'w2791r-x', collection: 'women:tops:tanks' })).toBe('top');
+  });
 });
 
 describe('bodyChartName', () => {
@@ -63,6 +69,7 @@ describe('bodyChartName', () => {
     expect(bodyChartName('lucky-one-lace-mini-dress-black')).toBe('Lucky One Lace Mini Dress Black');
     expect(bodyChartName('s19743_burgundy')).toBeNull();
     expect(bodyChartName('acc3629_gold')).toBeNull();
+    expect(bodyChartName('w2791r-ribbed-delicate-lounge-tank-taupe')).toBe('Ribbed Delicate Lounge Tank Taupe');
   });
 });
 
@@ -171,6 +178,18 @@ describe('bodyChartAnswer (FAKE charts)', () => {
     });
     expect(bodyChartAnswer(FAKE_TWO_RANGES, 'tee-big', 'top', inches({ bust: 31 }))).toMatchObject({ kind: 'size', size: 'C', loose: true });
     expect(bodyChartAnswer(FAKE_TWO_RANGES, 'tee', 'top', inches({ bust: 37 }))).not.toHaveProperty('otherRange');
+  });
+});
+
+describe('bodyChartAnswer, the new charts', () => {
+  it('Oh Polly alpha: 88 cm at the bust is an S (cm, as printed)', () => {
+    expect(bodyChartAnswer(BODY_CHARTS['ohpolly-alpha'], 'x-dress', 'top', { bust: 88 })).toMatchObject({ kind: 'size', size: 'S' });
+  });
+
+  it('Princess Polly letters: 33.5 in is XS/S; 34 in, the edge XS/S and S/M share, is S/M', () => {
+    const letters = (bust: number) => bodyChartAnswer(BODY_CHARTS['princesspolly-letters'], 'justina-bandage-top-cream', 'top', inches({ bust }));
+    expect(letters(33.5)).toMatchObject({ kind: 'size', size: 'XS/S' });
+    expect(letters(34)).toMatchObject({ kind: 'size', size: 'S/M', places: [{ place: { at: 'between', lower: 'XS/S', upper: 'S/M' } }] });
   });
 });
 

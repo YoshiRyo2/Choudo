@@ -74,6 +74,14 @@ describe('brand products in the feed', () => {
     expect(ids(mixFeed(garments, products))).toEqual(['tee', 'edikted:2', 'princesspolly:1', 'jeans', 'edikted:1', 'hoodie']);
   });
 
+  it('takes turns by brand: a brand’s two charts share one turn', () => {
+    const pp = [
+      { id: 'princesspolly:7', chartKey: 'princesspolly-letters', publishedAt: '2026-11-06T00:00:00.000Z' },
+      ...products,
+    ] as const;
+    expect(ids(mixFeed(garments, pp))).toEqual(['tee', 'princesspolly:7', 'edikted:2', 'jeans', 'princesspolly:1', 'edikted:1', 'hoodie']);
+  });
+
   it('without brand products the catalogue stays as it is', () => {
     expect(mixFeed(garments, [])).toEqual(garments);
   });
@@ -180,5 +188,11 @@ describe('catalogueMatch', () => {
     const candidates = [product(1, { chartKey: 'princesspolly' }), product(2), product(1)];
     expect(catalogueMatch({ chartKey: 'edikted', handle: 'top-1' }, candidates)).toBe(candidates[2]);
     expect(catalogueMatch({ chartKey: 'edikted', handle: 'top-9' }, candidates)).toBeNull();
+  });
+
+  it('matches by brand: a pasted Princess Polly link finds its letter-sized product; another brand’s same handle doesn’t', () => {
+    const letters = product(1, { id: 'princesspolly:1', chartKey: 'princesspolly-letters', handle: 'h' });
+    expect(catalogueMatch({ chartKey: 'princesspolly', handle: 'h' }, [letters])).toBe(letters);
+    expect(catalogueMatch({ chartKey: 'princesspolly', handle: 'h' }, [product(1, { handle: 'h' })])).toBeNull();
   });
 });

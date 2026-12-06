@@ -34,7 +34,7 @@ const kindOfWord = (word: string): PieceKind | undefined =>
 
 /** The kind a run of words names: the last word that names one ("shirt-dress" is a dress, "short-sleeve-top" a top). */
 function kindOfWords(text: string): PieceKind | null {
-  const words = text.split(/[-_\s]+/);
+  const words = text.split(/[-_:\s]+/);
   for (let i = words.length - 1; i >= 0; i--) {
     const kind = kindOfWord(words[i]!);
     if (kind) return kind;
@@ -49,11 +49,13 @@ export function pieceKindOf(link: Pick<BodyChartLink, 'handle' | 'collection'>):
 
 /** A style code, not words: Edikted's "s19743_burgundy". */
 const STYLE_CODE = /^[a-z]{1,4}\d{3,}(?:_|$)/;
+/** Alo's style code before the words: "w2791r-ribbed-delicate-lounge-tank-taupe". */
+const LEADING_STYLE_CODE = /^[a-z]\d{3,}[a-z]?-/;
 
 /** The product's name from its handle ("lucky-one-lace-mini-dress-black" → "Lucky One Lace Mini Dress Black"), or null for a style code. */
 export function bodyChartName(handle: string): string | null {
   if (STYLE_CODE.test(handle)) return null;
-  return titleCase(handle.replace(/[-_]+/g, ' '));
+  return titleCase(handle.replace(LEADING_STYLE_CODE, '').replace(/[-_]+/g, ' '));
 }
 
 /** Where one measurement falls on the chart. */
@@ -99,7 +101,7 @@ const EDGE_TOLERANCE_CM = 0.1;
  * Each size's [min, max] for one measurement. A point (a chart printing one number per size) becomes a
  * range halfway to its neighbours; the smallest and largest reach as far out as they reach in.
  */
-export function measureRanges(chart: Pick<BodyChart, 'sizes'>, measure: BodyMeasure): (readonly [number, number])[] {
+export function measureRanges(chart: Pick<BodyChart, 'sizes' | 'unit'>, measure: BodyMeasure): (readonly [number, number])[] {
   const raw = chartSizesCm(chart).map((s) => s.cm[measure]);
   return raw.map(([lo, hi], i) => {
     if (lo !== hi || raw.length < 2) return [lo, hi];
@@ -132,7 +134,7 @@ function placeOn(ranges: readonly (readonly [number, number])[], labels: readonl
  * up. It stays in `places`, marked `unused`. Only when nothing else is left does it still count.
  */
 export function bodyChartAnswer(
-  chart: Pick<BodyChart, 'sizes' | 'ranges'>,
+  chart: Pick<BodyChart, 'sizes' | 'ranges' | 'unit'>,
   handle: string,
   kind: PieceKind,
   body: Partial<Record<BodyMeasure, number>>,

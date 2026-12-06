@@ -8,7 +8,7 @@
 
 import type { BodyModel, BodyType } from '../../domain/body';
 import type { CatalogueScope, Garment, GarmentCategory } from '../../domain/garments';
-import type { BrandProduct, PieceKind } from '../../domain/links';
+import { BODY_CHARTS, type BrandProduct, type PieceKind } from '../../domain/links';
 import { brandChartAnswer } from '../brandText';
 import { needsBetterFit } from '../itemText';
 import type { Swipe } from './stored';
@@ -53,9 +53,10 @@ export function brandProductsFor<P>(products: readonly P[], bodyType: BodyType, 
 
 /** The catalogue and the brands' products taking turns: a garment, then one of each brand's, newest first. */
 export function mixFeed<G, P extends Pick<BrandProduct, 'chartKey' | 'publishedAt'>>(garments: readonly G[], products: readonly P[]): (G | P)[] {
-  const brands = [...new Set(products.map((p) => p.chartKey))];
+  const brandOf = (p: P) => BODY_CHARTS[p.chartKey].brand;
+  const brands = [...new Set(products.map(brandOf))];
   const newest = [...products].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-  const queues: (readonly (G | P)[])[] = [garments, ...brands.map((key) => newest.filter((p) => p.chartKey === key))];
+  const queues: (readonly (G | P)[])[] = [garments, ...brands.map((brand) => newest.filter((p) => brandOf(p) === brand))];
   const longest = Math.max(...queues.map((q) => q.length));
   return Array.from({ length: longest }, (_, i) => queues.flatMap((q) => q.slice(i, i + 1))).flat();
 }
@@ -83,7 +84,9 @@ export function alsoFits(item: BrandProduct, candidates: readonly BrandProduct[]
 /** A pasted link's piece: what the link says, and its kind. */
 type LinkedPiece = Pick<BrandProduct, 'chartKey' | 'handle' | 'kind'>;
 
-const isPiece = (product: BrandProduct, piece: Pick<LinkedPiece, 'chartKey' | 'handle'>) => product.chartKey === piece.chartKey && product.handle === piece.handle;
+/** The same piece: the same brand (a pasted link is read with the brand's main chart, its product maybe with another) and handle. */
+const isPiece = (product: BrandProduct, piece: Pick<LinkedPiece, 'chartKey' | 'handle'>) =>
+  BODY_CHARTS[product.chartKey].brand === BODY_CHARTS[piece.chartKey].brand && product.handle === piece.handle;
 
 /** The catalogue's product for a pasted link, if it has it. */
 export const catalogueMatch = (piece: Pick<LinkedPiece, 'chartKey' | 'handle'>, candidates: readonly BrandProduct[]): BrandProduct | null =>

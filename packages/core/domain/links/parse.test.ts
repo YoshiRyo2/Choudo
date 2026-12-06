@@ -164,6 +164,20 @@ describe('linkBrand', () => {
 });
 
 describe('parseBodyChartLink', () => {
+  it('reads the new brands’ product links with their main charts', () => {
+    expect(parseBodyChartLink('https://www.aloyoga.com/products/w2791r-ribbed-delicate-lounge-tank-taupe?variant=1')).toEqual({
+      brand: 'body-chart',
+      chart: 'alo',
+      handle: 'w2791r-ribbed-delicate-lounge-tank-taupe',
+      url: 'https://www.aloyoga.com/products/w2791r-ribbed-delicate-lounge-tank-taupe',
+    });
+    expect(parseBodyChartLink('https://us.ohpolly.com/collections/dresses/products/x-mini-dress')).toMatchObject({ chart: 'ohpolly', collection: 'dresses' });
+    expect(parseBodyChartLink('https://www.whitefoxboutique.com/products/x-maxi-dress')).toMatchObject({
+      chart: 'whitefox',
+      url: 'https://whitefoxboutique.com/products/x-maxi-dress',
+    });
+  });
+
   const PP = 'https://us.princesspolly.com/products/lucky-one-lace-mini-dress-black';
 
   it('reads a Princess Polly US product link, dropping the query and fragment', () => {
@@ -185,6 +199,9 @@ describe('parseBodyChartLink', () => {
     expect(parseBodyChartLink(`Is this my size? ${PP}.`)).toMatchObject({ url: PP });
     expect(parseBodyChartLink('us.princesspolly.com/products/Lucky-One-Lace-Mini-Dress-Black/')).toMatchObject({ url: PP });
     expect(parseBodyChartLink('edikted.com/products/s19743_burgundy')).toMatchObject({ chart: 'edikted' });
+    expect(parseBodyChartLink('aloyoga.com/products/w2791r-ribbed-delicate-lounge-tank-taupe')).toMatchObject({ chart: 'alo' });
+    expect(parseBodyChartLink('us.ohpolly.com/products/x-mini-dress')).toMatchObject({ chart: 'ohpolly' });
+    expect(parseBodyChartLink('whitefoxboutique.com/products/x-maxi-dress')).toMatchObject({ chart: 'whitefox' });
     expect(parseBodyChartLink('HTTPS://US.PRINCESSPOLLY.COM/products/lucky-one-lace-mini-dress-black')).toMatchObject({ url: PP });
   });
 
@@ -202,6 +219,8 @@ describe('parseBodyChartLink', () => {
 
   it('leaves every other site, and the brand’s other regions, to parseProductLink', () => {
     expect(parseBodyChartLink('https://princesspolly.com/products/lucky-one-lace-mini-dress-black')).toBeNull();
+    // Oh Polly's UK store: not the US chart.
+    expect(parseBodyChartLink('https://www.ohpolly.com/products/x-mini-dress')).toBeNull();
     expect(parseBodyChartLink(TEE)).toBeNull();
     expect(parseBodyChartLink('https://shop.example.com/products/x')).toBeNull();
     expect(parseBodyChartLink('https://us.princesspolly.com.example.net/products/x')).toBeNull();

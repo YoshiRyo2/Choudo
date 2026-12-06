@@ -35,6 +35,12 @@ describe('brandAnswer', () => {
     expect(trust).toEqual({ level: 'rough', line: 'Rough guess: your bust and hips are estimated from height and weight.' });
   });
 
+  it('reads a chart printed in cm as cm (Oh Polly alpha: 88 cm at the bust is an S)', () => {
+    const top: BrandProduct = { ...dress, id: 'ohpolly:1', chartKey: 'ohpolly-alpha', handle: 'x-top', kind: 'top', sizes: ['XS', 'S', 'M'], sizesInStock: ['XS', 'S', 'M'] };
+    const body = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88, waistCm: 68, hipsCm: 96 } });
+    expect(brandAnswer(top, body).size).toBe('S');
+  });
+
   it('says when your size was sold out', () => {
     expect(brandAnswer(dress, inches(36, 29, 39))).toMatchObject({ size: 'US 6', notes: ['US 6 was sold out when we last checked.'] });
   });

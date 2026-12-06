@@ -1,20 +1,38 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BODY_CHARTS, readShopifyProduct } from '@choudo/core/domain/links';
-import { buildCatalogue, catalogueProblems, fetchStore, MAX_PER_BRAND, pickProducts, reportLines } from './brand-catalogue.mjs';
+import { BODY_CHARTS, DROP_REASONS, readBrandProduct } from '@choudo/core/domain/links';
+import { BRAND_IMAGE_HOSTS } from '@choudo/core/ui-logic/state/brandFeed';
+import {
+  buildCatalogue,
+  catalogueProblems,
+  fetchStore,
+  MAX_PER_BRAND,
+  pickProducts,
+  reportLines,
+  summaryPath,
+  SYNC_BRANDS,
+  warningLines,
+  writeSummary,
+} from './brand-catalogue.mjs';
 
-const ED = BODY_CHARTS.edikted;
+const report = (results, file) => reportLines(results, file, { charts: BODY_CHARTS, imageHosts: BRAND_IMAGE_HOSTS });
+const build = (previous, results, fetchedOn) => buildCatalogue(previous, results, fetchedOn, BODY_CHARTS);
 
 /** FAKE: a product in the shape of Shopify's /products.json. */
-const raw = (id, { size = 'M', available = true, handle = 'lace-top', day = 1 } = {}) => ({
+const raw = (id, { size = 'M', available = true, handle = 'lace-top', day = 1, option = 'Size', type = '', photo = 'https://cdn.shopify.com/a.jpg' } = {}) => ({
   id,
   title: 'Lace top',
   handle,
+  product_type: type,
   published_at: `2026-11-${String(day).padStart(2, '0')}T00:00:00Z`,
-  options: [{ name: 'Size' }],
+  options: [{ name: option }],
   variants: [{ option1: size, available, price: '30.00' }],
-  images: [{ src: 'https://cdn.shopify.com/a.jpg' }],
+  images: [{ src: photo }],
 });
-const picked = (...ids) => pickProducts(ED, ids.map((id) => raw(id)), readShopifyProduct);
+const picked = (...ids) => pickProducts('edikted', ids.map((id) => raw(id)), readBrandProduct);
+const pickedFrom = (brand, rows) => pickProducts(brand, rows, readBrandProduct);
 const empty = { fetchedOn: null, brands: {}, products: [] };
 
 /** A fake store: one answer per request, in order. */
@@ -70,14 +88,28 @@ describe('fetchStore', () => {
 describe('pickProducts', () => {
   it('counts what it drops, by reason', () => {
     const rows = [raw(1), raw(2, { available: false }), raw(3, { size: 'XS/S' }), raw(4, { handle: 'gift-card' }), { ...raw(5), options: [] }, null];
-    const { products, dropped } = pickProducts(ED, rows, readShopifyProduct);
+    const { products, dropped } = pickProducts('edikted', rows, readBrandProduct);
     expect(products.map((p) => p.id)).toEqual(['edikted:1']);
-    expect(dropped).toEqual({ noKind: 1, noSize: 1, labelMismatch: 1, soldOut: 1, unreadable: 1 });
+    expect(dropped).toEqual({ noKind: 1, skipped: 0, noSize: 1, labelMismatch: 1, soldOut: 1, unreadable: 1 });
+    expect(Object.keys(dropped)).toEqual(DROP_REASONS);
+  });
+
+  it('counts skipped products too', () => {
+    const { dropped } = pickedFrom('alo', [raw(1, { type: 'Men:Tops' }), raw(2, { type: 'Women:Tops:Tanks' })]);
+    expect(dropped.skipped).toBe(1);
+  });
+
+  it('reads a brand’s products with each of its charts', () => {
+    const { products } = pickedFrom('princesspolly', [raw(1, { size: 'US 4' }), raw(2, { size: 'S/M' })]);
+    expect(products.map((p) => [p.id, p.chartKey])).toEqual([
+      ['princesspolly:1', 'princesspolly'],
+      ['princesspolly:2', 'princesspolly-letters'],
+    ]);
   });
 
   it('keeps the newest, each product once', () => {
     const rows = Array.from({ length: MAX_PER_BRAND + 5 }, (_, i) => raw(i + 1, { day: i < 5 ? 1 : 2 }));
-    const { products } = pickProducts(ED, [...rows, rows[10]], readShopifyProduct);
+    const { products } = pickProducts('edikted', [...rows, rows[10]], readBrandProduct);
     expect(products).toHaveLength(MAX_PER_BRAND);
     expect(products.some((p) => p.id === 'edikted:1')).toBe(false);
   });
@@ -85,28 +117,71 @@ describe('pickProducts', () => {
 
 describe('buildCatalogue', () => {
   it('sorts by brand then id, whatever order the store gave', () => {
-    const file = buildCatalogue(empty, { edikted: picked(3, 1, 2) }, '2026-12-03');
+    const file = build(empty, { edikted: picked(3, 1, 2) }, '2026-12-03');
     expect(file.products.map((p) => p.id)).toEqual(['edikted:1', 'edikted:2', 'edikted:3']);
     expect(file.brands.edikted.count).toBe(3);
     expect(file.fetchedOn).toBe('2026-12-03');
   });
 
   it('is byte-identical when the store hasn’t changed, even on another day', () => {
-    const first = buildCatalogue(empty, { edikted: picked(1, 2) }, '2026-12-03');
-    const again = buildCatalogue(first, { edikted: picked(2, 1) }, '2026-12-09');
+    const first = build(empty, { edikted: picked(1, 2) }, '2026-12-03');
+    const again = build(first, { edikted: picked(2, 1) }, '2026-12-09');
     expect(JSON.stringify(again)).toBe(JSON.stringify(first));
   });
 
   it('a failed brand keeps its previous products', () => {
-    const first = buildCatalogue(empty, { edikted: picked(1, 2) }, '2026-12-03');
-    const again = buildCatalogue(first, { edikted: { failed: 'HTTP 429' } }, '2026-12-09');
+    const first = build(empty, { edikted: picked(1, 2) }, '2026-12-03');
+    const again = build(first, { edikted: { failed: 'HTTP 429' } }, '2026-12-09');
     expect(again).toEqual(first);
-    expect(reportLines({ edikted: { failed: 'HTTP 429' } }, again)).toEqual(['edikted: HTTP 429. Kept its previous 2 products.']);
+    expect(report({ edikted: { failed: 'HTTP 429' } }, again)).toEqual(['edikted: HTTP 429. Kept its previous 2 products.']);
+  });
+
+  it('replaces a brand’s products by brand: its letter and numeric products together; counts them by chart', () => {
+    const first = build(empty, { princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' }), raw(9, { size: 'S/M' })]) }, '2026-12-03');
+    const again = build(first, { princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' }), raw(2, { size: 'S/M' })]) }, '2026-12-10');
+    expect(again.products.map((p) => p.id)).toEqual(['princesspolly:1', 'princesspolly:2']);
+    expect(again.brands.princesspolly.byChart).toEqual({ princesspolly: 1, 'princesspolly-letters': 1 });
+  });
+
+  it('a brand that fails keeps its previous products while another is replaced', () => {
+    const alo = pickedFrom('alo', [raw(1, { type: 'Women:Tops:Tanks' })]);
+    const oh = (id) => pickedFrom('ohpolly', [raw(id, { handle: 'x-mini-dress', option: 'US Size', size: '4' })]);
+    const first = build(empty, { alo, ohpolly: oh(1) }, '2026-12-03');
+    const again = build(first, { alo: { failed: 'HTTP 429' }, ohpolly: oh(2) }, '2026-12-10');
+    expect(again.products.map((p) => p.id)).toEqual(['alo:1', 'ohpolly:2']);
+    expect(again.brands.alo).toEqual(first.brands.alo);
+  });
+
+  it('two syncs with the same answers give a byte-identical file, five brands', () => {
+    const results = () => ({
+      princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' }), raw(2, { size: 'S/M' })]),
+      edikted: picked(3),
+      alo: pickedFrom('alo', [raw(4, { type: 'Women:Tops:Tanks' })]),
+      ohpolly: pickedFrom('ohpolly', [raw(5, { handle: 'x-mini-dress', size: 'S' })]),
+      whitefox: pickedFrom('whitefox', [raw(6, { size: '3XS' })]),
+    });
+    const first = build(empty, results(), '2026-12-03');
+    expect(first.products).toHaveLength(6);
+    expect(JSON.stringify(build(first, results(), '2026-12-10'))).toBe(JSON.stringify(first));
+  });
+});
+
+describe('reportLines', () => {
+  it('names each brand’s kept products by chart, its drops, and how many have a photo cards may show', () => {
+    const pp = pickedFrom('princesspolly', [raw(1, { size: 'US 4' }), raw(2, { size: 'S/M', photo: 'https://images.example.com/b.jpg' }), raw(3, { handle: 'gift-card' })]);
+    const file = build(empty, { princesspolly: pp }, '2026-12-03');
+    expect(report({ princesspolly: pp }, file)).toEqual([
+      'princesspolly: kept 2 (princesspolly 1, princesspolly-letters 1); 1 of 2 with a photo on cdn.shopify.com. Dropped: noKind 1, skipped 0, noSize 0, labelMismatch 0, soldOut 0, unreadable 0.',
+    ]);
+  });
+
+  it('syncs the five brands', () => {
+    expect(SYNC_BRANDS).toEqual(['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox']);
   });
 });
 
 describe('catalogueProblems', () => {
-  const good = buildCatalogue(empty, { edikted: picked(1) }, '2026-12-03');
+  const good = build(empty, { edikted: picked(1) }, '2026-12-03');
   const withProduct = (change) => ({ ...good, products: [{ ...good.products[0], ...change }] });
 
   it('passes a good file and an empty one', () => {
@@ -122,5 +197,25 @@ describe('catalogueProblems', () => {
     const problems = catalogueProblems(withProduct(change), BODY_CHARTS);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(named);
+  });
+});
+
+describe('--summary', () => {
+  it('reads the file after --summary, or none', () => {
+    expect(summaryPath(['node', 'brand-catalogue.mjs', '--summary', '/tmp/s.md'])).toBe('/tmp/s.md');
+    expect(summaryPath(['node', 'brand-catalogue.mjs'])).toBeNull();
+  });
+
+  it('adds the report lines to the file as Markdown', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'catalogue-')), 'summary.md');
+    writeFileSync(file, 'before\n');
+    writeSummary(file, ['edikted: kept 2.', 'alo: HTTP 429. Kept its previous 0 products.'], '2026-12-06');
+    expect(readFileSync(file, 'utf8')).toBe(
+      'before\n## Catalogue sync, 2026-12-06\n\n- edikted: kept 2.\n- alo: HTTP 429. Kept its previous 0 products.\n',
+    );
+  });
+
+  it('a GitHub warning per brand that couldn’t be read, never an error', () => {
+    expect(warningLines({ edikted: { products: [], dropped: {} }, alo: { failed: 'HTTP 429' } })).toEqual(['::warning::alo couldn’t be read (HTTP 429): kept its previous products.']);
   });
 });

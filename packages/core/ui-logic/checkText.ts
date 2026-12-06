@@ -5,13 +5,13 @@
 
 import type { BodyModel, BodyType } from '../domain/body';
 import {
-  BODY_CHART_KEYS,
-  BODY_CHARTS,
+  BRAND_KEYS,
+  mainChart,
   titleCase,
   type BodyChart,
   type BodyChartAnswer,
-  type BodyChartKey,
   type BodyMeasure,
+  type BrandKey,
   type ChartPlace,
   type LinkBrand,
   type MeasurePlace,
@@ -119,18 +119,26 @@ export const listWords = (items: readonly string[], last: 'or' | 'and'): string 
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${last} ${items[items.length - 1]!}`;
 
 /** A body-chart brand in the scope line: the region its store is. */
-const CHART_SCOPE: Record<BodyChartKey, string> = { princesspolly: 'Princess Polly US', edikted: 'Edikted' };
+const CHART_SCOPE: Record<BrandKey, string> = {
+  princesspolly: 'Princess Polly US',
+  edikted: 'Edikted',
+  alo: 'Alo Yoga',
+  ohpolly: 'Oh Polly US',
+  whitefox: 'White Fox',
+};
 
 const siteOf = (chart: Pick<BodyChart, 'store'>): string => chart.store.replace(/^https:\/\//, '');
 
 /** The field, the scope line and the two error lines that name the brands this Check tab reads. */
 function readsText({ zara = true, bodyCharts = false }: CheckReads) {
-  const charts = bodyCharts ? BODY_CHART_KEYS.map((k) => BODY_CHARTS[k]) : [];
+  // Brands, not charts: each once, by its main chart.
+  const charts = bodyCharts ? BRAND_KEYS.map(mainChart) : [];
   const names = ['Uniqlo', ...(zara ? ['Zara'] : []), ...charts.map((c) => c.name)];
   const sites = ['uniqlo.com', ...(zara ? ['zara.com'] : []), ...charts.map(siteOf)];
-  const byChart = charts.length > 0 ? `, and ${listWords(charts.map((c) => CHART_SCOPE[c.key]), 'and')} by their body charts` : '';
+  const byChart = charts.length > 0 ? `, and ${listWords(charts.map((c) => CHART_SCOPE[c.brand]), 'and')} by their body charts` : '';
   return {
-    field: `Paste a ${listWords(names, 'or')} link`,
+    // Seven brand names don't fit a phone's field: the scope line under it names them.
+    field: charts.length > 0 ? 'Paste a product link' : `Paste a ${listWords(names, 'or')} link`,
     scope: `Works with ${zara ? 'Uniqlo US and Zara US' : 'Uniqlo US'} tops for now${byChart}.`,
     noLink: `Paste a product link from ${listWords(sites, 'or')}.`,
     unknownBrand: `Choudo can read ${listWords(names, 'and')} links${zara ? '' : ' here'} for now. More brands soon.`,

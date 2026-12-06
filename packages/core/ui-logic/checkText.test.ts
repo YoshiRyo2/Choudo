@@ -130,13 +130,24 @@ describe('the website without Zara (zara: false)', () => {
 describe('the website with body charts (bodyCharts: true)', () => {
   const web = { zara: false, bodyCharts: true };
 
-  it('names Uniqlo and the body-chart brands in the field, the scope line and the brand-naming errors', () => {
+  it('names each body-chart brand once in the scope line and the brand-naming errors; the field just asks for a link', () => {
     expect(checkFieldText(web)).toEqual({
-      field: 'Paste a Uniqlo, Princess Polly or Edikted link',
-      scope: 'Works with Uniqlo US tops for now, and Princess Polly US and Edikted by their body charts.',
+      field: 'Paste a product link',
+      scope: 'Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US and White Fox by their body charts.',
     });
-    expect(checkErrorText('no-link', undefined, web)).toBe('Paste a product link from uniqlo.com, us.princesspolly.com or edikted.com.');
-    expect(checkErrorText('unknown-brand', undefined, web)).toBe('Choudo can read Uniqlo, Princess Polly and Edikted links here for now. More brands soon.');
+    expect(checkErrorText('no-link', undefined, web)).toBe(
+      'Paste a product link from uniqlo.com, us.princesspolly.com, edikted.com, www.aloyoga.com, us.ohpolly.com or whitefoxboutique.com.',
+    );
+    expect(checkErrorText('unknown-brand', undefined, web)).toBe(
+      'Choudo can read Uniqlo, Princess Polly, Edikted, Alo Yoga, Oh Polly and White Fox links here for now. More brands soon.',
+    );
+  });
+
+  it('the phone (Zara too) names the same brands', () => {
+    expect(checkFieldText({ bodyCharts: true })).toEqual({
+      field: 'Paste a product link',
+      scope: 'Works with Uniqlo US and Zara US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US and White Fox by their body charts.',
+    });
   });
 
   it('leaves the phone’s wording (Uniqlo and Zara) as it was', () => {
