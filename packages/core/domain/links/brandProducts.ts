@@ -1,16 +1,16 @@
 /**
  * Real products from body-chart brands (bodyCharts.ts), for Discover's brand cards. Reads one product
- * of a store's public Shopify list (/products.json; app/scripts/brand-catalogue.mjs asks for it on a
- * developer's machine). A product the brand's chart can't size is left out, never mapped by guesswork.
- * Never seed.json, the fit engine or the mannequin. Pure.
+ * of a store's public Shopify list (/products.json; app/scripts/brand-catalogue.mjs asks for it). A
+ * product is read with the brand's chart its sizes use (readBrandProduct); one no chart of the brand
+ * can size is left out, never mapped by guesswork. Never seed.json, the fit engine or the mannequin. Pure.
  */
 
-import type { BodyChart, BodyChartKey } from './bodyCharts';
+import { chartsOf, type BodyChart, type BodyChartKey, type BrandKey } from './bodyCharts';
 import { pieceKindOf, type PieceKind } from './bodyChartFit';
 import { titleCase } from './names';
 
 export interface BrandProduct {
-  /** "princesspolly:7412345": the colon keeps it apart from every garment id. */
+  /** "princesspolly:7412345", by brand (not chart): the colon keeps it apart from every garment id. */
   id: string;
   chartKey: BodyChartKey;
   handle: string;
@@ -27,13 +27,41 @@ export interface BrandProduct {
   publishedAt: string;
 }
 
-/** Why a product isn't in the feed: not clothes, one size, sizes the chart doesn't have, nothing in stock, or no id, name, date or photo. */
-export type DropReason = 'noKind' | 'noSize' | 'labelMismatch' | 'soldOut' | 'unreadable';
-export const DROP_REASONS: readonly DropReason[] = ['noKind', 'noSize', 'labelMismatch', 'soldOut', 'unreadable'];
+/**
+ * Why a product isn't in the feed: not clothes, not sized by this brand's charts (men's, unisex, swim,
+ * intimates, cup-sized), one size, sizes no chart has, nothing in stock, or no id, name, date or photo.
+ */
+export type DropReason = 'noKind' | 'skipped' | 'noSize' | 'labelMismatch' | 'soldOut' | 'unreadable';
+export const DROP_REASONS: readonly DropReason[] = ['noKind', 'skipped', 'noSize', 'labelMismatch', 'soldOut', 'unreadable'];
 
 const MAX_PHOTOS = 3;
 
-/** What each store's prices are in: /products.json doesn't say. Checked on a product page of each, 3 Dec 2026. */
+/**
+ * What each brand's body charts don't size, by the store's product type, tags and option names.
+ * `onlyTypes`: a product type that doesn't match is skipped.
+ */
+export const BRAND_SKIPS: Record<BrandKey, { types?: RegExp; tags?: RegExp; options?: RegExp; onlyTypes?: RegExp }> = {
+  princesspolly: {},
+  edikted: {},
+  // Alo's types read "Women:Tops:Tanks" / "Men:Tops"; its chart is women's.
+  alo: { onlyTypes: /^women:/i, tags: /^unisex$/i },
+  // "ski" as a word: "Skirts" stay.
+  ohpolly: { options: /^cup size$/i, types: /swim|\bski(?:wear)?\b|foot|shoe/i },
+  whitefox: { types: /intimate|swim|shoe/i },
+};
+
+/** Shopify's tags: an array, or one comma-separated string. */
+const tagsOf = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : []).flatMap((t) => (typeof t === 'string' && t.trim() ? [t.trim()] : []));
+
+function isSkipped(brand: BrandKey, raw: Row): boolean {
+  const { types, tags, options, onlyTypes } = BRAND_SKIPS[brand];
+  const type = text(raw.product_type);
+  if (onlyTypes && !onlyTypes.test(type)) return true;
+  if (types?.test(type)) return true;
+  if (tags && tagsOf(raw.tags).some((t) => tags.test(t))) return true;
+  return options !== undefined && rows(raw.options).some((o) => options.test(text(o.name)));
+}
 
 /** Accessories' words: one after the piece's own word means it isn't clothes ("jean-belt"; "boot-cut-jeans" is). */
 const ACCESSORY =
@@ -59,8 +87,12 @@ const isRow = (v: unknown): v is Row => typeof v === 'object' && v !== null && !
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRow) : []);
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
-/** A product as a card needs it, or why it's left out. Never throws. */
-export function readShopifyProduct(chart: BodyChart, raw: unknown): { product: BrandProduct } | { dropped: DropReason } {
+type Read = { product: BrandProduct } | { dropped: DropReason };
+
+/** What every chart of a brand reads alike, or why the product is left out: unreadable, skipped, noKind. */
+type Base = { raw: Row; id: number; handle: string; title: string; published: number; photos: string[]; kind: PieceKind };
+
+function readBase(brand: BrandKey, raw: unknown): Base | { dropped: DropReason } {
   if (!isRow(raw)) return { dropped: 'unreadable' };
   const { id } = raw;
   const handle = text(raw.handle);
@@ -71,11 +103,17 @@ export function readShopifyProduct(chart: BodyChart, raw: unknown): { product: B
     .filter((src) => src.startsWith('https://'))
     .slice(0, MAX_PHOTOS);
   if (typeof id !== 'number' || !handle || !title || Number.isNaN(published) || photos.length === 0) return { dropped: 'unreadable' };
+  if (isSkipped(brand, raw)) return { dropped: 'skipped' };
 
   const kind = clothesKind(handle, text(raw.product_type).toLowerCase(), title.toLowerCase());
   if (!kind) return { dropped: 'noKind' };
+  return { raw, id, handle, title, published, photos, kind };
+}
 
-  const sizeAt = rows(raw.options).findIndex((o) => text(o.name).toLowerCase() === 'size');
+/** The product's sizes read with one chart (its size option and labels), or why that chart can't. */
+function readSizes(chart: BodyChart, { raw, id, handle, title, published, photos, kind }: Base): Read {
+  const option = (chart.sizeOption ?? 'Size').toLowerCase();
+  const sizeAt = rows(raw.options).findIndex((o) => text(o.name).toLowerCase() === option);
   const variants = rows(raw.variants);
   if (sizeAt < 0 || variants.length === 0) return { dropped: 'noSize' };
   const sizeOf = (v: Row) => text(v[`option${sizeAt + 1}`]);
@@ -88,7 +126,7 @@ export function readShopifyProduct(chart: BodyChart, raw: unknown): { product: B
 
   return {
     product: {
-      id: `${chart.key}:${id}`,
+      id: `${chart.brand}:${id}`,
       chartKey: chart.key,
       handle,
       title: titleCase(title),
@@ -101,6 +139,32 @@ export function readShopifyProduct(chart: BodyChart, raw: unknown): { product: B
       publishedAt: new Date(published).toISOString(),
     },
   };
+}
+
+/** A product as a card needs it, read with this one chart, or why it's left out. Never throws. */
+export function readShopifyProduct(chart: BodyChart, raw: unknown): Read {
+  const base = readBase(chart.brand, raw);
+  return 'dropped' in base ? base : readSizes(chart, base);
+}
+
+/** How far a chart got before it gave up: the furthest wins the drop reason. */
+const FURTHEST: readonly DropReason[] = ['noSize', 'labelMismatch', 'soldOut'];
+
+/**
+ * A brand's product, read with the first of its charts (main chart first) whose size option and labels
+ * it uses. When none can, the reason is the furthest any got: soldOut over labelMismatch over noSize.
+ * Never throws.
+ */
+export function readBrandProduct(brand: BrandKey, raw: unknown): Read {
+  const base = readBase(brand, raw);
+  if ('dropped' in base) return base;
+  let furthest: DropReason = 'noSize';
+  for (const chart of chartsOf(brand)) {
+    const read = readSizes(chart, base);
+    if ('product' in read) return read;
+    if (FURTHEST.indexOf(read.dropped) > FURTHEST.indexOf(furthest)) furthest = read.dropped;
+  }
+  return { dropped: furthest };
 }
 
 /** A product as a card needs it, or null when it's left out. */

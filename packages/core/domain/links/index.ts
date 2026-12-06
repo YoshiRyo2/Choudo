@@ -10,7 +10,7 @@ export { BODY_CHART_KEYS, BODY_CHARTS, BODY_MEASURES, BRAND_KEYS, bodyChartForHo
 export type { BodyChart, BodyChartKey, BodyMeasure, BrandKey, ChartSizeCm, PrintedSize, PrintedValue, SizeRange } from './bodyCharts';
 export { bodyChartAnswer, bodyChartName, MEASURES_FOR, measureRanges, PIECE_KINDS, pieceKindOf } from './bodyChartFit';
 export type { BodyChartAnswer, ChartPlace, MeasurePlace, PieceKind } from './bodyChartFit';
-export { DROP_REASONS, fromShopifyProduct, outboundUrl, readShopifyProduct } from './brandProducts';
+export { BRAND_SKIPS, DROP_REASONS, fromShopifyProduct, outboundUrl, readBrandProduct, readShopifyProduct } from './brandProducts';
 export type { BrandProduct, DropReason } from './brandProducts';
 export {
   FETCHED_COLOR,

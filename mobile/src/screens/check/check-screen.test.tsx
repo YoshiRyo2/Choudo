@@ -50,7 +50,7 @@ test('a visible Product link label over the field, which shows what to paste', a
   await show();
   expect(screen.getByRole('header', { name: 'What size should I buy?' })).toBeTruthy();
   expect(screen.getByText('Product link')).toBeTruthy();
-  expect(field().props.placeholder).toBe('Paste a Uniqlo, Zara, Princess Polly or Edikted link');
+  expect(field().props.placeholder).toBe('Paste a product link');
   expect(field().props.returnKeyType).toBe('go');
 });
 
