@@ -1,7 +1,21 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BODY_CHARTS, DROP_REASONS, readBrandProduct } from '@choudo/core/domain/links';
 import { BRAND_IMAGE_HOSTS } from '@choudo/core/ui-logic/state/brandFeed';
-import { buildCatalogue, catalogueProblems, fetchStore, MAX_PER_BRAND, pickProducts, reportLines, SYNC_BRANDS } from './brand-catalogue.mjs';
+import {
+  buildCatalogue,
+  catalogueProblems,
+  fetchStore,
+  MAX_PER_BRAND,
+  pickProducts,
+  reportLines,
+  summaryPath,
+  SYNC_BRANDS,
+  warningLines,
+  writeSummary,
+} from './brand-catalogue.mjs';
 
 const report = (results, file) => reportLines(results, file, { charts: BODY_CHARTS, imageHosts: BRAND_IMAGE_HOSTS });
 const build = (previous, results, fetchedOn) => buildCatalogue(previous, results, fetchedOn, BODY_CHARTS);
@@ -183,5 +197,25 @@ describe('catalogueProblems', () => {
     const problems = catalogueProblems(withProduct(change), BODY_CHARTS);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(named);
+  });
+});
+
+describe('--summary', () => {
+  it('reads the file after --summary, or none', () => {
+    expect(summaryPath(['node', 'brand-catalogue.mjs', '--summary', '/tmp/s.md'])).toBe('/tmp/s.md');
+    expect(summaryPath(['node', 'brand-catalogue.mjs'])).toBeNull();
+  });
+
+  it('adds the report lines to the file as Markdown', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'catalogue-')), 'summary.md');
+    writeFileSync(file, 'before\n');
+    writeSummary(file, ['edikted: kept 2.', 'alo: HTTP 429. Kept its previous 0 products.'], '2026-12-06');
+    expect(readFileSync(file, 'utf8')).toBe(
+      'before\n## Catalogue sync, 2026-12-06\n\n- edikted: kept 2.\n- alo: HTTP 429. Kept its previous 0 products.\n',
+    );
+  });
+
+  it('a GitHub warning per brand that couldn’t be read, never an error', () => {
+    expect(warningLines({ edikted: { products: [], dropped: {} }, alo: { failed: 'HTTP 429' } })).toEqual(['::warning::alo couldn’t be read (HTTP 429): kept its previous products.']);
   });
 });

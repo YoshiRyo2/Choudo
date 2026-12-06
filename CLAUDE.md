@@ -32,20 +32,26 @@ well-named modules over clever ones.
   with `ZARA_ON_WEB`** (`app/src/links/service.ts`, off: Zara's bot protection answers the deployed
   service 403, smoke test 28 Nov 2026); off, any zara.com link says "Zara links work in Choudo's iPhone
   app" (`app-only`) and nothing is asked. Turn it on only when the smoke test says "Zara answered".
-- **Body-chart mode (website and phone).** A Princess Polly US (`us.princesspolly.com`) or Edikted
-  product link gets a size from the brand's one body chart (`domain/links/bodyCharts.ts`, copied as
-  published in inches, with `sourceUrl` and `checkedOn`; never guess a number), not the fit engine:
-  `parseBodyChartLink` (kept apart from `parseProductLink`; both Check flows call it first, and
-  `BodyChartCard` / the phone's `body-chart-card.tsx` show the answer),
+- **Body-chart mode (website and phone).** A product link from Princess Polly US (`us.princesspolly.com`), Edikted,
+  Alo Yoga, Oh Polly US (`us.ohpolly.com`) or White Fox gets a size from the brand's body chart
+  (`domain/links/bodyCharts.ts`, copied as published in the unit printed (`unit: 'in' | 'cm'`; cm charts stay cm),
+  with `sourceUrl` and `checkedOn`; never guess a number), not the fit engine. A brand may have more than one chart
+  (Princess Polly's US sizes and its letters; Oh Polly's numeric and alpha): its main chart (`key === brand`) carries
+  its hosts and reads pasted links; a catalogue product picks its chart by its size option and labels
+  (`readBrandProduct`). `parseBodyChartLink` (kept apart from `parseProductLink`; both Check flows call it first, and
+  `BodyChartCard` / the phone's `body-chart-card.tsx` show the answer, by the matched catalogue product's chart when
+  `catalogueMatch` finds it by brand and handle),
   `pieceKindOf` (top / dress / bottoms from the handle's or collection's words, else ask),
   `bodyChartAnswer` (each measurement's size, the largest wins, only sizes the piece is sold in).
   Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated).
 - **Brand feed (website only for now).** For you mixes in real products from the body-chart brands, each with
   your size by that brand's chart (`bodyChartAnswer`; never the fit engine, never the mannequin, never seed.json).
   They are a static file, `domain/links/brandProducts.generated.json`, written by `npm run catalogue:sync`
-  (`app/scripts/brand-catalogue.mjs`: run by hand on a developer's machine, then committed; never by the site, the
-  phone, CI or `worker/`; a store that refuses keeps its previous products). `readShopifyProduct` drops whatever
-  the chart can't size: labels that aren't the chart's own, one size, sold out, accessories.
+  (`app/scripts/brand-catalogue.mjs`, one store per brand: run by hand on a developer's machine and committed, or
+  weekly by `.github/workflows/catalogue-sync.yml`, which opens a PR and never commits to main; never by the site,
+  the phone or `worker/`; a store that refuses keeps its previous products). `readBrandProduct` drops whatever
+  the brand's charts can't size: labels no chart has, one size, sold out, accessories, and what `BRAND_SKIPS`
+  names (men's, unisex, swim, intimates, cup-sized: `skipped`).
   **`BRAND_FEED_ON_WEB`** (`app/src/links/service.ts`, off until affiliate approval) gates the public site: `npm run dev`
   shows them; the public build leaves them out entirely until `BRAND_FEED_ON_WEB`. `dist:check` fails if products ship while it's off. `outboundUrl(product)` is
   the only place an outgoing product link is built (affiliate links go there). Brand photos are shown as they are
@@ -122,7 +128,8 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  tags in words; **the fit tag is shown, not sized by**: link garments stay fitIntent
                  "regular" because the engine aims an oversized design at more room, a size up on the
                  same chart; cutFromName: the name's sleeve / neckline, any brand), names.ts (titleCase),
-                 brandProducts.ts (BrandProduct, readShopifyProduct / fromShopifyProduct, outboundUrl),
+                 brandProducts.ts (BrandProduct, readBrandProduct (a brand's charts in turn) / readShopifyProduct (one chart) /
+                 fromShopifyProduct, BRAND_SKIPS, outboundUrl),
                  zaraUrls.ts (zaraUrls.search / sizeGuide, store 11719, ZARA_SEO_ID, ZARA_PRODUCT_ID; imports
                  nothing), zara.ts (Zara: the link's 8-digit number isn't the guide's id, so zaraProduct reads the
                  fuzzy search's results whose seoProductId matches (none = isMissingZara), each colour with Zara's
@@ -330,6 +337,8 @@ app/public/sw.js  service worker (offline), registered by the production build o
 app/public/privacy.html, support.html  static pages the App Store listing links to (the site's tokens and its
                own font files in public/fonts/); dist:check fails without them or a link back to the app
 .github/workflows/deploy-pages.yml  checks core + app, builds app/ and deploys it to GitHub Pages on every push to main
+.github/workflows/catalogue-sync.yml  Sundays (or by hand): npm run catalogue:sync; when the brand catalogue changed,
+               npm run check, then force-pushes catalogue/weekly and opens (or updates) a PR into main with the report
 .github/workflows/deploy-worker.yml  deploys worker/ to Cloudflare when worker/ or core's domain/links/ changes on
                main (or by hand); skipped with a notice until the CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
                secrets exist; smoke test: waits up to 3 min (every 15 s) while Cloudflare's HTML
@@ -643,7 +652,7 @@ npm test           # app unit tests, once (core's run from the root)
 npm run test:watch # app unit tests, watch mode
 npm run check      # app only: typecheck + tests + data:check (the root check runs core too)
 npm run data:check # garment data report: grade, warnings, errors, audit per garment
-npm run catalogue:sync # brand products from the stores' public lists (commit the generated file)
+npm run catalogue:sync # brand products from the stores' public lists (commit the generated file; --summary <file> adds a Markdown report)
 npm run dist:check # after npm run build: URLs under the base (/), only GoatCounter loaded from elsewhere, the code names
                    # no site beyond the fetch service, image.uniqlo.com, static.zara.net, www.zara.com and the ones it named before, sw.js, no dev pages or local-only photos
 npm run fit:report # fit-test report from ../data/fit_tests.csv (or a path after --)
@@ -715,6 +724,10 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
   `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://trychoudo.com/.
   Pages' source must be "GitHub Actions" and its custom domain `trychoudo.com` (repo settings; no `CNAME` file).
   The old address (`yoshiryo2.github.io`) redirects there; the fetch service's CORS list keeps it until it's removed.
+- The brand catalogue syncs every Sunday (`.github/workflows/catalogue-sync.yml`): it opens a "Weekly catalogue sync"
+  PR only when the file changed, with each brand's kept / dropped counts and photos on `BRAND_IMAGE_HOSTS`; merge it
+  when the summary looks right. Needs Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to
+  create and approve pull requests".
 - Installable PWA: `public/manifest.webmanifest` uses relative URLs (works at any base).
   `public/sw.js` lets it open offline: the build stamps its `BUILD` line (`build/serviceWorker.ts`)
   with a per-build cache name and the files to precache (page, manifest, icons, code, woff2), and

@@ -1,0 +1,81 @@
+# Syncs the brand catalogue (app/scripts/brand-catalogue.mjs) every Sunday and opens a PR into main
+# when it changed. Never commits to main. A store that says no is a warning, never a failure: that brand
+# keeps its previous products.
+# Needs Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create and
+# approve pull requests". A PR opened with the workflow's token starts no other workflow (nothing runs
+# on pull requests; the deploy runs on merge).
+name: Catalogue sync
+
+on:
+  schedule:
+    # Sundays 14:17 UTC (9:17 am in New York in winter).
+    - cron: '17 14 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: catalogue-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CATALOGUE: packages/core/domain/links/brandProducts.generated.json
+      BRANCH: catalogue/weekly
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # As deploy-pages.yml: no install scripts, esbuild rebuilt.
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild esbuild
+
+      # Each brand that couldn't be read prints a ::warning:: line; the step only fails if the script crashes.
+      # The summary goes to a file of its own (each step has its own GITHUB_STEP_SUMMARY), then into the
+      # run's summary and the PR's body.
+      - name: Sync
+        run: |
+          npm run catalogue:sync -w app -- --summary "$RUNNER_TEMP/catalogue-summary.md"
+          cat "$RUNNER_TEMP/catalogue-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Anything changed?
+        id: diff
+        run: |
+          if git diff --quiet -- "$CATALOGUE"; then
+            echo "No change"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check
+        if: steps.diff.outputs.changed == 'true'
+        run: npm run check
+
+      - name: Commit to catalogue/weekly
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "$BRANCH"
+          git add -- "$CATALOGUE"
+          git commit -m "chore(catalogue): weekly sync $(date -u +%F)"
+          git push --force origin "$BRANCH"
+
+      - name: Open or update the PR
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          open_pr="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number')"
+          if [ -n "$open_pr" ]; then
+            gh pr edit "$open_pr" --body-file "$RUNNER_TEMP/catalogue-summary.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "Weekly catalogue sync" --body-file "$RUNNER_TEMP/catalogue-summary.md"
+          fi

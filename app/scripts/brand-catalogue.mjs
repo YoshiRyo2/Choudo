@@ -4,12 +4,13 @@
 // called by the website, the phone app or the fetch service.
 //
 //   npm run catalogue:sync
+//   npm run catalogue:sync -- --summary <file>   (also adds the report to <file> as Markdown)
 //
 // One store per brand; each product is read with the brand's chart its sizes use. One request a
 // second, one retry, and it stops when a store says no: that brand keeps its previous products. What a
 // product must have is in core (domain/links/brandProducts.ts).
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
@@ -118,6 +119,24 @@ export function reportLines(results, file, { charts, imageHosts }) {
   });
 }
 
+/** The file after `--summary`, or null. */
+export function summaryPath(argv) {
+  const at = argv.indexOf('--summary');
+  return at >= 0 && argv[at + 1] ? argv[at + 1] : null;
+}
+
+/** Adds the report lines to `file` as Markdown (the weekly Action's step summary and PR body). */
+export function writeSummary(file, lines, date) {
+  appendFileSync(file, `## Catalogue sync, ${date}\n\n${lines.map((line) => `- ${line}`).join('\n')}\n`);
+}
+
+/** A GitHub Actions warning per brand that couldn't be read: a store saying no never fails the run. */
+export function warningLines(results) {
+  return Object.entries(results).flatMap(([brand, result]) =>
+    result.failed ? [`::warning::${brand} couldn’t be read (${result.failed}): kept its previous products.`] : [],
+  );
+}
+
 /** What's wrong with a generated file, as messages (npm run data:check). */
 export function catalogueProblems(file, charts) {
   return file.products.flatMap((p) => {
@@ -151,9 +170,17 @@ async function sync() {
     const read = await fetchStore(mainChart(brand).store, io);
     results[brand] = read.failed ? read : pickProducts(brand, read.products, readBrandProduct);
   }
-  const file = buildCatalogue(JSON.parse(readFileSync(out, 'utf8')), results, new Date().toISOString().slice(0, 10), BODY_CHARTS);
+  const today = new Date().toISOString().slice(0, 10);
+  const file = buildCatalogue(JSON.parse(readFileSync(out, 'utf8')), results, today, BODY_CHARTS);
   writeFileSync(out, `${JSON.stringify(file, null, 1)}\n`);
-  console.log(reportLines(results, file, { charts: BODY_CHARTS, imageHosts: BRAND_IMAGE_HOSTS }).join('\n'));
+  const lines = reportLines(results, file, { charts: BODY_CHARTS, imageHosts: BRAND_IMAGE_HOSTS });
+  console.log(lines.join('\n'));
+  const summary = summaryPath(process.argv);
+  if (summary) {
+    writeSummary(summary, lines, today);
+    // Only in a workflow: there they become annotations.
+    for (const line of warningLines(results)) console.log(line);
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await sync();
