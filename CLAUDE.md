@@ -750,7 +750,12 @@ chest + waist (when scored) + length; the CSV column stays
 `sizing`, bottoms columns come last, then `worn_over`, then `confidence`, `confidence_reason` and
 `garment_source`; older records and CSVs read them blank), `measured` (web, Test mode only: hand-measured
 garments `{ garment, tester, savedAt }`, newest first, each checked on load, never read or written by the
-production build). Keys from
+production build), `fitFeedback` (web and phone: "How did it fit?" after Shop on a brand product,
+`{ productId, size, shoppedAt, answer?, answeredAt? }`, one per product, newest first, max 100; every Shop records
+(item page, Check card, Liked; web `ShopLink` through `ui/state/fitFeedback.tsx`'s provider in App, phone `ShopButton`
+through `useFitFeedback`), and the item page asks under Shop once it was tapped (the Check card doesn't: the website's
+already has the fit follow-up link)
+(`ui-logic/state/fitFeedback.ts`, web `FitFeedback`, phone `fit-feedback.tsx`); nothing reads it yet and nothing is sent). Keys from
 before the Choudo rename used the app's old prefix; `migrateAppRename` moves them over
 (when both exist, the `choudo.*` key wins).
 

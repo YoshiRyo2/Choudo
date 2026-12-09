@@ -106,6 +106,9 @@ it('a liked product shows as a small card with your size and no folder button', 
   expect(screen.getByText('By Edikted’s chart, you’re an M')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /folder/i })).toBeNull();
+  // Shop here is kept too (no size named), so the piece's item page can ask later.
+  fireEvent.click(screen.getByRole('link', { name: 'Shop at Edikted' }));
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.fitFeedback)!)).toEqual([expect.objectContaining({ size: null })]);
   fireEvent.click(screen.getByRole('button', { name: 'Unlike Edikted Lace Top' }));
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
 });

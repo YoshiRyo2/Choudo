@@ -16,6 +16,7 @@ import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { BrandPhoto } from '@/components/brand-photo';
 import { Button } from '@/components/button';
+import { FitFeedback } from '@/components/fit-feedback';
 import { FitReadout } from '@/components/fit-readout';
 import { GarmentIcon } from '@/components/garment-icon';
 import { HangTag } from '@/components/hang-tag';
@@ -88,6 +89,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
         <ThemedText variant="small" tone="muted">
           {MEASUREMENTS_STAY}
         </ThemedText>
+        <FitFeedback productId={product.id} />
       </View>
       {others.length > 0 && <AlsoFits others={others} model={model} onOpen={onOpen} />}
     </ItemFrame>

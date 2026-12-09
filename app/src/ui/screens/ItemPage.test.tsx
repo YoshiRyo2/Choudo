@@ -8,10 +8,14 @@ import { findGarment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { track } from '../analytics';
+import { FitFeedbackProvider } from '../state/fitFeedback';
 import { ItemPage } from './ItemPage';
 
 vi.mock('../analytics', async (original) => ({ ...(await original<typeof import('../analytics')>()), track: vi.fn() }));
-beforeEach(() => vi.mocked(track).mockClear());
+beforeEach(() => {
+  vi.mocked(track).mockClear();
+  localStorage.clear();
+});
 
 /** FAKE: made-up products, sized by Edikted's real chart. */
 const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => ({
@@ -50,12 +54,65 @@ const show = (more: Partial<Props> = {}) => {
     showTape: false,
     ...more,
   };
-  render(<ItemPage {...props} />);
+  // As in App: Shop and "How did it fit?" share one list.
+  render(
+    <FitFeedbackProvider>
+      <ItemPage {...props} />
+    </FitFeedbackProvider>,
+  );
   return props;
 };
 const tag = () => document.querySelector('.hang-tag')?.textContent;
 const pressed = () => within(screen.getByRole('group', { name: 'Sizes' })).getByRole('button', { pressed: true }).textContent;
 const pick = (size: string) => fireEvent.click(screen.getByRole('button', { name: size }));
+
+describe('a brand product: how did it fit?', () => {
+  const question = (name = 'How did the M fit?') => screen.queryByRole('group', { name });
+
+  it('asks nothing until Shop is tapped, then asks how the size Shop named fit', () => {
+    show();
+    expect(question()).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Shop the M at Edikted' }));
+    expect(vi.mocked(track).mock.calls).toContainEqual(['brand-shop-opened']);
+    const asked = question()!;
+    expect(within(asked).getAllByRole('button').map((b) => b.textContent)).toEqual(['Too small', 'Just right', 'Too big', 'Didn’t buy it']);
+    expect(document.activeElement).not.toBe(within(asked).getByRole('button', { name: 'Too small' }));
+    expect(screen.getByText('Only you see your answer. It stays on this device.')).toBeTruthy();
+  });
+
+  it('a size out of stock is shopped without one, and asked about without one', () => {
+    show({ item: product(1, { sizesInStock: ['XS', 'S'] }) });
+    fireEvent.click(screen.getByRole('link', { name: 'Shop at Edikted' }));
+    expect(question('How did it fit?')).toBeTruthy();
+  });
+
+  it('shows the answer with Change (focus moves there), keeps it after a reload, and Change asks again', () => {
+    show();
+    fireEvent.click(screen.getByRole('link', { name: 'Shop the M at Edikted' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Too big' }));
+    expect(screen.getByText('The M was too big.')).toBeTruthy();
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change' }));
+    expect(JSON.parse(localStorage.getItem('choudo.fitFeedback.v1')!)).toEqual([
+      expect.objectContaining({ productId: 'edikted:1', size: 'M', answer: 'too-big' }),
+    ]);
+
+    cleanup();
+    show();
+    expect(screen.getByText('The M was too big.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect(question()).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Too small' }));
+  });
+
+  it('another product asks nothing', () => {
+    show();
+    fireEvent.click(screen.getByRole('link', { name: 'Shop the M at Edikted' }));
+    cleanup();
+    show({ item: product(2) });
+    expect(question()).toBeNull();
+  });
+});
 
 describe('a brand product', () => {
   it('opens on your size: its tag, why, how far to trust it, and where to buy it', () => {
