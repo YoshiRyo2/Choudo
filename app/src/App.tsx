@@ -22,12 +22,12 @@ import { ItemPage } from './ui/screens/ItemPage';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
 import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
 import { findFetched, RECENT_CHECKS, readyFetched, replaceFetched, withColor } from '@choudo/core/ui-logic/state/fetched';
-import { answerFit, clearFitAnswer, feedbackFor, isFitFeedbackList, recordShop, type FitFeedback } from '@choudo/core/ui-logic/state/fitFeedback';
 import { addMeasured, readyMeasured, removeMeasured } from '@choudo/core/ui-logic/state/measured';
 import { useMeasuredList } from './ui/state/useMeasuredList';
 import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 import { useBackStack } from './ui/state/useBackStack';
 import { useCloset } from './ui/state/useCloset';
+import { FitFeedbackProvider } from './ui/state/fitFeedback';
 import { usePersistentState } from './ui/state/usePersistentState';
 import { useScreenScroll } from './ui/state/useScreenScroll';
 import {
@@ -107,8 +107,6 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   // Garments read from pasted links (the Check tab), newest first: also its 7-day cache.
   const [fetchedList, setFetchedList] = usePersistentState<StoredFetched[]>(STORAGE_KEYS.fetched, [], isFetchedList);
   const [unsupportedHosts, setUnsupportedHosts] = usePersistentState<string[]>(STORAGE_KEYS.unsupportedHosts, [], isStringList);
-  // "How did it fit?": brand products Shop was tapped for, and the answers (this device only).
-  const [fitFeedback, setFitFeedback] = usePersistentState<FitFeedback[]>(STORAGE_KEYS.fitFeedback, [], isFitFeedbackList);
   // The one ready list (checked and normalised like seed rows; any that fail are dropped), built
   // here only, so every screen gets the same Garment objects. Still, compare garments by id.
   const fetched = useMemo(() => readyFetched(fetchedList), [fetchedList]);
@@ -221,7 +219,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const checked = checkedId ? fetched.find((f) => f.garment.id === checkedId) : undefined;
 
   return (
-    <>
+    <FitFeedbackProvider>
       {item && (
         <ItemPage
           key={item.id}
@@ -238,10 +236,6 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           onEditBody={editBody}
           showOdds={testing}
           showTape={testing}
-          fitFeedback={feedbackFor(fitFeedback, item.id)}
-          onShop={(size) => setFitFeedback(recordShop(fitFeedback, item.id, size, new Date()))}
-          onAnswerFit={(answer) => setFitFeedback(answerFit(fitFeedback, item.id, answer, new Date()))}
-          onChangeFit={() => setFitFeedback(clearFitAnswer(fitFeedback, item.id))}
         />
       )}
       {/* Kept while an item is open, so Back finds it as it was. */}
@@ -349,6 +343,6 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         )}
         <TabBar current={tab} onChange={goToTab} onYourSize={editBody} />
       </div>
-    </>
+    </FitFeedbackProvider>
   );
 }

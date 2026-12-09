@@ -231,6 +231,15 @@ describe('a piece in the catalogue', () => {
     expect(card().getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
   });
 
+  it('Shop here is kept for the piece\'s item page to ask "How did it fit?"; the card keeps its own follow-up link', async () => {
+    feed.products = [edikted(2), edikted(1)];
+    open(ALL_M);
+    await checkLink(PASTED);
+    fireEvent.click(card().getByRole('link', { name: 'Shop the M at Edikted' }));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.fitFeedback)!)).toEqual([expect.objectContaining({ productId: edikted(1).id, size: 'M' })]);
+    expect(card().queryByRole('group', { name: 'How did the M fit?' })).toBeNull();
+  });
+
   it('a style code’s kind comes from the catalogue, so nothing is asked', async () => {
     feed.products = [edikted(1, { handle: 's19743_burgundy' })];
     open(ALL_M);

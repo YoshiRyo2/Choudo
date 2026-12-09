@@ -1,11 +1,9 @@
 import { Redirect, router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect } from 'react';
 import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
-import { answerFit, clearFitAnswer, feedbackFor, recordShop } from '@choudo/core/ui-logic/state/fitFeedback';
 import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 
 import { useCloset } from '@/hooks/use-closet';
-import { useFitFeedback } from '@/hooks/use-fit-feedback';
 import { useTesting } from '@/hooks/use-test-mode';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { useBrandProducts } from '@/links/brand-feed';
@@ -27,7 +25,6 @@ export default function ItemRoute() {
   const closet = useCloset();
   const brandProducts = useBrandProducts();
   const testing = useTesting();
-  const [fitFeedback, setFitFeedback] = useFitFeedback();
   const item = id ? (brandProducts.find((p) => p.id === id) ?? wardrobe?.garments.find((g) => g.id === id)) : undefined;
   const missing = !wardrobe || !item;
   // A piece we don't have (gone from the catalogue, or a brand product a store build doesn't show):
@@ -59,10 +56,6 @@ export default function ItemRoute() {
       onEditBody={() => router.dismissTo('/your-size')}
       showOdds={testing}
       showTape={testing}
-      fitFeedback={feedbackFor(fitFeedback, item.id)}
-      onShop={(size) => setFitFeedback(recordShop(fitFeedback, item.id, size, new Date()))}
-      onAnswerFit={(answer) => setFitFeedback(answerFit(fitFeedback, item.id, answer, new Date()))}
-      onChangeFit={() => setFitFeedback(clearFitAnswer(fitFeedback, item.id))}
     />
   );
 }

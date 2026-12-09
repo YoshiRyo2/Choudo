@@ -3,26 +3,21 @@ import {
   FIT_ANSWER_TEXT,
   FIT_ANSWERS,
   FIT_FEEDBACK_NOTE,
+  feedbackFor,
   fitAnswerLine,
   fitQuestion,
-  type FitAnswer,
-  type FitFeedback as Entry,
 } from '@choudo/core/ui-logic/state/fitFeedback';
+import { useFitFeedback } from '../state/fitFeedback';
 import './FitFeedback.css';
 
-interface FitFeedbackProps {
-  /** What was shopped (Shop was tapped for this product). */
-  entry: Entry;
-  onAnswer: (answer: FitAnswer) => void;
-  onChange: () => void;
-}
-
 /**
- * "How did the M fit?" under Shop, after Shop was tapped: four answers, then the answer in words with Change.
- * Focus follows the swap (the tapped button is gone), never on first show.
+ * "How did the M fit?" under Shop, once Shop was tapped for this product (anywhere): four answers, then the answer
+ * in words with Change. Nothing until then. Focus follows the swap (the tapped button is gone), never on first show.
  */
-export function FitFeedback({ entry, onAnswer, onChange }: FitFeedbackProps) {
-  const answered = entry.answer !== undefined;
+export function FitFeedback({ productId }: { productId: string }) {
+  const store = useFitFeedback();
+  const entry = store ? feedbackFor(store.entries, productId) : undefined;
+  const answered = entry?.answer !== undefined;
   const target = useRef<HTMLButtonElement>(null);
   const first = useRef(true);
   useEffect(() => {
@@ -33,11 +28,12 @@ export function FitFeedback({ entry, onAnswer, onChange }: FitFeedbackProps) {
     target.current?.focus();
   }, [answered]);
 
+  if (!store || !entry) return null;
   if (entry.answer !== undefined) {
     return (
       <div className="fit-feedback fit-feedback--answered">
         <p>{fitAnswerLine(entry.size, entry.answer)}</p>
-        <button ref={target} type="button" className="button button--quiet button--small" onClick={onChange}>
+        <button ref={target} type="button" className="button button--quiet button--small" onClick={() => store.change(productId)}>
           Change
         </button>
       </div>
@@ -54,7 +50,7 @@ export function FitFeedback({ entry, onAnswer, onChange }: FitFeedbackProps) {
             type="button"
             // Not buying isn't a fit: it reads as a way out, not a fourth size answer.
             className={`button button--small ${answer === 'didnt-buy' ? 'button--quiet' : 'button--outline'}`}
-            onClick={() => onAnswer(answer)}
+            onClick={() => store.answer(productId, answer)}
           >
             {FIT_ANSWER_TEXT[answer]}
           </button>

@@ -1,12 +1,14 @@
 import { outboundUrl, type BrandProduct } from '@choudo/core/domain/links';
 import { shopAtText } from '@choudo/core/ui-logic/brandText';
 import { track } from '../analytics';
+import { useFitFeedback } from '../state/fitFeedback';
 
 /**
- * "Shop at Princess Polly" ("Shop the US 4 at …"): the product's page, in a new tab. `onShop` hears the tap
- * (the item page keeps it, to ask "How did it fit?").
+ * "Shop at Princess Polly" ("Shop the US 4 at …"): the product's page, in a new tab. The tap is kept on the device
+ * (with the size it named), so the piece's item page can ask "How did it fit?".
  */
-export function ShopLink({ product, className, size, onShop }: { product: BrandProduct; className: string; size?: string; onShop?: () => void }) {
+export function ShopLink({ product, className, size }: { product: BrandProduct; className: string; size?: string }) {
+  const feedback = useFitFeedback();
   return (
     <a
       className={className}
@@ -15,7 +17,7 @@ export function ShopLink({ product, className, size, onShop }: { product: BrandP
       rel="noopener noreferrer"
       onClick={() => {
         track('brand-shop-opened');
-        onShop?.();
+        feedback?.shop(product.id, size ?? null);
       }}
     >
       {shopAtText(product, size)}

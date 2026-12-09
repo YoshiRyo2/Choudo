@@ -1,28 +1,32 @@
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import {
+  answerFit,
+  clearFitAnswer,
+  feedbackFor,
   FIT_ANSWER_TEXT,
   FIT_ANSWERS,
   FIT_FEEDBACK_NOTE,
   fitAnswerLine,
   fitQuestion,
   type FitAnswer,
-  type FitFeedback as Entry,
 } from '@choudo/core/ui-logic/state/fitFeedback';
 
 import { colors, fonts } from '@/theme';
 
+import { useFitFeedback } from '@/hooks/use-fit-feedback';
+
 import { Button } from './button';
 import { ThemedText } from './themed-text';
 
-export interface FitFeedbackProps {
-  /** What was shopped (Shop was tapped for this product). */
-  entry: Entry;
-  onAnswer: (answer: FitAnswer) => void;
-  onChange: () => void;
-}
-
-/** The website's FitFeedback: "How did the M fit?" under Shop, after Shop was tapped; then the answer with Change. */
-export function FitFeedback({ entry, onAnswer, onChange }: FitFeedbackProps) {
+/**
+ * The website's FitFeedback: "How did the M fit?" under Shop, once Shop was tapped for this product (anywhere);
+ * then the answer with Change. Nothing until then.
+ */
+export function FitFeedback({ productId }: { productId: string }) {
+  const [list, setList] = useFitFeedback();
+  const entry = feedbackFor(list, productId);
+  if (!entry) return null;
+  const onChange = () => setList(clearFitAnswer(list, productId));
   if (entry.answer !== undefined) {
     return (
       <View style={[styles.frame, styles.answered]}>
@@ -32,7 +36,7 @@ export function FitFeedback({ entry, onAnswer, onChange }: FitFeedbackProps) {
     );
   }
   const answer = (a: FitAnswer) => {
-    onAnswer(a);
+    setList(answerFit(list, productId, a, new Date()));
     // The tapped button is gone: say what replaced it.
     AccessibilityInfo.announceForAccessibility(fitAnswerLine(entry.size, a));
   };
