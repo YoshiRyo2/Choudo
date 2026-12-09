@@ -3,6 +3,7 @@ import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-r
 import { router } from 'expo-router';
 import { State, type LegacyTapGesture as TapGesture } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { BODY_CHARTS } from '@choudo/core/domain/links/bodyCharts';
 import { STORAGE_KEYS, type Outfit, type Swipe } from '@choudo/core/ui-logic/state/stored';
 
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
@@ -30,6 +31,9 @@ async function open(href = '/discover') {
   await renderRouter(appDir, { initialUrl: href });
 }
 
+/** A card's brand at the start of its label: brand names can be more than one word ("Alo Yoga", "Oh Polly"). */
+const BRAND_PREFIX = new RegExp(`^(?:${[...new Set(Object.values(BODY_CHARTS).map((c) => c.name))].join('|')}) `);
+
 /** The first Edikted card in the grid (development has the generated products). */
 const firstBrandCard = () => grid().getAllByRole('button', { name: /^Edikted / }).find((b) => !b.props.accessibilityLabel.startsWith('Save'))!;
 
@@ -52,7 +56,7 @@ test('a card opens its item page; Also fits you opens another; Back returns to F
   expect(screen.getByRole('header', { name })).toBeTruthy();
 
   const other = screen.getAllByRole('button', { name: / for you$/ })[0]!;
-  const otherName = other.props.accessibilityLabel.replace(/^\S+ /, '').replace(/, \S+ for you$/, '');
+  const otherName = other.props.accessibilityLabel.replace(BRAND_PREFIX, '').replace(/, \S+ for you$/, '');
   await act(() => fireEvent.press(other));
   expect(screen.getByRole('header', { name: otherName })).toBeTruthy();
 
