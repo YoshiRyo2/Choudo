@@ -303,11 +303,10 @@ describe('USER_AGENT', () => {
 });
 
 describe('CORS', () => {
-  it('lets exactly the site (and its old address, until the move is done) and the local Vite servers read it', () => {
+  it('lets exactly the site and the local Vite servers read it', () => {
     expect([...ALLOWED_ORIGINS].sort()).toEqual(
       [
         'https://trychoudo.com',
-        'https://yoshiryo2.github.io',
         'http://localhost:5173',
         'http://127.0.0.1:5173',
         'http://localhost:4173',
@@ -330,6 +329,8 @@ describe('CORS', () => {
       'https://www.trychoudo.com',
       'http://trychoudo.com',
       'https://trychoudo.com.evil.example',
+      // The old address only redirects to the site since the move (removed 11 Dec 2026).
+      'https://yoshiryo2.github.io',
       'https://yoshiryo2.github.io.evil.example',
       'http://yoshiryo2.github.io',
       'http://localhost:3000',

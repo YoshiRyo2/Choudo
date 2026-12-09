@@ -723,7 +723,7 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
 - Every push to `main` runs `.github/workflows/deploy-pages.yml` from the repo root: install,
   `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://trychoudo.com/.
   Pages' source must be "GitHub Actions" and its custom domain `trychoudo.com` (repo settings; no `CNAME` file).
-  The old address (`yoshiryo2.github.io`) redirects there; the fetch service's CORS list keeps it until it's removed.
+  The old address (`yoshiryo2.github.io`) redirects there; the fetch service's CORS list no longer names it.
 - The brand catalogue syncs every Sunday (`.github/workflows/catalogue-sync.yml`): it opens a "Weekly catalogue sync"
   PR only when the file changed, with each brand's kept / dropped counts and photos on `BRAND_IMAGE_HOSTS`; merge it
   when the summary looks right. Needs Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to
