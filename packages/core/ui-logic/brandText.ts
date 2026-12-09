@@ -55,6 +55,9 @@ export function priceText(price: BrandProduct['price']): string | null {
   return price.amount.toLocaleString('en-US', { style: 'currency', currency: price.currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+/** Shown by Shop when its link carries Choudo's affiliate tag (earnsCommission), and only then. */
+export const COMMISSION_LINE = 'Choudo may earn a commission when you buy through this link.';
+
 /** "Shop at Edikted", "Shop the M at Edikted". */
 export const shopAtText = (product: Pick<BrandProduct, 'chartKey'>, size?: string): string =>
   `Shop ${size ? `the ${size} ` : ''}at ${BODY_CHARTS[product.chartKey].name}`;

@@ -164,7 +164,7 @@ export interface BodyChartPage {
 }
 
 /** The first link in the text, as parseProductLink finds it, also a bare body-chart store address. */
-const ANY_URL_IN_TEXT = /(?:https?:\/\/|www\.|\b(?:m\.)?(?:uniqlo|zara)\.com\/|\b(?:us\.princesspolly|edikted|aloyoga|us\.ohpolly|whitefoxboutique)\.com\/)[^\s<>"'`]*/i;
+const ANY_URL_IN_TEXT = /(?:https?:\/\/|www\.|\b(?:m\.)?(?:uniqlo|zara)\.com\/|\b(?:us\.princesspolly|edikted|aloyoga|us\.ohpolly|whitefoxboutique)\.com\/|\bmeshki\.us\/)[^\s<>"'`]*/i;
 const HANDLE = /^[a-z0-9][a-z0-9_-]*$/i;
 
 /**

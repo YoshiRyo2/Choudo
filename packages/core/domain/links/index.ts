@@ -10,7 +10,7 @@ export { BODY_CHART_KEYS, BODY_CHARTS, BODY_MEASURES, BRAND_KEYS, bodyChartForHo
 export type { BodyChart, BodyChartKey, BodyMeasure, BrandKey, ChartSizeCm, PrintedSize, PrintedValue, SizeRange } from './bodyCharts';
 export { bodyChartAnswer, bodyChartName, MEASURES_FOR, measureRanges, PIECE_KINDS, pieceKindOf } from './bodyChartFit';
 export type { BodyChartAnswer, ChartPlace, MeasurePlace, PieceKind } from './bodyChartFit';
-export { BRAND_SKIPS, DROP_REASONS, fromShopifyProduct, outboundUrl, readBrandProduct, readShopifyProduct } from './brandProducts';
+export { BRAND_SKIPS, DROP_REASONS, earnsCommission, fromShopifyProduct, outboundUrl, readBrandProduct, readShopifyProduct } from './brandProducts';
 export type { BrandProduct, DropReason } from './brandProducts';
 export {
   FETCHED_COLOR,
@@ -36,3 +36,5 @@ export {
 } from './zara';
 export type { ZaraColor, ZaraProduct, ZaraResult } from './zara';
 export { ZARA_PRODUCT_ID, ZARA_SEO_ID, zaraUrls } from './zaraUrls';
+export { AFFILIATE_HOSTS, AFFILIATE_PROGRAMS, affiliateUrl, isValidProgram, taggedBrands } from './affiliate';
+export type { AffiliateNetwork, AffiliateProgram } from './affiliate';
