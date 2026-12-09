@@ -133,20 +133,20 @@ describe('the website with body charts (bodyCharts: true)', () => {
   it('names each body-chart brand once in the scope line and the brand-naming errors; the field just asks for a link', () => {
     expect(checkFieldText(web)).toEqual({
       field: 'Paste a product link',
-      scope: 'Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US and White Fox by their body charts.',
+      scope: 'Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their body charts.',
     });
     expect(checkErrorText('no-link', undefined, web)).toBe(
-      'Paste a product link from uniqlo.com, us.princesspolly.com, edikted.com, www.aloyoga.com, us.ohpolly.com or whitefoxboutique.com.',
+      'Paste a product link from uniqlo.com, us.princesspolly.com, edikted.com, www.aloyoga.com, us.ohpolly.com, whitefoxboutique.com or www.meshki.us.',
     );
     expect(checkErrorText('unknown-brand', undefined, web)).toBe(
-      'Choudo can read Uniqlo, Princess Polly, Edikted, Alo Yoga, Oh Polly and White Fox links here for now. More brands soon.',
+      'Choudo can read Uniqlo, Princess Polly, Edikted, Alo Yoga, Oh Polly, White Fox and Meshki links here for now. More brands soon.',
     );
   });
 
   it('the phone (Zara too) names the same brands', () => {
     expect(checkFieldText({ bodyCharts: true })).toEqual({
       field: 'Paste a product link',
-      scope: 'Works with Uniqlo US and Zara US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US and White Fox by their body charts.',
+      scope: 'Works with Uniqlo US and Zara US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their body charts.',
     });
   });
 

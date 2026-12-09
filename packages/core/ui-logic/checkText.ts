@@ -125,6 +125,7 @@ const CHART_SCOPE: Record<BrandKey, string> = {
   alo: 'Alo Yoga',
   ohpolly: 'Oh Polly US',
   whitefox: 'White Fox',
+  meshki: 'Meshki US',
 };
 
 const siteOf = (chart: Pick<BodyChart, 'store'>): string => chart.store.replace(/^https:\/\//, '');

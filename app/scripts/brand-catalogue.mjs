@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 
 /** Brand keys (core's BRAND_KEYS); each brand's store is its main chart's. */
-export const SYNC_BRANDS = ['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox'];
+export const SYNC_BRANDS = ['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox', 'meshki'];
 /** Core's DROP_REASONS, in its order (the test checks they match). */
 const DROP_KEYS = ['noKind', 'skipped', 'noSize', 'labelMismatch', 'soldOut', 'unreadable'];
 export const MAX_PER_BRAND = 200;

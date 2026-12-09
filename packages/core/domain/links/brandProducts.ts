@@ -48,6 +48,8 @@ export const BRAND_SKIPS: Record<BrandKey, { types?: RegExp; tags?: RegExp; opti
   // "ski" as a word: "Skirts" stay.
   ohpolly: { options: /^cup size$/i, types: /swim|\bski(?:wear)?\b|foot|shoe/i },
   whitefox: { types: /intimate|swim|shoe/i },
+  // Swimwear and intimates have charts of their own; shoes are sized by foot.
+  meshki: { types: /intimate|swim|shoe/i },
 };
 
 /** Shopify's tags: an array, or one comma-separated string. */
