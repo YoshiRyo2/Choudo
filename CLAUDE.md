@@ -339,6 +339,8 @@ app/public/privacy.html, support.html  static pages the App Store listing links 
 .github/workflows/deploy-pages.yml  checks core + app, builds app/ and deploys it to GitHub Pages on every push to main
 .github/workflows/catalogue-sync.yml  Sundays (or by hand): npm run catalogue:sync; when the brand catalogue changed,
                npm run check, then force-pushes catalogue/weekly and opens (or updates) a PR into main with the report
+.github/workflows/health-check.yml  daily (or by hand): npm run health:check; fails when a reader breaks (Uniqlo, Zara, the fetch
+               service, each brand store), warns when a brand turns the runner away
 .github/workflows/deploy-worker.yml  deploys worker/ to Cloudflare when worker/ or core's domain/links/ changes on
                main (or by hand); skipped with a notice until the CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
                secrets exist; smoke test: waits up to 3 min (every 15 s) while Cloudflare's HTML
@@ -652,6 +654,8 @@ npm test           # app unit tests, once (core's run from the root)
 npm run test:watch # app unit tests, watch mode
 npm run check      # app only: typecheck + tests + data:check (the root check runs core too)
 npm run data:check # garment data report: grade, warnings, errors, audit per garment
+npm run health:check # asks Uniqlo, Zara, the fetch service and each brand store for one product and runs the app's readers
+                   # (app/scripts/health-check.mjs; ✅ read, ⚠️ turned away, ❌ broken: exit 1)
 npm run catalogue:sync # brand products from the stores' public lists (commit the generated file; --summary <file> adds a Markdown report)
 npm run dist:check # after npm run build: URLs under the base (/), only GoatCounter loaded from elsewhere, the code names
                    # no site beyond the fetch service, image.uniqlo.com, static.zara.net, www.zara.com and the ones it named before, sw.js, no dev pages or local-only photos

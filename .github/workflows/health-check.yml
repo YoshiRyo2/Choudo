@@ -1,0 +1,35 @@
+# Asks every address Choudo reads for one known product, every day, and runs the app's own readers on the
+# answers (app/scripts/health-check.mjs). Fails when a reader breaks (an answer Choudo can't read, the fetch
+# service failing, or a test product gone); a brand turning GitHub's runner away is only a warning.
+# A failed scheduled run sends GitHub's "Run failed" email (Settings → Notifications → Actions).
+name: Health check
+
+on:
+  schedule:
+    # Every day 11:43 UTC (6:43 am in New York in winter).
+    - cron: '43 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # As deploy-pages.yml: no install scripts, esbuild rebuilt.
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild esbuild
+      - name: Check every reader
+        run: npm run health:check -w app -- --summary "$GITHUB_STEP_SUMMARY"
