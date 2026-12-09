@@ -12,10 +12,12 @@ import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopSize, si
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
+import type { FitAnswer, FitFeedback as FitFeedbackEntry } from '@choudo/core/ui-logic/state/fitFeedback';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { BrandPhoto } from '@/components/brand-photo';
 import { Button } from '@/components/button';
+import { FitFeedback } from '@/components/fit-feedback';
 import { FitReadout } from '@/components/fit-readout';
 import { GarmentIcon } from '@/components/garment-icon';
 import { HangTag } from '@/components/hang-tag';
@@ -44,6 +46,12 @@ export interface ItemPageProps {
   showOdds: boolean;
   /** Test mode: the measuring tape, until users have tried it. */
   showTape: boolean;
+  /** A brand product's "How did it fit?" entry, once Shop was tapped for it. */
+  fitFeedback: FitFeedbackEntry | undefined;
+  /** Shop was tapped, naming this size (or none). */
+  onShop: (size: string | null) => void;
+  onAnswerFit: (answer: FitAnswer) => void;
+  onChangeFit: () => void;
 }
 
 /** The brand's photo's height (the website's 470 px). */
@@ -57,7 +65,21 @@ export function ItemPage({ item, ...props }: ItemPageProps) {
 type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
-function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
+function BrandItem({
+  product,
+  model,
+  candidates,
+  saved,
+  onToggleSave,
+  onBack,
+  onOpen,
+  onEditBody,
+  showTape,
+  fitFeedback,
+  onShop,
+  onAnswerFit,
+  onChangeFit,
+}: ItemProps & { product: BrandProduct }) {
   const suggested = brandAnswer(product, model).size;
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(suggested) ? suggested : null;
@@ -66,6 +88,8 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
   const [size, setSize] = useState(yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!)));
   const brand = BODY_CHARTS[product.chartKey].name;
   const others = alsoFits(product, candidates, model);
+  // The size Shop names, if any.
+  const shopping = yours === null ? undefined : shopSize(size, product.sizesInStock);
 
   return (
     <ItemFrame
@@ -84,10 +108,11 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       onBack={onBack}>
       <BrandFit product={product} model={model} yours={yours} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <View style={styles.shop}>
-        <ShopButton product={product} size={yours === null ? undefined : shopSize(size, product.sizesInStock)} stretch />
+        <ShopButton product={product} size={shopping} stretch onShop={() => onShop(shopping ?? null)} />
         <ThemedText variant="small" tone="muted">
           {MEASUREMENTS_STAY}
         </ThemedText>
+        {fitFeedback && <FitFeedback entry={fitFeedback} onAnswer={onAnswerFit} onChange={onChangeFit} />}
       </View>
       {others.length > 0 && <AlsoFits others={others} model={model} onOpen={onOpen} />}
     </ItemFrame>

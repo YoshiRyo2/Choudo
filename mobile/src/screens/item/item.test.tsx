@@ -33,6 +33,10 @@ async function show(more: Partial<ItemPageProps> = {}) {
     onEditBody: jest.fn(),
     showOdds: false,
     showTape: false,
+    fitFeedback: undefined,
+    onShop: jest.fn(),
+    onAnswerFit: jest.fn(),
+    onChangeFit: jest.fn(),
     ...more,
   };
   await render(
@@ -48,6 +52,35 @@ const sizes = () => within(screen.getByLabelText('Sizes'));
 const picked = () => sizes().getAllByRole('button').find((b) => b.props.accessibilityState?.selected)!.props.accessibilityLabel;
 const pick = (size: string) => fireEvent.press(sizes().getByRole('button', { name: size }));
 const shop = (name: string) => screen.getByRole('button', { name });
+
+describe('a brand product: how did it fit?', () => {
+  const shopped = { productId: 'edikted:1', size: 'M', shoppedAt: '2026-12-09T07:00:00.000Z' };
+
+  test('asks nothing until Shop is tapped, and hears the size Shop named', async () => {
+    const props = await show();
+    expect(screen.queryByText('How did the M fit?')).toBeNull();
+    fireEvent.press(shop('Shop the M at Edikted'));
+    expect(props.onShop).toHaveBeenCalledWith('M');
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalled();
+  });
+
+  test('asks how the size fit, then shows the answer with Change', async () => {
+    const props = await show({ fitFeedback: shopped });
+    const question = screen.getByLabelText('How did the M fit?');
+    expect(within(question).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Too small', 'Just right', 'Too big', 'Didn’t buy it']);
+    expect(screen.getByText('Only you see your answer. It stays on this device.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Just right' }));
+    expect(props.onAnswerFit).toHaveBeenCalledWith('just-right');
+  });
+
+  test('an answer shows in words, with Change', async () => {
+    const props = await show({ fitFeedback: { ...shopped, answer: 'too-small', answeredAt: '2026-12-10T07:00:00.000Z' } });
+    expect(screen.getByText('The M was too small.')).toBeTruthy();
+    expect(screen.queryByText('How did the M fit?')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Change' }));
+    expect(props.onChangeFit).toHaveBeenCalled();
+  });
+});
 
 describe('a brand product', () => {
   test('opens on your size: its tag, why, how far to trust it, and where to buy it', async () => {
