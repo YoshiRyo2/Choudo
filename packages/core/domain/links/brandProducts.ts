@@ -5,7 +5,8 @@
  * can size is left out, never mapped by guesswork. Never seed.json, the fit engine or the mannequin. Pure.
  */
 
-import { chartsOf, type BodyChart, type BodyChartKey, type BrandKey } from './bodyCharts';
+import { AFFILIATE_PROGRAMS, affiliateUrl, isValidProgram, type AffiliateProgram } from './affiliate';
+import { BODY_CHARTS, chartsOf, type BodyChart, type BodyChartKey, type BrandKey } from './bodyCharts';
 import { pieceKindOf, type PieceKind } from './bodyChartFit';
 import { titleCase } from './names';
 
@@ -175,7 +176,21 @@ export function fromShopifyProduct(chart: BodyChart, raw: unknown): BrandProduct
   return 'product' in read ? read.product : null;
 }
 
-/** The link a product opens with: the only place outgoing product links are built (affiliate links go here later). */
-export function outboundUrl(product: Pick<BrandProduct, 'url'>): string {
-  return product.url;
+/** The brand's affiliate program, when it has one with usable IDs. */
+function programOf(product: Pick<BrandProduct, 'chartKey'>, programs: Record<BrandKey, AffiliateProgram | null>): AffiliateProgram | null {
+  const program = programs[BODY_CHARTS[product.chartKey].brand];
+  return program && isValidProgram(program) ? program : null;
 }
+
+/**
+ * The link a product opens with: the only place outgoing product links are built. The brand's own page,
+ * through its affiliate network once the brand has approved Choudo (affiliate.ts).
+ */
+export function outboundUrl(product: Pick<BrandProduct, 'url' | 'chartKey'>, programs = AFFILIATE_PROGRAMS): string {
+  const program = programOf(product, programs);
+  return program ? affiliateUrl(program, product.url) : product.url;
+}
+
+/** Whether Shop may earn Choudo a commission: its link carries a tag. Only then is the commission line shown. */
+export const earnsCommission = (product: Pick<BrandProduct, 'chartKey'>, programs = AFFILIATE_PROGRAMS): boolean =>
+  programOf(product, programs) !== null;

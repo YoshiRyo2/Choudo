@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
-import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
-import { brandAnswer, brandChartAnswer, brandTrust, priceText } from '@choudo/core/ui-logic/brandText';
+import { bodyChartName, BODY_CHARTS, earnsCommission, PIECE_KINDS, pieceKindOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { brandAnswer, brandChartAnswer, brandTrust, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_CHART_TEXT, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
 import { needsBetterFit, shopSize } from '@choudo/core/ui-logic/itemText';
 import { betterFits, catalogueMatch } from '@choudo/core/ui-logic/state/feed';
@@ -122,6 +122,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
           </a>
         )}
         {answer && <FollowUpLink productUrl={link.url} suggestedSize={answer.size || null} />}
+        {match && earnsCommission(match) && <p className="check-result__meta">{COMMISSION_LINE}</p>}
       </div>
 
       {kind && better.length > 0 && <BetterFits items={better} kind={kind} model={model} onOpenItem={onOpenItem} />}

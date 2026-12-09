@@ -170,8 +170,8 @@ describe('what never reaches the feed', () => {
 });
 
 describe('outboundUrl', () => {
-  it('is the plain product link for now', () => {
-    expect(outboundUrl({ url: 'https://edikted.com/products/x' })).toBe('https://edikted.com/products/x');
+  it('is the plain product link while no brand has an affiliate program (affiliate.test.ts covers tagged links)', () => {
+    expect(outboundUrl({ url: 'https://edikted.com/products/x', chartKey: 'edikted' })).toBe('https://edikted.com/products/x');
   });
 });
 
