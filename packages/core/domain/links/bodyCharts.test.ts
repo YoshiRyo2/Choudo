@@ -50,8 +50,8 @@ describe('BODY_CHARTS', () => {
       expect(chartsOf(brand).filter((c) => c.key === brand)).toHaveLength(1);
       expect(mainChart(brand).key).toBe(brand);
     }
-    expect(BRAND_KEYS).toEqual(['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox']);
-    expect(BODY_CHART_KEYS).toEqual(['princesspolly', 'princesspolly-letters', 'edikted', 'alo', 'ohpolly', 'ohpolly-alpha', 'whitefox']);
+    expect(BRAND_KEYS).toEqual(['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox', 'meshki']);
+    expect(BODY_CHART_KEYS).toEqual(['princesspolly', 'princesspolly-letters', 'edikted', 'alo', 'ohpolly', 'ohpolly-alpha', 'whitefox', 'meshki']);
     expect(chartsOf('princesspolly').map((c) => c.key)).toEqual(['princesspolly', 'princesspolly-letters']);
     expect(chartsOf('ohpolly').map((c) => c.key)).toEqual(['ohpolly', 'ohpolly-alpha']);
     expect(chartsOf('alo').map((c) => c.key)).toEqual(['alo']);
@@ -69,6 +69,17 @@ describe('BODY_CHARTS', () => {
     expect(BODY_CHARTS['ohpolly-alpha'].ranges).toEqual([{ sizes: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'] }]);
     expect(BODY_CHARTS.whitefox.ranges).toEqual([{ sizes: ['3XS', 'XXS', 'XS', 'S', 'M', 'L', 'XL'] }]);
     expect(BODY_CHARTS.whitefox.sizes.map((s) => s.label)).toContain('XXL');
+  });
+
+  it('Meshki: copied in cm on 9 Dec 2026, sold XXS–3XL, read from meshki.us links', () => {
+    const chart = BODY_CHARTS.meshki;
+    expect(chart.checkedOn).toBe('2026-12-09');
+    expect(chart.unit).toBe('cm');
+    expect(chart.ranges).toEqual([{ sizes: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'] }]);
+    expect(chartSizesCm(chart)[0]).toEqual({ label: 'XXS', cm: { bust: [81, 83], waist: [61, 63], hips: [91, 93] } });
+    expect(chartSizesCm(chart)[7]).toEqual({ label: '3XL', cm: { bust: [115, 117], waist: [95, 97], hips: [125, 127] } });
+    expect(bodyChartForHost('www.meshki.us')?.key).toBe('meshki');
+    expect(bodyChartForHost('meshki.us')?.key).toBe('meshki');
   });
 
   it('finds a chart by host, any case', () => {
