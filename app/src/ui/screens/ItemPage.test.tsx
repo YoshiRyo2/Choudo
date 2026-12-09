@@ -48,14 +48,54 @@ const show = (more: Partial<Props> = {}) => {
     onEditBody: vi.fn(),
     showOdds: false,
     showTape: false,
+    fitFeedback: undefined,
+    onShop: vi.fn(),
+    onAnswerFit: vi.fn(),
+    onChangeFit: vi.fn(),
     ...more,
   };
-  render(<ItemPage {...props} />);
-  return props;
+  const view = render(<ItemPage {...props} />);
+  return Object.assign(props, { rerender: (next: Partial<Props>) => view.rerender(<ItemPage {...props} {...next} />) });
 };
 const tag = () => document.querySelector('.hang-tag')?.textContent;
 const pressed = () => within(screen.getByRole('group', { name: 'Sizes' })).getByRole('button', { pressed: true }).textContent;
 const pick = (size: string) => fireEvent.click(screen.getByRole('button', { name: size }));
+
+describe('a brand product: how did it fit?', () => {
+  const shopped = { productId: 'edikted:1', size: 'M', shoppedAt: '2026-12-09T07:00:00.000Z' };
+
+  it('asks nothing until Shop is tapped, and hears the size Shop named', () => {
+    const props = show();
+    expect(screen.queryByRole('group', { name: /fit\?$/ })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Shop the M at Edikted' }));
+    expect(props.onShop).toHaveBeenCalledWith('M');
+    expect(vi.mocked(track).mock.calls).toContainEqual(['brand-shop-opened']);
+  });
+
+  it('a size out of stock is shopped without a size', () => {
+    const props = show({ item: product(1, { sizesInStock: ['XS', 'S'] }) });
+    fireEvent.click(screen.getByRole('link', { name: 'Shop at Edikted' }));
+    expect(props.onShop).toHaveBeenCalledWith(null);
+  });
+
+  it('asks how the size fit, then shows the answer with Change', () => {
+    const props = show({ fitFeedback: shopped });
+    const question = screen.getByRole('group', { name: 'How did the M fit?' });
+    expect(within(question).getAllByRole('button').map((b) => b.textContent)).toEqual(['Too small', 'Just right', 'Too big', 'Didn’t buy it']);
+    expect(document.activeElement).not.toBe(within(question).getByRole('button', { name: 'Too small' }));
+    expect(screen.getByText('Only you see your answer. It stays on this device.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Too big' }));
+    expect(props.onAnswerFit).toHaveBeenCalledWith('too-big');
+
+    props.rerender({ fitFeedback: { ...shopped, answer: 'too-big', answeredAt: '2026-12-10T07:00:00.000Z' } });
+    expect(screen.getByText('The M was too big.')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'How did the M fit?' })).toBeNull();
+    const change = screen.getByRole('button', { name: 'Change' });
+    expect(document.activeElement).toBe(change);
+    fireEvent.click(change);
+    expect(props.onChangeFit).toHaveBeenCalled();
+  });
+});
 
 describe('a brand product', () => {
   it('opens on your size: its tag, why, how far to trust it, and where to buy it', () => {

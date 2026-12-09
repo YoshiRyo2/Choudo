@@ -1,0 +1,36 @@
+/* "How did it fit?" under Shop: a hairline above, no box (.ux-profile.md). */
+.fit-feedback {
+  margin: 0;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  min-inline-size: 0;
+}
+.fit-feedback legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 0;
+  font-weight: 700;
+}
+.fit-feedback__answers {
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fit-feedback__note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+.fit-feedback--answered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.fit-feedback--answered p {
+  margin: 0;
+}
