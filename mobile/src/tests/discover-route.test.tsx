@@ -70,7 +70,15 @@ test('"Sized for …" opens Your size; the link row opens Check a link', async (
 test('unsaving in Saved brings the piece back when For you is opened again', async () => {
   const closet = await renderHook(() => useCloset());
   const products = (await renderHook(() => useBrandProducts())).result.current;
-  const product = products.find((p) => p.chartKey === 'edikted')!;
+  // The weekly data decides which Edikted product comes first. Edikted sells each colour as its own
+  // product under the same title, so pick a top (the feed is filtered to Tops below) whose title no other
+  // Edikted product has: its card's name is then one button, not two.
+  const product = products.find(
+    (p) =>
+      p.chartKey === 'edikted' &&
+      p.kind === 'top' &&
+      products.filter((q) => q.chartKey === 'edikted' && q.title === p.title).length === 1,
+  )!;
   await open([{ garmentId: product.id, sizeShown: 'M', liked: true, at }]);
   expect(screen.queryByRole('button', { name: `Edikted ${product.title}` })).toBeNull();
 
