@@ -27,6 +27,7 @@ import { useMeasuredList } from './ui/state/useMeasuredList';
 import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 import { useBackStack } from './ui/state/useBackStack';
 import { useCloset } from './ui/state/useCloset';
+import { FitFeedbackProvider } from './ui/state/fitFeedback';
 import { usePersistentState } from './ui/state/usePersistentState';
 import { useScreenScroll } from './ui/state/useScreenScroll';
 import {
@@ -218,7 +219,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const checked = checkedId ? fetched.find((f) => f.garment.id === checkedId) : undefined;
 
   return (
-    <>
+    <FitFeedbackProvider>
       {item && (
         <ItemPage
           key={item.id}
@@ -342,6 +343,6 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         )}
         <TabBar current={tab} onChange={goToTab} onYourSize={editBody} />
       </div>
-    </>
+    </FitFeedbackProvider>
   );
 }

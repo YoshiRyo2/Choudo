@@ -6,6 +6,9 @@ import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { bustM, fakeProduct } from '@/tests/fixtures/brand-products';
 
 import { BodyChartCard, type BodyChartCardProps } from './body-chart-card';
+import Storage from 'expo-sqlite/kv-store';
+import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
+import { forgetThisLaunch } from '@/hooks/use-persistent-state';
 
 jest.mock('expo-web-browser', () => ({ __esModule: true, openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })) }));
 const WebBrowser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
@@ -66,7 +69,32 @@ const tag = () => card().queryByLabelText(/, (your size|trying on)$/)?.props.acc
 const better = () => screen.queryByTestId('better-fits');
 const tiles = () => within(better()!).getAllByRole('button');
 
+
+/** "How did it fit?" is kept per launch and in storage: each test starts from neither. */
+beforeEach(() => {
+  Storage.clearSync();
+  forgetThisLaunch();
+});
+
 describe('a piece in the catalogue', () => {
+  test('Shop here is kept for the piece\'s item page to ask "How did it fit?", not asked on the card', async () => {
+    const top = fakeProduct(1);
+    await render(
+      <BodyChartCard
+        link={linkOf(top.url)}
+        model={bustM}
+        candidates={[top]}
+        testing={false}
+        onOpenItem={jest.fn()}
+        onOpenProduct={jest.fn()}
+        onEditBody={jest.fn()}
+      />,
+    );
+    await fireEvent.press(card().getByRole('button', { name: 'Shop the M at Edikted' }));
+    expect(JSON.parse(Storage.getItemSync(STORAGE_KEYS.fitFeedback)!)).toEqual([expect.objectContaining({ productId: top.id, size: 'M' })]);
+    expect(card().queryByLabelText('How did the M fit?')).toBeNull();
+  });
+
   test('the brand’s photo and credit, your size pinned to it, and a sentence for every size', async () => {
     const top = fakeProduct(1);
     await render(

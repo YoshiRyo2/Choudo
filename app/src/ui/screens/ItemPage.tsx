@@ -13,6 +13,7 @@ import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
 import { BrandFit } from '../components/BrandFit';
 import { BrandPhoto } from '../components/BrandPhoto';
+import { FitFeedback } from '../components/FitFeedback';
 import { FitReadout } from '../components/FitReadout';
 import { OddsNote, tryInFittingRoom } from '../components/FitSheet';
 import { GarmentIcon } from '../components/GarmentIcon';
@@ -80,6 +81,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       <div className="item-page__shop">
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopSize(size, product.sizesInStock)} />
         <p>{MEASUREMENTS_STAY}</p>
+        <FitFeedback productId={product.id} />
       </div>
       {others.length > 0 && (
         <section className="item-page__also" aria-labelledby="also-fits">

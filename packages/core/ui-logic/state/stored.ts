@@ -43,6 +43,8 @@ export const STORAGE_KEYS = {
    * newest first. This browser only: never seed.json, never read or written outside Test mode.
    */
   measured: 'choudo.measured.v1',
+  /** "How did it fit?" after Shop on a brand product: one entry per product, newest first (ui-logic/state/fitFeedback.ts). */
+  fitFeedback: 'choudo.fitFeedback.v1',
 } as const;
 
 /** A garment read from a product link, and when (ISO timestamp). See ui-logic/state/fetched.ts. */
