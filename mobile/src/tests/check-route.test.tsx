@@ -91,7 +91,7 @@ test('opens on the Check tab with the field, the button and what it works with',
   expect(screen).toHavePathname('/check');
   expect(screen.getByRole('header', { name: 'What size should I buy?' })).toBeTruthy();
   expect(screen.getByLabelText('Product link')).toBeTruthy();
-  expect(screen.getByText('Works with Uniqlo US and Zara US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US and White Fox by their body charts.')).toBeTruthy();
+  expect(screen.getByText('Works with Uniqlo US and Zara US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their body charts.')).toBeTruthy();
   expect(screen.queryByTestId('check-result')).toBeNull();
 });
 
@@ -184,7 +184,7 @@ describe('errors', () => {
   test('no link', async () => {
     await open();
     await checkLink('crew neck tee in M');
-    expect(errorText().getByText('Paste a product link from uniqlo.com, zara.com, us.princesspolly.com, edikted.com, www.aloyoga.com, us.ohpolly.com or whitefoxboutique.com.')).toBeTruthy();
+    expect(errorText().getByText('Paste a product link from uniqlo.com, zara.com, us.princesspolly.com, edikted.com, www.aloyoga.com, us.ohpolly.com, whitefoxboutique.com or www.meshki.us.')).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -192,7 +192,7 @@ describe('errors', () => {
     Storage.setItemSync(STORAGE_KEYS.testMode, 'true');
     await open();
     await checkLink('https://www2.hm.com/en_us/productpage.1234567001.html');
-    expect(errorText().getByText('Choudo can read Uniqlo, Zara, Princess Polly, Edikted, Alo Yoga, Oh Polly and White Fox links for now. More brands soon.')).toBeTruthy();
+    expect(errorText().getByText('Choudo can read Uniqlo, Zara, Princess Polly, Edikted, Alo Yoga, Oh Polly, White Fox and Meshki links for now. More brands soon.')).toBeTruthy();
     expect(read<string[]>(STORAGE_KEYS.unsupportedHosts)).toEqual(['www2.hm.com']);
     expect(screen.getByTestId('unsupported-hosts')).toHaveTextContent('Unsupported hosts: www2.hm.com');
     expect(fetchMock).not.toHaveBeenCalled();

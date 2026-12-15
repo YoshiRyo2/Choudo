@@ -175,8 +175,8 @@ describe('reportLines', () => {
     ]);
   });
 
-  it('syncs the five brands', () => {
-    expect(SYNC_BRANDS).toEqual(['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox']);
+  it('syncs the six brands', () => {
+    expect(SYNC_BRANDS).toEqual(['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox', 'meshki']);
   });
 });
 

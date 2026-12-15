@@ -251,6 +251,13 @@ describe('readBrandProduct: each brand’s products, read with the chart their s
     expect(read('whitefox', row('x-lace-bodysuit', { labels: ['XS', 'S'], type: 'Intimates' }))).toBe('skipped');
   });
 
+  it('Meshki: XXS–3XL by its chart (option "SIZE" in capitals too); swim, intimates and shoes left out', () => {
+    expect(read('meshki', row('x-satin-maxi-dress', { labels: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'], option: 'SIZE' }))).toMatchObject({ chartKey: 'meshki', kind: 'dress' });
+    expect(read('meshki', row('x-bikini-top', { labels: ['XS', 'S'], type: 'Swimwear' }))).toBe('skipped');
+    expect(read('meshki', row('x-lace-bodysuit', { labels: ['XS', 'S'], type: 'Intimates' }))).toBe('skipped');
+    expect(read('meshki', row('x-wrap-mini-skirt', { labels: ['ONE SIZE'] }))).toBe('labelMismatch');
+  });
+
   it('Edikted reads as before, under its own key', () => {
     expect(read('edikted', edikted.products[0])).toMatchObject({ chartKey: 'edikted', sizes: ['XS', 'S', 'M', 'L', 'XL'] });
     expect(DROP_REASONS).toEqual(['noKind', 'skipped', 'noSize', 'labelMismatch', 'soldOut', 'unreadable']);

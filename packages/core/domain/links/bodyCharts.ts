@@ -8,8 +8,8 @@
  */
 
 /** A brand read by its body charts. */
-export type BrandKey = 'princesspolly' | 'edikted' | 'alo' | 'ohpolly' | 'whitefox';
-export const BRAND_KEYS: readonly BrandKey[] = ['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox'];
+export type BrandKey = 'princesspolly' | 'edikted' | 'alo' | 'ohpolly' | 'whitefox' | 'meshki';
+export const BRAND_KEYS: readonly BrandKey[] = ['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox', 'meshki'];
 
 export type BodyChartKey = BrandKey | 'princesspolly-letters' | 'ohpolly-alpha';
 /** Each brand's main chart before its others. */
@@ -21,6 +21,7 @@ export const BODY_CHART_KEYS: readonly BodyChartKey[] = [
   'ohpolly',
   'ohpolly-alpha',
   'whitefox',
+  'meshki',
 ];
 
 /** The body measurements a body chart gives. */
@@ -242,6 +243,34 @@ const WHITE_FOX: BodyChart = {
   ranges: [{ sizes: ['3XS', 'XXS', 'XS', 'S', 'M', 'L', 'XL'] }],
 };
 
+/**
+ * Meshki US (printed in cm). The Dresses, Tops, Bottoms and Activewear tabs print the same numbers.
+ * The chart's top size reads "XXXL"; every product names it "3XL", so the label is the products'.
+ */
+const MESHKI: BodyChart = {
+  key: 'meshki',
+  brand: 'meshki',
+  name: 'Meshki',
+  store: 'https://www.meshki.us',
+  hosts: ['www.meshki.us', 'meshki.us'],
+  sourceUrl: 'https://www.meshki.us/pages/size-guide',
+  checkedOn: '2026-12-09',
+  unit: 'cm',
+  currency: 'USD',
+  note: 'The chart prints the top size as XXXL; products sell it as 3XL',
+  sizes: [
+    { label: 'XXS', bust: [81, 83], waist: [61, 63], hips: [91, 93] },
+    { label: 'XS', bust: [83.5, 85.5], waist: [63.5, 65.5], hips: [93.5, 95.5] },
+    { label: 'S', bust: [86, 88], waist: [66, 68], hips: [96, 98] },
+    { label: 'M', bust: [91, 93], waist: [71, 73], hips: [101, 103] },
+    { label: 'L', bust: [96, 98], waist: [76, 78], hips: [106, 108] },
+    { label: 'XL', bust: [101, 103], waist: [81, 83], hips: [111, 113] },
+    { label: 'XXL', bust: [108, 110], waist: [88, 90], hips: [118, 120] },
+    { label: '3XL', bust: [115, 117], waist: [95, 97], hips: [125, 127] },
+  ],
+  ranges: [{ sizes: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'] }],
+};
+
 export const BODY_CHARTS: Record<BodyChartKey, BodyChart> = {
   princesspolly: PRINCESS_POLLY,
   'princesspolly-letters': PRINCESS_POLLY_LETTERS,
@@ -250,6 +279,7 @@ export const BODY_CHARTS: Record<BodyChartKey, BodyChart> = {
   ohpolly: OH_POLLY,
   'ohpolly-alpha': OH_POLLY_ALPHA,
   whitefox: WHITE_FOX,
+  meshki: MESHKI,
 };
 
 /** A brand's charts, main chart first. */

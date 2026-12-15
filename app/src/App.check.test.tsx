@@ -113,7 +113,7 @@ it('opens on the Check tab with the field, the button and what it works with', (
   expect(field().placeholder).toBe('Paste a product link');
   expect(screen.getByText('Product link').className).not.toContain('visually-hidden');
   expect(screen.getByRole('button', { name: 'Check size' })).toBeTruthy();
-  expect(screen.getByText('Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US and White Fox by their body charts.')).toBeTruthy();
+  expect(screen.getByText('Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their body charts.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Check a link', current: 'page' })).toBeTruthy();
   // Stored data from before the Check tab (no fetched keys) loads fine.
   expect(localStorage.getItem(STORAGE_KEYS.fetched)).toBeNull();
@@ -239,7 +239,7 @@ describe('errors', () => {
   it('no link', async () => {
     open();
     await checkLink('hello');
-    expect(errorText()).toBe('Paste a product link from uniqlo.com, us.princesspolly.com, edikted.com, www.aloyoga.com, us.ohpolly.com or whitefoxboutique.com.');
+    expect(errorText()).toBe('Paste a product link from uniqlo.com, us.princesspolly.com, edikted.com, www.aloyoga.com, us.ohpolly.com, whitefoxboutique.com or www.meshki.us.');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -247,7 +247,7 @@ describe('errors', () => {
   it('another brand: says so, counts it (never the host), and remembers the host for Test mode', async () => {
     open();
     await checkLink('https://www2.hm.com/en_us/productpage.1234567001.html');
-    expect(errorText()).toBe('Choudo can read Uniqlo, Princess Polly, Edikted, Alo Yoga, Oh Polly and White Fox links here for now. More brands soon.');
+    expect(errorText()).toBe('Choudo can read Uniqlo, Princess Polly, Edikted, Alo Yoga, Oh Polly, White Fox and Meshki links here for now. More brands soon.');
     expect(read<string[]>(STORAGE_KEYS.unsupportedHosts)).toEqual(['www2.hm.com']);
     expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-hm']]);
     // Listed in Test mode only.
@@ -269,7 +269,7 @@ describe('errors', () => {
     open();
     // princesspolly.com is the Australian store (AU sizes): only us.princesspolly.com reads by the body chart.
     await checkLink('https://princesspolly.com/products/lucia-mini-dress-black?variant=123');
-    expect(errorText()).toBe('Choudo can read Uniqlo, Princess Polly, Edikted, Alo Yoga, Oh Polly and White Fox links here for now. More brands soon.');
+    expect(errorText()).toBe('Choudo can read Uniqlo, Princess Polly, Edikted, Alo Yoga, Oh Polly, White Fox and Meshki links here for now. More brands soon.');
     expect(vi.mocked(track).mock.calls).toEqual([['link-unsupported'], ['unsupported-princesspolly']]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
