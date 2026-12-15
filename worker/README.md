@@ -31,8 +31,7 @@ string, headers, cookies and IP never reach the brand; the Worker sends only
   size guide is Zara's own 404, passed on). The brand's own headers (cookies included) are dropped.
 - More than 8 s → `504 {"status":"error","reason":"timeout"}`; unreachable or a redirect →
   `502 {"status":"error","reason":"upstream"}`.
-- CORS (`Access-Control-Allow-Origin`) only for `https://trychoudo.com`, its old address
-  `https://yoshiryo2.github.io` (until it's removed after the move) and the Vite servers
+- CORS (`Access-Control-Allow-Origin`) only for `https://trychoudo.com` and the Vite servers
   `http://localhost:5173`, `http://127.0.0.1:5173` and `http://localhost:4173`.
   Any other site gets no CORS header, so its browser won't hand it the answer.
 - Only good answers are kept in the Workers cache, for 24 h, keyed by the brand's address:
