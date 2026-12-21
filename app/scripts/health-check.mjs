@@ -18,6 +18,7 @@ import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
+import { SYNC_BRANDS } from './brand-catalogue.mjs';
 
 /** A Uniqlo US tee that the fixtures and the worker's smoke test also use. */
 export const UNIQLO_TEST_CODE = 'E424873-000';
@@ -25,8 +26,8 @@ export const UNIQLO_TEST_CODE = 'E424873-000';
 export const ZARA_TEST_SEO_ID = '04174639';
 /** Choudo's fetch service: app/src/links/service.ts's FETCH_SERVICE. */
 export const FETCH_SERVICE = 'https://choudo-fetch.ryodyoshida.workers.dev';
-/** The Shopify stores the brand feed reads (brand-catalogue.mjs's SYNC_BRANDS). */
-export const HEALTH_BRANDS = ['princesspolly', 'edikted', 'alo', 'ohpolly', 'whitefox'];
+/** The Shopify stores the brand feed reads: the catalogue sync's own list, so a new brand is checked too. */
+export const HEALTH_BRANDS = SYNC_BRANDS;
 /** Of a store's first page, at least this many products must read, or its reader is called broken. */
 export const MIN_READ_SHARE = 0.1;
 const TURNED_AWAY = new Set([403, 429]);
