@@ -336,6 +336,7 @@ app/public/sw.js  service worker (offline), registered by the production build o
                touches other sites, so GoatCounter (gc.zgo.at, goatcounter.com) is never cached
 app/public/privacy.html, support.html  static pages the App Store listing links to (the site's tokens and its
                own font files in public/fonts/); dist:check fails without them or a link back to the app
+.github/workflows/check.yml  on every pull request: the deploy's check, build and dist:check, deploying nothing
 .github/workflows/deploy-pages.yml  checks core + app, builds app/ and deploys it to GitHub Pages on every push to main
 .github/workflows/catalogue-sync.yml  Sundays (or by hand): npm run catalogue:sync; when the brand catalogue changed,
                npm run check, then force-pushes catalogue/weekly and opens (or updates) a PR into main with the report
@@ -724,6 +725,8 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
 - dist:check's `DEV_ONLY_TEXT` holds the page's text, so a build that ships it fails.
 
 ## Deploy (GitHub Pages)
+- Every pull request runs `.github/workflows/check.yml`: the same install, check, build and `dist:check` as the deploy,
+  on the PR merged into `main` as it was then. If `main` has moved since, update the branch before merging.
 - Every push to `main` runs `.github/workflows/deploy-pages.yml` from the repo root: install,
   `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://trychoudo.com/.
   Pages' source must be "GitHub Actions" and its custom domain `trychoudo.com` (repo settings; no `CNAME` file).
