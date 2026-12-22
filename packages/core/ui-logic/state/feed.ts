@@ -90,6 +90,8 @@ export function similarForLess(item: BrandProduct, candidates: readonly BrandPro
   const { price } = item;
   if (!price) return [];
   const type = pieceType(item);
+  // Many tops are just "top"; an unnamed dress or bottoms could be anything (overalls, a satin dress).
+  if (type === item.kind && type !== 'top') return [];
   return candidates
     .flatMap((p) => (p.price && p.price.currency === price.currency ? [{ p, cents: cents(p.price) }] : []))
     .filter((c) => c.p.id !== item.id && c.cents * 10 <= cents(price) * 8 && c.p.kind === item.kind && pieceType(c.p) === type && inYourSize(c.p, model))

@@ -792,7 +792,7 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   "Try … in the fitting room". `FitSheet` is the Fitting room's only.
   "Similar for less" (`similarForLess`, website only for now) sits above "Also fits you", and in Check under "These fit
   you better": up to three pieces of the same `pieceType` (`domain/links/bodyChartFit.ts`, from the name's words) at least
-  20% cheaper in the same currency, your size in stock and not loose, closest in price first, never one the section above it
+  20% cheaper in the same currency, your size in stock and not loose, closest in price first (none for a dress or bottoms whose name has no type word), never one the section above it
   shows; nothing when there are none. Never call them "the same fit": body charts don't say how a piece is cut.
   The measuring tape (`SizeTape`, `tapeMarks`) shows in Test mode only, until users have tried it.
 - Check a link's result looks like an item page, with no mannequin (Try it on opens the Fitting room). A body-chart link

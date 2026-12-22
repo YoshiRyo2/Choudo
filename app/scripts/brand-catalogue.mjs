@@ -89,8 +89,8 @@ const byId = (products) => [...products].sort((a, b) => a.chartKey.localeCompare
 
 /**
  * The new file from the previous one and each brand's result: a brand's products are replaced by brand
- * (all its charts together). `checkedOn` is the day a brand's products last changed, so a brand that
- * refused never looks newer than it is. When nothing changed the file stays byte-identical, dates included.
+ * (all its charts together). `checkedOn` is the day a brand was last read, so one that refused never
+ * looks newer than it is. When nothing changed the file stays byte-identical, dates included.
  */
 export function buildCatalogue(previous, results, fetchedOn, charts) {
   // Brands from before they had dates of their own were all read on the file's.
@@ -102,8 +102,7 @@ export function buildCatalogue(previous, results, fetchedOn, charts) {
     const entry = { count: result.products.length, byChart: countByChart(result.products), dropped: result.dropped };
     const { checkedOn: _, ...before } = previous.brands[brand] ?? {};
     const itsProducts = previous.products.filter((p) => brandOf(p, charts) === brand);
-    if (JSON.stringify([entry, byId(result.products)]) === JSON.stringify([before, byId(itsProducts)])) continue;
-    changed = true;
+    if (JSON.stringify([entry, byId(result.products)]) !== JSON.stringify([before, byId(itsProducts)])) changed = true;
     brands[brand] = { ...entry, checkedOn: fetchedOn };
     products = [...products.filter((p) => brandOf(p, charts) !== brand), ...result.products];
   }

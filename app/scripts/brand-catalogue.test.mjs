@@ -136,11 +136,18 @@ describe('buildCatalogue', () => {
     expect(report({ edikted: { failed: 'HTTP 429' } }, again)).toEqual(['edikted: HTTP 429. Kept its previous 2 products.']);
   });
 
-  it('dates each brand by when its products last changed; a brand that refused keeps its date', () => {
+  it('dates each brand by when it was read; a brand that refused keeps its date', () => {
     const first = build(empty, { edikted: picked(1), princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' })]) }, '2026-12-03');
     const next = build(first, { edikted: picked(1, 2), princesspolly: { failed: 'HTTP 429' } }, '2026-12-10');
     expect(next.brands.edikted.checkedOn).toBe('2026-12-10');
     expect(next.brands.princesspolly.checkedOn).toBe('2026-12-03');
+  });
+
+  it('a brand read again without a change gets the new date when the file changes for another', () => {
+    const polly = pickedFrom('princesspolly', [raw(1, { size: 'US 4' })]);
+    const first = build(empty, { edikted: picked(1), princesspolly: polly }, '2026-12-03');
+    const next = build(first, { edikted: picked(1, 2), princesspolly: polly }, '2026-12-10');
+    expect(next.brands.princesspolly.checkedOn).toBe('2026-12-10');
   });
 
   it('a brand from before brands had dates keeps the old file’s date', () => {

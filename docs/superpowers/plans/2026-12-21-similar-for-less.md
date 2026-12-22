@@ -51,6 +51,7 @@ Run on 2026-12-21 with the rules above, the real 400 products and the app's own 
 
 Known limits, left as they are until testers have seen it:
 
+- A dress or bottoms with no type word in its name gets no suggestions (added in review: overalls were offered a satin dress).
 - 135 tops have no more specific word than "top", so they're all compared with each other.
 - Skirts and shorts aren't split by length, so a mini skirt can suggest a maxi.
 - About 1 in 9 rows shows one design in two colors.
@@ -67,7 +68,7 @@ Known limits, left as they are until testers have seen it:
 - Produces: `pieceType(piece: { kind: PieceKind; title: string; handle: string }): string`
 - Produces: `similarForLess(item: BrandProduct, candidates: readonly BrandProduct[], model: BodyModel, n = 3): BrandProduct[]`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `bodyChartFit.test.ts`:
 
@@ -141,12 +142,12 @@ describe('similarForLess', () => {
 });
 ```
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run: `npx vitest run domain/links/bodyChartFit.test.ts ui-logic/state/feed.test.ts` from `packages/core`
 Expected: FAIL, `pieceType` and `similarForLess` aren't defined.
 
-- [ ] **Step 3: Implement `pieceType` in `bodyChartFit.ts` and export it from `index.ts`**
+- [x] **Step 3: Implement `pieceType` in `bodyChartFit.ts` and export it from `index.ts`**
 
 Read "t shirt" and "t-shirt" as "tee" first. Then take the last word in the title that names a type for this `kind`, else the last one in the handle, else return `kind`. Singular or plural both count (reuse `singular`). The words:
 
@@ -156,16 +157,16 @@ Read "t shirt" and "t-shirt" as "tee" first. Then take the last word in the titl
 | top | knit: sweater, knit, cardigan, pullover · sweatshirt: sweatshirt, hoodie · jacket: jacket, coat, blazer, bomber · tank: tank, cami, halter, tube, bandeau · shirt: shirt, blouse · tee: tee · corset: corset, bustier · bodysuit: bodysuit |
 | bottoms | jeans: jean · pants: pant, trouser, sweatpant, jogger · leggings: legging · skirt: skirt, skort · shorts: short, jort |
 
-- [ ] **Step 4: Implement `similarForLess` in `feed.ts`**
+- [x] **Step 4: Implement `similarForLess` in `feed.ts`**
 
 Compare prices as whole cents (`cents * 10 <= itemCents * 8`), so exactly 20% off always counts. The size check is the one inside `alsoFits`: move it to a shared helper in the file and use it in both.
 
-- [ ] **Step 5: Run the tests again**
+- [x] **Step 5: Run the tests again**
 
 Run: the Step 2 command, then `npm run check` at the root
 Expected: PASS, and the golden test hasn't moved.
 
-- [ ] **Step 6: Commit** `feat(core): find similar pieces for less, in your size`
+- [x] **Step 6: Commit** `feat(core): find similar pieces for less, in your size`
 
 ---
 
@@ -181,7 +182,7 @@ Expected: PASS, and the golden test hasn't moved.
 - Produces: `withCheckedOn(products: readonly BrandProduct[], file: { fetchedOn: string | null; brands: Record<string, { checkedOn?: string }> }): BrandProduct[]`
 - Produces: `FOR_LESS_TITLE = 'Similar for less'`, `savingText(from: BrandProduct, to: BrandProduct): string`, `pricesNote(items: readonly BrandProduct[]): string`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `brand-catalogue.test.mjs`, inside `describe('buildCatalogue')`:
 
@@ -222,24 +223,24 @@ it('the oldest date of the pieces shown, the same day in every time zone', () =>
 });
 ```
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run, at the same time: `npx vitest run ui-logic/forLessText.test.ts` from `packages/core`; `npx vitest run scripts/brand-catalogue.test.mjs` from `app`
 Expected: FAIL, the module is missing and `checkedOn` is undefined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `buildCatalogue`: a brand's `checkedOn` becomes `fetchedOn` when its products or counts changed, and otherwise stays as it was. A brand already in the file without a date gets the previous file's `fetchedOn`, but only when the file is changing anyway. The "byte-identical when the store hasn't changed" test must still pass.
 - `savingText` uses `priceText` on the difference in whole cents. `pricesNote` formats with `timeZone: 'UTC'`.
 - `brandFeed.ts`: wrap the list in `withCheckedOn(…, generated)` inside the existing `DEV || BRAND_FEED_ON_WEB` check, so nothing reaches the public build.
 - Don't run the catalogue sync or edit the generated file. Today's file has no brand dates, so it uses its own `fetchedOn`.
 
-- [ ] **Step 4: Run the tests again**
+- [x] **Step 4: Run the tests again**
 
 Run: both Step 2 commands, then `npm run check` at the root
 Expected: PASS.
 
-- [ ] **Step 5: Commit** `feat: keep the date each brand's prices were read`
+- [x] **Step 5: Commit** `feat: keep the date each brand's prices were read`
 
 ---
 
@@ -254,7 +255,7 @@ Expected: PASS.
 - Consumes: `similarForLess` (Task 1); `FOR_LESS_TITLE`, `savingText`, `pricesNote` (Task 2)
 - Produces: `<ForLess from={BrandProduct} items={readonly BrandProduct[]} model={BodyModel} onOpenItem={(item: BrandProduct) => void} />`, which draws nothing when `items` is empty
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `ItemPage.test.tsx`, inside `describe('a brand product')`:
 
@@ -286,27 +287,27 @@ it('has no “Similar for less” when nothing is cheap enough', () => {
 
 In `analytics.test.ts`, add `'for-less-opened'` after `'item-opened'` in the fixed list, and `"'for-less-opened'"` after `"'fit-followup-opened'"` in the list of `track` calls.
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run: `npx vitest run src/ui/screens/ItemPage.test.tsx src/ui/analytics.test.ts` from `app`
 Expected: FAIL, there's no "Similar for less" region and no such event.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `ForLess`: a `section` labelled by its `h2`, three tiles across, in the style of `.item-page__also`. The note goes under the tiles in `--muted`. The tap calls `track('for-less-opened')`, then `onOpenItem`.
 - `ItemPage`: put it above "Also fits you", and leave its pieces out of the `candidates` given to `alsoFits` (no change to `alsoFits`'s signature).
 - `analytics.ts`: add the event last in `STEP_EVENTS`, with a comment in the style of the others.
 
-- [ ] **Step 4: Run the tests again**
+- [x] **Step 4: Run the tests again**
 
 Run: the Step 2 command, then `npm run check` at the root
 Expected: PASS.
 
-- [ ] **Step 5: Look at it**
+- [x] **Step 5: Look at it**
 
 With the dev server running, open a brand product from For you at 375 px and at 1280 px. Check that nothing overflows, tiles are easy to tap, focus is visible, and Back works from a suggested piece. Run `ux-audit`.
 
-- [ ] **Step 6: Commit** `feat(web): similar pieces for less on the item page`
+- [x] **Step 6: Commit** `feat(web): similar pieces for less on the item page`
 
 ---
 
@@ -319,7 +320,7 @@ With the dev server running, open a brand product from For you at 375 px and at 
 **Interfaces:**
 - Consumes: `similarForLess` (Task 1), `ForLess` (Task 3)
 
-- [ ] **Step 1: Write the failing tests** in `App.bodyChart.test.tsx`
+- [x] **Step 1: Write the failing tests** in `App.bodyChart.test.tsx`
 
 ```tsx
 describe('Similar for less', () => {
@@ -358,25 +359,25 @@ describe('Similar for less', () => {
 });
 ```
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run: `npx vitest run src/App.bodyChart.test.tsx` from `app`
 Expected: the first and third FAIL (no region). The second passes already, and must keep passing.
 
-- [ ] **Step 3: Implement in `BodyChartCard`**
+- [x] **Step 3: Implement in `BodyChartCard`**
 
 Only when `match` exists: look for pieces with `similarForLess({ ...match, kind }, candidates without better's pieces, model)`, and draw `ForLess` after `BetterFits`.
 
-- [ ] **Step 4: Update `CLAUDE.md`**
+- [x] **Step 4: Update `CLAUDE.md`**
 
 Add `for-less-opened` to the analytics list, `pieceType` to `domain/links/`, `forLessText.ts` to `ui-logic/`, `ForLess` to the components, and one line under "For you" with the rules from Global Constraints.
 
-- [ ] **Step 5: Run everything**
+- [x] **Step 5: Run everything**
 
 Run: `npm run check` at the root, then `npm run build -w app` and `npm run dist:check -w app`
 Expected: all pass. `dist:check` confirms that no brand products are in the public build.
 
-- [ ] **Step 6: Commit** `feat(web): similar pieces for less in Check`
+- [x] **Step 6: Commit** `feat(web): similar pieces for less in Check`
 
 ---
 

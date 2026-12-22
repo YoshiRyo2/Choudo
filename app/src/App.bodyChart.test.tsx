@@ -351,6 +351,16 @@ describe('Similar for less', () => {
     expect(forLess()).toBeNull();
   });
 
+  it('a suggestion’s own page, over the results, labels its section with its own id', async () => {
+    feed.products = [pasted, mini(1, 70), mini(2, 50)];
+    open(ALL_M);
+    await checkLink(DRESS);
+    fireEvent.click(within(forLess()!).getAllByRole('button')[0]!);
+    const ids = [...document.querySelectorAll('.for-less h2')].map((h) => h.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
+
   it('follows a corrected kind', async () => {
     feed.products = [pasted, edikted(2, { title: 'Lace Mini Dress', ...usd(50) }), edikted(3, { kind: 'top', title: 'Lace Top', ...usd(50) })];
     open(ALL_M);

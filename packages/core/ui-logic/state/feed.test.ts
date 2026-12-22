@@ -227,6 +227,12 @@ describe('similarForLess', () => {
     expect(ids([product(2), product(3, { price: { amount: 50, currency: 'GBP' } })])).toEqual([]);
   });
 
+  it('a dress or bottoms whose name doesn’t say what it is has nothing similar; a plain top does', () => {
+    const overalls = product(1, { ...usd(85), kind: 'dress', title: 'Chasing Sun Denim Overalls Washed Brown', handle: 'overalls' });
+    expect(ids([product(2, { ...usd(61.6), kind: 'dress', title: 'Kat Leopard Print Satin Effect Dress', handle: 'kat' })], overalls)).toEqual([]);
+    expect(ids([product(2, usd(50))])).toEqual(['edikted:2']);
+  });
+
   it('nothing for a body no piece comes in', () => {
     const bigger = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 140 } });
     expect(ids([product(2, usd(50))], item, bigger)).toEqual([]);

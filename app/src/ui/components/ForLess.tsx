@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { brandAnswer, priceText } from '@choudo/core/ui-logic/brandText';
@@ -18,14 +19,16 @@ interface ForLessProps {
 
 /** Similar pieces that cost less, each in your size. Nothing at all when there are none. */
 export function ForLess({ from, items, model, onOpenItem }: ForLessProps) {
+  // Not a fixed id: Check stays mounted, hidden, under a suggestion's own page.
+  const titleId = useId();
   if (items.length === 0) return null;
   const open = (item: BrandProduct) => {
     track('for-less-opened');
     onOpenItem(item);
   };
   return (
-    <section className="for-less" aria-labelledby="for-less">
-      <h2 id="for-less">{FOR_LESS_TITLE}</h2>
+    <section className="for-less" aria-labelledby={titleId}>
+      <h2 id={titleId}>{FOR_LESS_TITLE}</h2>
       <ul>
         {items.map((item) => (
           <li key={item.id}>
