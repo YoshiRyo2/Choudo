@@ -327,6 +327,41 @@ describe('These fit you better', () => {
   });
 });
 
+describe('Similar for less', () => {
+  const forLess = () => screen.queryByRole('region', { name: 'Similar for less' });
+  const usd = (amount: number) => ({ price: { amount, currency: 'USD' } });
+  const DRESS = 'https://edikted.com/products/old-lace-dress';
+  const pasted = edikted(9, { handle: 'old-lace-dress', title: 'Old Lace Mini Dress', ...usd(100) });
+  const mini = (n: number, amount: number) => polly(n, { title: `Polly Mini Dress ${n}`, ...usd(amount) });
+  const names = () => within(forLess()!).getAllByRole<HTMLImageElement>('img').map((i) => i.alt);
+
+  it('a link we know the price of: cheaper ones under the ones that fit better, none in both', async () => {
+    feed.products = [pasted, mini(1, 50), mini(2, 50), mini(3, 50), mini(4, 50), mini(5, 45)];
+    open(SPLIT);
+    await checkLink(DRESS);
+    expect(within(better()!).getAllByRole('button')).toHaveLength(4);
+    expect(names()).toEqual([expect.stringContaining('Polly Mini Dress 5')]);
+    expect(better()!.compareDocumentPosition(forLess()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('a link we don’t know the price of: no section', async () => {
+    feed.products = [mini(1, 50)];
+    open(ALL_M);
+    await checkLink(DRESS);
+    expect(forLess()).toBeNull();
+  });
+
+  it('follows a corrected kind', async () => {
+    feed.products = [pasted, edikted(2, { title: 'Lace Mini Dress', ...usd(50) }), edikted(3, { kind: 'top', title: 'Lace Top', ...usd(50) })];
+    open(ALL_M);
+    await checkLink(DRESS);
+    expect(names()).toEqual([expect.stringContaining('Lace Mini Dress')]);
+    fireEvent.click(card().getByRole('button', { name: 'Not a dress?' }));
+    fireEvent.click(card().getByRole('button', { name: 'Top' }));
+    expect(names()).toEqual([expect.stringContaining('Lace Top')]);
+  });
+});
+
 it('the measuring tape, in Test mode only', async () => {
   open();
   await checkLink(PP_DRESS);

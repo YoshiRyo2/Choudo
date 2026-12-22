@@ -15,7 +15,7 @@ well-named modules over clever ones.
   It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
   up) and fixed events, each once per session: `fitting-room-opened`,
   `fit-details-opened`, `discover-opened`, `check-opened`, `closet-opened`, `garment-saved`, `link-checked`,
-  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, `item-opened`, and `unsupported-<shop>` for a
+  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, `item-opened`, `for-less-opened`, and `unsupported-<shop>` for a
   link it can't read, the shop a key from core's fixed list (`domain/links/shopKey.ts`; `zara`,
   `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, garment names,
   links, hosts or stored data. Only `ui/analytics.ts`
@@ -155,6 +155,8 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  stored with the entry; addUnsupportedHost max 50)
     itemText.ts  the item page: a sentence for every size (brandSizeLine), where you fall on the sizes (tapeMarks),
                  whether another piece may fit better (needsBetterFit)
+    forLessText.ts "Similar for less": its heading, "save $17", and the note with the oldest price date shown
+                 (withCheckedOn puts each brand's date on its products when the page loads the list)
     brandText.ts what a brand product's card says (brandAnswer: the Check tab's sentences; priceText, shopAtText)
     checkText.ts the Check tab's wording and its blameless error lines (linkError, canRetry), brand-aware:
                  checkErrorText(error, brand, reads), brandText(brand) (loading, Open at, photo credit), productBrand;
@@ -186,6 +188,7 @@ app/src/
                  from g.head; skin.test.tsx checks the body and garments are identical under every head),
                  Stamp/ (the ちょうど seal, useStampDrop), FeedCard + HangTag, SizeTabs, SizeTape,
                  BrandFit (a brand piece's tabs, tape, sentence and trust line: the item page and Check),
+                 ForLess ("Similar for less" tiles: the item page and Check),
                  FitAnswer ("M fits you", verdict line, why-line in cm, reliability line over the stage),
                  GarmentIcon (card picture: photo or flat drawing),
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
@@ -787,6 +790,10 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   Back returns to that tab), on your size. A brand product: a sentence for whichever size is picked (`brandSizeLine`:
   the chart's places, no thresholds of its own), Shop, and "Also fits you" (`alsoFits`). A garment: `FitReadout` and
   "Try … in the fitting room". `FitSheet` is the Fitting room's only.
+  "Similar for less" (`similarForLess`, website only for now) sits above "Also fits you", and in Check under "These fit
+  you better": up to three pieces of the same `pieceType` (`domain/links/bodyChartFit.ts`, from the name's words) at least
+  20% cheaper in the same currency, your size in stock and not loose, closest in price first, never one the section above it
+  shows; nothing when there are none. Never call them "the same fit": body charts don't say how a piece is cut.
   The measuring tape (`SizeTape`, `tapeMarks`) shows in Test mode only, until users have tried it.
 - Check a link's result looks like an item page, with no mannequin (Try it on opens the Fitting room). A body-chart link
   the catalogue has (`catalogueMatch`) gets its photo, price and stock. When its answer is loose, too big or split between

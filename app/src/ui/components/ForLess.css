@@ -7,7 +7,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin: 12px 0 0;
+  /* Below too: the item page takes its paragraphs' margins away. */
+  margin: 12px 0;
   padding: 0;
   list-style: none;
 }
@@ -36,6 +37,6 @@
 .for-less__quiet,
 .for-less p { color: var(--muted); }
 .for-less p {
-  margin-top: 12px;
+  margin: 0;
   font-size: var(--step--1);
 }
