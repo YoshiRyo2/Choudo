@@ -1,54 +1,63 @@
-# Nimbus: Measurement-based outfit fit app
+# Choudo: the fit you love, for less
 
 **Team:** Ryo, Derek
+
+Give Choudo a tee that fits you perfectly. It shows cheaper tees that fit the same way, with
+the exact size to buy.
+
+The full product plan is in
+[docs/superpowers/specs/2026-12-21-same-fit-for-less-design.md](docs/superpowers/specs/2026-12-21-same-fit-for-less-design.md).
 
 ---
 
 ## Problem
 
-Online shoppers get two things wrong when buying clothes:
-
-1. **Fit.** Size charts don't tell you how a garment will fit your body, so people guess and return items.
-2. **Outfits.** Combining pieces from different brands means checking each one separately.
-
-Nimbus lets people enter their body measurements once, then swipe through clothes from different brands and see how each one fits their body.
-
-Existing try-on tools like ChatGPT or Google often rely on camera or face photos. Nimbus does not require a face or camera, so users can check fit without sharing their image.
+Stores let you search by size, but an L means something different at every brand. So when
+you find a tee that fits perfectly, there's no easy way to find others like it, or to find
+the same fit for less money.
 
 ## Open question
 
-How accurate can size predictions be, given that brand measurements vary and garments stretch?
+Do two tees with the same chest and length feel like the same fit to the person wearing them?
+Step 1 of the plan is a test with real people to find out.
 
 ## Users
 
-Anyone shopping for clothes online who wants to know how a size will fit before they order.
+People who buy clothes online, have a tee they love, and don't want to gamble on size or pay
+full price for the same fit.
 
-## v1 scope
+## First version
 
-- Tops and bottoms (tees, long sleeves, polos, button-ups, jeans, chinos, joggers, trousers)
-- Body input: height and weight, plus optional chest, waist, hips and inseam to replace our estimates
-- A 2D mannequin scaled to the body, wearing the chosen top and bottom
-- Fit per zone (chest, waist, hips, length, sleeve, inseam) with the difference in cm or inches
-- Guest mode only, with data stored on the device
-- Size comparison with a confidence label (estimated vs. measured body numbers)
+- Tees only, men's and unisex first, with 100+ real tees
+- Start from a tee you own (pick it from the list or measure it) or one you've seen online
+- Cheaper tees that fit the same, in the exact size, with a link to the brand's page
+- Saved favorites and results, stored on the device
+- Filters for price and color
 
-## Non-goals for v1
+## Not in the first version
 
+- Accounts, or anything stored off the device
 - Photos, camera, or AR
-- User accounts
-- Automated scraping of brand sites
-- Photo-based or 3D avatars (the mannequin is one component so it can be swapped later)
+- Automated scraping of store sites
+- Checkout, push alerts, other kinds of clothes, or outfit building
 
 ## Success criteria
 
-- Predictions match ten testers' real fits at least [80]% of the time for one brand and one category.
-- At least [eight] of ten testers say they'd use it again for a real purchase.
+- Our "fits the same" answer agrees with testers at least 80% of the time.
+- A typical search returns at least 10 matches, and at least 3 are cheaper.
+- At least 8 of 10 testers say they'd use it again for a real purchase.
+- At least 5 of 10 open a store link or save a match without being asked.
 
 ## Status
 
-v1 slice works end to end: body input -> swipe tops and bottoms -> pick a size -> see the fit.
-Garment data is a hand-made seed: the Knightweave and Lands' End tees are real (copied from
-`data/tees.csv`); everything else is marked placeholder and must be replaced with real charts.
+Step 1, proving the matching: the matching rules and a test kit are built, and the test with
+real people is next (see [data/fit-test/README.md](data/fit-test/README.md)). There are no
+screens for this yet. The app you can run today is the earlier version, a virtual try-on
+called Nimbus: body input -> swipe tops and bottoms -> pick a size -> see the fit.
+
+Garment data is a hand-made seed. Three tees are real (Gildan 5000, Knightweave and
+Lands' End). Everything else is marked placeholder and is never used for matching. Lands' End
+can't be matched either, because its chart doesn't say how the chest was measured.
 
 ## Getting started
 
@@ -60,13 +69,15 @@ npm install
 npm run dev      # open the printed URL; use the "Network" URL to try it on your phone
 npm test         # unit tests (body model, garment data, fit engine, UI helpers)
 npm run check    # typecheck + tests — run before every commit
+npm run fit-test # how well the matching agrees with testers' answers
 ```
 
 Where things live:
 
 - `app/src/domain/body/` — height + weight -> body measurements (swap the estimator here)
 - `app/src/domain/garments/seed.json` — garment size charts
-- `app/src/domain/fit/` — the fit engine; thresholds are in `rules.ts`
+- `app/src/domain/match/` — shirt-to-shirt matching; limits are in `rules.ts`
+- `app/src/domain/fit/` — the fit engine (garment vs. body); thresholds are in `rules.ts`
 - `app/src/ui/` — screens and components
 
 The original Python chest-fit script is still in `src/` and `tests/` as the reference spec

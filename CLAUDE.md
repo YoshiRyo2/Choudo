@@ -1,9 +1,13 @@
-# Nimbus — CLAUDE.md
+# Choudo — CLAUDE.md
 
-Nimbus is a virtual clothing try-on app. Users browse shirts and pants and see how each
-**size** would actually fit a mannequin scaled to their height and weight. The core
-promise is **true-to-size fit**: compare a garment's real measurements (from the brand's
-size chart) to the user's body, zone by zone, and report the difference in cm.
+Choudo finds you **the fit you love, for less**. Give it a tee that fits you perfectly, and
+it shows cheaper tees that fit the same way, with the exact size to buy. It compares real
+garment measurements (from brands' size charts), not size labels.
+
+Product plan and source of truth for scope:
+`docs/superpowers/specs/2026-12-21-same-fit-for-less-design.md`. We're on step 1, proving
+the matching. The app on screen is still the earlier version: called Nimbus, a virtual
+try-on with a mannequin. That changes when the new home screen is built.
 
 Team of two: Ryo (data + fit engine), Derek (interface). Keep code readable; prefer small,
 well-named modules over clever ones.
@@ -33,6 +37,9 @@ app/src/
     body/        estimateBody(input) -> BodyMeasurements
     garments/    schema types, seed.json, validator
     fit/         fitGarment(body, garment, size) -> per-zone fit results
+    match/       findMatches(tee, garments) -> tees that fit the same, and in which size.
+                 rules.ts = limits; fitTest.ts = scores them against testers' answers
+    csv.ts       reads spreadsheet exports
   ui/            React
     screens/     BodyScreen (input), FittingRoom (browse + size + fit)
     components/  Mannequin/ (pure geometry.ts, topShape.ts, photoWarp.ts + SVG), GarmentCarousel, SizePicker,
@@ -40,6 +47,7 @@ app/src/
     state/       usePersistentState (localStorage), stored.ts (keys + guards), outfit.ts
     fitText.ts   all user-facing fit wording
     styles.css   design tokens (colours, type scale)
+data/fit-test/        tester instructions and answer sheets (codes like T01, never names)
 src/, tests/, data/   (repo root) original Python chest-fit engine + real tee CSV.
                       Kept as the reference spec; the app's engine is the TS port.
 ```
@@ -59,6 +67,13 @@ inputs/outputs and unit tests. UI only calls their public functions.
 - Stretch fabric moves the "tight" boundary (`STRETCH_ALLOWANCE` in `rules.ts`).
 - Woven shirts currently use the tee chest thresholds — likely too strict; tune in `rules.ts`.
 
+## Matching rules (summary — source of truth is `domain/match/rules.ts`)
+- Compares garment to garment: chest (measured flat) and length. No body needed.
+- Very close: chest within 1 cm, length within 1.5 cm. Close: within 2 cm and 3 cm.
+  Anything further off isn't shown. These are starting guesses until the fit test is run.
+- One size per tee: the closest. Tees only, and never placeholder garments.
+- No chest, no length, or an unverified chest method means no match, never a guess.
+
 ## Commands (run from `app/`)
 ```bash
 npm install        # install
@@ -67,6 +82,7 @@ npm test           # unit tests, once
 npm run test:watch # unit tests, watch mode
 npm run check      # typecheck + tests — gate every commit on this exiting 0
 npm run build      # typecheck + production build
+npm run fit-test   # how well the matching limits agree with testers' answers
 ```
 Logic that can be pure (geometry, form parsing, wording) lives in its own `.ts` file with
 tests; components stay thin. localStorage keys are versioned (`nimbus.body.v1`): bump the
