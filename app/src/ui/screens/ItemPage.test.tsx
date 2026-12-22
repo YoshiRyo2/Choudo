@@ -182,6 +182,26 @@ describe('a brand product', () => {
     expect(screen.getByRole('link', { name: 'Shop the M at Edikted' })).toBeTruthy();
   });
 
+  it('no longer listed: an old price, no size called in stock or sold out, and Shop names none', () => {
+    show({ item: product(1, { sizesInStock: [], unlisted: true, checkedOn: '2025-12-03' }) });
+    expect(pressed()).toBe('M');
+    expect(tag()).toBe('M your size');
+    expect(screen.getByText('$34.50 when checked Dec 3, 2025')).toBeTruthy();
+    expect(screen.getByText('No longer in our list. Check the shop for sizes.')).toBeTruthy();
+    expect(screen.getByRole<HTMLAnchorElement>('link', { name: 'Shop at Edikted' }).href).toBe('https://edikted.com/products/lace-top-1');
+    for (const size of product(1).sizes) {
+      pick(size);
+      expect(document.body.textContent).not.toMatch(/sold out|in stock/i);
+    }
+  });
+
+  it('no longer listed: similar pieces for less say which day’s price the savings are from', () => {
+    const item = product(1, { sizesInStock: [], unlisted: true, checkedOn: '2025-12-03' });
+    show({ item, candidates: [product(2, { price: { amount: 20, currency: 'USD' } })] });
+    const forLess = within(screen.getByRole('region', { name: 'Similar for less' }));
+    expect(forLess.getByText(/^Savings are from this piece’s Dec 3, 2025 price\./)).toBeTruthy();
+  });
+
   it('the measuring tape, only when asked for, picks sizes too', () => {
     show();
     expect(screen.queryByRole('group', { name: /^Where your/ })).toBeNull();

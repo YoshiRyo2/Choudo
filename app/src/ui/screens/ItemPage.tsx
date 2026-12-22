@@ -3,7 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopSize } from '@choudo/core/ui-logic/itemText';
 import { alsoFits, similarForLess } from '@choudo/core/ui-logic/state/feed';
@@ -67,7 +67,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
     <ItemFrame
       brand={brand}
       name={product.title}
-      price={priceText(product.price)}
+      price={shownPrice(product)}
       photo={
         <>
           <BrandPhoto product={product} className="item-page__img" sizes="(min-width: 768px) 50vw, 100vw" />
@@ -82,6 +82,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       <BrandFit product={product} model={model} yours={yours} tagged={yours !== null} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <div className="item-page__shop">
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopSize(size, product.sizesInStock)} />
+        {product.unlisted && <p>{UNLISTED_NOTE}</p>}
         <p>{MEASUREMENTS_STAY}</p>
         <FitFeedback productId={product.id} />
       </div>

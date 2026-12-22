@@ -43,6 +43,7 @@ function Feed({ products, onOpenCheck = () => {}, onOpenItem = () => {} }: { pro
       units="metric"
       garments={[]}
       brandProducts={products}
+      savedProducts={products}
       closet={useCloset()}
       onOpenItem={onOpenItem}
       onEditBody={() => {}}

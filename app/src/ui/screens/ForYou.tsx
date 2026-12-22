@@ -27,6 +27,8 @@ interface ForYouProps {
   garments: readonly Garment[];
   /** Brands' own products (empty where they aren't shown): mixed into the feed, sized by the brand's body chart. */
   brandProducts: readonly BrandProduct[];
+  /** Those, plus saved ones that are no longer listed: only counted, as Saved shows them. */
+  savedProducts: readonly BrandProduct[];
   closet: Closet;
   onOpenItem: (item: Garment | BrandProduct) => void;
   onEditBody: () => void;
@@ -55,6 +57,7 @@ export function ForYou({
   units,
   garments,
   brandProducts,
+  savedProducts,
   closet,
   onOpenItem,
   onEditBody,
@@ -74,7 +77,7 @@ export function ForYou({
   const filters = FILTERS.filter((f) => f.value === 'all' || feed.some((item) => categoryOf(item) === f.value));
   const matching = filter === 'all' ? feed : feed.filter((item) => categoryOf(item) === filter);
   const shown = matching.slice(0, count);
-  const likedCount = shownLikes(closet.liked, [...garments, ...brandProducts]).length;
+  const likedCount = shownLikes(closet.liked, [...garments, ...savedProducts]).length;
   const scope = catalogueToggle(body.bodyType, catalogue);
 
   return (

@@ -3,7 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
 import { BrandPhoto } from '../../components/BrandPhoto';
 import { GarmentBadge } from '../../components/GarmentBadge';
 import { GarmentIcon } from '../../components/GarmentIcon';
@@ -23,7 +23,7 @@ interface LikedTabProps {
   preference: PreferenceSpec;
   /** Every garment the app may show: likes for any other (a sample on the public site, or gone) are skipped. */
   garments: readonly Garment[];
-  /** Brands' own products that may be shown: liked ones get a small card, without folders (not supported yet). */
+  /** Brands' own products that may be shown, saved ones that are no longer listed too: liked ones get a small card, without folders (not supported yet). */
   brandProducts: readonly BrandProduct[];
   likedIds: string[];
   onOpen: (item: Garment | BrandProduct) => void;
@@ -123,12 +123,23 @@ function BrandTile({ product, model, onOpen, onUnlike }: { product: BrandProduct
             {note}
           </span>
         ))}
+        {product.unlisted && <UnlistedLines price={shownPrice(product)} />}
       </button>
       <div className="tile__actions">
         <ShopLink product={product} className="button button--outline button--small" />
         <UnlikeButton name={`${brand} ${product.title}`} onClick={() => onUnlike(product.id)} />
       </div>
     </li>
+  );
+}
+
+/** On a saved product that's no longer listed: how old its price is, and that we can't tell what's in stock. */
+function UnlistedLines({ price }: { price: string | null }) {
+  return (
+    <>
+      {price && <span className="tile__size num">{price}</span>}
+      <span className="tile__size">{UNLISTED_NOTE}</span>
+    </>
   );
 }
 
