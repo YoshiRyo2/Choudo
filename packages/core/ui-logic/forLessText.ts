@@ -4,7 +4,7 @@
  */
 
 import { BODY_CHARTS, type BrandProduct } from '../domain/links';
-import { priceText } from './brandText';
+import { dayText, priceText } from './brandText';
 
 export const FOR_LESS_TITLE = 'Similar for less';
 
@@ -25,11 +25,17 @@ const cents = (product: BrandProduct) => Math.round((product.price?.amount ?? 0)
 export const savingText = (from: BrandProduct, to: BrandProduct): string =>
   `save ${priceText(from.price && { ...from.price, amount: (cents(from) - cents(to)) / 100 })}`;
 
-/** Under the pieces: the oldest of their prices, and what a price leaves out. */
-export function pricesNote(items: readonly BrandProduct[]): string {
+/**
+ * Under the pieces: the oldest of their prices, and what a price leaves out. First, how old the price they're
+ * compared with is, when `from` is a saved product that's no longer listed.
+ */
+export function pricesNote(items: readonly BrandProduct[], from?: BrandProduct, now = new Date()): string {
   const oldest = items.flatMap((p) => p.checkedOn ?? []).sort()[0];
-  const shipping = 'Shipping isn’t included.';
-  if (!oldest) return shipping;
-  const day = new Date(oldest).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return `Prices checked ${day}. ${shipping}`;
+  return [
+    from?.unlisted && from.checkedOn && `Savings are from this piece’s ${dayText(from.checkedOn, now)} price.`,
+    oldest && `Prices checked ${dayText(oldest)}.`,
+    'Shipping isn’t included.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }

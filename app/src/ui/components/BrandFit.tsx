@@ -1,6 +1,6 @@
 import type { BodyModel } from '@choudo/core/domain/body';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer, brandChartAnswer, brandTrust, soldOutNote } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, brandTrust, soldOutNote, soldOutSizes } from '@choudo/core/ui-logic/brandText';
 import { TRUST_WORD } from '@choudo/core/ui-logic/feedCard';
 import { brandSizeLine, tapeMarks } from '@choudo/core/ui-logic/itemText';
 import { SizeTabs } from './SizeTabs';
@@ -8,7 +8,7 @@ import { SizeTape } from './SizeTape';
 import './BrandFit.css';
 
 interface BrandFitProps {
-  product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock'>;
+  product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock' | 'unlisted'>;
   model: BodyModel;
   /** Your size, when it's one the piece is made in. */
   yours: string | null;
@@ -39,7 +39,7 @@ export function BrandFit({ product, model, yours, tagged, size, onSelect, showTa
           ))}
         </div>
       )}
-      <SizeTabs sizes={product.sizes} selected={size} soldOut={product.sizes.filter((s) => !product.sizesInStock.includes(s))} onSelect={onSelect} />
+      <SizeTabs sizes={product.sizes} selected={size} soldOut={soldOutSizes(product)} onSelect={onSelect} />
       {showTape && (
         <SizeTape
           brand={BODY_CHARTS[product.chartKey].name}

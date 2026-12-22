@@ -34,3 +34,11 @@ it('the oldest date of the pieces shown, the same day in every time zone', () =>
   expect(pricesNote([product(1, { checkedOn: '2026-12-10' }), product(2, { checkedOn: '2026-12-03' })])).toBe('Prices checked Dec 3. Shipping isn’t included.');
   expect(pricesNote([product(1)])).toBe('Shipping isn’t included.');
 });
+
+it('says which day’s price the savings are from when the piece is no longer listed', () => {
+  const items = [product(1, { checkedOn: '2026-12-22' })];
+  const from = product(2, { checkedOn: '2026-12-03', unlisted: true });
+  const now = new Date('2026-12-23T12:00:00Z');
+  expect(pricesNote(items, from, now)).toBe('Savings are from this piece’s Dec 3 price. Prices checked Dec 22. Shipping isn’t included.');
+  expect(pricesNote(items, { ...from, unlisted: undefined }, now)).toBe('Prices checked Dec 22. Shipping isn’t included.');
+});

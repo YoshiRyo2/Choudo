@@ -30,7 +30,7 @@ interface ClosetProps {
   preference: PreferenceSpec;
   /** Every garment the app may show (`publicGarments`): likes, folders and outfits that point elsewhere are skipped. */
   garments: readonly Garment[];
-  /** Brands' own products that may be shown: liked ones are in the Liked tab only. */
+  /** Brands' own products that may be shown, saved ones that are no longer listed too: liked ones are in the Liked tab only. */
   brandProducts: readonly BrandProduct[];
   closet: ClosetState;
   /** The fitting room's outfit, as stored. */

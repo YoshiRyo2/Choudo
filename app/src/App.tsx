@@ -29,6 +29,7 @@ import { useBackStack } from './ui/state/useBackStack';
 import { useCloset } from './ui/state/useCloset';
 import { FitFeedbackProvider } from './ui/state/fitFeedback';
 import { usePersistentState } from './ui/state/usePersistentState';
+import { useSavedProducts } from './ui/state/useSavedProducts';
 import { useScreenScroll } from './ui/state/useScreenScroll';
 import {
   DEFAULT_UNITS,
@@ -102,7 +103,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const includeSamples = DEV_TOOLS || testing;
   const garments = useMemo(() => publicGarments(GARMENTS, { includeSamples }), [includeSamples]);
   // Brands' own products, in For you, Check and the Closet: on the public site only with the flag.
-  const brandProducts = includeSamples || BRAND_FEED_ON_WEB ? BRAND_PRODUCTS : NO_BRAND_PRODUCTS;
+  const showsBrands = includeSamples || BRAND_FEED_ON_WEB;
+  const brandProducts = showsBrands ? BRAND_PRODUCTS : NO_BRAND_PRODUCTS;
   const hasBrandFeed = brandProducts.length > 0;
   // Garments read from pasted links (the Check tab), newest first: also its 7-day cache.
   const [fetchedList, setFetchedList] = usePersistentState<StoredFetched[]>(STORAGE_KEYS.fetched, [], isFetchedList);
@@ -140,6 +142,10 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const closet = useCloset();
   const { here, open, replace, close } = useBackStack<Place>({ tab: openingTab(hasBrandFeed), item: null, screen: 'tabs' });
   const { tab, item, screen } = here;
+  // Saved brand products the weekly update dropped: in Saved only, never in the feed or as a suggestion.
+  const openProduct = item && 'chartKey' in item ? item : null;
+  const unlisted = useSavedProducts({ liked: closet.liked, listed: brandProducts, open: openProduct, on: showsBrands });
+  const savedProducts = useMemo(() => [...brandProducts, ...unlisted], [brandProducts, unlisted]);
   /** The Saved section on show, kept so Back from an outfit returns to it. */
   const [savedSection, setSavedSection] = useState<ClosetTab>('liked');
   const onTabs = body !== null && screen === 'tabs';
@@ -319,6 +325,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             units={units}
             garments={garments}
             brandProducts={brandProducts}
+            savedProducts={savedProducts}
             closet={closet}
             onOpenItem={openItem}
             onEditBody={editBody}
@@ -333,7 +340,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             body={body}
             preference={preference}
             garments={withLinks}
-            brandProducts={brandProducts}
+            brandProducts={savedProducts}
             closet={closet}
             outfit={outfit}
             onOpenItem={openItem}

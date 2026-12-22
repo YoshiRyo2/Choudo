@@ -152,7 +152,8 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  stampSeen.ts (which stamps have dropped this session; sessionStorage), migrate.ts,
                  fetched.ts (the fetched list: addFetched max 30 newest first, 7-day isFresh, readyFetched
                  drops rows that fail the seed checks; withColor / replaceFetched: a colour chip's choice,
-                 stored with the entry; addUnsupportedHost max 50)
+                 stored with the entry; addUnsupportedHost max 50),
+                 savedProducts.ts (copies of saved brand products: keepSavedProducts, unlistedProducts)
     itemText.ts  the item page: a sentence for every size (brandSizeLine), where you fall on the sizes (tapeMarks),
                  whether another piece may fit better (needsBetterFit)
     forLessText.ts "Similar for less": its heading, "save $17", and the note with the oldest price date shown
@@ -194,7 +195,7 @@ app/src/
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
                  AboutSheet (from the body screen and the Closet header),
                  ConfirmButton, TapeScale, SegmentedControl, NumberInput
-    state/       usePersistentState (localStorage), useCloset.ts, useBackStack.ts (what's on show, one history entry per opened screen),
+    state/       usePersistentState (localStorage), useCloset.ts, useSavedProducts.ts, useBackStack.ts (what's on show, one history entry per opened screen),
                  useScreenScroll.ts (each screen starts at its top; Back from an item page returns to the tile that opened it)
     motion.ts    the figure's hop when the stamp lands (translate only)
     focus.ts     refocus after a remount without a tap-drawn ring (`[data-pointer-focus]`)
@@ -765,7 +766,9 @@ production build), `fitFeedback` (web and phone: "How did it fit?" after Shop on
 (item page, Check card, Liked; web `ShopLink` through `ui/state/fitFeedback.tsx`'s provider in App, phone `ShopButton`
 through `useFitFeedback`), and the item page asks under Shop once it was tapped (the Check card doesn't: the website's
 already has the fit follow-up link)
-(`ui-logic/state/fitFeedback.ts`, web `FitFeedback`, phone `fit-feedback.tsx`); nothing reads it yet and nothing is sent). Keys from
+(`ui-logic/state/fitFeedback.ts`, web `FitFeedback`, phone `fit-feedback.tsx`); nothing reads it yet and nothing is sent), `savedProducts` (web: a
+copy of each saved brand product, without its stock, refreshed while it's listed and deleted when it's unsaved;
+`ui-logic/state/savedProducts.ts`, web `useSavedProducts.ts`; each copy is checked on its own when read). Keys from
 before the Choudo rename used the app's old prefix; `migrateAppRename` moves them over
 (when both exist, the `choudo.*` key wins).
 
@@ -807,7 +810,10 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
 - Brand products take turns with the garments (`mixFeed`: one of each brand's, newest first); ones you can't get in
   your size come after every other card (`outOfSizeLast`). A men's body sees
   them only with All (`brandProductsFor`: the charts are women's). Liked ones are in the Closet's Liked tab only
-  (no folders or outfits yet); one gone from the generated file is skipped, its swipe kept.
+  (no folders or outfits yet). On the website one the weekly update drops stays there from its copy (`savedProducts`),
+  marked `unlisted`: its price says when it was checked, and nothing says a size is in stock or sold out (use
+  `soldOutSizes` and `shownPrice`, never `sizesInStock` or `priceText` directly). It's never in the feed or suggested. On
+  the phone (no copies yet), and for one dropped before it was copied, it's skipped and its swipe kept.
 - Unliking a garment or deleting an outfit removes it from every folder.
 
 ## Code navigation: Graphify first

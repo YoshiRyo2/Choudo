@@ -40,7 +40,7 @@ export function ForLess({ from, items, model, onOpenItem }: ForLessProps) {
           </li>
         ))}
       </ul>
-      <p>{pricesNote(items)}</p>
+      <p>{pricesNote(items, from)}</p>
     </section>
   );
 }
