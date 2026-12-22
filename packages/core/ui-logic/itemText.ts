@@ -5,7 +5,7 @@
 
 import type { BodyModel, BodyType } from '../domain/body';
 import { BODY_CHARTS, type BodyChartAnswer, type BrandProduct, type ChartPlace } from '../domain/links';
-import { brandChartAnswer } from './brandText';
+import { brandChartAnswer, soldOutSizes } from './brandText';
 import { bodyChartWhy, countsToward, listWords, measureName } from './checkText';
 
 const chartLabels = (product: Pick<BrandProduct, 'chartKey'>): string[] => BODY_CHARTS[product.chartKey].sizes.map((s) => s.label);
@@ -18,13 +18,13 @@ function placeIndex(place: ChartPlace, labels: readonly string[]): number {
 
 /** How one size fits by the brand's chart: why it's yours, or what's too small or roomy about it. */
 export function brandSizeLine(
-  product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock'>,
+  product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock' | 'unlisted'>,
   model: BodyModel,
   size: string,
 ): string {
   const answer = brandChartAnswer(product, model);
   const { bodyType } = model.measurements;
-  const soldOut = product.sizesInStock.includes(size) ? '' : ' Sold out when we last checked.';
+  const soldOut = soldOutSizes(product).includes(size) ? ' Sold out when we last checked.' : '';
   if (answer.kind === 'size' && answer.size === size) return bodyChartWhy(answer, bodyType) + soldOut;
 
   const labels = chartLabels(product);

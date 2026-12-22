@@ -45,6 +45,8 @@ export const STORAGE_KEYS = {
   measured: 'choudo.measured.v1',
   /** "How did it fit?" after Shop on a brand product: one entry per product, newest first (ui-logic/state/fitFeedback.ts). */
   fitFeedback: 'choudo.fitFeedback.v1',
+  /** A small copy of each saved brand product, so it outlasts the weekly product update (ui-logic/state/savedProducts.ts). */
+  savedProducts: 'choudo.savedProducts.v1',
 } as const;
 
 /** A garment read from a product link, and when (ISO timestamp). See ui-logic/state/fetched.ts. */

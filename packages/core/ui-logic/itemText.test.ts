@@ -47,6 +47,11 @@ describe('brandSizeLine', () => {
     expect(brandSizeLine(top, bustM, 'L')).toBe('By their chart, L is roomy for your bust.');
   });
 
+  it('a saved product that’s no longer listed: nothing about stock', () => {
+    const unlisted: BrandProduct = { ...top, sizesInStock: [], unlisted: true };
+    for (const size of top.sizes) expect(brandSizeLine(unlisted, bustM, size)).toBe(brandSizeLine(top, bustM, size));
+  });
+
   it('measurements in different sizes', () => {
     const split = bodyWith({ chestCm: 87, waistCm: 71, hipsCm: 100 });
     expect(brandSizeLine(dress, split, 'M')).toBe('By their chart, M fits your bust and waist but is too small for your hips.');

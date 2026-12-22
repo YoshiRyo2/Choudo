@@ -32,18 +32,24 @@ export const brandTrust = (product: Pick<BrandProduct, 'chartKey' | 'handle' | '
 
 export const soldOutNote = (size: string): string => `${size} was sold out when we last checked.`;
 
+/** The sizes that were sold out when we last checked. None for a product that's no longer listed: nobody knows. */
+export const soldOutSizes = (product: Pick<BrandProduct, 'sizes' | 'sizesInStock' | 'unlisted'>): string[] =>
+  product.unlisted ? [] : product.sizes.filter((size) => !product.sizesInStock.includes(size));
+
 /** The answer on a brand product's card. */
-export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock'>, model: BodyModel): BrandAnswer {
+export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock' | 'unlisted'>, model: BodyModel): BrandAnswer {
   const chart = BODY_CHARTS[product.chartKey];
   const answer = brandChartAnswer(product, model);
   const { level, line } = brandTrust(product, model);
   const size = answer.kind === 'size' ? answer.size : '';
   const missing =
-    size === '' || product.sizesInStock.includes(size)
+    size === ''
       ? null
-      : product.sizes.includes(size)
-        ? soldOutNote(size)
-        : `This piece doesn’t come in ${size}.`;
+      : !product.sizes.includes(size)
+        ? `This piece doesn’t come in ${size}.`
+        : soldOutSizes(product).includes(size)
+          ? soldOutNote(size)
+          : null;
   const notes = [bodyChartLoose(chart, answer), bodyChartOtherRange(answer), missing].filter((note) => note !== null);
   return { size, headline: bodyChartHeadline(chart, answer), notes, trust: { level, line } };
 }
@@ -54,6 +60,23 @@ export function priceText(price: BrandProduct['price']): string | null {
   const digits = Number.isInteger(price.amount) ? 0 : 2;
   return price.amount.toLocaleString('en-US', { style: 'currency', currency: price.currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
+
+/** "Dec 3", the same day in every time zone. With `now`, "Dec 3, 2025" for another year's. */
+export function dayText(day: string, now?: Date): string {
+  const date = new Date(day);
+  const year = now && date.getUTCFullYear() !== now.getUTCFullYear() ? 'numeric' : undefined;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year, timeZone: 'UTC' });
+}
+
+/** A product's price: "$52", or "$52 when checked Dec 3" once it's no longer listed (nothing without a day). */
+export function shownPrice(product: Pick<BrandProduct, 'price' | 'checkedOn' | 'unlisted'>, now = new Date()): string | null {
+  const price = priceText(product.price);
+  if (!product.unlisted) return price;
+  return price && product.checkedOn ? `${price} when checked ${dayText(product.checkedOn, now)}` : null;
+}
+
+/** On a saved product that's no longer listed: what we can't tell. */
+export const UNLISTED_NOTE = 'No longer in our list. Check the shop for sizes.';
 
 /** "Shop at Edikted", "Shop the M at Edikted". */
 export const shopAtText = (product: Pick<BrandProduct, 'chartKey'>, size?: string): string =>
