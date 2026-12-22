@@ -25,6 +25,8 @@ export interface BrandProduct {
   kind: PieceKind;
   /** ISO, UTC. */
   publishedAt: string;
+  /** The day its brand's prices were read ("2026-12-03"): added when the page loads the list (withCheckedOn), not in the file. */
+  checkedOn?: string;
 }
 
 /**

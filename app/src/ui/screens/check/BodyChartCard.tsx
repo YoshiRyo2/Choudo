@@ -4,10 +4,11 @@ import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, soldSizes, type B
 import { brandAnswer, brandChartAnswer, brandTrust, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_CHART_TEXT, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
 import { needsBetterFit, shopSize } from '@choudo/core/ui-logic/itemText';
-import { betterFits, catalogueMatch } from '@choudo/core/ui-logic/state/feed';
+import { betterFits, catalogueMatch, similarForLess } from '@choudo/core/ui-logic/state/feed';
 import { BrandFit } from '../../components/BrandFit';
 import { BrandPhoto } from '../../components/BrandPhoto';
 import { FollowUpLink } from '../../components/FollowUpLink';
+import { ForLess } from '../../components/ForLess';
 import { SizeTag } from '../../components/HangTag';
 import { ShopLink } from '../../components/ShopLink';
 import { BetterFits } from './BetterFits';
@@ -15,7 +16,7 @@ import { BetterFits } from './BetterFits';
 export interface BodyChartCardProps {
   link: BodyChartLink;
   model: BodyModel;
-  /** The brand products the link may be one of, and "These fit you better" picks from. */
+  /** The brand products the link may be one of, and "These fit you better" and "Similar for less" pick from. */
   candidates: readonly BrandProduct[];
   onOpenItem: (item: BrandProduct) => void;
   /** "Add your measurement" opens Your size. */
@@ -46,6 +47,8 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
   // Too big for every size: the largest is the closest.
   const size = picked ?? yours ?? (places?.kind === 'too-big' ? places.largest : (match?.sizes ?? sizes)[0]!);
   const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, model) : [];
+  // Only a piece in the catalogue has a price to beat.
+  const cheaper = match && kind ? similarForLess({ ...match, kind }, candidates.filter((p) => !better.includes(p)), model) : [];
   const basis = piece && brandTrust(piece, model).basis;
 
   return (
@@ -125,6 +128,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
       </div>
 
       {kind && better.length > 0 && <BetterFits items={better} kind={kind} model={model} onOpenItem={onOpenItem} />}
+      {match && <ForLess from={match} items={cheaper} model={model} onOpenItem={onOpenItem} />}
     </section>
   );
 }

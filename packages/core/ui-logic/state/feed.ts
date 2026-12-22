@@ -8,7 +8,7 @@
 
 import type { BodyModel, BodyType } from '../../domain/body';
 import type { CatalogueScope, Garment, GarmentCategory } from '../../domain/garments';
-import { BODY_CHARTS, type BrandProduct, type PieceKind } from '../../domain/links';
+import { BODY_CHARTS, pieceType, type BrandProduct, type PieceKind } from '../../domain/links';
 import { brandChartAnswer } from '../brandText';
 import { needsBetterFit } from '../itemText';
 import type { Swipe } from './stored';
@@ -72,13 +72,32 @@ const KIND_CATEGORY: Record<PieceKind, GarmentCategory> = { top: 'top', dress: '
 /** A garment's category, or the one a brand product's kind belongs to. */
 export const categoryOf = (item: Garment | BrandProduct): GarmentCategory => ('chartKey' in item ? KIND_CATEGORY[item.kind] : item.category);
 
+/** Whether you can buy a product in your size (and it isn't one that may be loose). */
+function inYourSize(product: BrandProduct, model: BodyModel): boolean {
+  const answer = brandChartAnswer(product, model);
+  return answer.kind === 'size' && !answer.loose && product.sizesInStock.includes(answer.size);
+}
+
 /** Other products of the same kind you can buy in your size (none that may be loose), in the candidates' order. */
 export function alsoFits(item: BrandProduct, candidates: readonly BrandProduct[], model: BodyModel, n = 3): BrandProduct[] {
-  const fits = (p: BrandProduct) => {
-    const answer = brandChartAnswer(p, model);
-    return answer.kind === 'size' && !answer.loose && p.sizesInStock.includes(answer.size);
-  };
-  return candidates.filter((p) => p.id !== item.id && p.kind === item.kind && fits(p)).slice(0, n);
+  return candidates.filter((p) => p.id !== item.id && p.kind === item.kind && inYourSize(p, model)).slice(0, n);
+}
+
+const cents = (price: { amount: number }) => Math.round(price.amount * 100);
+
+/** Products of the same type at least 20% cheaper that you can buy in your size, the closest in price first. */
+export function similarForLess(item: BrandProduct, candidates: readonly BrandProduct[], model: BodyModel, n = 3): BrandProduct[] {
+  const { price } = item;
+  if (!price) return [];
+  const type = pieceType(item);
+  // Many tops are just "top"; an unnamed dress or bottoms could be anything (overalls, a satin dress).
+  if (type === item.kind && type !== 'top') return [];
+  return candidates
+    .flatMap((p) => (p.price && p.price.currency === price.currency ? [{ p, cents: cents(p.price) }] : []))
+    .filter((c) => c.p.id !== item.id && c.cents * 10 <= cents(price) * 8 && c.p.kind === item.kind && pieceType(c.p) === type && inYourSize(c.p, model))
+    .sort((a, b) => b.cents - a.cents)
+    .slice(0, n)
+    .map((c) => c.p);
 }
 
 /** A pasted link's piece: what the link says, and its kind. */

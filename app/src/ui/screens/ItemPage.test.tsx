@@ -209,6 +209,30 @@ describe('a brand product', () => {
     expect(screen.queryByText('Also fits you')).toBeNull();
   });
 
+  const priced = (n: number, amount: number) => product(n, { price: { amount, currency: 'USD' }, checkedOn: '2026-12-03' });
+
+  it('similar pieces for less, above the others that fit you, and never in both', () => {
+    const { onOpen } = show({ item: priced(1, 75), candidates: [priced(2, 58), priced(3, 74), priced(4, 52)] });
+    const forLess = screen.getByRole('region', { name: 'Similar for less' });
+    const also = screen.getByRole('region', { name: 'Also fits you' });
+    expect(within(forLess).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Edikted $58 save $17 M for you',
+      'Edikted $52 save $23 M for you',
+    ]);
+    expect(within(forLess).getByText('Prices checked Dec 3. Shipping isn’t included.')).toBeTruthy();
+    expect(within(also).getAllByRole('button')).toHaveLength(1);
+    expect(forLess.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(within(forLess).getAllByRole('button')[0]!);
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(priced(2, 58));
+    expect(vi.mocked(track)).toHaveBeenCalledWith('for-less-opened');
+  });
+
+  it('has no “Similar for less” when nothing is cheap enough', () => {
+    show({ item: priced(1, 75), candidates: [priced(2, 74)] });
+    expect(screen.queryByText('Similar for less')).toBeNull();
+  });
+
   it('offers Your size when a measurement is missing, and only then', () => {
     show();
     expect(screen.queryByRole('button', { name: 'Add your measurement' })).toBeNull();

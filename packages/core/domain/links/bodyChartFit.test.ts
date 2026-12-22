@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyChartAnswer, bodyChartName, measureRanges, pieceKindOf } from './bodyChartFit';
+import { bodyChartAnswer, bodyChartName, measureRanges, pieceKindOf, pieceType } from './bodyChartFit';
 import { BODY_CHARTS, inchesToCm, type PrintedSize, type SizeRange } from './bodyCharts';
 
 /** FAKE: a made-up chart for the matcher's rules, not any brand's numbers. Ranges, with a shared edge and a gap. */
@@ -229,5 +229,33 @@ describe('bodyChartAnswer, the real charts', () => {
     expect(pp('justina-bandage-top-cream', 45)).toEqual(expect.objectContaining({ kind: 'too-big', largest: 'US 12', otherRange: { name: 'Curve', largest: 'US 20' } }));
     expect(pp('elaia-3-4-sleeve-top-black-curve', 34)).toMatchObject({ kind: 'size', size: 'US 14', loose: true });
     expect(pp('elaia-3-4-sleeve-top-black-curve', 49)).toMatchObject({ kind: 'size', size: 'US 16', loose: false });
+  });
+});
+
+describe('pieceType', () => {
+  it.each([
+    ['dress', 'Zaylee Sequin Mini Dress', 'mini'],
+    ['dress', 'Raygan Faux Suede Midi Dress Camel', 'midi'],
+    ['dress', 'Esmira Halter Maxi Dress Navy Check', 'maxi'],
+    ['dress', 'Soft Haze Keyhole Detail Playsuit Brown Check', 'romper'],
+    ['top', 'Korinna Knit Zip Up Hoodie', 'sweatshirt'],
+    ['top', 'Sashah Knit Henley Top', 'knit'],
+    ['top', 'Nyllah Halter Lace Trim Corset Top Red', 'corset'],
+    ['top', 'Lorraine Striped Long Sleeve T Shirt', 'tee'],
+    ['top', 'Amirrah Asymmetrical Collared Shirt White', 'shirt'],
+    ['bottoms', 'Bunni Low Rise Bootcut Jeans', 'jeans'],
+    ['bottoms', 'Double Belt Pleated Denim Micro Skort', 'skirt'],
+    ['bottoms', 'Lydee Lace Up Mini Shorts Washed Black', 'shorts'],
+  ] as const)('%s: %s is %s', (kind, title, type) => {
+    expect(pieceType({ kind, title, handle: 's1_black' })).toBe(type);
+  });
+
+  it('reads the link when the name says nothing, else gives the kind', () => {
+    expect(pieceType({ kind: 'dress', title: 'Lucky One', handle: 'lucky-one-lace-mini-dress-black' })).toBe('mini');
+    expect(pieceType({ kind: 'top', title: 'Shiry Long Sleeve V Neck Top', handle: 's2_white' })).toBe('top');
+  });
+
+  it('only reads words for its own kind: a short-sleeve top isn’t shorts', () => {
+    expect(pieceType({ kind: 'top', title: 'Short Sleeve Top', handle: 's3' })).toBe('top');
   });
 });

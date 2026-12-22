@@ -85,22 +85,29 @@ const countByChart = (products) => {
   return counts;
 };
 
+const byId = (products) => [...products].sort((a, b) => a.chartKey.localeCompare(b.chartKey) || a.id.localeCompare(b.id));
+
 /**
  * The new file from the previous one and each brand's result: a brand's products are replaced by brand
- * (all its charts together). Unchanged products keep the previous date, so the file stays byte-identical.
+ * (all its charts together). `checkedOn` is the day a brand was last read, so one that refused never
+ * looks newer than it is. When nothing changed the file stays byte-identical, dates included.
  */
 export function buildCatalogue(previous, results, fetchedOn, charts) {
-  const brands = { ...previous.brands };
+  // Brands from before they had dates of their own were all read on the file's.
+  const brands = Object.fromEntries(Object.entries(previous.brands).map(([brand, entry]) => [brand, { checkedOn: previous.fetchedOn, ...entry }]));
   let products = previous.products;
+  let changed = false;
   for (const [brand, result] of Object.entries(results)) {
     if (result.failed) continue;
-    brands[brand] = { count: result.products.length, byChart: countByChart(result.products), dropped: result.dropped };
+    const entry = { count: result.products.length, byChart: countByChart(result.products), dropped: result.dropped };
+    const { checkedOn: _, ...before } = previous.brands[brand] ?? {};
+    const itsProducts = previous.products.filter((p) => brandOf(p, charts) === brand);
+    if (JSON.stringify([entry, byId(result.products)]) !== JSON.stringify([before, byId(itsProducts)])) changed = true;
+    brands[brand] = { ...entry, checkedOn: fetchedOn };
     products = [...products.filter((p) => brandOf(p, charts) !== brand), ...result.products];
   }
-  products = [...products].sort((a, b) => a.chartKey.localeCompare(b.chartKey) || a.id.localeCompare(b.id));
-  const sortedBrands = Object.fromEntries(Object.entries(brands).sort(([a], [b]) => a.localeCompare(b)));
-  const same = JSON.stringify([sortedBrands, products]) === JSON.stringify([previous.brands, previous.products]);
-  return { fetchedOn: same ? previous.fetchedOn : fetchedOn, brands: sortedBrands, products };
+  if (!changed) return previous;
+  return { fetchedOn, brands: Object.fromEntries(Object.entries(brands).sort(([a], [b]) => a.localeCompare(b))), products: byId(products) };
 }
 
 /**

@@ -136,6 +136,27 @@ describe('buildCatalogue', () => {
     expect(report({ edikted: { failed: 'HTTP 429' } }, again)).toEqual(['edikted: HTTP 429. Kept its previous 2 products.']);
   });
 
+  it('dates each brand by when it was read; a brand that refused keeps its date', () => {
+    const first = build(empty, { edikted: picked(1), princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' })]) }, '2026-12-03');
+    const next = build(first, { edikted: picked(1, 2), princesspolly: { failed: 'HTTP 429' } }, '2026-12-10');
+    expect(next.brands.edikted.checkedOn).toBe('2026-12-10');
+    expect(next.brands.princesspolly.checkedOn).toBe('2026-12-03');
+  });
+
+  it('a brand read again without a change gets the new date when the file changes for another', () => {
+    const polly = pickedFrom('princesspolly', [raw(1, { size: 'US 4' })]);
+    const first = build(empty, { edikted: picked(1), princesspolly: polly }, '2026-12-03');
+    const next = build(first, { edikted: picked(1, 2), princesspolly: polly }, '2026-12-10');
+    expect(next.brands.princesspolly.checkedOn).toBe('2026-12-10');
+  });
+
+  it('a brand from before brands had dates keeps the old file’s date', () => {
+    const { checkedOn: _, ...undated } = build(empty, { princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' })]) }, '2026-12-03').brands.princesspolly;
+    const old = { ...empty, fetchedOn: '2026-12-03', brands: { princesspolly: undated } };
+    const next = build(old, { edikted: picked(1), princesspolly: { failed: 'HTTP 429' } }, '2026-12-10');
+    expect(next.brands.princesspolly.checkedOn).toBe('2026-12-03');
+  });
+
   it('replaces a brand’s products by brand: its letter and numeric products together; counts them by chart', () => {
     const first = build(empty, { princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' }), raw(9, { size: 'S/M' })]) }, '2026-12-03');
     const again = build(first, { princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' }), raw(2, { size: 'S/M' })]) }, '2026-12-10');
