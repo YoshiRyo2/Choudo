@@ -70,7 +70,8 @@ inputs/outputs and unit tests. UI only calls their public functions.
 ## Matching rules (summary — source of truth is `domain/match/rules.ts`)
 - Compares garment to garment: chest (measured flat) and length. No body needed.
 - Very close: chest within 1 cm, length within 1.5 cm. Close: within 2 cm and 3 cm.
-  Anything further off isn't shown. These are starting guesses until the fit test is run.
+  Anything further off isn't shown. These are starting guesses. `npm run fit-test` checks
+  "close" against real people; "very close" is our own call and must stay the tighter one.
 - One size per tee: the closest. Tees only, and never placeholder garments.
 - No chest, no length, or an unverified chest method means no match, never a guess.
 

@@ -20,3 +20,10 @@ it('fills missing trailing cells with empty strings', () => {
 it('returns nothing for a file with only a header', () => {
   expect(parseCsv('a,b\n')).toEqual([]);
 });
+
+it('reads files with old Mac line endings', () => {
+  expect(parseCsv('a,b\r1,2\r3,4')).toEqual([
+    { line: 2, values: { a: '1', b: '2' } },
+    { line: 3, values: { a: '3', b: '4' } },
+  ]);
+});

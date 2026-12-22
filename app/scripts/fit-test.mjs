@@ -10,50 +10,62 @@ import { createServer } from 'vite';
 const APP_DIR = fileURLToPath(new URL('..', import.meta.url));
 const DATA_DIR = new URL('../../data/fit-test/', import.meta.url);
 
-const rate = (n, total) => (total === 0 ? 'none' : `${n} of ${total} (${Math.round((n / total) * 100)}%)`);
+/** Rounded down to one decimal, so 79.6% never shows as the 80% it didn't reach. */
+const percent = (n, total) => `${Math.floor((n * 1000) / total) / 10}%`;
+const rate = (n, total) => (total === 0 ? 'none' : `${n} of ${total} (${percent(n, total)})`);
 const describe = (limits) => `chest ${limits.chestFlatCm} cm, length ${limits.lengthCm} cm`;
 const testersIn = (pairs) => [...new Set(pairs.map((p) => p.tester))].sort();
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** ['T01', 'T02', 'T03'] -> "T01-T03" */
-function range(testers) {
-  return testers.length === 1 ? testers[0] : `${testers[0]}-${testers.at(-1)}`;
+const VERDICT_TEXT = {
+  pass: 'PASS',
+  'not-yet': 'NOT YET',
+  'cant-tell': 'CAN\'T TELL: these testers didn\'t give both "same" and "different" answers',
+};
+
+function printAgreement(title, a) {
+  console.log(title);
+  console.log(`  Agreed on ${rate(a.agreed, a.total)}`);
+  console.log(`  When testers said "same":       ${rate(a.sameAgreed, a.sameTotal)}`);
+  console.log(`  When testers said "different":  ${rate(a.differentAgreed, a.differentTotal)}\n`);
 }
 
-function report({ readFitTest, scoreAgreement, suggestLimits, splitTesters, CLOSE }, teesCsv, pairsCsv) {
+function report(match, teesCsv, pairsCsv) {
+  const { readFitTest, scoreAgreement, suggestLimits, splitTesters, verdict, CLOSE, PASS_BAR } = match;
   const { pairs, problems } = readFitTest(teesCsv, pairsCsv);
   if (problems.length > 0) {
     console.log(`Fix these first:\n${problems.map((p) => `  ${p}`).join('\n')}\n`);
   }
   if (pairs.length === 0) {
-    console.log('No answers yet. See data/fit-test/README.md.');
+    console.log('No usable answers yet. See data/fit-test/README.md.');
     return;
   }
-
   console.log(`${plural(pairs.length, 'pair')} from ${plural(testersIn(pairs).length, 'tester')}\n`);
-
-  const now = scoreAgreement(pairs, CLOSE);
-  console.log(`Current limits: ${describe(CLOSE)}`);
-  console.log(`  Agreed on ${rate(now.agreed, now.total)}`);
-  console.log(`  When testers said "same":       ${rate(now.sameAgreed, now.sameTotal)}`);
-  console.log(`  When testers said "different":  ${rate(now.differentAgreed, now.differentTotal)}\n`);
 
   const { tune, check } = splitTesters(pairs);
   const suggested = suggestLimits(tune);
-  if (!suggested) {
-    console.log('Not enough answers to suggest limits: we need both "same" and "different".');
+  if (!suggested || check.length === 0) {
+    printAgreement(`Current limits, on everyone: ${describe(CLOSE)}`, scoreAgreement(pairs, CLOSE));
+    console.log(
+      suggested
+        ? 'No verdict yet: we need at least two testers.'
+        : 'Not enough answers to suggest limits: we need both "same" and "different".',
+    );
     return;
   }
-  console.log(`Suggested from ${range(testersIn(tune))}: ${describe(suggested)}`);
-  if (check.length === 0) {
-    console.log('  Not checked yet: we need at least two testers.');
-    return;
-  }
-  const c = scoreAgreement(check, suggested);
+
+  // Both are scored on the same people, who weren't used to choose the suggestion.
+  console.log(`Limits suggested by ${testersIn(tune).join(', ')}`);
+  console.log(`Checked on ${testersIn(check).join(', ')}\n`);
+  const result = scoreAgreement(check, suggested);
+  printAgreement(`Current limits: ${describe(CLOSE)}`, scoreAgreement(check, CLOSE));
+  printAgreement(`Suggested limits: ${describe(suggested)}`, result);
+
+  console.log(`Verdict on the suggested limits: ${VERDICT_TEXT[verdict(result)]}`);
   console.log(
-    `  Checked on ${range(testersIn(check))}: agreed on ${rate(c.agreed, c.total)}, ` +
-      `same ${rate(c.sameAgreed, c.sameTotal)}, different ${rate(c.differentAgreed, c.differentTotal)}`,
+    `  To pass: at least ${PASS_BAR.overall * 100}% overall, and ${PASS_BAR.eachAnswer * 100}% for both "same" and "different".`,
   );
+  console.log('  This is a small test. If a number is within about 10 points of its bar, ask more people.');
 }
 
 // Vite loads the app's TypeScript for us, so the report uses the real rules.

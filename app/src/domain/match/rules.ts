@@ -5,7 +5,9 @@
  * Chest limits are for the shirt laid flat (armpit to armpit), because that's how
  * people measure and talk about it. 1 cm flat is 2 cm around the body.
  *
- * These are starting guesses. `npm run fit-test` checks them against real people.
+ * These are starting guesses. `npm run fit-test` checks CLOSE against real people.
+ * It doesn't check VERY_CLOSE, which only decides what we call the best matches: if
+ * CLOSE changes, choose VERY_CLOSE again too, and keep it the tighter of the two.
  */
 
 export interface MatchLimits {

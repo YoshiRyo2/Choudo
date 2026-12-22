@@ -373,15 +373,18 @@ git commit -m "Score the matching rules against testers' own answers"
 ```markdown
 # Do these two tees fit the same?
 
+**Answer first, measure second.** Once you've seen the numbers, it's hard not to
+let them sway you.
+
 1. Pick about five tees you own. Include some you love and some you don't.
-2. Lay each one flat and smooth it out without stretching it.
+2. Try them on. For each pair, answer: "Going only by fit, not looks or fabric,
+   do these two fit me the same?" Yes, no, or unsure. Write your answers down,
+   and don't change them later.
+3. Now lay each tee flat and smooth it out without stretching it. Measure to the
+   nearest half centimeter or quarter inch.
    - Chest: straight across, armpit to armpit.
    - Length: from the top of the shoulder, right by the collar, down to the hem.
-3. Measure everything twice.
-4. Then try them on. For each pair, answer: "Going only by fit, not looks or
-   fabric, do these two fit me the same?" Yes, no, or unsure.
-
-Answer before anyone tells you what the measurements say.
+4. Measure everything a second time, without looking at your first numbers.
 ```
 
 Below it, add a note for Ryo and Derek: give each tester a code (`T01`), don't put names in these files, and run `npm run fit-test` from `app/`. Five tees make ten pairs.
@@ -395,7 +398,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 const match = await server.ssrLoadModule('/src/domain/match/index.ts');
 ```
 
-Close the server when done, including after an error. Find the CSV files relative to the script, not the current folder. Print problems first, then:
+Close the server when done, including after an error. Find the CSV files relative to the script, not the current folder. Print problems first, then the report. (Changed after review: the report now checks current and suggested limits on the same testers and ends with a verdict. The sample below is the original design.)
 
 ```
 100 pairs from 10 testers
@@ -461,7 +464,9 @@ git commit -m "Describe Choudo as same-fit-for-less in CLAUDE.md and README"
 
 | Result on the second half of testers | What to do |
 |---|---|
-| At least 80% overall, and at least 70% for both "same" and "different" | The matching works. Put the suggested limits in `CLOSE`, update the limit tests, and plan the screens. |
+| At least 80% overall, and at least 70% for both "same" and "different" | The matching works. Put the suggested limits in `CLOSE`, choose a tighter `VERY_CLOSE` to go with them, update the limit tests, and plan the screens. |
 | Below that | Look at the pairs we got wrong. If chest and length were close but the fit wasn't, try adding shoulder width before building screens. |
+
+`npm run fit-test` prints this verdict. Ten testers is a small test: within about 10 points of a bar, ask more people first.
 
 The 80% comes from the spec. The 70% floor is added here so that always answering "different" can't pass.

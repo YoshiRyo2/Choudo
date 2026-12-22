@@ -1,6 +1,6 @@
 /**
  * A small CSV reader for hand-kept spreadsheets. Copes with what Excel and Google
- * Sheets export: byte-order marks, Windows line endings, blank rows and quoted
+ * Sheets export: byte-order marks, Windows or old Mac line endings, blank rows and quoted
  * cells. Line breaks inside a quoted cell are not supported.
  */
 
@@ -35,7 +35,7 @@ function splitCells(line: string): string[] {
 
 /** Read rows keyed by the header line's column names. Blank rows are skipped. */
 export function parseCsv(text: string): CsvRow[] {
-  const [header = '', ...lines] = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const [header = '', ...lines] = text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/);
   const columns = splitCells(header);
   const rows: CsvRow[] = [];
   lines.forEach((text, i) => {

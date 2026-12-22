@@ -53,9 +53,8 @@ export const withinLimits = (diff: FitDifference, limits: MatchLimits): boolean 
 
 /** null means too different to show. */
 export function closeness(diff: FitDifference): Closeness | null {
-  if (withinLimits(diff, VERY_CLOSE)) return 'very-close';
-  if (withinLimits(diff, CLOSE)) return 'close';
-  return null;
+  if (!withinLimits(diff, CLOSE)) return null;
+  return withinLimits(diff, VERY_CLOSE) ? 'very-close' : 'close';
 }
 
 /**
@@ -68,6 +67,15 @@ const distance = (diff: FitDifference): number =>
     Math.abs(diff.chestFlatDiffCm) / CLOSE.chestFlatCm,
     Math.abs(diff.lengthDiffCm) / CLOSE.lengthCm,
   );
+
+/** Sort order for matches, best first: very close, then close, then too far off. */
+function compareDiffs(a: FitDifference, b: FitDifference): number {
+  const rank = (diff: FitDifference) => {
+    const c = closeness(diff);
+    return c === 'very-close' ? 0 : c === 'close' ? 1 : 2;
+  };
+  return rank(a) - rank(b) || distance(a) - distance(b);
+}
 
 /** We only match real tees whose chart says how the chest was measured. */
 const canMatch = (garment: Garment): boolean =>
@@ -84,12 +92,10 @@ export function closestSize(target: TeeSize, garment: Garment): SizeMatch | null
     const { chest, length } = measurements;
     if (chest === undefined || length === undefined) continue;
     const diff = fitDifference(target, { chestCm: chest, lengthCm: length });
-    if (best === null || distance(diff) < distance(best.diff)) best = { sizeLabel: label, diff };
+    if (best === null || compareDiffs(diff, best.diff) < 0) best = { sizeLabel: label, diff };
   }
   return best;
 }
-
-const CLOSENESS_RANK: Record<Closeness, number> = { 'very-close': 0, close: 1 };
 
 /**
  * Every garment that fits like `target`, in its closest size, best match first.
@@ -108,9 +114,6 @@ export function findMatches(
     if (size && close) matches.push({ garmentId: garment.id, ...size, closeness: close });
   }
   return matches.sort(
-    (a, b) =>
-      CLOSENESS_RANK[a.closeness] - CLOSENESS_RANK[b.closeness] ||
-      distance(a.diff) - distance(b.diff) ||
-      a.garmentId.localeCompare(b.garmentId),
+    (a, b) => compareDiffs(a.diff, b.diff) || a.garmentId.localeCompare(b.garmentId),
   );
 }

@@ -1,5 +1,13 @@
 import { expect, it } from 'vitest';
-import { readFitTest, scoreAgreement, splitTesters, suggestLimits, type FitPair } from './fitTest';
+import {
+  readFitTest,
+  scoreAgreement,
+  splitTesters,
+  suggestLimits,
+  verdict,
+  type Agreement,
+  type FitPair,
+} from './fitTest';
 
 const TEES = 'tester,tee,unit,chest_1,chest_2,length_1,length_2\n';
 const PAIRS = 'tester,tee_a,tee_b,same_fit\n';
@@ -102,4 +110,52 @@ it('splits by tester, so no one is in both groups', () => {
   const { tune, check } = splitTesters(['T03', 'T01', 'T02', 'T01'].map((t) => pair(true, 0, 0, t)));
   expect(tune.map((p) => p.tester).sort()).toEqual(['T01', 'T01', 'T02']);
   expect(check.map((p) => p.tester)).toEqual(['T03']);
+});
+
+it.each([
+  ['cm,55,110,72,72', 'chest is 110 cm. Was it measured all the way round instead of flat?'],
+  ['cm,55,55,72,27', "length is 27 cm, which doesn't look right."],
+])('rejects a tee when either reading is impossible, instead of averaging it: %s', (cells, message) => {
+  const r = readFitTest(`${TEES}T01,blue,${cells}\n`, PAIRS);
+  expect(r.problems[0]).toBe(`tees.csv line 2: ${message}`);
+  expect(readFitTest(`${TEES}T01,blue,${cells}\nT01,grey,cm,56,56,73,73\n`, `${PAIRS}T01,blue,grey,yes\n`).pairs).toEqual([]);
+});
+
+it('questions a chest wider than the tee is long, in case it was measured all the way round', () => {
+  const r = readFitTest(`${TEES}T01,blue,cm,84,84,65,65\n`, PAIRS);
+  expect(r.problems).toEqual(['tees.csv line 2: chest (84 cm) is wider than the length (65 cm). Was it measured flat?']);
+});
+
+it('explains a missing column once, instead of blaming every row', () => {
+  const r = readFitTest('Tester,tee,unit,chest_1,chest_2,length_1,length_2\nT01,a,cm,55,55,72,72\nT01,b,cm,55,55,72,72\n', PAIRS);
+  expect(r).toEqual({ pairs: [], problems: ['tees.csv: the first line has no "tester" column.'] });
+});
+
+it('reports blank tester codes and tee names', () => {
+  const r = readFitTest(`${TEES},blue,cm,55,55,72,72\nT01,,cm,55,55,72,72\n`, `${PAIRS},blue,grey,yes\n`);
+  expect(r.problems).toEqual([
+    'tees.csv line 2: tester is blank.',
+    'tees.csv line 3: tee is blank.',
+    'pairs.csv line 2: tester is blank.',
+  ]);
+});
+
+const agreement = (sameAgreed: number, sameTotal: number, differentAgreed: number, differentTotal: number): Agreement => ({
+  total: sameTotal + differentTotal,
+  agreed: sameAgreed + differentAgreed,
+  sameTotal,
+  sameAgreed,
+  differentTotal,
+  differentAgreed,
+});
+
+it.each([
+  ['exactly on both bars', agreement(7, 10, 33, 40), 'pass'],
+  ['79.6% overall, which rounds up to 80%', agreement(8, 10, 31, 39), 'not-yet'],
+  ['high overall but poor on "same"', agreement(3, 9, 41, 41), 'not-yet'],
+  ['high overall but poor on "different"', agreement(41, 41, 3, 9), 'not-yet'],
+  ['no "same" answers', agreement(0, 0, 20, 20), 'cant-tell'],
+  ['no "different" answers', agreement(20, 20, 0, 0), 'cant-tell'],
+])('verdict: %s', (_, a, expected) => {
+  expect(verdict(a)).toBe(expected);
 });

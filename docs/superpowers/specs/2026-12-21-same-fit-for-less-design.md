@@ -122,7 +122,7 @@ Only three of the 13 garments in the app are real, and Lands' End can't be match
 
 ## Steps
 
-1. **Prove the matching.** Build the matching rules. Ask ten people to measure about five tees they own and say which ones fit the same. Compare their answers with ours and adjust the table.
+1. **Prove the matching.** Build the matching rules. Ask ten people to try on about five tees they own, say which ones fit the same, and only then measure them. Compare their answers with ours and adjust the table.
 2. **Build the screens.** Both ways in, results, tee details, and saved items, using the tees collected so far.
 3. **Fill the hub.** Get to 100+ tees, then give it to ten testers.
 4. **Later:** price feeds, new-match alerts, then hoodies and long sleeves.
