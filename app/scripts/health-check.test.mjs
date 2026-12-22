@@ -72,8 +72,9 @@ const io = (answers) => ({
 });
 
 describe('health check', () => {
-  it('checks the same brands as the catalogue sync', () => {
-    expect(HEALTH_BRANDS).toEqual(SYNC_BRANDS);
+  it('checks every store the catalogue sync reads', async () => {
+    const names = (await runChecks(io(healthy()))).map((r) => r.name);
+    expect(names.slice(3)).toEqual(SYNC_BRANDS.map((brand) => `${brand} store (brand feed)`));
   });
 
   it('reads Uniqlo directly and through the fetch service', async () => {

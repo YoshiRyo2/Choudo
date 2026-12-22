@@ -1,0 +1,34 @@
+# Runs the deploy's checks (deploy-pages.yml's build job, without deploying) on every pull request, so a
+# failure shows before the merge instead of blocking the website after it.
+# GitHub tests the PR merged into main as main was when the run started: if main has moved since, update
+# the branch before merging.
+name: Check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same PR replaces the run in progress.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # As deploy-pages.yml: no install scripts, esbuild rebuilt.
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild esbuild
+      - run: npm run check
+      - run: npm run build -w app
+      - run: npm run dist:check -w app
