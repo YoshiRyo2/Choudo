@@ -66,8 +66,13 @@ describe('brandAnswer', () => {
     expect(answer).toMatchObject({ size: 'US 0', notes: ['US 0 is their smallest size, so it may be loose.'] });
   });
 
-  it('words a men’s body’s answer as anyone’s', () => {
-    expect(brandAnswer(dress, inches(34, 27, 37, 'mens')).headline).toBe('By Princess Polly’s chart, you’re a US 4');
+  it('a men’s body: the same size, said to be by a women’s chart and only a rough guess', () => {
+    expect(brandAnswer(dress, inches(34, 27, 37, 'mens'))).toEqual({
+      size: 'US 4',
+      headline: 'By Princess Polly’s women’s chart, you’re a US 4',
+      notes: [],
+      trust: { level: 'rough', line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.' },
+    });
   });
 });
 

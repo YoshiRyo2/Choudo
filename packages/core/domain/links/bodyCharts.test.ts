@@ -34,6 +34,10 @@ describe('BODY_CHARTS', () => {
     expect(chart.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it.each(BODY_CHART_KEYS)('%s: copied from the brand’s women’s guide', (key) => {
+    expect(BODY_CHARTS[key].sizing).toBe('womens');
+  });
+
   it.each(['princesspolly-letters', 'alo', 'ohpolly', 'ohpolly-alpha', 'whitefox'] as const)('%s: checked on 5 Dec 2026', (key) => {
     expect(BODY_CHARTS[key].checkedOn).toBe('2026-12-05');
   });

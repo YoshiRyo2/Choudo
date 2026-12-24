@@ -191,6 +191,8 @@
   display: grid;
   gap: 8px;
 }
+/* No room taken while it's empty (BodyChartCard). */
+.body-chart__kinds + .body-chart__refusal:not(:empty) { margin-top: 20px; }
 .body-chart__kind-row {
   display: flex;
   flex-wrap: wrap;

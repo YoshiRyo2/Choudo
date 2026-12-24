@@ -18,6 +18,7 @@ import {
   type PieceKind,
   type ProductLink,
 } from '../domain/links';
+import { BODY_WORD } from './catalogueText';
 
 export type { LinkBrand } from '../domain/links';
 
@@ -136,7 +137,7 @@ function readsText({ zara = true, bodyCharts = false }: CheckReads) {
   const charts = bodyCharts ? BRAND_KEYS.map(mainChart) : [];
   const names = ['Uniqlo', ...(zara ? ['Zara'] : []), ...charts.map((c) => c.name)];
   const sites = ['uniqlo.com', ...(zara ? ['zara.com'] : []), ...charts.map(siteOf)];
-  const byChart = charts.length > 0 ? `, and ${listWords(charts.map((c) => CHART_SCOPE[c.brand]), 'and')} by their body charts` : '';
+  const byChart = charts.length > 0 ? `, and ${listWords(charts.map((c) => CHART_SCOPE[c.brand]), 'and')} by their women’s body charts` : '';
   return {
     // Seven brand names don't fit a phone's field: the scope line under it names them.
     field: charts.length > 0 ? 'Paste a product link' : `Paste a ${listWords(names, 'or')} link`,
@@ -186,6 +187,10 @@ export function linkError(link: ProductLink | null, { zara = true }: CheckReads 
 export const PIECE_KIND_LABEL: Record<PieceKind, string> = { top: 'Top', dress: 'Dress', bottoms: 'Bottoms' };
 
 export const BODY_CHART_TEXT = {
+  /** Over the Women’s / Men’s chips when the link doesn’t say whose sizes the piece comes in. */
+  askSizing: 'Is it a women’s or men’s piece?',
+  /** Under that question: the clothes it's asked about are nearly all unisex. */
+  askSizingHelp: 'The link doesn’t say. If it’s unisex, pick the sizes you wear.',
   /** Over the Top / Dress / Bottoms chips when the link doesn't say what the piece is. */
   askKind: 'What kind of piece is it?',
   /** Over the row of sizes. */
@@ -221,11 +226,27 @@ export function bodyChartText(chart: Pick<BodyChart, 'name' | 'store'>) {
 /** "an M", "an XS", "a US 4": the article a size label is read with. */
 const withArticle = (label: string): string => `${/^(?:[AEFHILMNORSX]|8|11|18)/i.test(label) ? 'an' : 'a'} ${label}`;
 
-/** "By Princess Polly’s chart, you’re a US 4"; "Bigger than their largest size (XL) by their chart." */
-export function bodyChartHeadline(chart: Pick<BodyChart, 'name' | 'sizes'>, answer: BodyChartAnswer): string {
-  if (answer.kind === 'size') return `By ${chart.name}’s chart, you’re ${withArticle(answer.size)}`;
+/** "women’s" / "men’s", inside a sentence. */
+const whose = (sizing: BodyType): string => BODY_WORD[sizing].toLowerCase();
+
+/** What a Check card says in place of a size, when the piece comes in sizes the brand's chart doesn't have. Null when it has them, or nobody has said yet. */
+export function bodyChartRefusal(chart: Pick<BodyChart, 'name' | 'sizing'>, sizing: BodyType | null): { title: string; why: string } | null {
+  if (sizing === null || sizing === chart.sizing) return null;
+  return {
+    title: 'Choudo can’t size this one yet.',
+    why: `It needs a ${whose(sizing)} chart, and Choudo only has ${chart.name}’s ${whose(chart.sizing)} chart.`,
+  };
+}
+
+/**
+ * "By Princess Polly’s chart, you’re a US 4"; "Bigger than their largest size (XL) by their chart."
+ * For a men's body on a women's chart, "their women’s chart".
+ */
+export function bodyChartHeadline(chart: Pick<BodyChart, 'name' | 'sizes' | 'sizing'>, answer: BodyChartAnswer, bodyType: BodyType): string {
+  const chartWords = bodyType === chart.sizing ? 'chart' : `${whose(chart.sizing)} chart`;
+  if (answer.kind === 'size') return `By ${chart.name}’s ${chartWords}, you’re ${withArticle(answer.size)}`;
   const theirs = chart.sizes[chart.sizes.length - 1]?.label === answer.largest ? 'their largest size' : 'this piece’s largest size';
-  return `Bigger than ${theirs} (${answer.largest}) by their chart.`;
+  return `Bigger than ${theirs} (${answer.largest}) by their ${chartWords}.`;
 }
 
 /** "bust" for a women's body ("chest" for a men's), "waist", "hips". */
@@ -311,11 +332,12 @@ export function bodyChartBody(model: BodyModel): { cm: Record<BodyMeasure, numbe
 
 /**
  * How far to trust a body-chart answer: at most fair (a body chart isn't the piece's own
- * measurements); a rough guess when a measurement it used is estimated from height and weight.
+ * measurements); a rough guess when a measurement it used is estimated from height and weight,
+ * and always for a men's body on a women's chart.
  * "Add your measurement" shows then, and when an estimated measurement was left out.
  */
 export function bodyChartTrust(
-  chart: Pick<BodyChart, 'name' | 'store'>,
+  chart: Pick<BodyChart, 'name' | 'store' | 'sizing'>,
   answer: BodyChartAnswer,
   estimated: readonly BodyMeasure[],
   bodyType: BodyType,
@@ -323,11 +345,14 @@ export function bodyChartTrust(
   const { basis } = bodyChartText(chart);
   const used = answer.places.filter((p) => !p.unused).map((p) => p.measure).filter((m) => estimated.includes(m));
   const action = 'Add your measurement';
+  const caveat = bodyType === chart.sizing ? '' : `this is a ${whose(chart.sizing)} chart, and `;
   if (used.length === 0) {
+    const leftOut = answer.places.some((p) => p.unused) ? action : null;
+    if (caveat) return { level: 'rough', line: `Rough guess: ${caveat}you’re sized in ${whose(bodyType)} clothes.`, basis, action: leftOut };
     const line = `Fair confidence: ${basis.charAt(0).toLowerCase()}${basis.slice(1)}`;
-    return { level: 'fair', line, basis: null, action: answer.places.some((p) => p.unused) ? action : null };
+    return { level: 'fair', line, basis: null, action: leftOut };
   }
   const names = listWords(used.map((m) => measureName(m, bodyType)), 'and');
   const verb = used.length > 1 || used[0] === 'hips' ? 'are' : 'is';
-  return { level: 'rough', line: `Rough guess: your ${names} ${verb} estimated from height and weight.`, basis, action };
+  return { level: 'rough', line: `Rough guess: ${caveat}your ${names} ${verb} estimated from height and weight.`, basis, action };
 }

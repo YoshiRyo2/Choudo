@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import type { BodyModel } from '@choudo/core/domain/body';
-import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import type { BodyModel, BodyType } from '@choudo/core/domain/body';
+import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
 import { brandAnswer, brandChartAnswer, brandTrust, priceText } from '@choudo/core/ui-logic/brandText';
-import { BODY_CHART_TEXT, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
+import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
+import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
 import { needsBetterFit, shopSize } from '@choudo/core/ui-logic/itemText';
 import { betterFits, catalogueMatch, similarForLess } from '@choudo/core/ui-logic/state/feed';
 import { BrandFit } from '../../components/BrandFit';
@@ -27,12 +28,19 @@ export interface BodyChartCardProps {
 
 /**
  * A body-chart brand's product (Princess Polly, Edikted), size by size by the brand's body chart. Nothing
- * is fetched: its photo, price and stock show only when Choudo's catalogue has it. Give it a `key` per link.
+ * is fetched: its photo, price and stock show only when Choudo's catalogue has it. Every chart is a women's one,
+ * so a men's piece gets no size, and a link that doesn't say asks first. Give it a `key` per link.
  */
 export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody, showTape }: BodyChartCardProps) {
   const chart = BODY_CHARTS[link.chart];
   const text = bodyChartText(chart);
   const match = catalogueMatch({ chartKey: link.chart, handle: link.handle }, candidates);
+  // The link first: Alo lists some men's pieces for women too, and those are in the catalogue.
+  const said = pieceSizingOf(link) ?? (match ? chart.sizing : null);
+  const [told, setTold] = useState<BodyType | null>(null);
+  const sizing = said ?? told;
+  const chartApplies = sizing === chart.sizing;
+  const refusal = bodyChartRefusal(chart, sizing);
   const [kind, setKind] = useState<PieceKind | null>(() => match?.kind ?? pieceKindOf(link));
   const [picking, setPicking] = useState(kind === null);
   /** The size picked for this kind; your size until then. */
@@ -40,7 +48,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
 
   // Without stock to go by, nothing is marked sold out.
   const sizes = [...soldSizes(chart, link.handle).sizes];
-  const piece = kind && { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind };
+  const piece = chartApplies && kind ? { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind } : null;
   const answer = piece && brandAnswer(piece, model);
   const yours = piece && answer && piece.sizes.includes(answer.size) ? answer.size : null;
   const places = piece && brandChartAnswer(piece, model);
@@ -48,7 +56,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
   const size = picked ?? yours ?? (places?.kind === 'too-big' ? places.largest : (match?.sizes ?? sizes)[0]!);
   const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, model) : [];
   // Only a piece in the catalogue has a price to beat.
-  const cheaper = match && kind ? similarForLess({ ...match, kind }, candidates.filter((p) => !better.includes(p)), model) : [];
+  const cheaper = match && piece ? similarForLess({ ...match, kind: piece.kind }, candidates.filter((p) => !better.includes(p)), model) : [];
   const basis = piece && brandTrust(piece, model).basis;
 
   return (
@@ -66,7 +74,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
           <span>{chart.name}</span> {match?.price && <span className="num">{priceText(match.price)}</span>}
         </p>
         <h2 id="body-chart-name">{match?.title ?? bodyChartName(link.handle) ?? text.unnamed}</h2>
-        {kind && !picking && (
+        {chartApplies && kind && !picking && (
           <p className="check-result__meta">
             {PIECE_KIND_LABEL[kind]} ·{' '}
             <button type="button" className="link-button" data-testid="change-kind" onClick={() => setPicking(true)}>
@@ -76,7 +84,36 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
         )}
       </header>
 
-      {picking && (
+      {said !== chart.sizing && (
+        <div>
+          {said === null && (
+            <div className="body-chart__kinds">
+              <p id="body-chart-sizing-label">{BODY_CHART_TEXT.askSizing}</p>
+              <p id="body-chart-sizing-help" className="check-result__meta">
+                {BODY_CHART_TEXT.askSizingHelp}
+              </p>
+              <div className="body-chart__kind-row" role="group" aria-labelledby="body-chart-sizing-label" aria-describedby="body-chart-sizing-help">
+                {(['womens', 'mens'] as const).map((s) => (
+                  <button key={s} type="button" className={`size-chip${s === told ? ' is-selected' : ''}`} aria-pressed={s === told} onClick={() => setTold(s)}>
+                    <span className="size-chip__label">{BODY_WORD[s]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* Here, empty, before a tap on Men's fills it: that's what gets the lines read out. */}
+          <div className="brand-fit__first body-chart__refusal" aria-live="polite">
+            {refusal && (
+              <>
+                <p>{refusal.title}</p>
+                <p>{refusal.why}</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {chartApplies && picking && (
         <div className="body-chart__kinds">
           <p id="body-chart-kind-label">{BODY_CHART_TEXT.askKind}</p>
           <div className="body-chart__kind-row" role="group" aria-labelledby="body-chart-kind-label">

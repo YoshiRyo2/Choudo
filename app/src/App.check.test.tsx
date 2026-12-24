@@ -113,7 +113,7 @@ it('opens on the Check tab with the field, the button and what it works with', (
   expect(field().placeholder).toBe('Paste a product link');
   expect(screen.getByText('Product link').className).not.toContain('visually-hidden');
   expect(screen.getByRole('button', { name: 'Check size' })).toBeTruthy();
-  expect(screen.getByText('Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their body charts.')).toBeTruthy();
+  expect(screen.getByText('Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their women’s body charts.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Check a link', current: 'page' })).toBeTruthy();
   // Stored data from before the Check tab (no fetched keys) loads fine.
   expect(localStorage.getItem(STORAGE_KEYS.fetched)).toBeNull();
