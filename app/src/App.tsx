@@ -257,6 +257,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             onCheck={link.check}
             onRetry={link.retry}
             onOpenRecent={link.showStored}
+            onTell={link.tell}
             onTryOn={tryOn}
             onEditBody={editBody}
             onColor={(garmentId, code) => {

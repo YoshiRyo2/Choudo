@@ -50,7 +50,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
   const [told, setTold] = useState<BodyType | null>(null);
   const sizing = said ?? told;
   const chartApplies = sizing === chart.sizing;
-  const refusal = bodyChartRefusal(chart, sizing);
+  const refusal = bodyChartRefusal(chart, sizing, link.handle);
   const [kind, setKind] = useState<PieceKind | null>(() => match?.kind ?? pieceKindOf(link));
   const [picking, setPicking] = useState(kind === null);
   /** The size picked for this kind; your size until then. */
@@ -69,10 +69,19 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
   const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, model) : [];
   const basis = piece && brandTrust(piece, model).basis;
   const price = match && priceText(match.price);
+  // Under the Women's / Men's question when it's asked: above it, an answer would push the chips down.
+  const kindLine = chartApplies && kind && !picking && (
+    <View style={styles.kindRow}>
+      <Text style={styles.kind}>{PIECE_KIND_LABEL[kind]} ·</Text>
+      <Pressable accessibilityRole="button" testID="change-kind" onPress={() => setPicking(true)} style={styles.kindLink}>
+        <Text style={styles.link}>{notKindText(kind)}</Text>
+      </Pressable>
+    </View>
+  );
 
   function tell(next: BodyType) {
     setTold(next);
-    const refused = bodyChartRefusal(chart, next);
+    const refused = bodyChartRefusal(chart, next, link.handle);
     // Queued, so VoiceOver says it after reading the chip it just pressed, not instead of it.
     if (refused) AccessibilityInfo.announceForAccessibilityWithOptions(`${refused.title} ${refused.why}`, { queue: true });
   }
@@ -95,14 +104,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
         <Text style={styles.name} accessibilityRole="header">
           {match?.title ?? bodyChartName(link.handle) ?? text.unnamed}
         </Text>
-        {chartApplies && kind && !picking && (
-          <View style={styles.kindRow}>
-            <Text style={styles.kind}>{PIECE_KIND_LABEL[kind]} ·</Text>
-            <Pressable accessibilityRole="button" testID="change-kind" onPress={() => setPicking(true)} style={styles.kindLink}>
-              <Text style={styles.link}>{notKindText(kind)}</Text>
-            </Pressable>
-          </View>
-        )}
+        {said !== null && kindLine}
       </View>
 
       {said === null && (
@@ -130,6 +132,8 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
           <Text style={styles.text}>{refusal.why}</Text>
         </View>
       )}
+
+      {said === null && kindLine}
 
       {chartApplies && picking && (
         <View style={styles.block}>

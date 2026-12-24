@@ -189,12 +189,19 @@ describe('body-chart wording', () => {
   });
 
   it('a men’s piece: no size, and why. Nothing while nobody has said whose it is, or when the chart is for it', () => {
-    expect(bodyChartRefusal(BODY_CHARTS.alo, 'mens')).toEqual({
+    const tee = 'm1204r-the-triumph-crew-neck-tee-black';
+    expect(bodyChartRefusal(BODY_CHARTS.alo, 'mens', tee)).toEqual({
       title: 'Choudo can’t size this one yet.',
-      why: 'It needs a men’s chart, and Choudo only has Alo Yoga’s women’s chart.',
+      why: 'It comes in men’s sizes, and Choudo only has Alo Yoga’s women’s chart.',
     });
-    expect(bodyChartRefusal(BODY_CHARTS.alo, null)).toBeNull();
-    expect(bodyChartRefusal(BODY_CHARTS.alo, 'womens')).toBeNull();
+    expect(bodyChartRefusal(BODY_CHARTS.alo, null, tee)).toBeNull();
+    expect(bodyChartRefusal(BODY_CHARTS.alo, 'womens', tee)).toBeNull();
+  });
+
+  it('a men’s piece the brand lists for women too: says so, as its name ends in “Womens”', () => {
+    expect(bodyChartRefusal(BODY_CHARTS.alo, 'mens', 'm3245r-double-take-hoodie-dune-grass-womens')?.why).toBe(
+      'Alo Yoga sells it to women in men’s sizes, and Choudo only has their women’s chart.',
+    );
   });
 
   it('why: the deciding measurement first, “so” when they differ or fall between sizes', () => {

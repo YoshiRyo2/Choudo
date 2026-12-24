@@ -72,7 +72,7 @@ describe('pieceSizingOf', () => {
     ['w2791r-ribbed-delicate-lounge-tank-taupe', 'womens'],
     // The men's piece listed again for women: the same item, in men's sizes.
     ['m3222r-cable-knit-crew-neck-sweater-bone-womens', 'mens'],
-    // A word of its own, when the code is unisex, an accessory's or a women's piece listed for men.
+    // A word of its own, when the code is unisex, an accessory's, or an old w- one on a unisex piece.
     ['u3041rg-accolade-full-zip-hoodie-gravel-mens', 'mens'],
     ['w3550rg-accolade-hoodie-black-mens', 'mens'],
     ['a0660w-women-s-lettuce-edge-sock-dark-ruby', 'womens'],
@@ -80,6 +80,10 @@ describe('pieceSizingOf', () => {
     ['u4061p-alpine-hooded-jacket-espresso-heather', null],
     ['u3031rg-accolade-crew-neck-pullover-vintage-pink', null],
     ['triumph-crew-neck-tee-black', null],
+    // The code is a letter and digits, at the start: not an m further in, nor a word that begins with one (made up).
+    ['jsm0007-black-onyx-mala-8mm', null],
+    ['mesh-crew-neck-tee-black', null],
+    ['warm-up-crew-neck-tee-black', null],
   ] as const)('Alo: %s → %s', (handle, sizing) => {
     expect(pieceSizingOf({ chart: 'alo', handle })).toBe(sizing);
   });
@@ -87,10 +91,19 @@ describe('pieceSizingOf', () => {
   it('a handle that doesn’t say: the collection it was opened from may', () => {
     const jacket = { chart: 'alo', handle: 'u4061p-alpine-hooded-jacket-black' } as const;
     expect(pieceSizingOf({ ...jacket, collection: 'mens-jackets' })).toBe('mens');
+    expect(pieceSizingOf({ ...jacket, collection: 'men-sale-shirts-1' })).toBe('mens');
     expect(pieceSizingOf({ ...jacket, collection: 'womens-jackets' })).toBe('womens');
     // A women's collection, but nothing in the link says so: only whole words count.
     expect(pieceSizingOf({ ...jacket, collection: 'borrowed-from-the-boys' })).toBeNull();
+    // Both words (a made-up name) say neither.
+    expect(pieceSizingOf({ ...jacket, collection: 'mens-and-womens-jackets' })).toBeNull();
+  });
+
+  it('a handle that does say beats the collection it was opened from', () => {
+    // Alo shows some men's pieces among its women's: they're still in men's sizes.
+    expect(pieceSizingOf({ chart: 'alo', handle: 'm3222r-cable-knit-crew-neck-sweater-bone-womens', collection: 'womens-shop-all' })).toBe('mens');
     expect(pieceSizingOf({ chart: 'alo', handle: 'w2791r-ribbed-delicate-lounge-tank-taupe', collection: 'mens-shop-all' })).toBe('womens');
+    expect(pieceSizingOf({ chart: 'whitefox', handle: 'longline-tee-black-mens', collection: 'womens-tees' })).toBe('mens');
   });
 
   it.each(['princesspolly', 'edikted', 'ohpolly', 'whitefox', 'meshki'] as const)('%s sells women’s pieces only: women’s unless the link says men’s', (chart) => {

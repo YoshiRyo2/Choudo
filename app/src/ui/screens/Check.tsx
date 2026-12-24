@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BodyModel } from '@choudo/core/domain/body';
+import type { BodyModel, BodyType } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
@@ -26,6 +26,8 @@ export interface CheckProps {
   onCheck: (text: string) => void;
   onRetry: () => void;
   onOpenRecent: (garmentId: string) => void;
+  /** Whose piece it is, when the link doesn't say. */
+  onTell: (sizing: BodyType) => void;
   /** Wear it in the Fitting room in this size, then go there. */
   onTryOn: (garment: Garment, size: string) => void;
   onEditBody: () => void;
@@ -56,6 +58,7 @@ export function Check({
   onCheck,
   onRetry,
   onOpenRecent,
+  onTell,
   onTryOn,
   onEditBody,
   onColor,
@@ -143,6 +146,8 @@ export function Check({
         <BodyChartCard
           key={state.link.url}
           link={state.link}
+          told={state.told}
+          onTell={onTell}
           model={model}
           candidates={candidates}
           onOpenItem={onOpenItem}

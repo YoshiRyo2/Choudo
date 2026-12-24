@@ -202,6 +202,8 @@
   font: inherit;
   color: inherit;
 }
+/* A question to answer: its chips need an edge that shows (3:1), as on the phone. */
+.body-chart__kind-row .size-chip:not(.is-selected) { border-color: var(--field-edge); }
 .body-chart__kind-row .size-chip.is-selected { color: var(--surface); }
 
 .check-result__actions {

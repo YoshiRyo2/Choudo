@@ -229,12 +229,19 @@ const withArticle = (label: string): string => `${/^(?:[AEFHILMNORSX]|8|11|18)/i
 /** "women’s" / "men’s", inside a sentence. */
 const whose = (sizing: BodyType): string => BODY_WORD[sizing].toLowerCase();
 
-/** What a Check card says in place of a size, when the piece comes in sizes the brand's chart doesn't have. Null when it has them, or nobody has said yet. */
-export function bodyChartRefusal(chart: Pick<BodyChart, 'name' | 'sizing'>, sizing: BodyType | null): { title: string; why: string } | null {
+/**
+ * What a Check card says in place of a size, when the piece comes in sizes the brand's chart doesn't have. Null when it has
+ * them, or nobody has said yet. A men's piece Alo lists for women too has its own words, since its name ends in "Womens".
+ */
+export function bodyChartRefusal(chart: Pick<BodyChart, 'name' | 'sizing'>, sizing: BodyType | null, handle: string): { title: string; why: string } | null {
   if (sizing === null || sizing === chart.sizing) return null;
+  const sizes = `${whose(sizing)} sizes`;
+  const chartWords = `${whose(chart.sizing)} chart`;
   return {
     title: 'Choudo can’t size this one yet.',
-    why: `It needs a ${whose(sizing)} chart, and Choudo only has ${chart.name}’s ${whose(chart.sizing)} chart.`,
+    why: handle.endsWith('-womens')
+      ? `${chart.name} sells it to women in ${sizes}, and Choudo only has their ${chartWords}.`
+      : `It comes in ${sizes}, and Choudo only has ${chart.name}’s ${chartWords}.`,
   };
 }
 

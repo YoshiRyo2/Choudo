@@ -16,6 +16,9 @@ import { BetterFits } from './BetterFits';
 
 export interface BodyChartCardProps {
   link: BodyChartLink;
+  /** Whose piece it is, once someone has said: asked when the link doesn't. */
+  told: BodyType | null;
+  onTell: (sizing: BodyType) => void;
   model: BodyModel;
   /** The brand products the link may be one of, and "These fit you better" and "Similar for less" pick from. */
   candidates: readonly BrandProduct[];
@@ -31,16 +34,15 @@ export interface BodyChartCardProps {
  * is fetched: its photo, price and stock show only when Choudo's catalogue has it. Every chart is a women's one,
  * so a men's piece gets no size, and a link that doesn't say asks first. Give it a `key` per link.
  */
-export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody, showTape }: BodyChartCardProps) {
+export function BodyChartCard({ link, told, onTell, model, candidates, onOpenItem, onEditBody, showTape }: BodyChartCardProps) {
   const chart = BODY_CHARTS[link.chart];
   const text = bodyChartText(chart);
   const match = catalogueMatch({ chartKey: link.chart, handle: link.handle }, candidates);
   // The link first: Alo lists some men's pieces for women too, and those are in the catalogue.
   const said = pieceSizingOf(link) ?? (match ? chart.sizing : null);
-  const [told, setTold] = useState<BodyType | null>(null);
   const sizing = said ?? told;
   const chartApplies = sizing === chart.sizing;
-  const refusal = bodyChartRefusal(chart, sizing);
+  const refusal = bodyChartRefusal(chart, sizing, link.handle);
   const [kind, setKind] = useState<PieceKind | null>(() => match?.kind ?? pieceKindOf(link));
   const [picking, setPicking] = useState(kind === null);
   /** The size picked for this kind; your size until then. */
@@ -58,6 +60,15 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
   // Only a piece in the catalogue has a price to beat.
   const cheaper = match && piece ? similarForLess({ ...match, kind: piece.kind }, candidates.filter((p) => !better.includes(p)), model) : [];
   const basis = piece && brandTrust(piece, model).basis;
+  // Under the Women's / Men's question when it's asked: above it, an answer would push the chips down.
+  const kindLine = chartApplies && kind && !picking && (
+    <p className="check-result__meta">
+      {PIECE_KIND_LABEL[kind]} ·{' '}
+      <button type="button" className="link-button" data-testid="change-kind" onClick={() => setPicking(true)}>
+        {notKindText(kind)}
+      </button>
+    </p>
+  );
 
   return (
     <section className="check-result" aria-labelledby="body-chart-name" data-testid="body-chart-result">
@@ -74,14 +85,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
           <span>{chart.name}</span> {match?.price && <span className="num">{priceText(match.price)}</span>}
         </p>
         <h2 id="body-chart-name">{match?.title ?? bodyChartName(link.handle) ?? text.unnamed}</h2>
-        {chartApplies && kind && !picking && (
-          <p className="check-result__meta">
-            {PIECE_KIND_LABEL[kind]} ·{' '}
-            <button type="button" className="link-button" data-testid="change-kind" onClick={() => setPicking(true)}>
-              {notKindText(kind)}
-            </button>
-          </p>
-        )}
+        {said !== null && kindLine}
       </header>
 
       {said !== chart.sizing && (
@@ -94,7 +98,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
               </p>
               <div className="body-chart__kind-row" role="group" aria-labelledby="body-chart-sizing-label" aria-describedby="body-chart-sizing-help">
                 {(['womens', 'mens'] as const).map((s) => (
-                  <button key={s} type="button" className={`size-chip${s === told ? ' is-selected' : ''}`} aria-pressed={s === told} onClick={() => setTold(s)}>
+                  <button key={s} type="button" className={`size-chip${s === told ? ' is-selected' : ''}`} aria-pressed={s === told} onClick={() => onTell(s)}>
                     <span className="size-chip__label">{BODY_WORD[s]}</span>
                   </button>
                 ))}
@@ -112,6 +116,8 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onEditBody,
           </div>
         </div>
       )}
+
+      {said === null && kindLine}
 
       {chartApplies && picking && (
         <div className="body-chart__kinds">

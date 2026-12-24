@@ -51,8 +51,8 @@ export function pieceKindOf(link: Pick<BodyChartLink, 'handle' | 'collection'>):
 /** "mens" or "womens" as a word of its own; null for neither, or both. */
 function sizingOfWords(text: string): BodyType | null {
   const words = text.split(/[-_:\s]+/);
-  const mens = words.includes('mens') || words.includes('men');
-  const womens = words.includes('womens') || words.includes('women');
+  const mens = words.some((w) => isWord(w, 'men'));
+  const womens = words.some((w) => isWord(w, 'women'));
   return mens === womens ? null : mens ? 'mens' : 'womens';
 }
 
