@@ -51,6 +51,11 @@ export function usableWorn(record: BodyRecord): WornSize[] {
   return record.bodyType === 'womens' ? (record.worn ?? []).filter(isUsable) : [];
 }
 
+/** Whether she gave any size at this shop, used or not: men's clothes and a changed chart leave it stored. */
+export const namedShop = (record: BodyRecord, shop: BrandKey): boolean =>
+  // `?.`: a damaged entry can be null.
+  (record.worn ?? []).some((w: WornSize | null) => w?.shop === shop);
+
 /** The stored entries except the one for this shop and kind. */
 const wornExcept = (record: BodyRecord, shop: BrandKey, kind: PieceKind): WornSize[] =>
   // `?.`: a damaged entry can be null.

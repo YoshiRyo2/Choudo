@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { BodyType } from '@choudo/core/domain/body';
 import { bodyChartName, BODY_CHARTS, earnsCommission, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
-import { pageChart, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
+import { namedShop, pageChart, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
 import { bothSystems, brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
 import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
@@ -68,7 +68,7 @@ export function BodyChartCard({ link, told, onTell, record, shop, units, onRecor
   // Only a piece in the catalogue has a price to beat.
   const cheaper = match && piece ? similarForLess({ ...match, kind: piece.kind }, candidates.filter((p) => !better.includes(p)), shop) : [];
   // A size she told us stays here: at a shop she named, what we'd suggest may be that one.
-  const suggested = shop.worn.some((w) => w.shop === chart.brand) ? null : answer?.size || null;
+  const suggested = namedShop(record, chart.brand) ? null : answer?.size || null;
   // Under the Women's / Men's question when it's asked: above it, an answer would push the chips down.
   const kindLine = chartApplies && kind && !picking && (
     <p className="check-result__meta">

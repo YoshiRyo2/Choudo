@@ -3,6 +3,7 @@ import { BODY_CHARTS, BRAND_KEYS, mainChart } from '../links';
 import {
   forgetSize,
   fullBody,
+  namedShop,
   offeredSizes,
   pageChart,
   SHOP_ORDER,
@@ -34,6 +35,16 @@ describe('the shops', () => {
       'US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12', 'US 14', 'US 16', 'US 18', 'US 20',
     ]);
     expect(offeredSizes(BODY_CHARTS['ohpolly-alpha'])).toEqual(['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL']);
+  });
+});
+
+describe('namedShop', () => {
+  it('is any shop she gave a size for, even one that isn’t used', () => {
+    expect(namedShop({ bodyType: 'womens' }, 'edikted')).toBe(false);
+    expect(namedShop({ bodyType: 'womens', worn: [top] }, 'edikted')).toBe(true);
+    expect(namedShop({ bodyType: 'womens', worn: [top] }, 'alo')).toBe(false);
+    expect(namedShop({ bodyType: 'mens', worn: [top] }, 'edikted')).toBe(true);
+    expect(namedShop(withWorn(null, 'M', { ...top, size: 'XXL' }), 'edikted')).toBe(true);
   });
 });
 

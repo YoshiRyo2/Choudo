@@ -294,6 +294,20 @@ describe('sizes she told us she wears', () => {
     expect(formSize()).toBe('M');
   });
 
+  it.each<[string, BodyRecord]>([
+    ['while he shops men’s clothes', { bodyType: 'mens', heightCm: 178, weightKg: 80, worn: [wears('top', 'M')] }],
+    ['when the shop’s chart no longer has it', { bodyType: 'womens', worn: [wears('top', 'XXL')], overrides: { chestCm: 88 } }],
+  ])('nor %s, though the size isn’t used then', async (_, record) => {
+    open(record);
+    await checkLink(ED_TOP);
+    // The answer is from the measurements, and would go out at any other shop.
+    expect(pressed()).toBeTruthy();
+    expect(sentence()).not.toContain('wear');
+    expect(formSize()).toBeNull();
+    await checkLink('https://us.princesspolly.com/products/lace-top');
+    expect(formSize()).toBe(pressed());
+  });
+
   it('a Princess Polly piece that isn’t Curve, for a US 14: stops at US 12 and names Curve', async () => {
     open(wearing(wears('top', 'US 14', 'right', 'princesspolly')));
     await checkLink('https://us.princesspolly.com/products/lace-top');
