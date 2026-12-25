@@ -3,32 +3,37 @@
  * (checkText.ts), plus its price and shop button.
  */
 
-import type { BodyModel } from '../domain/body';
-import { BODY_CHARTS, bodyChartAnswer, type BodyChartAnswer, type BrandProduct } from '../domain/links';
-import { bodyChartBody, bodyChartHeadline, bodyChartLoose, bodyChartOtherRange, bodyChartTrust } from './checkText';
+import { BODY_CHARTS, type BrandProduct } from '../domain/links';
+import { chartAnswer, type ChartAnswer, type Need, type ShopBody } from '../domain/sizes';
+import { bodyChartHeadline, bodyChartLoose, bodyChartOtherRange, bodyChartTrust, needText } from './checkText';
+import type { Trust } from './sizeTrust';
 
 export interface BrandAnswer {
-  /** The size to buy, or '' when the piece doesn't come in it. */
+  /** The size to buy, or '' when the piece doesn't come in it or we can't size it yet. */
   size: string;
   headline: string;
   /** It may be loose, another range has your size, your size is sold out. */
   notes: string[];
-  trust: { level: 'fair' | 'rough'; line: string };
+  /** What to ask for before we can size it; the headline asks for it. */
+  need: Need | null;
+  /** Null without an answer to trust (`need`). */
+  trust: Trust | null;
 }
 
-/** Where the body falls on the brand's chart, and the size to buy of the ones the piece comes in. */
-export function brandChartAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes'>, model: BodyModel): BodyChartAnswer {
+type SizedPiece = Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes'>;
+
+/** Where the body falls on the brand's chart, and the size to buy of the ones the piece comes in, or what we need to know first. */
+export function brandChartAnswer(product: SizedPiece, body: ShopBody): ChartAnswer {
   const chart = BODY_CHARTS[product.chartKey];
-  const body = bodyChartBody(model);
   // The piece's own sizes, not the chart's usual ones for its handle.
-  const sold = { sizes: chart.sizes, unit: chart.unit, ranges: [{ sizes: product.sizes }, ...chart.ranges] };
-  // Never null: the body model has every measurement a chart uses.
-  return bodyChartAnswer(sold, product.handle, product.kind, body.cm, body.estimated)!;
+  return chartAnswer(chart, [{ sizes: product.sizes }, ...chart.ranges], product.handle, product.kind, body);
 }
 
-/** How far to trust a brand product's answer, and what would make it surer. */
-export const brandTrust = (product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes'>, model: BodyModel) =>
-  bodyChartTrust(BODY_CHARTS[product.chartKey], brandChartAnswer(product, model), bodyChartBody(model).estimated, model.measurements.bodyType);
+/** How far to trust a brand product's answer, and what would make it surer; null when there's no answer yet. */
+export function brandTrust(product: SizedPiece, body: ShopBody) {
+  const answer = brandChartAnswer(product, body);
+  return answer.kind === 'missing' ? null : bodyChartTrust(BODY_CHARTS[product.chartKey], product.kind, answer, body);
+}
 
 export const soldOutNote = (size: string): string => `${size} was sold out when we last checked.`;
 
@@ -37,10 +42,11 @@ export const soldOutSizes = (product: Pick<BrandProduct, 'sizes' | 'sizesInStock
   product.unlisted ? [] : product.sizes.filter((size) => !product.sizesInStock.includes(size));
 
 /** The answer on a brand product's card. */
-export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock' | 'unlisted'>, model: BodyModel): BrandAnswer {
+export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock' | 'unlisted'>, body: ShopBody): BrandAnswer {
   const chart = BODY_CHARTS[product.chartKey];
-  const answer = brandChartAnswer(product, model);
-  const { level, line } = brandTrust(product, model);
+  const answer = brandChartAnswer(product, body);
+  if (answer.kind === 'missing') return { size: '', headline: needText(answer.need), notes: [], need: answer.need, trust: null };
+  const { level, lead, rest } = bodyChartTrust(chart, product.kind, answer, body);
   const size = answer.kind === 'size' ? answer.size : '';
   const missing =
     size === ''
@@ -51,7 +57,13 @@ export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 
           ? soldOutNote(size)
           : null;
   const notes = [bodyChartLoose(chart, answer), bodyChartOtherRange(answer), missing].filter((note) => note !== null);
-  return { size, headline: bodyChartHeadline(chart, answer, model.measurements.bodyType), notes, trust: { level, line } };
+  return { size, headline: bodyChartHeadline(chart, answer, body.bodyType), notes, need: null, trust: { level, lead, rest } };
+}
+
+/** The size to look for among a product's stock (outOfSizeLast): '' when it isn't made in yours, null when we can't size it yet. */
+export function sizeToFind(product: Parameters<typeof brandAnswer>[0], body: ShopBody): string | null {
+  const { need, size } = brandAnswer(product, body);
+  return need ? null : size;
 }
 
 /** "$52", "$34.50". */

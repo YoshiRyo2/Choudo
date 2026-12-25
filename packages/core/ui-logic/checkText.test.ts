@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { estimateBody } from '../domain/body';
-import { bodyChartAnswer, BODY_CHARTS, inchesToCm, parseProductLink, type BodyChartAnswer, type ChartPlace } from '../domain/links';
+import type { BodyType } from '../domain/body';
+import { bodyChartAnswer, BODY_CHARTS, inchesToCm, parseProductLink, type BodyChart, type BodyChartAnswer, type ChartPlace, type PieceKind } from '../domain/links';
+import { chartAnswer, shopBody, type BodyRecord, type ShopBody, type WornFit, type WornSize } from '../domain/sizes';
 import {
-  bodyChartBody,
   bodyChartHeadline,
   bodyChartLoose,
   bodyChartMarks,
@@ -20,6 +20,7 @@ import {
   colourLabel,
   countsToward,
   linkError,
+  needText,
   notKindText,
   productBrand,
   type CheckError,
@@ -226,72 +227,92 @@ describe('body-chart wording', () => {
     expect(bodyChartLoose(ED, answer(ED, 'x', 'top', { bust: 35 }))).toBeNull();
   });
 
-  it('confidence: fair at most; a rough guess when a measurement it used is estimated', () => {
-    const top = answer(ED, 'x', 'top', { bust: 35 });
-    expect(bodyChartTrust(ED, top, [], 'womens')).toEqual({
-      level: 'fair',
-      line: 'Fair confidence: based on Edikted’s body chart, not this piece’s own measurements.',
-      basis: null,
-      action: null,
+  describe('confidence: fair at most, what it rests on, and always whose chart it is', () => {
+    const SIZE = { heightCm: 163, weightKg: 56 };
+    const wears = (kind: PieceKind, size: string, fit: WornFit = 'right'): WornSize => ({ shop: 'edikted', kind, size, fit });
+    const trust = (kind: PieceKind, record: Omit<BodyRecord, 'bodyType'>, { bodyType = 'womens', chart = ED }: { bodyType?: BodyType; chart?: BodyChart } = {}) => {
+      const body = shopBody({ bodyType, ...record });
+      const { level, lead, rest, basis, action } = bodyChartTrust(chart, kind, chartAnswer(chart, chart.ranges, 'x', kind, body) as BodyChartAnswer, body);
+      return { level, line: lead + rest, basis, action };
+    };
+    const basis = 'Based on Edikted’s body chart, not this piece’s own measurements.';
+
+    it('fair for what was typed; the waist and hips are estimated, but a top only uses the bust', () => {
+      expect(trust('top', { ...SIZE, overrides: { chestCm: 88 } })).toEqual({
+        level: 'fair',
+        line: 'Fair confidence, from your measurements.',
+        basis,
+        action: null,
+      });
     });
-    // The waist and hips are estimated, but a top only uses the bust.
-    expect(bodyChartTrust(ED, top, ['waist', 'hips'], 'womens').level).toBe('fair');
-    expect(bodyChartTrust(ED, answer(ED, 'x', 'bottoms', { waist: 28, hips: 38 }), ['waist', 'hips'], 'womens')).toEqual({
-      level: 'rough',
-      line: 'Rough guess: your waist and hips are estimated from height and weight.',
-      basis: 'Based on Edikted’s body chart, not this piece’s own measurements.',
-      action: 'Add your measurement',
+
+    it('a rough guess when a measurement it used is estimated', () => {
+      expect(trust('bottoms', SIZE)).toEqual({
+        level: 'rough',
+        line: 'Rough guess, from your height and weight.',
+        basis,
+        action: 'Add your measurement',
+      });
     });
-    expect(bodyChartTrust(ED, top, ['bust'], 'womens').line).toBe('Rough guess: your bust is estimated from height and weight.');
+
+    it('a men’s body: a rough guess however it was measured, because the chart is a women’s one', () => {
+      expect(trust('top', { ...SIZE, overrides: { chestCm: 88 } }, { bodyType: 'mens' })).toEqual({
+        level: 'rough',
+        line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.',
+        basis,
+        action: null,
+      });
+      expect(trust('top', SIZE, { bodyType: 'mens' })).toEqual({
+        level: 'rough',
+        line: 'Rough guess: this is a women’s chart, and your chest is estimated from height and weight.',
+        basis,
+        action: 'Add your measurement',
+      });
+      expect(trust('dress', SIZE, { bodyType: 'mens' }).line).toBe(
+        'Rough guess: this is a women’s chart, and your chest and hips are estimated from height and weight.',
+      );
+      // Chest and hips typed in, an estimated waist left out: adding it would still help.
+      expect(trust('dress', { ...SIZE, overrides: { chestCm: 88, hipsCm: 96 } }, { bodyType: 'mens' })).toMatchObject({
+        line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.',
+        action: 'Add your measurement',
+      });
+    });
+
+    it('from a size she wears: names the shop elsewhere, and at that shop says it’s her size', () => {
+      const alo = BODY_CHARTS.alo;
+      expect(trust('top', { worn: [wears('top', 'M')] }, { chart: alo })).toMatchObject({ level: 'fair', line: 'Fair confidence, from your M at Edikted.', action: null });
+      expect(trust('top', { worn: [wears('top', 'M')] })).toEqual({ level: 'fair', line: 'Fair confidence: it’s the size you wear there.', basis, action: null });
+      // What we'd guess from her height and weight plays no part.
+      expect(trust('bottoms', { ...SIZE, worn: [wears('bottoms', 'M', 'tight')] })).toEqual({ level: 'fair', line: 'Fair confidence, from your M here.', basis, action: null });
+    });
+
+    it('offers to add a measurement where one would make it surer', () => {
+      expect(trust('top', { worn: [wears('dress', 'M')] })).toMatchObject({ line: 'Rough guess, from your dress size.', action: 'Add your measurement' });
+      expect(trust('bottoms', { worn: [wears('bottoms', 'M')] }, { chart: BODY_CHARTS.alo })).toMatchObject({ level: 'fair', action: 'Add your measurement' });
+    });
   });
 
-  it('confidence for a men’s body: a rough guess however it was measured, because the chart is a women’s one', () => {
-    const top = answer(ED, 'x', 'top', { bust: 35 });
-    expect(bodyChartTrust(ED, top, [], 'mens')).toEqual({
-      level: 'rough',
-      line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.',
-      basis: 'Based on Edikted’s body chart, not this piece’s own measurements.',
-      action: null,
-    });
-    expect(bodyChartTrust(ED, top, ['bust'], 'mens')).toEqual({
-      level: 'rough',
-      line: 'Rough guess: this is a women’s chart, and your chest is estimated from height and weight.',
-      basis: 'Based on Edikted’s body chart, not this piece’s own measurements.',
-      action: 'Add your measurement',
-    });
-    // Chest and hips typed in, an estimated waist left out: adding it would still help.
-    const dress = bodyChartAnswer(ED, 'x', 'dress', cm({ bust: 35, waist: 28, hips: 38 }), ['waist'])!;
-    expect(bodyChartTrust(ED, dress, ['waist'], 'mens')).toMatchObject({
-      line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.',
-      action: 'Add your measurement',
-    });
-  });
-
-  it('reads the body: typed numbers and a bra size count as not estimated', () => {
-    const typed = bodyChartBody(estimateBody({ heightCm: 163, weightKg: 56, bodyType: 'womens', overrides: { chestCm: 88, hipsCm: 95 } }));
-    expect(typed.cm).toMatchObject({ bust: 88, hips: 95 });
-    expect(typed.estimated).toEqual(['waist']);
-    const bra = bodyChartBody(estimateBody({ heightCm: 163, weightKg: 56, bodyType: 'womens', overrides: { braSize: { band: 34, cup: 'B', system: 'us' } } }));
-    expect(bra.estimated).toEqual(['waist', 'hips']);
-    expect(bodyChartBody(estimateBody({ heightCm: 163, weightKg: 56, bodyType: 'womens' })).estimated).toEqual(['bust', 'waist', 'hips']);
+  it('says what a piece needs before it can be sized', () => {
+    expect(needText('bust')).toBe('Add your bust');
+    expect(needText('waist-or-hips')).toBe('Add your waist or hips');
   });
 
   describe('a body from height and weight only: the estimated waist doesn’t decide', () => {
-    const womens = (heightCm: number, weightKg: number, overrides = {}) =>
-      bodyChartBody(estimateBody({ heightCm, weightKg, bodyType: 'womens', overrides }));
+    const womens = (heightCm: number, weightKg: number, overrides = {}) => shopBody({ heightCm, weightKg, bodyType: 'womens', overrides });
+    const answerFor = (chart: BodyChart, handle: string, kind: PieceKind, body: ShopBody) => chartAnswer(chart, chart.ranges, handle, kind, body) as BodyChartAnswer;
     const PP_DRESS = 'lucky-one-lace-mini-dress-black';
 
     it('Princess Polly dress, 165 cm / 57 kg: US 4 by bust and hips, the waist shown as not used', () => {
       const body = womens(165, 57);
-      const a = bodyChartAnswer(PP, PP_DRESS, 'dress', body.cm, body.estimated)!;
+      const a = answerFor(PP, PP_DRESS, 'dress', body);
       expect(a).toMatchObject({ kind: 'size', size: 'US 4' });
       expect(a.places.find((p) => p.measure === 'waist')).toMatchObject({ unused: true });
       expect(bodyChartWhy(a, 'womens')).toBe(
         'Your bust and hips are both in their US 4. Your waist is estimated, so it isn’t used. Add your waist to count it.',
       );
-      expect(bodyChartTrust(PP, a, body.estimated, 'womens')).toMatchObject({
+      expect(bodyChartTrust(PP, 'dress', a, body)).toMatchObject({
         level: 'rough',
-        line: 'Rough guess: your bust and hips are estimated from height and weight.',
+        rest: ', from your height and weight.',
         action: 'Add your measurement',
       });
       const waistAt = countsToward(a.places.find((p) => p.measure === 'waist')!.place)!;
@@ -301,7 +322,7 @@ describe('body-chart wording', () => {
 
     it('the same body with a typed waist in US 8: US 8, decided by the waist', () => {
       const body = womens(165, 57, { waistCm: inchesToCm(31) });
-      const a = bodyChartAnswer(PP, PP_DRESS, 'dress', body.cm, body.estimated)!;
+      const a = answerFor(PP, PP_DRESS, 'dress', body);
       expect(a).toMatchObject({ kind: 'size', size: 'US 8', deciding: 'waist' });
       expect(a.places.some((p) => p.unused)).toBe(false);
       expect(bodyChartWhy(a, 'womens')).not.toContain('isn’t used');
@@ -309,20 +330,20 @@ describe('body-chart wording', () => {
 
     it('typed bust and hips, estimated waist: fair, with the link to add the waist', () => {
       const body = womens(165, 57, { chestCm: inchesToCm(34), hipsCm: inchesToCm(37) });
-      const a = bodyChartAnswer(PP, PP_DRESS, 'dress', body.cm, body.estimated)!;
+      const a = answerFor(PP, PP_DRESS, 'dress', body);
       expect(a).toMatchObject({ size: 'US 4' });
-      expect(bodyChartTrust(PP, a, body.estimated, 'womens')).toMatchObject({ level: 'fair', action: 'Add your measurement' });
+      expect(bodyChartTrust(PP, 'dress', a, body)).toMatchObject({ level: 'fair', action: 'Add your measurement' });
     });
 
     it('Edikted bottoms, 170 cm / 72 kg: XL by the hips, not bigger than their largest', () => {
       const body = womens(170, 72);
-      expect(bodyChartAnswer(ED, 's12822_black', 'bottoms', body.cm, body.estimated)).toMatchObject({ kind: 'size', size: 'XL', deciding: 'hips' });
+      expect(answerFor(ED, 's12822_black', 'bottoms', body)).toMatchObject({ kind: 'size', size: 'XL', deciding: 'hips' });
     });
 
     it('tops are unchanged: the bust decides', () => {
       const body = womens(165, 57);
-      expect(bodyChartAnswer(PP, 'justina-bandage-top-cream', 'top', body.cm, body.estimated)).toEqual(
-        bodyChartAnswer(PP, 'justina-bandage-top-cream', 'top', body.cm),
+      expect(answerFor(PP, 'justina-bandage-top-cream', 'top', body)).toEqual(
+        bodyChartAnswer(PP, 'justina-bandage-top-cream', 'top', { bust: body.parts.bust!.cm }),
       );
     });
 
@@ -339,7 +360,7 @@ describe('body-chart wording', () => {
             const labels = chart.sizes.map((s) => s.label);
             const index = (place: ChartPlace) => (place.at === 'above' ? labels.length : labels.indexOf(countsToward(place)!));
             for (const [kind, handle] of [['dress', dress], ['bottoms', bottoms]] as const) {
-              const a = bodyChartAnswer(chart, handle, kind, body.cm, body.estimated)!;
+              const a = answerFor(chart, handle, kind, body);
               const at = (m: string) => a.places.find((p) => p.measure === m)?.place;
               const bustOrHips = Math.max(...[at('bust'), at('hips')].filter((p) => p !== undefined).map(index));
               const got = a.kind === 'size' ? labels.indexOf(a.size) : labels.length;

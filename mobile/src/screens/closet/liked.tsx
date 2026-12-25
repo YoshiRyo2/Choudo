@@ -4,6 +4,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer } from '@choudo/core/ui-logic/brandText';
 import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
@@ -28,6 +29,8 @@ type Filter = 'all' | GarmentCategory;
 
 export interface LikedProps {
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   /** Every garment the app may show: likes for any other (gone, or a sample in a store build) are skipped. */
   garments: readonly Garment[];
@@ -64,6 +67,7 @@ const FILTER_WORD: Record<Filter, string> = { all: 'garments', top: 'tops', bott
  */
 export function Liked({
   model,
+  shop,
   preference,
   garments,
   brandProducts,
@@ -125,7 +129,7 @@ export function Liked({
         </ThemedText>
       }
       renderItem={({ item }) => {
-        if ('chartKey' in item) return <BrandTile product={item} model={model} onOpen={() => onOpen(item)} onUnlike={onUnlike} />;
+        if ('chartKey' in item) return <BrandTile product={item} shop={shop} onOpen={() => onOpen(item)} onUnlike={onUnlike} />;
         const g = item;
         const o = odds.get(g.id);
         const pick = o ? suggestedSize(o, g) : null;
@@ -178,10 +182,10 @@ export function Liked({
 }
 
 /** A liked brand product (the website's BrandTile): its photo, your size by the brand's chart, and where to buy it. */
-function BrandTile({ product, model, onOpen, onUnlike }: { product: BrandProduct; model: BodyModel; onOpen: () => void; onUnlike: (id: string) => void }) {
+function BrandTile({ product, shop, onOpen, onUnlike }: { product: BrandProduct; shop: ShopBody; onOpen: () => void; onUnlike: (id: string) => void }) {
   const width = useTileWidth();
   const brand = BODY_CHARTS[product.chartKey].name;
-  const answer = brandAnswer(product, model);
+  const answer = brandAnswer(product, shop);
   return (
     <Tile>
       <Pressable

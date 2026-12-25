@@ -3,10 +3,11 @@
  * fall on its sizes. All from the brand's body chart (bodyChartAnswer's places): nothing is guessed.
  */
 
-import type { BodyModel, BodyType } from '../domain/body';
+import type { BodyType } from '../domain/body';
 import { BODY_CHARTS, type BodyChartAnswer, type BrandProduct, type ChartPlace } from '../domain/links';
+import type { ChartAnswer, ShopBody } from '../domain/sizes';
 import { brandChartAnswer, soldOutSizes } from './brandText';
-import { bodyChartWhy, countsToward, listWords, measureName } from './checkText';
+import { bodyChartWhy, countsToward, listWords, measureName, needText } from './checkText';
 
 const chartLabels = (product: Pick<BrandProduct, 'chartKey'>): string[] => BODY_CHARTS[product.chartKey].sizes.map((s) => s.label);
 
@@ -16,14 +17,15 @@ function placeIndex(place: ChartPlace, labels: readonly string[]): number {
   return place.at === 'above' ? labels.length : labels.indexOf(countsToward(place)!);
 }
 
-/** How one size fits by the brand's chart: why it's yours, or what's too small or roomy about it. */
+/** How one size fits by the brand's chart: why it's yours, or what's too small or roomy about it. Asks for what's missing when we can't say. */
 export function brandSizeLine(
   product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock' | 'unlisted'>,
-  model: BodyModel,
+  body: ShopBody,
   size: string,
 ): string {
-  const answer = brandChartAnswer(product, model);
-  const { bodyType } = model.measurements;
+  const answer = brandChartAnswer(product, body);
+  if (answer.kind === 'missing') return needText(answer.need);
+  const { bodyType } = body;
   const soldOut = soldOutSizes(product).includes(size) ? ' Sold out when we last checked.' : '';
   if (answer.kind === 'size' && answer.size === size) return bodyChartWhy(answer, bodyType) + soldOut;
 
@@ -39,8 +41,9 @@ export function brandSizeLine(
   return `By their chart, ${size} ${clauses.join(' but ')}.${soldOut}`;
 }
 
-/** Whether another piece may fit better: this one is too big, too small or asks for more than one size. */
-export function needsBetterFit(answer: BodyChartAnswer): boolean {
+/** Whether another piece may fit better: this one is too big, too small or asks for more than one size. Never her own size there, or a piece we can't size yet. */
+export function needsBetterFit(answer: ChartAnswer): boolean {
+  if (answer.kind === 'missing') return false;
   if (answer.kind === 'too-big' || answer.loose) return true;
   const used = answer.places.filter((p) => !p.unused).map(({ place }) => (place.at === 'below' || place.at === 'above' ? place.at : countsToward(place)));
   return new Set(used).size > 1;

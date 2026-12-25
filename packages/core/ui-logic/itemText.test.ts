@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { estimateBody, type BodyInput } from '../domain/body';
-import type { BrandProduct } from '../domain/links';
+import type { BodyInput } from '../domain/body';
+import type { BodyChartAnswer, BrandProduct } from '../domain/links';
+import { shopBody, type ShopBody } from '../domain/sizes';
 import { brandChartAnswer } from './brandText';
 import { bodyChartWhy } from './checkText';
 import {
@@ -33,13 +34,16 @@ const top: BrandProduct = {
 };
 const dress: BrandProduct = { ...top, handle: 'lace-dress', kind: 'dress' };
 const bodyWith = (overrides: BodyInput['overrides'], bodyType: BodyInput['bodyType'] = 'womens') =>
-  estimateBody({ heightCm: 165, weightKg: 58, bodyType, overrides });
+  shopBody({ heightCm: 165, weightKg: 58, bodyType, overrides });
+
+/** Where a body with everything falls on a piece's sizes. */
+const placesOn = (piece: BrandProduct, body: ShopBody) => brandChartAnswer(piece, body) as BodyChartAnswer;
 
 describe('brandSizeLine', () => {
   const bustM = bodyWith({ chestCm: 87 });
 
   it('the recommended size: the Check tab’s why', () => {
-    expect(brandSizeLine(top, bustM, 'M')).toBe(bodyChartWhy(brandChartAnswer(top, bustM), 'womens'));
+    expect(brandSizeLine(top, bustM, 'M')).toBe(bodyChartWhy(placesOn(top, bustM), 'womens'));
   });
 
   it('smaller and larger sizes say what’s wrong, by the chart', () => {
@@ -76,6 +80,10 @@ describe('brandSizeLine', () => {
     expect(brandSizeLine(soldOut, bustM, 'L')).toBe('By their chart, L is roomy for your bust. Sold out when we last checked.');
   });
 
+  it('a kind we can’t size yet asks for what’s missing', () => {
+    expect(brandSizeLine(dress, shopBody({ bodyType: 'womens', overrides: { chestCm: 87 } }), 'M')).toBe('Add your waist or hips');
+  });
+
   it('a men’s body has a chest', () => {
     expect(brandSizeLine(top, bodyWith({ chestCm: 87 }, 'mens'), 'S')).toBe('By their chart, S is too small for your chest.');
   });
@@ -109,16 +117,25 @@ describe('needsBetterFit', () => {
 
   it('an estimated waist in another size doesn’t count', () => {
     const model = bodyWith({ chestCm: 87, hipsCm: 96 });
-    const answer = brandChartAnswer(dress, model);
+    const answer = placesOn(dress, model);
     expect(answer.places.find((p) => p.measure === 'waist')).toMatchObject({ unused: true, place: { size: 'L' } });
     expect(needsBetterFit(answer)).toBe(false);
+  });
+
+  it('never for her own size there, or for a kind we can’t size yet', () => {
+    // Her cm would split over an S and an L; her own size is an M.
+    const overrides = { chestCm: 84, waistCm: 78, hipsCm: 101 };
+    const body = shopBody({ bodyType: 'womens', overrides, worn: [{ shop: 'edikted', kind: 'dress', size: 'M', fit: 'right' }] });
+    expect(needsBetterFit(brandChartAnswer(dress, shopBody({ bodyType: 'womens', overrides })))).toBe(true);
+    expect(needsBetterFit(brandChartAnswer(dress, body))).toBe(false);
+    expect(needsBetterFit(brandChartAnswer(dress, shopBody({ bodyType: 'womens', overrides: { chestCm: 84 } })))).toBe(false);
   });
 });
 
 describe('tapeMarks', () => {
   const marks = (chestCm: number, sizes = ALL_SIZES) => {
     const piece = { ...top, sizes };
-    return tapeMarks(brandChartAnswer(piece, bodyWith({ chestCm })), piece, 'womens');
+    return tapeMarks(placesOn(piece, bodyWith({ chestCm })), piece, 'womens');
   };
 
   it('in the middle of a size, on a boundary, and off either end', () => {
@@ -135,11 +152,11 @@ describe('tapeMarks', () => {
 
   it('leaves out an estimated waist', () => {
     const model = bodyWith({ chestCm: 87, hipsCm: 100 });
-    expect(tapeMarks(brandChartAnswer(dress, model), dress, 'womens').map((m) => m.label)).toEqual(['bust', 'hips']);
+    expect(tapeMarks(placesOn(dress, model), dress, 'womens').map((m) => m.label)).toEqual(['bust', 'hips']);
   });
 
   it('a men’s body has a chest', () => {
-    expect(tapeMarks(brandChartAnswer(top, bodyWith({ chestCm: 87 }, 'mens')), top, 'mens')[0]!.label).toBe('chest');
+    expect(tapeMarks(placesOn(top, bodyWith({ chestCm: 87 }, 'mens')), top, 'mens')[0]!.label).toBe('chest');
   });
 });
 

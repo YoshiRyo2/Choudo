@@ -3,6 +3,7 @@ import { estimateBody } from '../domain/body';
 import { preferenceSpec } from '../domain/fit';
 import { findGarment, GARMENTS } from '../domain/garments';
 import type { BrandProduct } from '../domain/links';
+import { shopBody } from '../domain/sizes';
 import { brandFeedCard, garmentFeedCard, sizedForText } from './feedCard';
 
 /** FAKE: a made-up product. */
@@ -19,8 +20,9 @@ const top: BrandProduct = {
   kind: 'top',
   publishedAt: '2026-11-28T18:00:00.000Z',
 };
-const typed = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } });
-const estimated = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: {} });
+const TYPED = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } } as const;
+const typed = shopBody(TYPED);
+const estimated = shopBody({ ...TYPED, overrides: {} });
 
 describe('brandFeedCard', () => {
   it('tags your size, and never says more than Fair', () => {
@@ -41,16 +43,21 @@ describe('brandFeedCard', () => {
   });
 
   it('no tag when you’re bigger than the piece comes in', () => {
-    const big = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 150 } });
+    const big = shopBody({ ...TYPED, overrides: { chestCm: 150 } });
     const card = brandFeedCard(top, big);
     expect(card.tag).toBeNull();
     expect(card.line).toMatch(/^Bigger than this piece’s largest size/);
+  });
+
+  it('a kind we can’t size yet: asks for what’s missing, with no tag and no confidence word', () => {
+    const card = brandFeedCard({ ...top, kind: 'bottoms' }, shopBody({ bodyType: 'womens', overrides: { chestCm: 88 } }));
+    expect([card.tag, card.line, card.trust]).toEqual([null, 'Add your waist or hips', null]);
   });
 });
 
 it('garmentFeedCard: the tag is the recommended size only', () => {
   const garment = findGarment(GARMENTS.find((g) => g.brand === 'Gildan')!.id)!;
-  const card = garmentFeedCard(garment, typed, preferenceSpec(null, null));
+  const card = garmentFeedCard(garment, estimateBody(TYPED), preferenceSpec(null, null));
   expect([card.brand, card.name, card.price]).toEqual([garment.brand, garment.name, null]);
   expect(card.line.length).toBeGreaterThan(0);
   if (card.tag === null) expect(card.line).toContain('couldn’t pick one');

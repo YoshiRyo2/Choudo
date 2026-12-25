@@ -3,7 +3,7 @@ import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec, type Anchor, type FitStyle } from '@choudo/core/domain/fit';
 import { findGarment, GARMENTS, publicGarments, type CatalogueScope, type Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import { fullBody, type BodyRecord } from '@choudo/core/domain/sizes';
+import { fullBody, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import { MascotHeadContext } from './ui/components/Mannequin/MascotHead';
 import { BRAND_PRODUCTS } from './links/brandFeed';
@@ -141,6 +141,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
     },
   );
   const model = useMemo(() => (body ? estimateBody(body) : null), [body]);
+  const shop = useMemo(() => (body ? shopBody(body) : null), [body]);
   const closet = useCloset();
   const { here, open, replace, close } = useBackStack<Place>({ tab: openingTab(hasBrandFeed), item: null, screen: 'tabs' });
   const { tab, item, screen } = here;
@@ -172,7 +173,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
     );
   }
 
-  if (!body || !model || screen === 'body') {
+  if (!body || !model || !shop || screen === 'body') {
     return (
       <BodyScreen
         initial={body}
@@ -233,6 +234,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
           key={item.id}
           item={item}
           model={model}
+          shop={shop}
           preference={preference}
           units={units}
           candidates={candidates}
@@ -251,6 +253,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         {tab === 'check' && (
           <Check
             model={model}
+            shop={shop}
             preference={preference}
             units={units}
             hasFitReference={preference.source === 'anchor'}
@@ -324,6 +327,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             catalogue={catalogue}
             onCatalogueChange={setCatalogue}
             body={body}
+            shop={shop}
             preference={preference}
             units={units}
             garments={garments}
@@ -341,6 +345,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             section={savedSection}
             onSectionChange={setSavedSection}
             body={body}
+            shop={shop}
             preference={preference}
             garments={withLinks}
             brandProducts={savedProducts}

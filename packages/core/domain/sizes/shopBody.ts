@@ -37,7 +37,7 @@ const WORN_SHARE = 0.8;
 export const PART_KEY = { bust: 'chestCm', waist: 'waistCm', hips: 'hipsCm' } as const satisfies Record<BodyMeasure, string>;
 
 /** The kind of piece that says most about each part. A dress size fills in where she didn't give one. */
-const KIND_FOR: Record<BodyMeasure, PieceKind> = { bust: 'top', waist: 'bottoms', hips: 'bottoms' };
+export const KIND_FOR: Record<BodyMeasure, PieceKind> = { bust: 'top', waist: 'bottoms', hips: 'bottoms' };
 
 /**
  * What a size she wears says about one part (cm): the number printed for it, or the middle of

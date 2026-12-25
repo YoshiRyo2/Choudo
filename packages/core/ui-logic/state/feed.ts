@@ -6,9 +6,10 @@
  * stored list stays as long as the catalogue at most.
  */
 
-import type { BodyModel, BodyType } from '../../domain/body';
+import type { BodyType } from '../../domain/body';
 import type { CatalogueScope, Garment, GarmentCategory } from '../../domain/garments';
 import { BODY_CHARTS, pieceType, type BrandProduct, type PieceKind } from '../../domain/links';
+import type { ShopBody } from '../../domain/sizes';
 import { brandChartAnswer } from '../brandText';
 import { needsBetterFit } from '../itemText';
 import type { Swipe } from './stored';
@@ -61,9 +62,19 @@ export function mixFeed<G, P extends Pick<BrandProduct, 'chartKey' | 'publishedA
   return Array.from({ length: longest }, (_, i) => queues.flatMap((q) => q.slice(i, i + 1))).flat();
 }
 
-/** The feed with the brand products you can't get in your size (sold out, or not made in it) after every other card. */
-export function outOfSizeLast<G extends object, P extends Pick<BrandProduct, 'sizesInStock'>>(feed: readonly (G | P)[], sizeFor: (product: P) => string): (G | P)[] {
-  const outOfSize = (item: G | P) => 'sizesInStock' in item && !(item as P).sizesInStock.includes(sizeFor(item as P));
+/**
+ * The feed with the brand products you can't get in your size (sold out, or not made in it) after every other
+ * card. `sizeFor` gives null for one we can't size yet: nobody knows, so it keeps its place.
+ */
+export function outOfSizeLast<G extends object, P extends Pick<BrandProduct, 'sizesInStock'>>(
+  feed: readonly (G | P)[],
+  sizeFor: (product: P) => string | null,
+): (G | P)[] {
+  const outOfSize = (item: G | P) => {
+    if (!('sizesInStock' in item)) return false;
+    const size = sizeFor(item as P);
+    return size !== null && !(item as P).sizesInStock.includes(size);
+  };
   return [...feed.filter((item) => !outOfSize(item)), ...feed.filter(outOfSize)];
 }
 
@@ -73,20 +84,20 @@ const KIND_CATEGORY: Record<PieceKind, GarmentCategory> = { top: 'top', dress: '
 export const categoryOf = (item: Garment | BrandProduct): GarmentCategory => ('chartKey' in item ? KIND_CATEGORY[item.kind] : item.category);
 
 /** Whether you can buy a product in your size (and it isn't one that may be loose). */
-function inYourSize(product: BrandProduct, model: BodyModel): boolean {
-  const answer = brandChartAnswer(product, model);
+function inYourSize(product: BrandProduct, body: ShopBody): boolean {
+  const answer = brandChartAnswer(product, body);
   return answer.kind === 'size' && !answer.loose && product.sizesInStock.includes(answer.size);
 }
 
 /** Other products of the same kind you can buy in your size (none that may be loose), in the candidates' order. */
-export function alsoFits(item: BrandProduct, candidates: readonly BrandProduct[], model: BodyModel, n = 3): BrandProduct[] {
-  return candidates.filter((p) => p.id !== item.id && p.kind === item.kind && inYourSize(p, model)).slice(0, n);
+export function alsoFits(item: BrandProduct, candidates: readonly BrandProduct[], body: ShopBody, n = 3): BrandProduct[] {
+  return candidates.filter((p) => p.id !== item.id && p.kind === item.kind && inYourSize(p, body)).slice(0, n);
 }
 
 const cents = (price: { amount: number }) => Math.round(price.amount * 100);
 
 /** Products of the same type at least 20% cheaper that you can buy in your size, the closest in price first. */
-export function similarForLess(item: BrandProduct, candidates: readonly BrandProduct[], model: BodyModel, n = 3): BrandProduct[] {
+export function similarForLess(item: BrandProduct, candidates: readonly BrandProduct[], body: ShopBody, n = 3): BrandProduct[] {
   const { price } = item;
   if (!price) return [];
   const type = pieceType(item);
@@ -94,7 +105,7 @@ export function similarForLess(item: BrandProduct, candidates: readonly BrandPro
   if (type === item.kind && type !== 'top') return [];
   return candidates
     .flatMap((p) => (p.price && p.price.currency === price.currency ? [{ p, cents: cents(p.price) }] : []))
-    .filter((c) => c.p.id !== item.id && c.cents * 10 <= cents(price) * 8 && c.p.kind === item.kind && pieceType(c.p) === type && inYourSize(c.p, model))
+    .filter((c) => c.p.id !== item.id && c.cents * 10 <= cents(price) * 8 && c.p.kind === item.kind && pieceType(c.p) === type && inYourSize(c.p, body))
     .sort((a, b) => b.cents - a.cents)
     .slice(0, n)
     .map((c) => c.p);
@@ -112,9 +123,9 @@ export const catalogueMatch = (piece: Pick<LinkedPiece, 'chartKey' | 'handle'>, 
   candidates.find((p) => isPiece(p, piece)) ?? null;
 
 /** Other products of the same kind where every measurement lands in one size you can buy, in the candidates' order. */
-export function betterFits(piece: LinkedPiece, candidates: readonly BrandProduct[], model: BodyModel, n = 4): BrandProduct[] {
+export function betterFits(piece: LinkedPiece, candidates: readonly BrandProduct[], body: ShopBody, n = 4): BrandProduct[] {
   const fits = (p: BrandProduct) => {
-    const answer = brandChartAnswer(p, model);
+    const answer = brandChartAnswer(p, body);
     return answer.kind === 'size' && !needsBetterFit(answer) && p.sizesInStock.includes(answer.size);
   };
   return candidates.filter((p) => p.kind === piece.kind && !isPiece(p, piece) && fits(p)).slice(0, n);

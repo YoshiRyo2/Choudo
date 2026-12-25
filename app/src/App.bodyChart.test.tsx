@@ -108,7 +108,8 @@ it('a Princess Polly dress: the size by their chart, why, fair confidence, their
   expect(card().getByRole('button', { name: 'Not a dress?' })).toBeTruthy();
   expect(card().getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
   expect(card().getByText('Your bust, waist and hips are all in their US 4.')).toBeTruthy();
-  expect(trust()).toBe('Fair confidence: based on Princess Polly’s body chart, not this piece’s own measurements.');
+  expect(trust()).toBe('Fair confidence, from your measurements.');
+  expect(card().getByText('Based on Princess Polly’s body chart, not this piece’s own measurements.')).toBeTruthy();
   // No cm-of-room line, no percentages.
   expect(screen.getByTestId('body-chart-result').textContent).not.toMatch(/cm|%/);
 
@@ -156,7 +157,7 @@ it('an Edikted style code: asks what kind of piece; a rough guess from height an
   expect(card().getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
   // The estimated waist isn't used, so only the hips count toward the guess.
   expect(card().getByText(/Your waist is estimated, so it isn’t used\. Add your waist to count it\.$/)).toBeTruthy();
-  expect(trust()).toBe('Rough guess: your hips are estimated from height and weight. Add your measurement');
+  expect(trust()).toBe('Rough guess, from your height and weight. Add your measurement');
   expect(card().getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
   expect(card().getByRole('button', { name: 'Not bottoms?' })).toBeTruthy();
 
@@ -286,7 +287,7 @@ describe('men’s pieces and men’s bodies: every chart here is a women’s one
     expect(sizeRow()).toBeNull();
     fireEvent.click(whose('Women’s'));
     expect(card().getByText(/^By Alo Yoga’s chart, you’re an? /)).toBeTruthy();
-    expect(trust()).toBe('Rough guess: your bust is estimated from height and weight. Add your measurement');
+    expect(trust()).toBe('Rough guess, from your height and weight. Add your measurement');
   });
 
   it('asks whose it is before what kind it is, one question at a time', async () => {

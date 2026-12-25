@@ -6,6 +6,7 @@ import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import { shopBody } from '@choudo/core/domain/sizes';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { track } from '../analytics';
 import { FitFeedbackProvider } from '../state/fitFeedback';
@@ -32,15 +33,18 @@ const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => (
   publishedAt: '2026-11-28T18:00:00.000Z',
   ...more,
 });
-const bust = (chestCm: number, overrides: BodyInput['overrides'] = {}) =>
-  estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm, ...overrides } });
+/** What the page takes for a body: the fit engine's model, and what a brand's chart goes by. */
+const bust = (chestCm: number, overrides: BodyInput['overrides'] = {}) => {
+  const body: BodyInput = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm, ...overrides } };
+  return { model: estimateBody(body), shop: shopBody(body) };
+};
 const bustM = bust(87);
 
 type Props = Parameters<typeof ItemPage>[0];
 const show = (more: Partial<Props> = {}) => {
   const props: Props = {
     item: product(1),
-    model: bustM,
+    ...bustM,
     preference: preferenceSpec(null, null),
     units: 'metric',
     candidates: [],
@@ -120,12 +124,22 @@ describe('a brand product', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Lace Top 1');
     expect(pressed()).toBe('M');
     expect(tag()).toBe('M your size');
-    expect(screen.getByText(brandSizeLine(product(1), bustM, 'M'))).toBeTruthy();
-    expect(document.body.textContent).toContain('Fair confidence: based on Edikted’s body chart, not this piece’s own measurements.');
+    expect(screen.getByText(brandSizeLine(product(1), bustM.shop, 'M'))).toBeTruthy();
+    expect(document.body.textContent).toContain('Fair confidence, from your measurements.');
     expect(screen.getByText('Photo: Edikted, shown unchanged')).toBeTruthy();
     expect(screen.getByText('$34.50')).toBeTruthy();
     expect(screen.getByText('Your measurements never leave your phone.')).toBeTruthy();
     expect(vi.mocked(track).mock.calls).toEqual([['item-opened']]);
+  });
+
+  it('a kind we can’t size yet: asks for what’s missing, with no size, sizes or suggestions; Shop still works', () => {
+    const skirt = (n: number) => product(n, { kind: 'bottoms', title: `Lace Skirt ${n}` });
+    show({ item: skirt(1), shop: shopBody({ bodyType: 'womens', overrides: { chestCm: 87 } }), candidates: [skirt(2)] });
+    expect(screen.getByText('Add your waist or hips')).toBeTruthy();
+    expect(tag()).toBeUndefined();
+    expect(screen.queryByRole('group', { name: 'Sizes' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/confidence|Rough guess|for you|fits you/);
+    expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
   });
 
   it('another size changes the tag, the sentence and the shop button', () => {
@@ -140,7 +154,7 @@ describe('a brand product', () => {
   });
 
   it('bigger than it comes in: no tag, every size too small, and why no size is yours', () => {
-    show({ model: bust(104) });
+    show({ ...bust(104) });
     expect(tag()).toBeUndefined();
     expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
     expect(screen.getByText('Bigger than this piece’s largest size (XL) by their chart.')).toBeTruthy();
@@ -152,10 +166,10 @@ describe('a brand product', () => {
   });
 
   it('bigger than it comes in: opens on the largest size, the closest, even sold out', () => {
-    show({ model: bust(104) });
+    show({ ...bust(104) });
     expect(pressed()).toBe('XL');
     cleanup();
-    show({ model: bust(104), item: product(1, { sizesInStock: ['S', 'M'] }) });
+    show({ ...bust(104), item: product(1, { sizesInStock: ['S', 'M'] }) });
     expect(pressed()).toBe('XL, sold out');
   });
 

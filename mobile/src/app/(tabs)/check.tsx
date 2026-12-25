@@ -34,6 +34,7 @@ export default function CheckRoute() {
   return (
     <CheckScreen
       model={wardrobe.model}
+      shop={wardrobe.shop}
       preference={wardrobe.preference}
       units={wardrobe.units}
       hasFitReference={wardrobe.preference.source === 'anchor'}

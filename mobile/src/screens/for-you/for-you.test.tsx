@@ -4,6 +4,7 @@ import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { catalogueFor, GARMENTS, type Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import { shopBody } from '@choudo/core/domain/sizes';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -17,6 +18,7 @@ import { ForYou, type ForYouProps } from './index';
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 83 } };
 const body = bustBody(87);
 const model = estimateBody(body);
+const shop = shopBody(body);
 const preference = preferenceSpec(null, null);
 const top = fakeProduct(1);
 const dress = fakeProduct(2, { title: 'Slip Dress 2', kind: 'dress' });
@@ -36,6 +38,7 @@ function Harness({ garments = matching, brandProducts = [top, dress], ...handler
       catalogue={catalogue}
       onCatalogueChange={setCatalogue}
       model={model}
+      shop={shop}
       body={body}
       preference={preference}
       units="imperial"

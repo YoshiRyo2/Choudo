@@ -3,6 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
 import { BrandPhoto } from '../../components/BrandPhoto';
 import { GarmentBadge } from '../../components/GarmentBadge';
@@ -20,6 +21,8 @@ type Filter = 'all' | GarmentCategory;
 
 interface LikedTabProps {
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   /** Every garment the app may show: likes for any other (a sample on the public site, or gone) are skipped. */
   garments: readonly Garment[];
@@ -45,7 +48,7 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 const FILTER_WORD: Record<Filter, string> = { all: 'garments', top: 'tops', bottom: 'bottoms', outer: 'jackets', onepiece: 'dresses' };
 
 /** Everything you've liked, newest first, filterable by tops, bottoms, jackets and dresses. */
-export function LikedTab({ model, preference, garments, brandProducts, likedIds, onOpen, onUnlike, folderCount, onFolders, onOpenDiscover }: LikedTabProps) {
+export function LikedTab({ model, shop, preference, garments, brandProducts, likedIds, onOpen, onUnlike, folderCount, onFolders, onOpenDiscover }: LikedTabProps) {
   const [picked, setFilter] = useState<Filter>('all');
   // Likes for garments the catalogue doesn't show (gone, or a sample on the public site) are skipped; storage keeps them.
   const liked = shownLikes<Garment | BrandProduct>(likedIds, [...garments, ...brandProducts]);
@@ -81,7 +84,7 @@ export function LikedTab({ model, preference, garments, brandProducts, likedIds,
       ) : (
         <ul className="tile-grid">
           {shown.map((g) => {
-            if ('chartKey' in g) return <BrandTile key={g.id} product={g} model={model} onOpen={() => onOpen(g)} onUnlike={onUnlike} />;
+            if ('chartKey' in g) return <BrandTile key={g.id} product={g} shop={shop} onOpen={() => onOpen(g)} onUnlike={onUnlike} />;
             const { fit, recommended } = suggestedFit(model, g, preference);
             const verdict = verdictLine(garmentOdds(model, g, preference), fit.sizeLabel, g);
             return (
@@ -108,9 +111,9 @@ export function LikedTab({ model, preference, garments, brandProducts, likedIds,
 }
 
 /** A liked brand product: its photo, your size by the brand's chart, and where to buy it. */
-function BrandTile({ product, model, onOpen, onUnlike }: { product: BrandProduct; model: BodyModel; onOpen: () => void; onUnlike: (id: string) => void }) {
+function BrandTile({ product, shop, onOpen, onUnlike }: { product: BrandProduct; shop: ShopBody; onOpen: () => void; onUnlike: (id: string) => void }) {
   const brand = BODY_CHARTS[product.chartKey].name;
-  const answer = brandAnswer(product, model);
+  const answer = brandAnswer(product, shop);
   return (
     <li className="tile">
       <button type="button" className="tile__main" onClick={onOpen}>

@@ -1,6 +1,7 @@
 import { AccessibilityInfo, Keyboard } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { estimateBody } from '@choudo/core/domain/body';
+import { shopBody } from '@choudo/core/domain/sizes';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { parseProductLink, readyFetchedGarment, uniqloToSeedGarment, type UniqloLink } from '@choudo/core/domain/links';
 import sizeChart from '@choudo/core/domain/links/__fixtures__/uniqlo-size-charts-E424873-000.json';
@@ -21,6 +22,7 @@ const tee: ReadyFetched = { garment: readyFetchedGarment(converted.garment)!, pr
 async function show(state: CheckState = { kind: 'idle' }, more: Partial<CheckScreenProps> = {}) {
   const props: CheckScreenProps = {
     model: estimateBody({ heightCm: 163, weightKg: 56, bodyType: 'womens' }),
+    shop: shopBody({ heightCm: 163, weightKg: 56, bodyType: 'womens' }),
     preference: preferenceSpec(null, null),
     units: 'metric',
     hasFitReference: false,

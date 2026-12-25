@@ -3,6 +3,7 @@ import type { BodyModel, BodyType } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { bodyChartText, brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
@@ -17,6 +18,8 @@ import './Check.css';
 
 export interface CheckProps {
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   units: UnitSystem;
   hasFitReference: boolean;
@@ -50,6 +53,7 @@ export interface CheckProps {
  */
 export function Check({
   model,
+  shop,
   preference,
   units,
   hasFitReference,
@@ -148,7 +152,7 @@ export function Check({
           link={state.link}
           told={state.told}
           onTell={onTell}
-          model={model}
+          shop={shop}
           candidates={candidates}
           onOpenItem={onOpenItem}
           onEditBody={onEditBody}

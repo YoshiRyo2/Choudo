@@ -3,6 +3,7 @@ import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { AboutSheet } from '../components/AboutSheet';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { resolveOutfit } from '@choudo/core/ui-logic/state/outfit';
@@ -27,6 +28,8 @@ interface ClosetProps {
   section: ClosetTab;
   onSectionChange: (section: ClosetTab) => void;
   body: BodyInput;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   /** Every garment the app may show (`publicGarments`): likes, folders and outfits that point elsewhere are skipped. */
   garments: readonly Garment[];
@@ -45,6 +48,7 @@ export function Closet({
   section: tab,
   onSectionChange: setTab,
   body,
+  shop,
   preference,
   garments,
   brandProducts,
@@ -87,6 +91,7 @@ export function Closet({
       {tab === 'liked' && (
         <LikedTab
           model={model}
+          shop={shop}
           preference={preference}
           garments={garments}
           brandProducts={brandProducts}

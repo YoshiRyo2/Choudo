@@ -3,7 +3,8 @@ import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { catalogueFor, type CatalogueScope, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer } from '@choudo/core/ui-logic/brandText';
+import type { ShopBody } from '@choudo/core/domain/sizes';
+import { brandAnswer, sizeToFind } from '@choudo/core/ui-logic/brandText';
 import { catalogueToggle, endOfMatchingFeedText } from '@choudo/core/ui-logic/catalogueText';
 import { brandFeedCard, garmentFeedCard, sizedForText } from '@choudo/core/ui-logic/feedCard';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
@@ -21,6 +22,8 @@ interface ForYouProps {
   catalogue: CatalogueScope;
   onCatalogueChange: (scope: CatalogueScope) => void;
   body: BodyInput;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   units: UnitSystem;
   /** Every garment the app may show (`publicGarments`: no samples on the public site). */
@@ -53,6 +56,7 @@ export function ForYou({
   catalogue,
   onCatalogueChange,
   body,
+  shop,
   preference,
   units,
   garments,
@@ -69,7 +73,7 @@ export function ForYou({
   const [feed] = useState(() => {
     const brands = brandProductsFor(brandProducts, body.bodyType, catalogue);
     const mixed = buildFeed<Garment | BrandProduct>(mixFeed(catalogueFor(garments, body.bodyType, catalogue), brands), closet.swipes);
-    return outOfSizeLast<Garment, BrandProduct>(mixed, (product) => brandAnswer(product, model).size);
+    return outOfSizeLast<Garment, BrandProduct>(mixed, (product) => sizeToFind(product, shop));
   });
   const [filter, setFilter] = useState<Filter>('all');
   const [count, setCount] = useState(PAGE);
@@ -116,8 +120,8 @@ export function ForYou({
 
       <ul className="for-you__grid" aria-label="Clothes">
         {shown.map((item) => {
-          const card = 'chartKey' in item ? brandFeedCard(item, model) : garmentFeedCard(item, model, preference);
-          const size = 'chartKey' in item ? brandAnswer(item, model).size : suggestedFit(model, item, preference).fit.sizeLabel;
+          const card = 'chartKey' in item ? brandFeedCard(item, shop) : garmentFeedCard(item, model, preference);
+          const size = 'chartKey' in item ? brandAnswer(item, shop).size : suggestedFit(model, item, preference).fit.sizeLabel;
           return (
             <FeedCard
               key={item.id}

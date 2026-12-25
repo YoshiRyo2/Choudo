@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { BodyModel } from '@choudo/core/domain/body';
 import { BODY_CHARTS, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer } from '@choudo/core/ui-logic/brandText';
 import { BETTER_FITS_TEXT } from '@choudo/core/ui-logic/checkText';
 import { forYouLine } from '@choudo/core/ui-logic/itemText';
@@ -11,7 +11,7 @@ import { colors, fonts, radius, spacing } from '@/theme';
 export interface BetterFitsProps {
   items: readonly BrandProduct[];
   kind: PieceKind;
-  model: BodyModel;
+  shop: ShopBody;
   onOpenItem: (item: BrandProduct) => void;
 }
 
@@ -19,7 +19,7 @@ export interface BetterFitsProps {
 const GAP = 12;
 
 /** Pieces like the pasted one that fit you in one size (the website's BetterFits): two to a row, each opening its item page. */
-export function BetterFits({ items, kind, model, onOpenItem }: BetterFitsProps) {
+export function BetterFits({ items, kind, shop, onOpenItem }: BetterFitsProps) {
   const { width } = useWindowDimensions();
   // The Check screen's 16 pt edges.
   const cell = (width - 2 * spacing.md - GAP) / 2;
@@ -34,7 +34,7 @@ export function BetterFits({ items, kind, model, onOpenItem }: BetterFitsProps) 
       <View style={styles.grid}>
         {items.map((item) => {
           const brand = BODY_CHARTS[item.chartKey].name;
-          const line = forYouLine(brandAnswer(item, model).size);
+          const line = forYouLine(brandAnswer(item, shop).size);
           return (
             <Pressable
               key={item.id}

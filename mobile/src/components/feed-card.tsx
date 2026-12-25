@@ -24,7 +24,7 @@ export interface FeedCardProps {
 
 /** What VoiceOver reads after the name: the size, the fit line, and how far to trust it. */
 export function feedCardValue(card: Card): string {
-  return [card.tag && `${card.tag}, for you.`, card.price, card.line, TRUST_WORD[card.trust].word].filter(Boolean).join(' ');
+  return [card.tag && `${card.tag}, for you.`, card.price, card.line, card.trust && TRUST_WORD[card.trust].word].filter(Boolean).join(' ');
 }
 
 /**
@@ -34,7 +34,7 @@ export function feedCardValue(card: Card): string {
 export function FeedCard({ item, card, saved, onOpen, onSave, height }: FeedCardProps) {
   const brand = card?.brand ?? ('chartKey' in item ? BODY_CHARTS[item.chartKey].name : item.brand);
   const name = card?.name ?? ('chartKey' in item ? item.title : item.name);
-  const trust = card && TRUST_WORD[card.trust];
+  const trust = card?.trust && TRUST_WORD[card.trust];
   return (
     <View>
       <Pressable
@@ -54,10 +54,10 @@ export function FeedCard({ item, card, saved, onOpen, onSave, height }: FeedCard
           {card?.price && <Text style={[styles.small, styles.num]}>{card.price}</Text>}
         </View>
         <Text style={styles.name}>{name}</Text>
-        {card && trust ? (
+        {card ? (
           <>
             <Text style={styles.line}>{card.line}</Text>
-            <Text style={[styles.trust, { color: toneColor[trust.tone] }]}>{trust.word}</Text>
+            {trust && <Text style={[styles.trust, { color: toneColor[trust.tone] }]}>{trust.word}</Text>}
           </>
         ) : (
           // Bars the height of the two lines, so nothing jumps when they arrive.

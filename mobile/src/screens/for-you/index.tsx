@@ -6,7 +6,8 @@ import type { BodyInput, BodyModel, BodyType } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { catalogueFor, type CatalogueScope, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer } from '@choudo/core/ui-logic/brandText';
+import type { ShopBody } from '@choudo/core/domain/sizes';
+import { sizeToFind } from '@choudo/core/ui-logic/brandText';
 import { catalogueToggle, endOfMatchingFeedText } from '@choudo/core/ui-logic/catalogueText';
 import { sizedForText } from '@choudo/core/ui-logic/feedCard';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
@@ -29,6 +30,8 @@ export interface ForYouProps {
   catalogue: CatalogueScope;
   onCatalogueChange: (scope: CatalogueScope) => void;
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   body: BodyInput;
   preference: PreferenceSpec;
   units: UnitSystem;
@@ -82,11 +85,11 @@ function buildForYouFeed(
   bodyType: BodyType,
   catalogue: CatalogueScope,
   closet: Closet,
-  model: BodyModel,
+  shop: ShopBody,
 ): FeedItem[] {
   const brands = brandProductsFor(brandProducts, bodyType, catalogue);
   const mixed = buildFeed<FeedItem>(mixFeed(catalogueFor(garments, bodyType, catalogue), brands), closet.swipes);
-  return outOfSizeLast<Garment, BrandProduct>(mixed, (product) => brandAnswer(product, model).size);
+  return outOfSizeLast<Garment, BrandProduct>(mixed, (product) => sizeToFind(product, shop));
 }
 
 /** For you (the website's ForYou): clothes from every brand, each with your size pinned to its photo. */
@@ -94,6 +97,7 @@ export function ForYou({
   catalogue,
   onCatalogueChange,
   model,
+  shop,
   body,
   preference,
   units,
@@ -112,7 +116,7 @@ export function ForYou({
     key: feedKey,
     catalogue,
     bodyType: body.bodyType,
-    items: buildForYouFeed(garments, brandProducts, body.bodyType, catalogue, closet, model),
+    items: buildForYouFeed(garments, brandProducts, body.bodyType, catalogue, closet, shop),
   });
   // Fixed until the route asks for a new one or the scope changes, so saving never reshuffles it.
   const [feed, setFeed] = useState(build);
@@ -188,10 +192,10 @@ export function ForYou({
       </View>
 
       {swiping ? (
-        <Deck items={matching} model={model} preference={preference} closet={closet} onOpenItem={onOpenItem} end={end} active={active} room={room} />
+        <Deck items={matching} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} end={end} active={active} room={room} />
       ) : (
         <>
-          <Grid items={shown} model={model} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
+          <Grid items={shown} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
           {shown.length < matching.length ? (
             <View style={styles.more}>
               <Button title="Show more" variant="outline" onPress={() => setCount(count + PAGE)} />

@@ -6,6 +6,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopSize, sizeTagNote, tryInFittingRoom } from '@choudo/core/ui-logic/itemText';
@@ -31,6 +32,8 @@ import { BrandFit } from './brand-fit';
 export interface ItemPageProps {
   item: Garment | BrandProduct;
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   units: UnitSystem;
   /** The brand products "Also fits you" picks from. */
@@ -58,15 +61,15 @@ export function ItemPage({ item, ...props }: ItemPageProps) {
 type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
-function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
-  const suggested = brandAnswer(product, model).size;
+function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
+  const suggested = brandAnswer(product, shop).size;
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(suggested) ? suggested : null;
-  const places = brandChartAnswer(product, model);
+  const places = brandChartAnswer(product, shop);
   // Too big for every size: the largest is the closest.
   const [size, setSize] = useState(yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!)));
   const brand = BODY_CHARTS[product.chartKey].name;
-  const others = alsoFits(product, candidates, model);
+  const others = alsoFits(product, candidates, shop);
 
   return (
     <ItemFrame
@@ -83,7 +86,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       saved={saved}
       onToggleSave={() => onToggleSave(size)}
       onBack={onBack}>
-      <BrandFit product={product} model={model} yours={yours} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
+      <BrandFit product={product} shop={shop} yours={yours} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <View style={styles.shop}>
         <ShopButton product={product} size={yours === null ? undefined : shopSize(size, product.sizesInStock)} stretch />
         <ThemedText variant="small" tone="muted">
@@ -91,13 +94,13 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
         </ThemedText>
         <FitFeedback productId={product.id} />
       </View>
-      {others.length > 0 && <AlsoFits others={others} model={model} onOpen={onOpen} />}
+      {others.length > 0 && <AlsoFits others={others} shop={shop} onOpen={onOpen} />}
     </ItemFrame>
   );
 }
 
 /** Up to three other pieces of the same kind you can buy in your size. */
-function AlsoFits({ others, model, onOpen }: { others: readonly BrandProduct[]; model: BodyModel; onOpen: (item: BrandProduct) => void }) {
+function AlsoFits({ others, shop, onOpen }: { others: readonly BrandProduct[]; shop: ShopBody; onOpen: (item: BrandProduct) => void }) {
   const { width } = useWindowDimensions();
   const cell = (width - 2 * 20 - 2 * 12) / 3;
   return (
@@ -108,7 +111,7 @@ function AlsoFits({ others, model, onOpen }: { others: readonly BrandProduct[]; 
       <View style={styles.alsoRow}>
         {others.map((other) => {
           const brand = BODY_CHARTS[other.chartKey].name;
-          const line = forYouLine(brandAnswer(other, model).size);
+          const line = forYouLine(brandAnswer(other, shop).size);
           return (
             <Pressable
               key={other.id}

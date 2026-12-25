@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { estimateBody, type BodyInput } from '../domain/body';
-import { inchesToCm, type BrandProduct } from '../domain/links';
-import { brandAnswer, priceText, shopAtText, shownPrice, soldOutSizes } from './brandText';
+import type { BodyInput } from '../domain/body';
+import { inchesToCm, PIECE_KINDS, type BrandProduct } from '../domain/links';
+import { offeredSizes, pageChart, SHOP_ORDER, shopBody, shopSize, type BodyRecord, type WornFit } from '../domain/sizes';
+import { brandAnswer, brandChartAnswer, brandTrust, priceText, shopAtText, shownPrice, soldOutSizes } from './brandText';
 
 /** FAKE: a made-up product, sized by Princess Polly's real chart. */
 const dress: BrandProduct = {
@@ -18,7 +19,7 @@ const dress: BrandProduct = {
   publishedAt: '2026-11-28T18:00:00.000Z',
 };
 const inches = (chest: number, waist: number, hips: number, bodyType: BodyInput['bodyType'] = 'womens') =>
-  estimateBody({ heightCm: 165, weightKg: 58, bodyType, overrides: { chestCm: inchesToCm(chest), waistCm: inchesToCm(waist), hipsCm: inchesToCm(hips) } });
+  shopBody({ heightCm: 165, weightKg: 58, bodyType, overrides: { chestCm: inchesToCm(chest), waistCm: inchesToCm(waist), hipsCm: inchesToCm(hips) } });
 
 describe('brandAnswer', () => {
   it('the size by the chart, in the Check tab’s words, with fair confidence', () => {
@@ -26,18 +27,19 @@ describe('brandAnswer', () => {
       size: 'US 4',
       headline: 'By Princess Polly’s chart, you’re a US 4',
       notes: [],
-      trust: { level: 'fair', line: 'Fair confidence: based on Princess Polly’s body chart, not this piece’s own measurements.' },
+      need: null,
+      trust: { level: 'fair', lead: 'Fair confidence', rest: ', from your measurements.' },
     });
   });
 
   it('a rough guess when a measurement it used is estimated', () => {
-    const { trust } = brandAnswer(dress, estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens' }));
-    expect(trust).toEqual({ level: 'rough', line: 'Rough guess: your bust and hips are estimated from height and weight.' });
+    const { trust } = brandAnswer(dress, shopBody({ heightCm: 165, weightKg: 58, bodyType: 'womens' }));
+    expect(trust).toEqual({ level: 'rough', lead: 'Rough guess', rest: ', from your height and weight.' });
   });
 
   it('reads a chart printed in cm as cm (Oh Polly alpha: 88 cm at the bust is an S)', () => {
     const top: BrandProduct = { ...dress, id: 'ohpolly:1', chartKey: 'ohpolly-alpha', handle: 'x-top', kind: 'top', sizes: ['XS', 'S', 'M'], sizesInStock: ['XS', 'S', 'M'] };
-    const body = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88, waistCm: 68, hipsCm: 96 } });
+    const body = shopBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88, waistCm: 68, hipsCm: 96 } });
     expect(brandAnswer(top, body).size).toBe('S');
   });
 
@@ -71,9 +73,52 @@ describe('brandAnswer', () => {
       size: 'US 4',
       headline: 'By Princess Polly’s women’s chart, you’re a US 4',
       notes: [],
-      trust: { level: 'rough', line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.' },
+      need: null,
+      trust: { level: 'rough', lead: 'Rough guess', rest: ': this is a women’s chart, and you’re sized in men’s clothes.' },
     });
   });
+
+  it('a kind we can’t size yet: asks for what’s missing, with no size and nothing about how sure it is', () => {
+    const bustOnly = shopBody({ bodyType: 'womens', overrides: { chestCm: 88 } });
+    expect(brandAnswer(dress, bustOnly)).toEqual({ size: '', headline: 'Add your waist or hips', notes: [], need: 'waist-or-hips', trust: null });
+    expect(brandAnswer({ ...dress, kind: 'top' }, shopBody({ bodyType: 'womens' }))).toMatchObject({ size: '', headline: 'Add your bust', need: 'bust' });
+    expect(brandTrust(dress, bustOnly)).toBeNull();
+  });
+});
+
+it('the page and a piece sold in every size agree: every shop, kind, size and fit', () => {
+  const others: Omit<BodyRecord, 'bodyType'>[] = [
+    {},
+    { heightCm: 165.1, weightKg: 64.9 },
+    { overrides: { chestCm: 88, waistCm: 71, hipsCm: 100 } },
+  ];
+  const seen = new Set<string>();
+  for (const shop of SHOP_ORDER) {
+    const chart = pageChart(shop);
+    const sizes = offeredSizes(chart);
+    for (const told of PIECE_KINDS) {
+      for (const size of sizes) {
+        for (const fit of ['right', 'tight', 'loose'] satisfies WornFit[]) {
+          for (const other of others) {
+            const body = shopBody({ bodyType: 'womens', ...other, worn: [{ shop, kind: told, size, fit }] });
+            for (const kind of PIECE_KINDS) {
+              const cell = shopSize(shop, kind, body);
+              const answer = brandChartAnswer({ chartKey: chart.key, handle: 'x', kind, sizes }, body);
+              const same =
+                answer.kind === 'missing'
+                  ? answer
+                  : answer.kind === 'too-big'
+                    ? { kind: 'stops', largest: answer.largest }
+                    : { kind: 'size', size: answer.size, own: answer.own !== undefined };
+              expect(cell, `${shop} ${told} ${size} ${fit}, ${kind}`).toEqual(same);
+              seen.add(cell.kind);
+            }
+          }
+        }
+      }
+    }
+  }
+  expect([...seen].sort()).toEqual(['missing', 'size', 'stops']);
 });
 
 describe('a saved product that’s no longer listed', () => {

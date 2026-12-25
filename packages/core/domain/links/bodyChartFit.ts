@@ -6,6 +6,7 @@
  */
 
 import type { BodyType } from '../body';
+import type { WornFit } from '../sizes';
 import { chartSizesCm, soldSizes, type BodyChart, type BodyMeasure } from './bodyCharts';
 import { titleCase } from './names';
 import type { BodyChartLink } from './parse';
@@ -127,9 +128,12 @@ export interface MeasurePlace {
   measure: BodyMeasure;
   cm: number;
   place: ChartPlace;
-  /** Shown, but left out of the answer: a waist estimated from height and weight. */
+  /** Shown, but left out of the answer: a waist nobody measured. */
   unused?: true;
 }
+
+/** A measurement with the index of the size it counts toward: -1 below the chart, the size count above it. */
+export type PlacedMeasure = MeasurePlace & { index: number };
 
 export type BodyChartAnswer =
   | {
@@ -141,6 +145,8 @@ export type BodyChartAnswer =
       places: MeasurePlace[];
       /** Every measurement needs a smaller size than the piece comes in: the smallest one may be loose. */
       loose: boolean;
+      /** The size she told us she wears there, when that decided (chartAnswer in domain/sizes). */
+      own?: { size: string; fit: WornFit };
     }
   | {
       kind: 'too-big';
@@ -170,8 +176,10 @@ export function measureRanges(chart: Pick<BodyChart, 'sizes' | 'unit'>, measure:
   });
 }
 
-/** Where a value falls, and the index of the size it counts toward (-1 below the chart, the size count above it). */
-function placeOn(ranges: readonly (readonly [number, number])[], labels: readonly string[], cm: number): { place: ChartPlace; index: number } {
+/** Where a measurement falls on the chart. */
+export function placeByCm(chart: Pick<BodyChart, 'sizes' | 'unit'>, measure: BodyMeasure, cm: number): Pick<PlacedMeasure, 'place' | 'index'> {
+  const ranges = measureRanges(chart, measure);
+  const labels = chart.sizes.map((s) => s.label);
   const n = ranges.length;
   if (cm < ranges[0]![0] - EDGE_TOLERANCE_CM) return { place: { at: 'below', smallest: labels[0]! }, index: -1 };
   if (cm > ranges[n - 1]![1] + EDGE_TOLERANCE_CM) return { place: { at: 'above', largest: labels[n - 1]! }, index: n };
@@ -197,19 +205,21 @@ export function bodyChartAnswer(
   body: Partial<Record<BodyMeasure, number>>,
   estimated: readonly BodyMeasure[] = [],
 ): BodyChartAnswer | null {
-  const labels = chart.sizes.map((s) => s.label);
   const found = MEASURES_FOR[kind].flatMap((measure) => {
     const cm = body[measure];
-    return cm === undefined ? [] : [{ measure, cm, ...placeOn(measureRanges(chart, measure), labels, cm) }];
+    return cm === undefined ? [] : [{ measure, cm, ...placeByCm(chart, measure, cm) }];
   });
   if (found.length === 0) return null;
   const leaveOut = (m: BodyMeasure) => m === 'waist' && estimated.includes('waist');
-  const deciding = found.some((f) => !leaveOut(f.measure)) ? found.filter((f) => !leaveOut(f.measure)) : found;
-  const places: MeasurePlace[] = found.map(({ measure, cm, place }) =>
-    deciding.some((f) => f.measure === measure) ? { measure, cm, place } : { measure, cm, place, unused: true },
-  );
+  const othersDecide = found.some((f) => !leaveOut(f.measure));
+  return answerFromPlaces(chart, handle, found.map((f) => (othersDecide && leaveOut(f.measure) ? { ...f, unused: true } : f)));
+}
 
-  const decider = deciding.reduce((best, f) => (f.index > best.index ? f : best));
+/** The answer from where each measurement falls (at least one of them used): the largest size wins. */
+export function answerFromPlaces(chart: Pick<BodyChart, 'sizes' | 'ranges'>, handle: string, placed: readonly PlacedMeasure[]): BodyChartAnswer {
+  const labels = chart.sizes.map((s) => s.label);
+  const places: MeasurePlace[] = placed.map(({ index: _, ...place }) => place);
+  const decider = placed.filter((p) => !p.unused).reduce((best, p) => (p.index > best.index ? p : best));
   const range = soldSizes(chart, handle);
   const sold = range.sizes.map((s) => labels.indexOf(s)).filter((i) => i >= 0);
   const [first, last] = [Math.min(...sold), Math.max(...sold)];

@@ -3,6 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, brandChartAnswer, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopSize } from '@choudo/core/ui-logic/itemText';
@@ -27,6 +28,8 @@ import './ItemPage.css';
 interface ItemPageProps {
   item: Garment | BrandProduct;
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   units: UnitSystem;
   /** The brand products "Similar for less" and "Also fits you" pick from. */
@@ -52,16 +55,16 @@ export function ItemPage({ item, ...props }: ItemPageProps) {
 type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
-function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
-  const suggested = brandAnswer(product, model).size;
+function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
+  const suggested = brandAnswer(product, shop).size;
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(suggested) ? suggested : null;
-  const places = brandChartAnswer(product, model);
+  const places = brandChartAnswer(product, shop);
   // Too big for every size: the largest is the closest.
   const [size, setSize] = useState(yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!)));
   const brand = BODY_CHARTS[product.chartKey].name;
-  const cheaper = similarForLess(product, candidates, model);
-  const others = alsoFits(product, candidates.filter((p) => !cheaper.includes(p)), model);
+  const cheaper = similarForLess(product, candidates, shop);
+  const others = alsoFits(product, candidates.filter((p) => !cheaper.includes(p)), shop);
 
   return (
     <ItemFrame
@@ -79,14 +82,14 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       onToggleSave={() => onToggleSave(size)}
       onBack={onBack}
     >
-      <BrandFit product={product} model={model} yours={yours} tagged={yours !== null} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
+      <BrandFit product={product} shop={shop} yours={yours} tagged={yours !== null} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <div className="item-page__shop">
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopSize(size, product.sizesInStock)} />
         {product.unlisted && <p>{UNLISTED_NOTE}</p>}
         <p>{MEASUREMENTS_STAY}</p>
         <FitFeedback productId={product.id} />
       </div>
-      <ForLess from={product} items={cheaper} model={model} onOpenItem={onOpen} />
+      <ForLess from={product} items={cheaper} shop={shop} onOpenItem={onOpen} />
       {others.length > 0 && (
         <section className="item-page__also" aria-labelledby="also-fits">
           <h2 id="also-fits">{ALSO_FITS_YOU}</h2>
@@ -95,7 +98,7 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
               <li key={other.id}>
                 <button type="button" onClick={() => onOpen(other)}>
                   <BrandPhoto product={other} className="item-page__also-img" sizes="(min-width: 768px) 17vw, 33vw" />
-                  <span className="item-page__also-brand">{BODY_CHARTS[other.chartKey].name}</span> <span>{forYouLine(brandAnswer(other, model).size)}</span>
+                  <span className="item-page__also-brand">{BODY_CHARTS[other.chartKey].name}</span> <span>{forYouLine(brandAnswer(other, shop).size)}</span>
                 </button>
               </li>
             ))}

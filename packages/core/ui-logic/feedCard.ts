@@ -7,6 +7,7 @@ import type { BodyInput, BodyModel } from '../domain/body';
 import type { FitTone, PreferenceSpec } from '../domain/fit';
 import type { Garment } from '../domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '../domain/links';
+import type { ShopBody } from '../domain/sizes';
 import { cmToFeetInches, kgToLb } from '../domain/units';
 import { brandAnswer, priceText } from './brandText';
 import { sizeLine, verdictLine, yourSize } from './fitText';
@@ -22,7 +23,8 @@ export interface FeedCard {
   /** The size on the hang tag: your size, when you can buy it. */
   tag: string | null;
   line: string;
-  trust: ReliabilityLevel;
+  /** Null when there's no size to be sure of yet. */
+  trust: ReliabilityLevel | null;
 }
 
 /** The confidence word and its colour. A rough guess isn't a bad fit, so it stays muted. */
@@ -33,8 +35,8 @@ export const TRUST_WORD: Record<ReliabilityLevel, { word: string; tone: FitTone 
 };
 
 /** A brand's own product, sized by the brand's body chart. */
-export function brandFeedCard(product: BrandProduct, model: BodyModel): FeedCard {
-  const answer = brandAnswer(product, model);
+export function brandFeedCard(product: BrandProduct, body: ShopBody): FeedCard {
+  const answer = brandAnswer(product, body);
   const canBuy = product.sizesInStock.includes(answer.size);
   return {
     brand: BODY_CHARTS[product.chartKey].name,
@@ -43,7 +45,7 @@ export function brandFeedCard(product: BrandProduct, model: BodyModel): FeedCard
     tag: canBuy ? answer.size : null,
     // A note (may be loose, sold out) says more than the size, which the tag already shows.
     line: answer.size === '' ? answer.headline : (answer.notes.at(-1) ?? answer.headline),
-    trust: answer.trust.level,
+    trust: answer.trust?.level ?? null,
   };
 }
 

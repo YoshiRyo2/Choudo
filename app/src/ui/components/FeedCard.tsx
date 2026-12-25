@@ -16,7 +16,7 @@ interface FeedCardProps {
 
 /** One product in For you: its photo with your size pinned to it, one fit line and how far to trust it. */
 export function FeedCard({ item, card, saved, onOpen, onSave }: FeedCardProps) {
-  const trust = TRUST_WORD[card.trust];
+  const trust = card.trust && TRUST_WORD[card.trust];
   return (
     <li className="feed-card">
       <button type="button" className="feed-card__open" onClick={onOpen}>
@@ -29,7 +29,7 @@ export function FeedCard({ item, card, saved, onOpen, onSave }: FeedCardProps) {
         </span>
         <span className="feed-card__name">{card.name}</span>
         <span className="feed-card__line">{card.line}</span>
-        <span className={`feed-card__trust tone-${trust.tone}`}>{trust.word}</span>
+        {trust && <span className={`feed-card__trust tone-${trust.tone}`}>{trust.word}</span>}
       </button>
       <button type="button" className="feed-card__save" aria-pressed={saved} data-tip={saved ? 'Remove' : 'Save'} aria-label={`Save ${card.brand} ${card.name}`} onClick={onSave}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
