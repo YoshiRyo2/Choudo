@@ -5,8 +5,8 @@
  * can size is left out, never mapped by guesswork. Never seed.json, the fit engine or the mannequin. Pure.
  */
 
-import { chartsOf, type BodyChart, type BodyChartKey, type BrandKey } from './bodyCharts';
-import { pieceKindOf, type PieceKind } from './bodyChartFit';
+import { chartsOf, mainChart, type BodyChart, type BodyChartKey, type BrandKey } from './bodyCharts';
+import { pieceKindOf, pieceSizingOf, type PieceKind } from './bodyChartFit';
 import { titleCase } from './names';
 
 export interface BrandProduct {
@@ -50,8 +50,9 @@ const MAX_PHOTOS = 3;
 export const BRAND_SKIPS: Record<BrandKey, { types?: RegExp; tags?: RegExp; options?: RegExp; onlyTypes?: RegExp }> = {
   princesspolly: {},
   edikted: {},
-  // Alo's types read "Women:Tops:Tanks" / "Men:Tops"; its chart is women's.
-  alo: { onlyTypes: /^women:/i, tags: /^unisex$/i },
+  // Alo's types read "Women:Tops:Tanks" / "Men:Tops"; its chart is women's. Not every unisex piece has one of these
+  // tags: readBase asks the style code in its handle too.
+  alo: { onlyTypes: /^women:/i, tags: /^(?:BR:unisex|Unisex:DuplicateSKU)$/i },
   // "ski" as a word: "Skirts" stay.
   ohpolly: { options: /^cup size$/i, types: /swim|\bski(?:wear)?\b|foot|shoe/i },
   whitefox: { types: /intimate|swim|shoe/i },
@@ -116,6 +117,8 @@ function readBase(brand: BrandKey, raw: unknown): Base | { dropped: DropReason }
 
   const kind = clothesKind(handle, text(raw.product_type).toLowerCase(), title.toLowerCase());
   if (!kind) return { dropped: 'noKind' };
+  // Its handle says men's, or doesn't say whose (Alo's unisex): not in the sizes the brand's charts measure.
+  if (pieceSizingOf({ chart: brand, handle }) !== mainChart(brand).sizing) return { dropped: 'skipped' };
   return { raw, id, handle, title, published, photos, kind };
 }
 

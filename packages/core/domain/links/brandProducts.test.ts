@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import edikted from './__fixtures__/shopify-edikted.json';
 import princessPolly from './__fixtures__/shopify-princesspolly.json';
-import { BODY_CHARTS } from './bodyCharts';
+import { pieceSizingOf } from './bodyChartFit';
+import { BODY_CHARTS, type BodyChartKey } from './bodyCharts';
+import generated from './brandProducts.generated.json';
 import { DROP_REASONS, fromShopifyProduct, outboundUrl, readBrandProduct, readShopifyProduct } from './brandProducts';
 
 const PP = BODY_CHARTS.princesspolly;
@@ -237,18 +239,44 @@ describe('readBrandProduct: each brand’s products, read with the chart their s
     expect(read('ohpolly', row('x-midi-skirt', { labels: ['XS', 'S'], type: 'Skirts' }))).toMatchObject({ chartKey: 'ohpolly-alpha', kind: 'bottoms' });
   });
 
-  it('Alo: women’s pieces by the chart; men’s and unisex skipped', () => {
+  it('Alo: women’s pieces by the chart; men’s skipped', () => {
     const tank = read('alo', row('w2791r-ribbed-delicate-lounge-tank-taupe', { labels: ['XXS', 'XS', 'S', 'M', 'L'], type: 'Women:Tops:Tanks' }));
     expect(tank).toMatchObject({ id: 'alo:4242', chartKey: 'alo', kind: 'top', url: 'https://www.aloyoga.com/products/w2791r-ribbed-delicate-lounge-tank-taupe' });
     expect(read('alo', row('m1234-conquer-tee', { labels: ['S', 'M'], type: 'Men:Tops' }))).toBe('skipped');
-    expect(read('alo', row('u1234-accolade-hoodie', { labels: ['XS', 'S'], type: 'Women:Tops:Hoodies', tags: ['Unisex', 'Hoodies'] }))).toBe('skipped');
-    expect(read('alo', row('u1234-accolade-hoodie', { labels: ['XS', 'S'], type: 'Women:Tops:Hoodies', tags: 'Hoodies, Unisex' }))).toBe('skipped');
+  });
+
+  // Handles, types and tags from Alo's list, 24 Dec 2026: all listed for women, in sizes its women's chart has.
+  it.each([
+    ['a men’s piece listed again for women', 'm3245r-double-take-hoodie-dune-grass-womens'],
+    ['a unisex piece', 'u3041rg-accolade-full-zip-hoodie-gravel'],
+  ])('Alo: %s is skipped by its style code, without a tag', (_what, handle) => {
+    expect(read('alo', row(handle, { labels: ['S', 'M', 'L', 'XL', '2XL'], type: 'Women:Outerwear:Coverups:Hoodies' }))).toBe('skipped');
+  });
+
+  it('Alo: an accessory, whose code says neither, is still not clothes', () => {
+    const scrunchie = row('a0290u-fresh-mini-scrunchie-3-pack-navy', { labels: ['S'], type: 'Women:Accessories:Hair Management:Hair Ties' });
+    expect(read('alo', scrunchie)).toBe('noKind');
+  });
+
+  it('Alo: a unisex piece under an old women’s code is skipped by its tag', () => {
+    const hoodie = (tags: Row['tags']) =>
+      read('alo', row('w3550rg-accolade-hoodie-black', { labels: ['XS', 'S', 'M', 'L', 'XL'], type: 'Women:Outerwear:Coverups:Hoodies', tags }));
+    expect(hoodie(['BR:unisex', 'Hoodies'])).toBe('skipped');
+    expect(hoodie(['BR:Unisex'])).toBe('skipped');
+    expect(hoodie('Hoodies, Unisex:DuplicateSKU')).toBe('skipped');
+    expect(hoodie(['Hoodies'])).toMatchObject({ chartKey: 'alo', kind: 'top' });
   });
 
   it('White Fox: single sizes by the chart; dual sizes and intimates left out', () => {
     expect(read('whitefox', row('x-maxi-dress', { labels: ['XXS', 'XS', 'S', 'M', 'L', 'XL'] }))).toMatchObject({ chartKey: 'whitefox', kind: 'dress' });
     expect(read('whitefox', row('x-oversized-hoodie', { labels: ['XS/S', 'S/M'] }))).toBe('labelMismatch');
     expect(read('whitefox', row('x-lace-bodysuit', { labels: ['XS', 'S'], type: 'Intimates' }))).toBe('skipped');
+  });
+
+  it('White Fox: a handle that says men’s is skipped; one it only tags mens, in its women’s sizes, stays', () => {
+    expect(read('whitefox', row('longline-tee-black-mens', { labels: ['S', 'M'] }))).toBe('skipped');
+    const sweatpants = row('offstage-sweatpants-amazon', { labels: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'], type: 'Pants', tags: ['mens'] });
+    expect(read('whitefox', sweatpants)).toMatchObject({ chartKey: 'whitefox', kind: 'bottoms' });
   });
 
   it('Meshki: XXS–3XL by its chart (option "SIZE" in capitals too); swim, intimates and shoes left out', () => {
@@ -261,5 +289,15 @@ describe('readBrandProduct: each brand’s products, read with the chart their s
   it('Edikted reads as before, under its own key', () => {
     expect(read('edikted', edikted.products[0])).toMatchObject({ chartKey: 'edikted', sizes: ['XS', 'S', 'M', 'L', 'XL'] });
     expect(DROP_REASONS).toEqual(['noKind', 'skipped', 'noSize', 'labelMismatch', 'soldOut', 'unreadable']);
+  });
+});
+
+describe('the committed catalogue (brandProducts.generated.json)', () => {
+  it('holds only pieces in the sizes its brand’s chart measures', () => {
+    const others = generated.products.filter((p) => {
+      const { brand, sizing } = BODY_CHARTS[p.chartKey as BodyChartKey];
+      return pieceSizingOf({ chart: brand, handle: p.handle }) !== sizing;
+    });
+    expect(others.map((p) => p.handle)).toEqual([]);
   });
 });

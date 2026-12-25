@@ -2,13 +2,13 @@
  "fetchedOn": "2026-12-22",
  "brands": {
   "alo": {
-   "count": 200,
+   "count": 183,
    "byChart": {
-    "alo": 200
+    "alo": 183
    },
    "dropped": {
     "noKind": 156,
-    "skipped": 304,
+    "skipped": 321,
     "noSize": 0,
     "labelMismatch": 0,
     "soldOut": 24,
@@ -583,34 +583,6 @@
    "publishedAt": "2026-12-18T09:13:57.000Z"
   },
   {
-   "id": "alo:7576302911668",
-   "chartKey": "alo",
-   "handle": "m6144r-7-crinkle-nylon-excursion-cargo-short-black-womens",
-   "title": "7\" Crinkle Nylon Excursion Cargo Short - Black",
-   "url": "https://www.aloyoga.com/products/m6144r-7-crinkle-nylon-excursion-cargo-short-black-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M6144R_01_b1_s1_a1_1_m161_e1028c90-d41e-4ff1-a75f-4ad575063c69.jpg?v=1718316258",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M6144R_01_b1_s1_a2_1_m161_fd5812ed-89e4-40d2-b233-2bfeaa977ff5.jpg?v=1718316258",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M6144R_01_b1_s1_a3_1_m161_0eb9f8a2-04a1-4178-9d9f-14f53a637e60.jpg?v=1718316259"
-   ],
-   "price": {
-    "amount": 68,
-    "currency": "USD"
-   },
-   "sizes": [
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "L"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-19T17:43:49.000Z"
-  },
-  {
    "id": "alo:7751335084212",
    "chartKey": "alo",
    "handle": "w3775r-alolux-cropped-me-time-cardigan-oatmeal-heather",
@@ -802,98 +774,6 @@
    ],
    "kind": "dress",
    "publishedAt": "2026-12-11T00:33:19.000Z"
-  },
-  {
-   "id": "alo:7851460329652",
-   "chartKey": "alo",
-   "handle": "m5210r-domain-rib-knit-sweatpant-gravel-womens",
-   "title": "Domain Rib Knit Sweatpant - Gravel",
-   "url": "https://www.aloyoga.com/products/m5210r-domain-rib-knit-sweatpant-gravel-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5210R_05438_b1_s1_a1_m206.jpg?v=1731969322",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5210R_05438_b1_s1_a2_m206_5b6565c6-cc41-44a7-866d-9ec9bf3ff8f8.jpg?v=1732211580",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5210R_05438_b1_s1_a3_m206.jpg?v=1731969322"
-   ],
-   "price": {
-    "amount": 134,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "XS",
-    "S",
-    "M",
-    "L",
-    "2XL"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-11T00:33:21.000Z"
-  },
-  {
-   "id": "alo:7900134637748",
-   "chartKey": "alo",
-   "handle": "m5203r-triumph-restore-sweatpant-black-womens",
-   "title": "Triumph Restore Sweatpant - Black",
-   "url": "https://www.aloyoga.com/products/m5203r-triumph-restore-sweatpant-black-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5203R_01_b1_s1_a1_1_m78_86047e66-ab52-4ac9-aa99-75a606bb094f.jpg?v=1734049601",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5203R_01_b1_s1_a2_1_m78_7e4c726f-3c61-4e97-aa28-d371f962690e.jpg?v=1734049601",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5203R_01_b1_s1_a3_1_m78_f07a1a4c-c7b4-4faf-8dd7-271b4322033b.jpg?v=1734049601"
-   ],
-   "price": {
-    "amount": 108,
-    "currency": "USD"
-   },
-   "sizes": [
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "M",
-    "2XL"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-21T18:33:38.000Z"
-  },
-  {
-   "id": "alo:7902725177524",
-   "chartKey": "alo",
-   "handle": "u5019rg-washed-accolade-straight-leg-sweatpant-grey-sky-wash",
-   "title": "Washed Accolade Straight Leg Sweatpant - Grey Sky Wash",
-   "url": "https://www.aloyoga.com/products/u5019rg-washed-accolade-straight-leg-sweatpant-grey-sky-wash",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5019RG_06024_b1_s1_a4_1_m191.jpg?v=1741076913",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5019RG_06024_b1_s1_ai_1_m191.jpg?v=1741076913",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5019RG_06024_b1_s1_a2_1_m191.jpg?v=1741076913"
-   ],
-   "price": {
-    "amount": 148,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "S"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-22T01:44:03.000Z"
   },
   {
    "id": "alo:7902732517556",
@@ -1744,95 +1624,6 @@
    "publishedAt": "2026-12-21T18:33:43.000Z"
   },
   {
-   "id": "alo:9092831576423",
-   "chartKey": "alo",
-   "handle": "m1224r-double-take-short-sleeve-brownstone-womens",
-   "title": "Double Take Short Sleeve - Brownstone",
-   "url": "https://www.aloyoga.com/products/m1224r-double-take-short-sleeve-brownstone-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M1224R_06659_b1_s1_a1_m261.jpg?v=1763486065",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M1224R_06659_b1_s1_a2_m261.jpg?v=1763486065",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M1224R_06659_b1_s1_a3_m261.jpg?v=1763486065"
-   ],
-   "price": {
-    "amount": 70,
-    "currency": "USD"
-   },
-   "sizes": [
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "L"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-22T00:13:37.000Z"
-  },
-  {
-   "id": "alo:9092863918439",
-   "chartKey": "alo",
-   "handle": "u3041rg-accolade-full-zip-hoodie-gravel",
-   "title": "Accolade Full Zip Hoodie - Gravel",
-   "url": "https://www.aloyoga.com/products/u3041rg-accolade-full-zip-hoodie-gravel",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3041RG_05438_b1_s1_a2_dSP26_m191.jpg?v=1772448367",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3041RG_05438_b1_s1_ai_dSP26_m191_ee2c0236-b9b6-4338-bf12-5e6c5237bce8.jpg?v=1772819463",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3041RG_05438_b1_s1_a4_dSP26_m191.jpg?v=1772819463"
-   ],
-   "price": {
-    "amount": 148,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "L",
-    "XL"
-   ],
-   "kind": "top",
-   "publishedAt": "2026-12-21T13:43:38.000Z"
-  },
-  {
-   "id": "alo:9092864147815",
-   "chartKey": "alo",
-   "handle": "u3056r-wool-cashmere-new-class-1-4-zip-pullover-oatmeal-heather",
-   "title": "Wool Cashmere New Class 1/4 Zip Pullover - Oatmeal Heather",
-   "url": "https://www.aloyoga.com/products/u3056r-wool-cashmere-new-class-1-4-zip-pullover-oatmeal-heather",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3056R_04357_b1_s1_a5_dSP26_m246.jpg?v=1774290475",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3056R_04357_b1_s1_a3_dSP26_m246.jpg?v=1774290475",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3056R_04357_b1_s1_a2_dSP26_m246.jpg?v=1774290475"
-   ],
-   "price": {
-    "amount": 388,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "2XL"
-   ],
-   "kind": "top",
-   "publishedAt": "2026-12-20T23:13:23.000Z"
-  },
-  {
    "id": "alo:9092864475495",
    "chartKey": "alo",
    "handle": "w1492r-alosoft-back-for-more-tee-plum-kiss",
@@ -2057,70 +1848,6 @@
    ],
    "kind": "bottoms",
    "publishedAt": "2026-12-21T22:34:10.000Z"
-  },
-  {
-   "id": "alo:9092892590439",
-   "chartKey": "alo",
-   "handle": "m5259r-double-take-straight-leg-pant-espresso-womens",
-   "title": "Double Take Straight Leg Pant - Espresso",
-   "url": "https://www.aloyoga.com/products/m5259r-double-take-straight-leg-pant-espresso-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5259R_04064_b1_s1_a1_dSP26_m125.jpg?v=1769503855",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5259R_04064_b1_s1_ai_dSP26_m125.jpg?v=1769743446",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M5259R_04064_b1_s1_a4_dSP26_m125.jpg?v=1769743446"
-   ],
-   "price": {
-    "amount": 128,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-16T12:43:26.000Z"
-  },
-  {
-   "id": "alo:9092901011815",
-   "chartKey": "alo",
-   "handle": "u3046r-wool-cashmere-new-class-full-zip-hoodie-white-heather",
-   "title": "Wool Cashmere New Class Full Zip Hoodie - White Heather",
-   "url": "https://www.aloyoga.com/products/u3046r-wool-cashmere-new-class-full-zip-hoodie-white-heather",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3046R_10060_b1_s1_a2_dSU26_m134.jpg?v=1777282851",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3046R_10060_b1_s1_a3_dSU26_m134.jpg?v=1777282850",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3046R_10060_b1_s1_a4_dSU26_m134.jpg?v=1777282851"
-   ],
-   "price": {
-    "amount": 398,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "2XL"
-   ],
-   "kind": "top",
-   "publishedAt": "2026-12-21T00:03:49.000Z"
   },
   {
    "id": "alo:9092901306727",
@@ -2605,95 +2332,6 @@
    ],
    "kind": "top",
    "publishedAt": "2026-12-21T14:13:43.000Z"
-  },
-  {
-   "id": "alo:9092934697319",
-   "chartKey": "alo",
-   "handle": "m3245r-double-take-hoodie-dune-grass-womens",
-   "title": "Double Take Hoodie - Dune Grass",
-   "url": "https://www.aloyoga.com/products/m3245r-double-take-hoodie-dune-grass-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M3245R_07947_b1_s1_a4_dSU26_m246_1.jpg?v=1784540157",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M3245R_07947_b1_s1_a1_dSU26_m246_1.jpg?v=1784540157",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M3245R_07947_b1_s1_a5_dSU26_m246_1.jpg?v=1784540157"
-   ],
-   "price": {
-    "amount": 128,
-    "currency": "USD"
-   },
-   "sizes": [
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "2XL"
-   ],
-   "kind": "top",
-   "publishedAt": "2026-12-19T16:53:43.000Z"
-  },
-  {
-   "id": "alo:9092945314151",
-   "chartKey": "alo",
-   "handle": "u3047r-wool-cashmere-new-class-hoodie-java-brown",
-   "title": "Wool Cashmere New Class Hoodie - Java Brown",
-   "url": "https://www.aloyoga.com/products/u3047r-wool-cashmere-new-class-hoodie-java-brown",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3047R_08194_b1_s1_a10_dFA26_m143_854e557a-18b5-44b9-97e6-89f9fe71e8a9.jpg?v=1790897917",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3047R_08194_b1_s1_a40_dFA26_m143_d6320e11-62ef-400e-9723-abafe0f64feb.jpg?v=1790897917",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U3047R_08194_b1_s1_a30_dFA26_m143_26248340-ee05-477b-9082-fe7e66958784.jpg?v=1790897917"
-   ],
-   "price": {
-    "amount": 348,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "2XL"
-   ],
-   "kind": "top",
-   "publishedAt": "2026-12-15T00:53:03.000Z"
-  },
-  {
-   "id": "alo:9092945510759",
-   "chartKey": "alo",
-   "handle": "u5021r-wool-cashmere-new-class-sweatpant-java-brown",
-   "title": "Wool Cashmere New Class Sweatpant - Java Brown",
-   "url": "https://www.aloyoga.com/products/u5021r-wool-cashmere-new-class-sweatpant-java-brown",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5021R_08194_b1_s1_a100_dFA26_m270.jpg?v=1791488164",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5021R_08194_b1_s1_a30_dFA26_m270.jpg?v=1790897977",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5021R_08194_b1_s1_a300_dFA26_m270.jpg?v=1791488164"
-   ],
-   "price": {
-    "amount": 338,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "XXS",
-    "XS"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-22T02:43:57.000Z"
   },
   {
    "id": "alo:9092945609063",
@@ -3439,97 +3077,6 @@
    "publishedAt": "2026-12-21T10:23:44.000Z"
   },
   {
-   "id": "alo:9092957471079",
-   "chartKey": "alo",
-   "handle": "m4217r-cold-front-puffer-jacket-espresso-womens",
-   "title": "Cold Front Puffer Jacket - Espresso",
-   "url": "https://www.aloyoga.com/products/m4217r-cold-front-puffer-jacket-espresso-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M4217R_04064_b1_s1_a3_dFA26_m143.jpg?v=1789084891",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M4217R_04064_b1_s1_a2_dFA26_m143.jpg?v=1789084891",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M4217R_04064_b1_s1_a1_dFA26_m143.jpg?v=1789084891"
-   ],
-   "price": {
-    "amount": 288,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "M"
-   ],
-   "kind": "top",
-   "publishedAt": "2026-12-21T20:03:43.000Z"
-  },
-  {
-   "id": "alo:9092957929831",
-   "chartKey": "alo",
-   "handle": "m4220r-alpha-shell-overshirt-black-womens",
-   "title": "Alpha Shell Overshirt - Black",
-   "url": "https://www.aloyoga.com/products/m4220r-alpha-shell-overshirt-black-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M4220R_01_b1_s1_a1_dFA26_m191.jpg?v=1784917808",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M4220R_01_b1_s1_ai_dFA26_m191.png?v=1785956981",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M4220R_01_b1_s1_a2_dFA26_m191.jpg?v=1784917808"
-   ],
-   "price": {
-    "amount": 298,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "kind": "top",
-   "publishedAt": "2026-12-17T18:21:37.000Z"
-  },
-  {
-   "id": "alo:9092974870887",
-   "chartKey": "alo",
-   "handle": "m3290r-double-take-long-sleeve-1-4-zip-monument-womens",
-   "title": "Double Take Long Sleeve 1/4 Zip - Monument",
-   "url": "https://www.aloyoga.com/products/m3290r-double-take-long-sleeve-1-4-zip-monument-womens",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M3290R_03497_b1_s1_a1_dFA26_m241.jpg?v=1785526780",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M3290R_03497_b1_s1_a3_dFA26_m241.jpg?v=1785526780",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/M3290R_03497_b1_s1_a4_dFA26_m241.jpg?v=1785526780"
-   ],
-   "price": {
-    "amount": 128,
-    "currency": "USD"
-   },
-   "sizes": [
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "2XL"
-   ],
-   "kind": "top",
-   "publishedAt": "2026-12-21T19:53:36.000Z"
-  },
-  {
    "id": "alo:9093002363239",
    "chartKey": "alo",
    "handle": "w91164r-alo-softsculpt-precision-deep-v-tank-black",
@@ -3592,78 +3139,6 @@
    ],
    "kind": "top",
    "publishedAt": "2026-12-10T17:02:27.000Z"
-  },
-  {
-   "id": "alo:9093011702119",
-   "chartKey": "alo",
-   "handle": "u5012rg-accolade-straight-leg-sweatpant-icy-sage",
-   "title": "Accolade Straight Leg Sweatpant - Icy Sage",
-   "url": "https://www.aloyoga.com/products/u5012rg-accolade-straight-leg-sweatpant-icy-sage",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5012RG_05137_b2_s1_a1_dWT26_m262.jpg?v=1797481461",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5012RG_05137_b1_s1_a1_dWT26_m210.jpg?v=1796793188",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5012RG_05137_b1_s1_a2_dWT26_m210.jpg?v=1796793188"
-   ],
-   "price": {
-    "amount": 138,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-21T20:02:24.000Z"
-  },
-  {
-   "id": "alo:9093011865959",
-   "chartKey": "alo",
-   "handle": "u5012rg-accolade-straight-leg-sweatpant-dark-ruby",
-   "title": "Accolade Straight Leg Sweatpant - Dark Ruby",
-   "url": "https://www.aloyoga.com/products/u5012rg-accolade-straight-leg-sweatpant-dark-ruby",
-   "photos": [
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5012RG_07111_b2_s1_a1_dWT26_m288.jpg?v=1796718668",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5012RG_07111_b1_s1_a2_dWT26_m290.jpg?v=1796207606",
-    "https://cdn.shopify.com/s/files/1/2185/2813/files/U5012RG_07111_b1_s1_a3_dWT26_m290.jpg?v=1796207606"
-   ],
-   "price": {
-    "amount": 138,
-    "currency": "USD"
-   },
-   "sizes": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "sizesInStock": [
-    "XXS",
-    "XS",
-    "S",
-    "M",
-    "L",
-    "XL",
-    "2XL"
-   ],
-   "kind": "bottoms",
-   "publishedAt": "2026-12-10T17:02:30.000Z"
   },
   {
    "id": "alo:9093012062567",
