@@ -28,8 +28,8 @@ export function AboutSheet({ onClose }: { onClose: () => void }) {
         </p>
         <p>
           The waitlist and the “how it fits” follow-up are Google Forms that open in a new tab. Opening the
-          follow-up passes Google only the product’s link and the size Choudo suggested; nothing else goes there
-          until you send the form. At a shop whose size you told us, the size is left out.
+          follow-up passes Google the product’s link and the size Choudo suggested; nothing else you’ve entered in
+          Choudo goes with it. At a shop whose size you told us, the size is left out.
         </p>
         <p>
           We count anonymous visits, and which screens are opened, with GoatCounter. When a link is from a shop

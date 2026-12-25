@@ -26,8 +26,9 @@ export const ZARA_ON_WEB = false;
 export const BRAND_FEED_ON_WEB: boolean = false;
 
 /**
- * Ryo's two Google Forms (docs.google.com), opened in a new tab: nothing is sent until the
- * visitor submits the form themselves. null hides its button.
+ * Ryo's two Google Forms (docs.google.com), opened in a new tab: the follow-up's
+ * address carries the product's link and the suggested size, the rest goes only when the visitor
+ * submits the form themselves. null hides its button.
  */
 /** "Choudo app waitlist": email, shops, phone. */
 export const WAITLIST_FORM: string | null =
