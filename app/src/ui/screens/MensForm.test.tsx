@@ -198,6 +198,46 @@ describe('once saved', () => {
     expect(onSave).toHaveBeenLastCalledWith({ ...HIS, weightKg: lbToKg(180), overrides: { ...HIS.overrides, chestCm: inToCm(44) } });
   });
 
+  /** His height typed over: emptied and left, then feet with no inches yet. */
+  function halfHeight() {
+    type('Inches', '');
+    type('Feet', '');
+    fireEvent.blur(field('Feet'));
+    type('Feet', '6');
+    fireEvent.blur(field('Feet'));
+  }
+
+  it.each([
+    ['Pounds', '190', { weightKg: lbToKg(190) }],
+    ['Chest, in', '44', { overrides: { ...HIS.overrides, chestCm: inToCm(44) } }],
+  ])('a height being typed over never leaves the record without one: %s waits for it', (name, value, typed) => {
+    const { onSave } = open(HIS);
+    halfHeight();
+    type(name, value);
+    fireEvent.blur(field(name));
+    expect(onSave).not.toHaveBeenCalled();
+    type('Inches', '1');
+    expect(onSave).toHaveBeenLastCalledWith({ ...HIS, ...typed, heightCm: feetInchesToCm(6, 1) });
+  });
+
+  it('nor an emptied number while the height waits, a unit change, or Enter in the blank Inches without a weight', () => {
+    const { onSave } = open(HIS);
+    halfHeight();
+    type('Chest, in', '');
+    fireEvent.blur(field('Chest, in'));
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    type('Waist, cm', '84');
+    fireEvent.click(screen.getByRole('radio', { name: 'ft, lb' }));
+    expect(onSave).not.toHaveBeenCalled();
+    type('Feet', '6');
+    type('Pounds', '');
+    fireEvent.blur(field('Pounds'));
+    fireEvent.keyDown(field('Inches'), { key: 'Enter' });
+    expect(onSave).not.toHaveBeenCalled();
+    type('Pounds', '190');
+    expect(onSave).toHaveBeenLastCalledWith({ ...HIS, heightCm: feetInchesToCm(6, 0), weightKg: lbToKg(190), overrides: { inseamCm: 81.28, waistCm: 84 } });
+  });
+
   it('clearing the weight to type it again says nothing after a good Save', () => {
     open(HIS);
     tap('Save');

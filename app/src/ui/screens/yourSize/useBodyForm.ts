@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import type { BodyRecord } from '@choudo/core/domain/sizes';
+import { fullBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import {
   ALL_FIELDS,
   fieldErrors,
@@ -33,7 +33,8 @@ const withFields = (record: BodyRecord, form: BodyForm, fields: Iterable<FormFie
 /**
  * The fields of a form about her body: the text as typed, and the record it makes. Only a field that's typed
  * in changes the record, and only to a good number. `onDraft` hears each change (an emptied field once
- * it's left), and whether the height and weight are both there and right.
+ * it's left), and whether the height and weight are both there and right, in the form and in that record:
+ * feet with no inches yet are only in the form.
  */
 export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (draft: BodyRecord, whole: boolean) => void) {
   const [form, setForm] = useState(() => recordToForm(record, units));
@@ -54,7 +55,8 @@ export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (dr
   function keep(next: BodyRecord, from: BodyForm, wrong: FieldErrors) {
     if (next === good) return;
     setGood(next);
-    onDraft?.(next, (['height', 'weight'] as const).every((field) => valueOf(from, field) !== undefined && !wrong[field]));
+    const inForm = (['height', 'weight'] as const).every((field) => valueOf(from, field) !== undefined && !wrong[field]);
+    onDraft?.(next, inForm && fullBody(next) !== null);
   }
   const focus = (field: FormField) => element.current!.querySelector<HTMLInputElement>(`[data-field='${field}']`)!.focus();
   /** Counts the emptied fields, as nobody is in them any more. */

@@ -113,6 +113,24 @@ it('feet alone on the height page aren’t a height, by its Back or the browser�
   expect(stored()).toEqual(HERS);
 });
 
+it('a man typing over his height keeps the saved one, and his tabs, whatever he does next', async () => {
+  open(HIS);
+  type('Inches', '');
+  type('Feet', '');
+  type('Pounds', '190');
+  type('Feet', '6');
+  type('Pounds', '191');
+  expect(stored()).toEqual(HIS);
+  // The extras at the foot, another tab, and back: the form starts again from what's saved.
+  tap('Add a tee you like');
+  await browserBack();
+  expect(stored()).toEqual(HIS);
+  tap('For you');
+  tap('Your size');
+  expect(field('Pounds').value).toBe('176.4');
+  expect(stored()).toEqual(HIS);
+});
+
 it('a first men’s form saved with Enter: he’s still in the field', async () => {
   render(<App />);
   tap('Use height and weight');
