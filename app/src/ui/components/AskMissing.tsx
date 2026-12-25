@@ -43,6 +43,7 @@ interface AskMissingProps {
  *
  * She may pause, or have a second number to give, so once she's in the question it stays as it is, with the
  * answer under it, until she goes to something else, presses Enter or taps a size. The last two go on to the answer.
+ * A field that shows an error keeps it open, whatever the others answer; only a size she taps closes it then.
  */
 export function AskMissing({ kind, need, from, record, units, onChange, children }: AskMissingProps) {
   const [held, setHeld] = useState<Asked | null>(null);
@@ -58,7 +59,12 @@ export function AskMissing({ kind, need, from, record, units, onChange, children
     const onFocusIn = (e: FocusEvent) => {
       if (inQuestion(e.target)) return;
       // A press's click comes just after it ends, and must still find what was pressed.
-      afterPress(() => setTimeout(() => !inQuestion(document.activeElement) && setHeld(null)));
+      afterPress(() =>
+        setTimeout(() => {
+          const wrong = question.current?.querySelector('[aria-invalid]');
+          if (!wrong && !inQuestion(document.activeElement)) setHeld(null);
+        }),
+      );
     };
     document.addEventListener('focusin', onFocusIn);
     return () => document.removeEventListener('focusin', onFocusIn);
@@ -133,7 +139,7 @@ interface QuestionProps extends Pick<AskMissingProps, 'record' | 'units' | 'onCh
   ref: Ref<HTMLDivElement>;
   asked: Asked;
   onFocus: () => void;
-  /** A tapped size, or Enter once what was asked for is known. */
+  /** A tapped size, or Enter once what was asked for is known and nothing is wrong. */
   onAnswered: () => void;
   afterPress: AfterPress;
 }
@@ -148,6 +154,7 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
   /** Typed and not saved yet. */
   const pending = useRef<OverrideField | null>(null);
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const inputs = useRef<Partial<Record<OverrideField, HTMLInputElement | null>>>({});
   const id = useId();
   useEffect(() => () => clearTimeout(pause.current), []);
 
@@ -186,6 +193,14 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
     saveField(field, form, true);
   }
 
+  function enter(field: OverrideField) {
+    leave(field);
+    const errors = fieldErrors(form);
+    const wrong = errors[field] ? field : fields.find((f) => errors[f]);
+    if (wrong) inputs.current[wrong]!.focus();
+    else if (missingNeed(asked.kind, shopBody(latest.current)) !== asked.need) onAnswered();
+  }
+
   return (
     <div ref={ref} role="group" aria-labelledby={`${id}-heading`} className="ask-missing" tabIndex={-1} onFocus={onFocus}>
       <p id={`${id}-heading`} className="ask-missing__heading">
@@ -214,6 +229,7 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
           <label key={field} className="girths__field">
             {field === 'chest' && record.bodyType === 'womens' ? 'Bust' : NAME[field]}, {form.units === 'metric' ? 'cm' : 'in'}
             <input
+              ref={(el) => void (inputs.current[field] = el)}
               inputMode="decimal"
               enterKeyHint="done"
               autoComplete="off"
@@ -224,9 +240,7 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
                 afterPress(() => leave(field));
               }}
               onKeyDown={(e) => {
-                if (e.key !== 'Enter') return;
-                leave(field);
-                if (missingNeed(asked.kind, shopBody(latest.current)) !== asked.need) onAnswered();
+                if (e.key === 'Enter') enter(field);
               }}
               aria-invalid={shown[field] ? true : undefined}
               aria-describedby={shown[field] ? `${id}-${field}` : undefined}

@@ -275,6 +275,63 @@ describe('with an answer to show', () => {
     expect(document.activeElement).toBe(answer());
   });
 
+  describe('one good number and one wrong one', () => {
+    function leaveWrong() {
+      open();
+      typeIn('Waist, in', '28');
+      typeIn('Hips, in', '380');
+      press(field('Product link'));
+    }
+    const message = () => screen.queryByText(/^Hips should be/);
+
+    it('she leaves: the question and what’s wrong stay, with the answer from the good one under them', () => {
+      leaveWrong();
+      expect(question()).toBeTruthy();
+      expect(message()).toBeTruthy();
+      expect([field('Waist, in').value, field('Hips, in').value]).toEqual(['28', '380']);
+      expect(answer()).toBeTruthy();
+      expect(saved.overrides).toEqual({ inseamCm: 80.3, waistCm: expect.closeTo(71.12) });
+      expect(document.activeElement).toBe(field('Product link'));
+    });
+
+    it.each([
+      ['corrected', '38', 96.52],
+      ['emptied', '', undefined],
+    ])('it closes once the wrong one is %s and she leaves', (_, text, cm) => {
+      leaveWrong();
+      typeIn('Hips, in', text);
+      expect(question()).toBeTruthy();
+      press(field('Product link'));
+      expect(question()).toBeNull();
+      expect(answer()).toBeTruthy();
+      expect(hips()).toEqual(cm && expect.closeTo(cm));
+    });
+
+    it('or once she taps a size', () => {
+      leaveWrong();
+      press(size('L'));
+      expect(question()).toBeNull();
+      expect(document.activeElement).toBe(answer());
+      expect(hips()).toBeUndefined();
+    });
+
+    it('Enter goes to the wrong field, from either one', () => {
+      open();
+      typeIn('Waist, in', '280');
+      typeIn('Hips, in', '38');
+      fireEvent.keyDown(field('Hips, in'), { key: 'Enter' });
+      expect(hips()).toBeCloseTo(96.52);
+      expect(document.activeElement).toBe(field('Waist, in'));
+      fireEvent.keyDown(field('Waist, in'), { key: 'Enter' });
+      expect(document.activeElement).toBe(field('Waist, in'));
+      expect(screen.getByText(/^Waist should be/)).toBeTruthy();
+      type('Waist, in', '28');
+      fireEvent.keyDown(field('Waist, in'), { key: 'Enter' });
+      expect(question()).toBeNull();
+      expect(document.activeElement).toBe(answer());
+    });
+  });
+
   it('a second thing missing: it asks for that only once she’s done with the first', () => {
     open({ bodyType: 'womens' });
     typeIn('Bust, in', '34');
