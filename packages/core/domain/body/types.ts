@@ -132,6 +132,12 @@ export const BODY_MEASUREMENT_KEYS: readonly MeasurementKey[] = [
 /** Where each value came from: our estimate, or the user's own tape measure. */
 export type MeasurementSource = 'estimated' | 'entered';
 
+/**
+ * What an estimate rests on when it isn't height and weight: the sizes she wears, or her height
+ * and a weight worked back from those sizes or from her tape measurements.
+ */
+export type EstimateBasis = 'worn' | 'height-and-worn' | 'height-and-measurements';
+
 export interface BodyModel {
   measurements: BodyMeasurements;
   sources: Record<MeasurementKey, MeasurementSource>;
@@ -140,4 +146,9 @@ export interface BodyModel {
    * bust (no measured bust): the bust is then still "estimated", but with its own spread.
    */
   bra?: { bandIn: number; cupIn: number; setsBust: boolean };
+  /**
+   * The estimates that don't rest on height and weight, and what they rest on instead. Absent
+   * when they all do (a bra-size bust is told by `bra`).
+   */
+  basis?: Partial<Record<MeasurementKey, EstimateBasis>>;
 }

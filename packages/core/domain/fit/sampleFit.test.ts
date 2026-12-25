@@ -16,7 +16,7 @@ import {
   sampleFit,
   type SizeOdds,
 } from './sampleFit';
-import { BRA_BUST_SD_CM, ENTERED_BODY_SD_CM, ESTIMATED_BODY_SD_CM, GARMENT_SD_CM, SAMPLE_COUNT } from './uncertainty';
+import { BRA_BUST_SD_CM, ENTERED_BODY_SD_CM, ESTIMATED_BODY_SD_CM, GARMENT_SD_CM, SAMPLE_COUNT, WORN_SIZE_SD_CM } from './uncertainty';
 import { UNKNOWN_CHEST_TEE } from '../garments/testFixtures';
 
 const regular = preferenceSpec(null, null);
@@ -102,6 +102,17 @@ describe('spreads', () => {
     expect(bodySdCm(ddd, 'torsoLengthCm')).toBeCloseTo(Math.hypot(ESTIMATED_BODY_SD_CM.womens.torsoLengthCm, 1.5));
     // The cup only widens the spread: the torso length itself doesn't move.
     expect(ddd.measurements.torsoLengthCm).toBe(c.measurements.torsoLengthCm);
+  });
+
+  it('body: a girth from the sizes she wears has its own spread; what comes through the weight keeps the estimate’s', () => {
+    const input = { heightCm: 165, weightKg: 62, bodyType: 'womens', overrides: { braSize: { band: 34, cup: 'DDD', system: 'us' } } } as const;
+    const worn = estimateBody(input, { chestCm: 88, hipsCm: 101, weight: 'worn' });
+    expect(WORN_SIZE_SD_CM).toBe(3.5);
+    expect(bodySdCm(worn, 'chestCm')).toBe(WORN_SIZE_SD_CM);
+    expect(bodySdCm(worn, 'hipsCm')).toBe(WORN_SIZE_SD_CM);
+    expect(bodySdCm(worn, 'waistCm')).toBe(ESTIMATED_BODY_SD_CM.womens.waistCm);
+    // The bra no longer sets the bust, but its cup still widens the torso.
+    expect(bodySdCm(worn, 'torsoLengthCm')).toBeCloseTo(Math.hypot(ESTIMATED_BODY_SD_CM.womens.torsoLengthCm, 1.5));
   });
 
   it('garment: by grade, by a value’s own origin, and widened by an audit', () => {

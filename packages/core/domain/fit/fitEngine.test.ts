@@ -193,6 +193,27 @@ describe('fitGarment', () => {
     expect(fit.zones[1]?.bodySource).toBe('estimated');
   });
 
+  it('says what an estimated body number rests on, when it isn’t height and weight', () => {
+    const input = { heightCm: 165, weightKg: 60, bodyType: 'womens' } as const;
+    const tee = findGarment('gildan-5000')!;
+    const jean = findGarment('corvo-slim-jean')!;
+    const basisOf = (fit: ReturnType<typeof fitGarment>, zone: string) => fit.zones.find((z) => z.zone === zone)!.bodyBasis;
+
+    const today = [fitGarment(estimateBody(input), tee, 'M'), fitGarment(estimateBody(input), jean, '32x30')];
+    for (const z of today.flatMap((f) => f.zones)) expect(z).not.toHaveProperty('bodyBasis');
+
+    const worn = estimateBody(input, { chestCm: 88, hipsCm: 101, weight: 'worn' });
+    expect(basisOf(fitGarment(worn, tee, 'M'), 'chest')).toBe('worn');
+    expect(basisOf(fitGarment(worn, jean, '32x30'), 'hips')).toBe('worn');
+    expect(basisOf(fitGarment(worn, jean, '32x30'), 'waist')).toBe('height-and-worn');
+
+    const taped = estimateBody({ ...input, overrides: { hipsCm: 98 } }, { weight: 'measurements' });
+    const hips = fitGarment(taped, jean, '32x30').zones.find((z) => z.zone === 'hips')!;
+    expect(hips.bodySource).toBe('entered');
+    expect(hips).not.toHaveProperty('bodyBasis');
+    expect(basisOf(fitGarment(taped, tee, 'M'), 'chest')).toBe('height-and-measurements');
+  });
+
   it('returns bands that agree with the label for every zone', () => {
     for (const id of ['knightweave-tee', 'fieldline-oxford', 'fieldline-jogger', 'corvo-slim-jean']) {
       const g = findGarment(id)!;

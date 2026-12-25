@@ -49,6 +49,7 @@ import {
   PREFERENCE_SD_CM,
   SAMPLE_COUNT,
   SAMPLER_SEED,
+  WORN_SIZE_SD_CM,
 } from './uncertainty';
 
 export interface ZoneOdds {
@@ -157,12 +158,14 @@ export function garmentSdCm(garment: Garment, size: GarmentSize, key: Measuremen
 
 /**
  * 1 SD on one body number: wider when estimated than when typed in, its own
- * spread for a bust from a bra size, and a wider torso length for a fuller cup.
+ * spread for a bust from a bra size or a girth from the sizes she wears, and a wider
+ * torso length for a fuller cup.
  */
 export function bodySdCm(body: BodyModel, key: BodyKey): number {
   const bra = body.bra;
   let sd = body.sources[key] === 'entered' ? ENTERED_BODY_SD_CM : ESTIMATED_BODY_SD_CM[body.measurements.bodyType][key];
   if (key === 'chestCm' && body.sources.chestCm === 'estimated' && bra?.setsBust) sd = BRA_BUST_SD_CM;
+  if (body.sources[key] === 'estimated' && body.basis?.[key] === 'worn') sd = WORN_SIZE_SD_CM;
   if (key === 'torsoLengthCm' && bra && bra.cupIn > CUP_TORSO_FREE_IN) {
     sd = Math.hypot(sd, CUP_TORSO_SD_CM_PER_IN * (bra.cupIn - CUP_TORSO_FREE_IN));
   }

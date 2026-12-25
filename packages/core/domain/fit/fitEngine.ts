@@ -5,7 +5,7 @@
  * suggest is decided from sampled odds — see sampleFit.ts.
  */
 
-import type { BodyModel, BodyType, MeasurementSource } from '../body';
+import type { BodyModel, BodyType, EstimateBasis, MeasurementSource } from '../body';
 import {
   definitionOf,
   girthKnown,
@@ -50,6 +50,8 @@ export interface ZoneFit {
   bodyCm: number;
   /** Whether the body number was estimated or typed in — affects confidence. */
   bodySource: MeasurementSource;
+  /** What an estimated body number rests on when it isn't height and weight (BodyModel.basis). */
+  bodyBasis?: EstimateBasis;
   /** Where the garment number came from (chart, estimated, audited). Absent when the chart lacks it. */
   garmentOrigin?: MeasurementOrigin;
   /** Plain-language reason, set when label is "unknown". */
@@ -194,6 +196,7 @@ export function fitZone(spec: ZoneSpec, body: BodyModel, garment: Garment, gs: G
   // Fraction-scale girth bounds become cm for this body, so labels, bands and ease all read in cm.
   const rule = zoneRule.kind === 'girth' ? girthRuleInCm(zoneRule, bodyCm) : zoneRule;
   const bodySource = workedOut ? 'estimated' : body.sources[spec.bodyKey];
+  const bodyBasis = bodySource === 'estimated' ? body.basis?.[spec.bodyKey] : undefined;
   const garmentCm = size[spec.garmentKey];
   const garmentOrigin = gs.provenance[spec.garmentKey]?.origin;
   const tightAllowanceCm = stretchAllowance(rule, stretchOf(garment, spec.garmentKey)) * bodyCm;
@@ -202,6 +205,7 @@ export function fitZone(spec: ZoneSpec, body: BodyModel, garment: Garment, gs: G
     kind: rule.kind,
     bodyCm,
     bodySource,
+    ...(bodyBasis !== undefined ? { bodyBasis } : {}),
     bands: bandsFor(rule, tightAllowanceCm),
     ...(garmentOrigin !== undefined ? { garmentOrigin } : {}),
     ...(spec.optional ? { optional: true as const } : {}),

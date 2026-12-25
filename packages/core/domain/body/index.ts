@@ -1,5 +1,5 @@
 export * from './types';
-export { estimateBody, validateBodyInput, INPUT_LIMITS, RISE_VERTICAL_RATIO } from './estimateBody';
+export { estimateBody, validateBodyInput, INPUT_LIMITS, RISE_VERTICAL_RATIO, WOMENS_REGRESSION } from './estimateBody';
 export type { ValidationError } from './estimateBody';
 export {
   BRA_BAND_LIMITS,

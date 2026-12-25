@@ -87,6 +87,12 @@ export const ESTIMATED_BODY_SD_CM: Record<BodyType, Record<MeasurementKey, numbe
 export const BRA_BUST_SD_CM = 3.5;
 
 /**
+ * A bust or hips worked out from the sizes she wears at a shop (domain/sizes), whether or not
+ * height and weight are mixed in. ASSUMED until the fit test: the same as a bra size's.
+ */
+export const WORN_SIZE_SD_CM = 3.5;
+
+/**
  * ASSUMPTION, not scored as fact: a fuller bust uses up front length, so a top can
  * sit shorter at the front than its chart length (measured from the shoulder) says.
  * We don't know by how much, so we don't move the length; we only widen the torso
