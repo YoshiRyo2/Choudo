@@ -180,10 +180,12 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
         typed.current.add(field);
         pause.restart();
       }}
-      // What she pressed must still be there for its click, which comes just after the press.
-      onBlur={() => {
+      // What she pressed must still be there for its click, which comes just after the press, and where the focus is now
+      // is known only after this. With no press and no next focus, the screen may be changing: the next one reads at once.
+      onBlur={({ relatedTarget }) => {
         pause.cancel();
-        afterPress(() => setTimeout(() => now.current.left()));
+        const left = () => now.current.left();
+        afterPress((on) => (on || relatedTarget ? void setTimeout(left) : left()));
       }}
       onKeyDown={enter}
     >

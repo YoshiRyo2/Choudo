@@ -7,6 +7,11 @@ const PAUSE_MS = 700;
 /** What can be in a number: a slip shows as nothing typed. */
 export const numberText = (typed: string): string => typed.replace(/[^\d.,]/g, '');
 
+/** Takes her out of the field she's in, if any, as if she had gone elsewhere: what's typed there counts at once. */
+export function leaveField(): void {
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+}
+
 /** Runs something, and tells it what the press was on; null when there was none, or it can't be known. */
 export type AfterPress = (run: (on: EventTarget | null) => void) => void;
 

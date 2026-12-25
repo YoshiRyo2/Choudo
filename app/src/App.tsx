@@ -162,7 +162,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const [firstVisit] = useState(!sized);
   const [about, setAbout] = useState(false);
   const closet = useCloset();
-  const { here, open, replace, close, closeAll, startOver } = useBackStack<Place>({
+  const { here, open, replace, close, closeSaved, closeAll, startOver } = useBackStack<Place>({
     tab: openingTab({ hasSizes: sized, hasBrandFeed }),
     item: null,
     screen: 'tabs',
@@ -287,12 +287,12 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             units={units}
             onSave={(next) => {
               setRecord(next);
-              if (screen === 'mens') close();
+              if (screen === 'mens') closeSaved();
             }}
             onUnitsChange={setUnits}
             onWomens={(next) => {
               setRecord(next);
-              if (screen === 'mens') close();
+              if (screen === 'mens') closeSaved();
             }}
             extras={extras}
           />
@@ -374,11 +374,12 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
                           onDelete: (id) => setMeasuredList(removeMeasured(measuredList, id)),
                           // Each tester starts from the first look; measured garments and results stay.
                           onNextTester: () => {
+                            // First, as it saves what the last one was still typing.
+                            startOver({ tab: 'size', item: null, screen: 'tabs' });
                             setAnchor(null);
                             setFitStyle(null);
                             setRecord(null);
                             setStarted(false);
-                            startOver({ tab: 'size', item: null, screen: 'tabs' });
                           },
                         }
                       : undefined,
