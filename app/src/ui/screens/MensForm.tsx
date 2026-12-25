@@ -11,7 +11,7 @@ interface MensFormProps {
   /** Women's until the form is saved: nothing here changes it before that. */
   record: BodyRecord;
   units: UnitSystem;
-  /** The record as a men's one. The form stays on show. */
+  /** The record as a men's one: on Save, and once it's saved, with each good number as it's typed. The form stays on show. */
   onSave: (record: BodyRecord) => void;
   onUnitsChange: (units: UnitSystem) => void;
   /** Back to women's clothes, with what was typed. */
@@ -21,24 +21,26 @@ interface MensFormProps {
 
 /** Men's clothes: height, weight and measurements in one form, which is the Your size tab once it's saved. */
 export function MensForm({ record, units, onSave, onUnitsChange, onWomens, extras }: MensFormProps) {
-  const state = useBodyForm({ ...record, bodyType: 'mens' }, units);
+  const saved = record.bodyType === 'mens' && hasSizes(record);
+  const state = useBodyForm({ ...record, bodyType: 'mens' }, units, (next, whole) => {
+    if (saved && whole) onSave(next);
+  });
   const { form, draft } = state;
   const [asked, setAsked] = useState(false);
   /** What was last saved, to say so until something changes. */
   const [kept, setKept] = useState<BodyRecord | null>(null);
-  const saved = record.bodyType === 'mens' && hasSizes(record);
   const missing = (['height', 'weight'] as const).find((field) => valueOf(form, field) === undefined);
 
-  function save(): boolean {
+  function save() {
     setAsked(true);
-    if (!state.check()) return false;
+    if (!state.check()) return;
     if (missing) {
       state.focus(missing);
-      return false;
+      return;
     }
+    setAsked(false);
     setKept(draft);
     onSave(draft);
-    return true;
   }
 
   return (
@@ -92,19 +94,7 @@ export function MensForm({ record, units, onSave, onUnitsChange, onWomens, extra
           </>
         )}
       </form>
-      {saved && (
-        <BodyExtras
-          {...extras}
-          reference={{
-            ...extras.reference,
-            onChange: () => {
-              // Keep good typing before leaving the form.
-              if (draft !== kept && !missing && Object.keys(state.errors).length === 0) onSave(draft);
-              extras.reference.onChange();
-            },
-          }}
-        />
-      )}
+      {saved && <BodyExtras {...extras} />}
     </main>
   );
 }

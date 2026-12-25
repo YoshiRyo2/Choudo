@@ -25,6 +25,7 @@ function open(record: BodyRecord = NEW, { units = 'imperial' as UnitSystem, onAb
   const onChange = vi.fn<(record: BodyRecord) => void>();
   const onUnitsChange = vi.fn<(units: UnitSystem) => void>();
   const onHeight = vi.fn();
+  const onKind = vi.fn();
   /** Keeps what the page saves, as App does. */
   function App() {
     const [kept, setKept] = useState(record);
@@ -41,6 +42,8 @@ function open(record: BodyRecord = NEW, { units = 'imperial' as UnitSystem, onAb
           onUnitsChange(next);
           setShown(next);
         }}
+        lastKind="top"
+        onKind={onKind}
         onHeight={onHeight}
         onAbout={onAbout}
       />

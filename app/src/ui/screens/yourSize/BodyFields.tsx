@@ -38,7 +38,10 @@ function LineField({ state, field, label, value, patch, text, hintId }: LineFiel
         enterKeyHint="done"
         autoComplete="off"
         value={value}
-        onChange={(e) => state.edit(field, patch(text ? e.target.value : e.target.value.replace(/[^\d.,]/g, '')))}
+        onChange={(e) => {
+          const typed = text ? e.target.value : e.target.value.replace(/[^\d.,]/g, '');
+          state.edit(field, patch(typed), typed.trim() === '');
+        }}
         onBlur={() => state.leave(field)}
         aria-invalid={wrong || undefined}
         aria-describedby={[wrong && errorId(field), hintId].filter(Boolean).join(' ') || undefined}

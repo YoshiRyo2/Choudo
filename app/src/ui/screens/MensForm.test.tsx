@@ -118,12 +118,56 @@ describe('once saved', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('keeps good typing when leaving for the fit reference', () => {
-    const { onSave, onReference } = open(HIS);
-    type('Waist, in', '33');
-    tap('Add a tee you like');
-    expect(onSave).toHaveBeenCalledWith({ ...HIS, overrides: { ...HIS.overrides, waistCm: inToCm(33) } });
-    expect(onReference).toHaveBeenCalledOnce();
+  const withHers: BodyRecord = { ...HIS, worn: HERS.worn };
+
+  it('keeps each good number as it’s typed, never a half-typed one, with everything else', () => {
+    const { onSave } = open(withHers);
+    type('Chest, in', '4');
+    expect(onSave).not.toHaveBeenCalled();
+    type('Chest, in', '44');
+    expect(onSave).toHaveBeenLastCalledWith({ ...withHers, overrides: { ...HIS.overrides, chestCm: inToCm(44) } });
+  });
+
+  it('takes an emptied field out only once he leaves it', () => {
+    const { onSave } = open(HIS);
+    type('Chest, in', '');
+    type('Inches', '');
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.blur(field('Inches'));
+    expect(onSave).toHaveBeenLastCalledWith({ ...HIS, heightCm: feetInchesToCm(5, 0), overrides: { inseamCm: 81.28 } });
+  });
+
+  it.each(['', '1'])('waits while the weight is “%s”, then keeps it all', (weight) => {
+    const { onSave } = open(HIS);
+    type('Pounds', weight);
+    fireEvent.blur(field('Pounds'));
+    type('Chest, in', '44');
+    fireEvent.blur(field('Chest, in'));
+    expect(onSave).not.toHaveBeenCalled();
+    type('Pounds', '180');
+    expect(onSave).toHaveBeenLastCalledWith({ ...HIS, weightKg: lbToKg(180), overrides: { ...HIS.overrides, chestCm: inToCm(44) } });
+  });
+
+  it('clearing the weight to type it again says nothing after a good Save', () => {
+    open(HIS);
+    tap('Save');
+    type('Pounds', '');
+    expect(screen.queryByRole('alert')).toBeNull();
+    tap('Save');
+    expect(screen.getByRole('alert').textContent).toBe('Enter your height and weight to continue.');
+  });
+
+  it('a chest at the limit, untouched, is neither faulted nor changed by a unit switch', () => {
+    // 180 cm shows as 70.9 in, which reads back just over 180.
+    const big: BodyRecord = { ...HIS, overrides: { chestCm: 180 } };
+    const { onSave } = open(big);
+    fireEvent.blur(field('Chest, in'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    expect(field('Chest, cm').value).toMatch(/^180/);
+    expect(onSave).not.toHaveBeenCalled();
+    tap('Save');
+    expect(onSave).toHaveBeenLastCalledWith(big);
   });
 });
 

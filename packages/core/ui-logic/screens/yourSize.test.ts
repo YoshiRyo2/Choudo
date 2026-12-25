@@ -104,6 +104,10 @@ describe('the first look', () => {
     expect(openingView(NOTHING)).toEqual(FIRST_VIEW);
     expect(openingView(TAPED)).toEqual(on('top'));
     expect(openingView(HIPS)).toEqual(on('bottoms'));
+    // Coming back: the last kind on show, if it has sizes.
+    expect(openingView(TAPED, 'bottoms')).toEqual(on('bottoms'));
+    expect(openingView(HIPS, 'dress')).toEqual(on('bottoms'));
+    expect(openingView(NOTHING, 'bottoms')).toEqual(FIRST_VIEW);
   });
 });
 

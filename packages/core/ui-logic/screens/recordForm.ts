@@ -7,7 +7,7 @@
 import { parseBraSize, type BodyOverrides } from '../../domain/body';
 import type { BodyRecord } from '../../domain/sizes';
 import type { UnitSystem } from '../state/stored';
-import { fieldErrors, valueOf, type FormField } from './bodyFieldErrors';
+import { fieldErrors, valueOf, type FieldErrors, type FormField } from './bodyFieldErrors';
 import { inputToForm, OVERRIDE_FIELDS, switchUnits, type BodyForm } from './bodyForm';
 
 /** The record as form text, blank where nothing is given. */
@@ -55,11 +55,10 @@ export function withField(record: BodyRecord, form: BodyForm, field: FormField):
   return put(record, 'overrides', Object.keys(overrides).length > 0 ? overrides : undefined);
 }
 
-/** `switchUnits`, except that a number out of range stays as typed: it was probably meant in the other unit. */
-export function switchKeepingWrong(form: BodyForm, units: UnitSystem): BodyForm {
+/** `switchUnits`, except that a wrong number stays as typed: it was probably meant in the other unit. */
+export function switchKeepingWrong(form: BodyForm, units: UnitSystem, wrong: FieldErrors = fieldErrors(form)): BodyForm {
   const next = switchUnits(form, units);
   if (next === form) return form;
-  const wrong = fieldErrors(form);
   const overrides = { ...next.overrides };
   for (const field of OVERRIDE_FIELDS) if (wrong[field]) overrides[field] = form.overrides[field];
   return {

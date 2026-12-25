@@ -23,7 +23,7 @@ import { ItemPage } from './ui/screens/ItemPage';
 import { MensForm } from './ui/screens/MensForm';
 import { YourSize } from './ui/screens/YourSize';
 import type { BodyExtrasProps } from './ui/screens/yourSize/BodyExtras';
-import { hasSizes } from '@choudo/core/ui-logic/screens/yourSize';
+import { FIRST_VIEW, hasSizes } from '@choudo/core/ui-logic/screens/yourSize';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
 import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
 import { findFetched, RECENT_CHECKS, readyFetched, replaceFetched, withColor } from '@choudo/core/ui-logic/state/fetched';
@@ -176,6 +176,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const savedProducts = useMemo(() => [...brandProducts, ...unlisted], [brandProducts, unlisted]);
   /** The Saved section on show, kept so Back from an outfit returns to it. */
   const [savedSection, setSavedSection] = useState<ClosetTab>('liked');
+  /** The kind of clothes on Your size, kept for when she comes back to it. */
+  const [sizeKind, setSizeKind] = useState(FIRST_VIEW.kind);
   const onTabs = screen === 'tabs';
   useEffect(() => {
     if (onTabs && TAB_EVENTS[tab]) track(TAB_EVENTS[tab]);
@@ -301,6 +303,8 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             units={units}
             onChange={setRecord}
             onUnitsChange={setUnits}
+            lastKind={sizeKind}
+            onKind={setSizeKind}
             onHeight={() => open({ ...here, screen: 'height', adding: sized })}
             onAbout={firstVisit ? undefined : () => setAbout(true)}
           />

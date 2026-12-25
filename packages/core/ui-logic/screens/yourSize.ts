@@ -58,7 +58,9 @@ function settle(kind: PieceKind, body: ShopBody): PieceKind {
 
 const closed = (kind: PieceKind): YourSizeView => ({ kind, open: null, ask: null });
 
-export const openingView = (body: ShopBody): YourSizeView => closed(settle(FIRST_VIEW.kind, body));
+/** The kind she was on last if it has sizes, else as on a first visit. */
+export const openingView = (body: ShopBody, last: PieceKind = FIRST_VIEW.kind): YourSizeView =>
+  closed(canSize(body)[last] ? last : settle(FIRST_VIEW.kind, body));
 
 const ASK_FOR: Record<Need, 'top' | 'bottoms'> = { bust: 'top', 'waist-or-hips': 'bottoms' };
 

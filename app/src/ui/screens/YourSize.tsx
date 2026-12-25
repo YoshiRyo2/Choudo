@@ -27,6 +27,9 @@ interface YourSizeProps {
   units: UnitSystem;
   onChange: (record: BodyRecord) => void;
   onUnitsChange: (units: UnitSystem) => void;
+  /** The kind of clothes on show when the page was last open. */
+  lastKind: PieceKind;
+  onKind: (kind: PieceKind) => void;
   /** Opens the height and weight page. */
   onHeight: () => void;
   /** Absent on the first visit. */
@@ -57,9 +60,9 @@ function announcement(view: YourSizeView, body: ShopBody, units: UnitSystem): st
 }
 
 /** Your size: her bust, waist and hips, and her size at every shop. Either fills in the other. Women's clothes only. */
-export function YourSize({ record, units, onChange, onUnitsChange, onHeight, onAbout }: YourSizeProps) {
+export function YourSize({ record, units, onChange, onUnitsChange, lastKind, onKind, onHeight, onAbout }: YourSizeProps) {
   const body = shopBody(record);
-  const [view, setView] = useState(() => openingView(body));
+  const [view, setView] = useState(() => openingView(body, lastKind));
   const [said, setSaid] = useState('');
   // One tap can both save a typed number (its field loses focus) and pick a size: each must see the other's change.
   const now = useRef({ record, view });
@@ -69,6 +72,7 @@ export function YourSize({ record, units, onChange, onUnitsChange, onHeight, onA
   useEffect(() => {
     if (shown) track('sizes-shown');
   }, [shown]);
+  useEffect(() => onKind(view.kind), [onKind, view.kind]);
 
   function look(next: YourSizeView, say: string) {
     now.current.view = next;

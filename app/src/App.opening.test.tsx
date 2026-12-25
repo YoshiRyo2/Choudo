@@ -176,6 +176,23 @@ describe('height and weight', () => {
     expect(row('Edikted').getAttribute('aria-label')).toMatch(/^Edikted, M,/);
   });
 
+  it('comes back to the kind of clothes she was on, if it still has sizes', () => {
+    store({ bodyType: 'womens', heightCm: 165, weightKg: 62 });
+    render(<App />);
+    const kind = () => within(screen.getByRole('group', { name: 'Kind of clothes' })).getByRole('button', { pressed: true }).textContent;
+    expect(kind()).toBe('Tops');
+    tap('Bottoms');
+    tap('Add height, weight or bra size');
+    tap('Back');
+    expect(kind()).toBe('Bottoms');
+    // With only a bust left, Bottoms has none.
+    fill(/^Bust/, '36');
+    tap('Add height, weight or bra size');
+    fill('Pounds', '');
+    tap('Back');
+    expect(kind()).toBe('Tops');
+  });
+
   it('is still the longer page after the fit reference, whatever she emptied', async () => {
     store({ bodyType: 'womens', heightCm: 165, weightKg: 62 });
     render(<App />);
@@ -213,6 +230,37 @@ describe('men’s clothes', () => {
     // The same form, not a new one: focus is where it was.
     expect(document.activeElement).toBe(save);
     expect(field('Inseam, in')).toBeTruthy();
+  });
+
+  const HIS = { bodyType: 'mens', heightCm: 177.8, weightKg: 80, overrides: { chestCm: 101.6 }, worn: [ED_TOP] };
+  const change = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+
+  it('a saved form keeps what he types through a change of tab', () => {
+    store(HIS);
+    render(<App />);
+    fill('Chest, in', '44');
+    fill('Waist, in', '36');
+    tap('Saved');
+    tap('Your size');
+    expect([field('Chest, in').value, field('Waist, in').value]).toEqual(['44', '36']);
+    expect(stored()).toEqual({ ...HIS, overrides: { chestCm: 44 * 2.54, waistCm: 36 * 2.54 } });
+  });
+
+  it('and through the browser’s Back and the fit reference', async () => {
+    site.brands = true;
+    store(HIS);
+    render(<App />);
+    tap(/^Sized /);
+    change('Chest, in', '44');
+    await browserBack();
+    expect(tab()).toBe('For you');
+    expect(stored()).toEqual({ ...HIS, overrides: { chestCm: 44 * 2.54 } });
+    tap('Your size');
+    change('Waist, in', '36');
+    tap('Add a tee you like');
+    tap('Cancel');
+    await historySettled();
+    expect([field('Chest, in').value, field('Waist, in').value]).toEqual(['44', '36']);
   });
 
   it('an accidental tap loses nothing: her sizes come back', () => {

@@ -113,6 +113,29 @@ describe('from the first look', () => {
     expect(saved(onChange)).toEqual({ ...NEW, heightCm: 165 });
   });
 
+  it.each([
+    ['hips at the most', { heightCm: 165, weightKg: 60, overrides: { hipsCm: 180 } }],
+    ['a bust at the least', { heightCm: 165, weightKg: 60, overrides: { chestCm: 60 } }],
+    ['a weight at the most', { heightCm: 165, weightKg: 250 }],
+  ])('%s, which reads back just outside the limit in inches or pounds, doesn’t hold her up', (_, given) => {
+    const { onDone, onChange } = open({ ...NEW, ...given });
+    fireEvent.blur(field('Pounds'));
+    tap('See my sizes');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a good number she typed isn’t faulted after a unit switch', () => {
+    const { onDone } = open({ ...NEW, heightCm: 165 }, { units: 'metric' });
+    fill('Weight, kg', '250');
+    fireEvent.click(screen.getByRole('radio', { name: 'ft, lb' }));
+    fireEvent.blur(field('Pounds'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    tap('See my sizes');
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
   it('switching units or just looking never changes what’s saved', () => {
     const { onChange } = open({ ...NEW, heightCm: 164.3, weightKg: 61.7 });
     fireEvent.blur(field('Feet'));
@@ -149,7 +172,10 @@ describe('from a page with sizes', () => {
 
   it('a height alone is fine, and an emptied field is taken out', () => {
     const { onChange } = open({ ...WITH_SIZE, weightKg: 60 }, { adding: true });
-    fill('Pounds', '');
+    fireEvent.change(field('Pounds'), { target: { value: '' } });
+    expect(onChange).not.toHaveBeenCalled();
+    // Enter goes on without leaving the field.
+    fireEvent.submit(field('Pounds').form!);
     expect(saved(onChange)).toEqual(WITH_SIZE);
     fill('Feet', '5');
     expect(saved(onChange)).toEqual({ ...WITH_SIZE, heightCm: feetInchesToCm(5, 0) });

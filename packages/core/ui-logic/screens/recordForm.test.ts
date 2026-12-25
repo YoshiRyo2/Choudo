@@ -74,6 +74,12 @@ describe('switchKeepingWrong', () => {
     expect(switchKeepingWrong(form, 'metric')).toMatchObject({ units: 'metric', heightCm: '165', weight: '64.9' });
   });
 
+  it('converts a number only rounding put out of range, when told it isn’t wrong', () => {
+    const form = recordToForm({ ...HER, overrides: { hipsCm: 180 } }, 'imperial');
+    expect(form.overrides.hips).toBe('70.9');
+    expect(switchKeepingWrong(form, 'metric', {}).overrides.hips).toBe('180.1');
+  });
+
   it('does the same for a measurement and a weight, and back to feet', () => {
     const metric = { ...recordToForm(HER, 'metric'), heightCm: '5', weight: '15' };
     expect(switchKeepingWrong(metric, 'imperial')).toMatchObject({ heightFt: '5', heightIn: '', weight: '15' });

@@ -21,7 +21,7 @@ interface HeightPageProps {
 
 /** Height and weight, for a woman who doesn't know her measurements or wants a surer answer. */
 export function HeightPage({ record, units, adding, onChange, onUnitsChange, onDone, onMens, extras }: HeightPageProps) {
-  const state = useBodyForm(record, units, onChange);
+  const state = useBodyForm(record, units, (draft) => onChange(draft));
 
   return (
     <main className="your-size">
@@ -34,7 +34,9 @@ export function HeightPage({ record, units, adding, onChange, onUnitsChange, onD
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (state.check()) onDone();
+          if (!state.check()) return;
+          state.flush();
+          onDone();
         }}
       >
         <HeightAndWeight state={state} />
