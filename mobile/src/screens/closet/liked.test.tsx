@@ -6,8 +6,8 @@ import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { middleSize } from '@choudo/core/ui-logic/state/outfit';
 
-import type { BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer } from '@choudo/core/ui-logic/brandText';
+import { AFFILIATE_PROGRAMS, type BrandProduct } from '@choudo/core/domain/links';
+import { brandAnswer, COMMISSION_LINE } from '@choudo/core/ui-logic/brandText';
 
 import { bustM, fakeProduct } from '@/tests/fixtures/brand-products';
 
@@ -127,6 +127,29 @@ describe('liked brand products', () => {
     expect(screen.getAllByRole('button', { name: 'Add to folder' })).toHaveLength(1);
     await fireEvent.press(screen.getByTestId(`garment-tile-${lace.id}`));
     expect(onOpen).toHaveBeenCalledWith(lace);
+  });
+
+  describe('the commission line', () => {
+    const polly = fakeProduct(3, { chartKey: 'princesspolly-letters' });
+    afterEach(() => {
+      AFFILIATE_PROGRAMS.edikted = null;
+    });
+
+    test('no brand has an affiliate program: nothing says commission', async () => {
+      await womens([lace.id, polly.id], [lace, polly]);
+      expect(screen.getAllByRole('button', { name: /^Shop at/ })).toHaveLength(2);
+      expect(screen.queryByText(COMMISSION_LINE)).toBeNull();
+    });
+
+    test('under the Shop whose link carries a tag, and only there', async () => {
+      // FAKE: made-up ids.
+      AFFILIATE_PROGRAMS.edikted = { network: 'awin', publisherId: '1', advertiserId: '2' };
+      await womens([polly.id], [lace, polly]);
+      expect(screen.queryByText(COMMISSION_LINE)).toBeNull();
+      await screen.unmount();
+      await womens([lace.id, polly.id], [lace, polly]);
+      expect(screen.getAllByText(COMMISSION_LINE)).toHaveLength(1);
+    });
   });
 
   test('the heart unlikes it', async () => {

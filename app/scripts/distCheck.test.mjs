@@ -243,4 +243,26 @@ describe('DEV_ONLY_TEXT', () => {
       ]);
     });
   });
+
+  describe('affiliate links', () => {
+    const privacyWith = (text) => ({ ...clean.pages, 'privacy.html': `<html><body>${text}<a href="/">Choudo</a></body></html>` });
+
+    it('fails the brand feed on before any brand carries a tag', () => {
+      expect(distProblems({ ...clean, brandFeed: { on: true, products: [] }, affiliate: { tagged: [] } })).toEqual([
+        'BRAND_FEED_ON_WEB is on, but no brand has an affiliate program yet (core domain/links/affiliate.ts)',
+      ]);
+    });
+
+    it('fails a tagged brand while privacy.html says nothing about a commission', () => {
+      expect(distProblems({ ...clean, pages: privacyWith('No data leaves your device.'), affiliate: { tagged: ['edikted'] } })).toContain(
+        'privacy.html must say Choudo may earn a commission before affiliate links ship',
+      );
+    });
+
+    it('passes with no tags and the feed off, or a tag and the commission line', () => {
+      expect(distProblems({ ...clean, brandFeed: { on: false, products: [] }, affiliate: { tagged: [] } })).toEqual([]);
+      const tagged = distProblems({ ...clean, pages: privacyWith('Choudo may earn a commission when you buy.'), affiliate: { tagged: ['edikted'] } });
+      expect(tagged.filter((p) => /commission|affiliate/.test(p))).toEqual([]);
+    });
+  });
 });
