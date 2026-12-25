@@ -1,0 +1,286 @@
+/* Your size: one narrow column at every width. Hairlines only; her numbers and sizes are the loudest things. */
+.your-size {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 24px 24px 32px;
+}
+
+.your-size__wordmark {
+  font-size: 1.625rem;
+}
+
+/* Always two lines, so nothing below moves when the words change. */
+.your-size__headline {
+  max-width: 342px;
+  min-height: 76px;
+  margin-top: 36px;
+  font-size: 2.1875rem;
+  line-height: 38px;
+  text-wrap: balance;
+}
+
+/* ---------- her three numbers ---------- */
+
+.girths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.girths__field {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.girths__field input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 5px 0;
+  border: 0;
+  border-bottom: 1.5px solid var(--field-edge);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 34px;
+}
+/* Our estimate: grey, where her own number is ink. */
+.girths__field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+  font-weight: 500;
+}
+.girths__field input[aria-invalid] {
+  border-bottom-color: var(--fit-bad);
+  box-shadow: inset 0 -1.5px 0 var(--fit-bad);
+}
+
+.girths__error {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+}
+.girths__error .field-error {
+  margin: 0;
+}
+
+/* ---------- the line above the shops ---------- */
+
+.your-size__lead {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 12px 0 8px;
+}
+.your-size__lead p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.your-size__kinds {
+  display: flex;
+  gap: 14px;
+}
+/* With the gap, 24 px between the words: "Tops" is narrower than a tap target. */
+.your-size__kinds .your-size__choice {
+  padding-right: 10px;
+}
+
+/* A choice as a word; the chosen one is ink with a line under it. */
+.your-size__choice {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.your-size__choice span {
+  padding-bottom: 5px;
+  border-bottom: 2px solid transparent;
+}
+.your-size__choice[aria-pressed='true'] {
+  color: var(--ink);
+}
+.your-size__choice[aria-pressed='true'] span {
+  border-bottom-color: currentColor;
+}
+
+/* ---------- the shops ---------- */
+
+.your-size__shops {
+  border-bottom: 1px solid var(--line);
+}
+
+.shop-row {
+  border-top: 1px solid var(--line);
+  /* Clear of the tab bar when it scrolls into view. */
+  scroll-margin-bottom: 72px;
+}
+
+.shop-row__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.shop-row.is-dim .shop-row__toggle {
+  color: var(--muted);
+}
+
+.shop-row__name {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.shop-row__measures {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--step--1);
+  line-height: 1.3;
+}
+.shop-row__fit {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.shop-row__size,
+.shop-row__tag {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 1.5625rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+/* The hang tag: the shop and kind she gave us a size for. */
+.shop-row__tag {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 44px;
+  margin-right: -8px;
+  padding: 5px 8px 7px;
+  border-radius: 3px 3px 4px 4px;
+  background: var(--brand);
+  font-size: 1.4375rem;
+  transform: rotate(-3deg);
+}
+.shop-row__tag::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+.shop-row__aside {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.shop-row__panel {
+  padding: 4px 0 18px;
+}
+.shop-row__sizes {
+  display: grid;
+  gap: 8px;
+}
+.shop-row__sizes button {
+  min-height: 48px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.shop-row__sizes button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+.shop-row__fits {
+  display: flex;
+  gap: 24px;
+  margin-top: 8px;
+}
+.shop-row__fits .your-size__choice {
+  font-size: 0.9375rem;
+}
+
+/* ---------- the foot ---------- */
+
+.your-size__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 16px;
+}
+.your-size__shops + .your-size__foot {
+  margin-top: 12px;
+}
+/* The unit switch, quieter than elsewhere: no lines. */
+.your-size__foot .segmented__track {
+  box-shadow: none;
+}
+.your-size__foot .segmented__option {
+  border-bottom: 0;
+}
+
+.your-size__link {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.your-size__private {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+.your-size__trust {
+  margin: 16px 0 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- filling in ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .your-size__fill {
+    animation: your-size-fill 180ms ease-out;
+  }
+}
+@keyframes your-size-fill {
+  from { opacity: 0; }
+}

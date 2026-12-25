@@ -39,6 +39,12 @@ const STEP_EVENTS = [
   'item-opened',
   /** A piece in "Similar for less" was opened. Never the product, brand, price or size. */
   'for-less-opened',
+  /** Your size showed a size at the shops. Never which size, shop or measurement. */
+  'sizes-shown',
+  /** A size she wears was picked on Your size. Never the shop or the size. */
+  'worn-size-added',
+  /** A typed bust, waist or hips was saved on Your size. Never which one or the number. */
+  'measurement-typed',
 ] as const;
 
 /** The step events, then one `unsupported-<shop>` per shop key (the total stays `link-unsupported`). */
