@@ -7,7 +7,7 @@ import type { BodyInput, BodyModel } from '../domain/body';
 import type { FitTone, PreferenceSpec } from '../domain/fit';
 import type { Garment } from '../domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '../domain/links';
-import type { ShopBody } from '../domain/sizes';
+import { fullBody, SHOP_ORDER, type BodyRecord, type ShopBody } from '../domain/sizes';
 import { cmToFeetInches, kgToLb } from '../domain/units';
 import { brandAnswer, priceText } from './brandText';
 import { sizeLine, verdictLine, yourSize } from './fitText';
@@ -68,4 +68,16 @@ export function sizedForText({ heightCm, weightKg }: Pick<BodyInput, 'heightCm' 
   if (units === 'metric') return `Sized for ${Math.round(heightCm)} cm, ${Math.round(weightKg)} kg`;
   const { feet, inches } = cmToFeetInches(heightCm);
   return `Sized for ${feet}′${inches}″, ${Math.round(kgToLb(weightKg))} lb`;
+}
+
+/** What the sizes on For you rest on, best source first: "Sized from your measurements", "Sized from Edikted". */
+export function sizedFromText(body: ShopBody, record: BodyRecord, units: UnitSystem): string {
+  const parts = Object.values(body.parts);
+  if (parts.some((p) => p.source === 'tape')) return 'Sized from your measurements';
+  const shops = SHOP_ORDER.filter((shop) => body.worn.some((w) => w.shop === shop)).map((shop) => BODY_CHARTS[shop].name);
+  if (shops.length > 2) return `Sized from ${shops.length} shops you wear`;
+  if (shops.length > 0) return `Sized from ${shops.join(' and ')}`;
+  const full = fullBody(record);
+  if (full) return sizedForText(full, units);
+  return parts.some((p) => p.source === 'bra') ? 'Sized from your bra size' : 'Add your size';
 }

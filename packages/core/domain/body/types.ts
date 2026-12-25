@@ -133,10 +133,11 @@ export const BODY_MEASUREMENT_KEYS: readonly MeasurementKey[] = [
 export type MeasurementSource = 'estimated' | 'entered';
 
 /**
- * What an estimate rests on when it isn't height and weight: the sizes she wears, or her height
- * and a weight worked back from those sizes or from her tape measurements.
+ * What an estimate rests on when it isn't height and weight: the sizes she wears, her bra size,
+ * her height alone, or her height and a weight worked back from those sizes or from her tape
+ * measurements. `measurements` = worked out from a number she measured (her waist where a band sits).
  */
-export type EstimateBasis = 'worn' | 'height-and-worn' | 'height-and-measurements';
+export type EstimateBasis = 'worn' | 'bra' | 'height' | 'height-and-worn' | 'height-and-measurements' | 'measurements';
 
 export interface BodyModel {
   measurements: BodyMeasurements;
@@ -147,8 +148,9 @@ export interface BodyModel {
    */
   bra?: { bandIn: number; cupIn: number; setsBust: boolean };
   /**
-   * The estimates that don't rest on height and weight, and what they rest on instead. Absent
-   * when they all do (a bra-size bust is told by `bra`).
+   * The numbers that don't rest on height and weight, and what they rest on instead. Absent
+   * when they all do (a bra-size bust is then told by `bra`). When no weight was given, every
+   * number has one: a measured one's is for what gets worked out from it.
    */
   basis?: Partial<Record<MeasurementKey, EstimateBasis>>;
 }

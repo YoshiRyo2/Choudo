@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { estimateBody } from '../domain/body';
+import { estimateBody, type EstimateBasis } from '../domain/body';
 import { fitGarment, preferenceSpec, sampleFit, VERDICTS, type GarmentOdds, type SizeOdds, type Verdict, type ZoneFit, type ZoneOdds } from '../domain/fit';
 import { findGarment, GARMENTS, type GarmentType } from '../domain/garments';
 import { UNKNOWN_CHEST_TEE } from '../domain/garments/testFixtures';
+import { bodyModel, type BodyRecord } from '../domain/sizes';
 import {
   describeZone,
+  estimatesNote,
   zoneName,
   fitReferenceLine,
   formatPercent,
@@ -113,10 +115,6 @@ describe('summarize', () => {
     expect(summarize({ ...fit, bodyType: 'womens', zones: UNKNOWN_CHEST_FIT(womens).zones, overall: 'unknown' }).detail).toBe(
       'This size chart doesn’t let us compare the bust.',
     );
-  });
-
-  it('says when estimates were used', () => {
-    expect(summarize(fitGarment(body, findGarment('knightweave-tee')!, 'L')).usesEstimates).toBe(true);
   });
 
   it('says which zones it could not check instead of claiming a good fit', () => {
@@ -758,5 +756,59 @@ describe('isJustRight (the ちょうど stamp)', () => {
     }
     const none = { ...suggestM({ fits: 0.8, roomier: 0.2 }), recommended: null };
     expect(isJustRight(none, 'M', top)).toBe(false);
+  });
+});
+
+describe('estimatesNote', () => {
+  const today = estimateBody({ heightCm: 176, weightKg: 85, bodyType: 'mens' });
+  const HER = { bodyType: 'womens', heightCm: 165 } as const;
+  const WORN = [
+    { shop: 'edikted', kind: 'top', size: 'M', fit: 'right' },
+    { shop: 'edikted', kind: 'bottoms', size: 'L', fit: 'right' },
+  ] as const;
+  const BRA = { braSize: { band: 34, cup: 'C', system: 'us' } } as const;
+  const noteFor = (record: BodyRecord, id: string, size: string) => estimatesNote(fitGarment(bodyModel(record)!, findGarment(id)!, size));
+  /** Estimated zones resting on these. */
+  const noteOf = (...bases: (EstimateBasis | undefined)[]) => {
+    const fit = fitGarment(today, findGarment('gildan-5000')!, 'M');
+    const chest = fit.zones[0]!;
+    return estimatesNote({ ...fit, zones: bases.map((bodyBasis) => ({ ...chest, bodyBasis })) });
+  };
+
+  it('says height and weight for a body with both, a bra size included', () => {
+    const both = 'Some of your numbers are estimates from height and weight.';
+    for (const overrides of [undefined, { chestCm: 90 }, BRA]) {
+      expect(noteFor({ ...HER, weightKg: 60, overrides }, 'gildan-5000', 'M')).toBe(both);
+    }
+    expect(noteFor({ ...HER, weightKg: 60, overrides: { waistCm: 74, hipsCm: 98 } }, 'corvo-slim-jean', '32x30')).toBe(both);
+  });
+
+  it('names one source', () => {
+    expect(noteOf('worn')).toBe('Some of your numbers are estimates from the sizes you wear.');
+    expect(noteOf('height-and-worn')).toBe('Some of your numbers are estimates from your height and the sizes you wear.');
+    expect(noteOf('height-and-measurements')).toBe('Some of your numbers are estimates from your height and measurements.');
+    expect(noteOf('height')).toBe('Some of your numbers are estimates from your height.');
+  });
+
+  it('names every source once when they mix', () => {
+    expect(noteOf('worn', 'height', 'height-and-worn')).toBe('Some of your numbers are estimates from your height and the sizes you wear.');
+    expect(noteOf('worn', undefined)).toBe('Some of your numbers are estimates from your height, weight and the sizes you wear.');
+    expect(noteOf('bra', 'height')).toBe('Some of your numbers are estimates from your height and bra size.');
+    expect(noteOf('worn', 'height-and-measurements')).toBe('Some of your numbers are estimates from your height, measurements and the sizes you wear.');
+  });
+
+  it('is true for a body without a weight', () => {
+    expect(noteFor({ ...HER, worn: WORN }, 'gildan-5000', 'M')).toBe('Some of your numbers are estimates from your height and the sizes you wear.');
+    expect(noteFor({ ...HER, overrides: { chestCm: 88 } }, 'gildan-5000', 'M')).toBe('Some of your numbers are estimates from your height.');
+    expect(noteFor({ ...HER, overrides: { waistCm: 74, hipsCm: 98 } }, 'corvo-slim-jean', '32x30')).toBe(
+      'Some of your numbers are estimates from your height and measurements.',
+    );
+  });
+
+  it('says nothing when no compared number is estimated, or only ones worked out from what she typed', () => {
+    const fit = fitGarment(today, findGarment('gildan-5000')!, 'M');
+    expect(estimatesNote({ ...fit, zones: fit.zones.map((z) => ({ ...z, bodySource: 'entered' as const })) })).toBeNull();
+    expect(estimatesNote({ ...fit, zones: fit.zones.map((z) => ({ ...z, diffCm: null })) })).toBeNull();
+    expect(noteOf('measurements')).toBeNull();
   });
 });

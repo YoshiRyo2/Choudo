@@ -29,7 +29,7 @@
 
 import { braInches, braSizeProblem, bustFromBraCm } from './braSize';
 import {
-  LEG_KEYS,
+  BODY_MEASUREMENT_KEYS,
   type BodyInput,
   type BodyModel,
   type BodyOverrides,
@@ -298,8 +298,8 @@ function orderHeights(m: { inseamCm: number; kneeHeightCm: number; hipHeightCm: 
   m.ankleHeightCm = Math.min(m.ankleHeightCm, m.kneeHeightCm - g.ankleBelowKnee);
 }
 
-/** The estimates that move with weight: what a worked-back weight feeds. (The other lengths go by height alone.) */
-const WEIGHT_KEYS: readonly MeasurementKey[] = ['chestCm', 'waistCm', 'hipsCm', 'inseamCm', ...LEG_KEYS];
+/** The estimates that go by height alone. A worked-back weight feeds every other one. */
+const HEIGHT_ONLY_KEYS: readonly MeasurementKey[] = ['shoulderWidthCm', 'armLengthCm', 'torsoLengthCm'];
 
 /** What domain/sizes worked out for the estimate to use. */
 interface EstimateFrom {
@@ -373,17 +373,17 @@ export function estimateBody(input: BodyInput, from: EstimateFrom = {}): BodyMod
   if (bra !== undefined) model.bra = { ...braInches(bra), setsBust: braSetsBust };
 
   const basis: NonNullable<BodyModel['basis']> = {};
-  const rest = (key: MeasurementKey, on: EstimateBasis) => {
-    if (model.sources[key] === 'estimated') basis[key] = on;
-  };
   if (from.weight) {
-    for (const key of WEIGHT_KEYS) {
-      if (key === 'chestCm' && braSetsBust) continue;
-      rest(key, from.weight === 'worn' ? 'height-and-worn' : 'height-and-measurements');
+    const throughWeight: EstimateBasis = from.weight === 'worn' ? 'height-and-worn' : 'height-and-measurements';
+    for (const key of BODY_MEASUREMENT_KEYS) {
+      if (model.sources[key] === 'entered') basis[key] = 'measurements';
+      else if (key === 'chestCm' && braSetsBust) basis[key] = 'bra';
+      else basis[key] = HEIGHT_ONLY_KEYS.includes(key) ? 'height' : throughWeight;
     }
   }
-  if (from.chestCm !== undefined) rest('chestCm', 'worn');
-  if (from.hipsCm !== undefined) rest('hipsCm', 'worn');
+  for (const key of ['chestCm', 'hipsCm'] as const) {
+    if (from[key] !== undefined && model.sources[key] === 'estimated') basis[key] = 'worn';
+  }
   if (Object.keys(basis).length > 0) model.basis = basis;
   return model;
 }

@@ -34,6 +34,9 @@ describe('bodyModel', () => {
       waistCm: 'height-and-worn',
       inseamCm: 'height-and-worn',
       ...Object.fromEntries(LEG_KEYS.map((k) => [k, 'height-and-worn'])),
+      shoulderWidthCm: 'height',
+      armLengthCm: 'height',
+      torsoLengthCm: 'height',
     });
   });
 
@@ -47,15 +50,13 @@ describe('bodyModel', () => {
     const model = bodyModel({ ...TALL, overrides: { chestCm: 88.3 } })!;
     near(model.measurements.weightKg, 60.01);
     expect(model.sources.chestCm).toBe('entered');
-    expect(model.basis).not.toHaveProperty('chestCm');
-    expect(model.basis).toMatchObject({ hipsCm: 'height-and-measurements', thighCm: 'height-and-measurements' });
+    expect(model.basis).toMatchObject({ chestCm: 'measurements', hipsCm: 'height-and-measurements', thighCm: 'height-and-measurements' });
   });
 
   it('says measurements once one of them fed the weight', () => {
     const model = bodyModel({ ...TALL, overrides: { chestCm: 88.3, inseamCm: 76 }, worn: [BOTTOMS_L] })!;
     near(model.measurements.weightKg, 63.36);
-    expect(model.basis).toMatchObject({ hipsCm: 'worn', waistCm: 'height-and-measurements' });
-    expect(model.basis).not.toHaveProperty('inseamCm');
+    expect(model.basis).toMatchObject({ hipsCm: 'worn', waistCm: 'height-and-measurements', inseamCm: 'measurements' });
   });
 
   it('keeps a worked-back weight inside the limits', () => {
@@ -81,7 +82,7 @@ describe('bodyModel', () => {
     near(model.measurements.chestCm, 37 * 2.54);
     near(model.measurements.weightKg, 66.7); // from the hips alone
     expect(model.bra?.setsBust).toBe(true);
-    expect(model.basis).not.toHaveProperty('chestCm');
+    expect(model.basis?.chestCm).toBe('bra');
   });
 
   it('never uses a bra size kept from women’s clothes on a men’s body', () => {

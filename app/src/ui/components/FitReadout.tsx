@@ -4,6 +4,7 @@ import {
   bodyPlaceText,
   describeZone,
   ESTIMATED_MARK,
+  estimatesNote,
   formatDiff,
   formatLength,
   GRADE_EXPLAINED,
@@ -71,6 +72,7 @@ export function FitReadout({
 }: FitReadoutProps) {
   const template = templateOf(garment);
   const summary = summarize(fit, template);
+  const estimates = estimatesNote(fit);
   // How far to trust this size's answer, at the top of the readout (and under the headline on the main screen).
   const trust = reliability(fit, garment, { hasFitReference: preference.source === 'anchor' });
   const trustText = reliabilityText(trust, fit.bodyType, { bustFromBra });
@@ -182,9 +184,9 @@ export function FitReadout({
       </ul>
 
       {/* With an anchor tee, a top's chest estimate cancels out, so measuring wouldn't help. */}
-      {!hint && summary.usesEstimates && !(!objectiveOnly(garment) && preference.source === 'anchor') && (
+      {!hint && estimates && !(!objectiveOnly(garment) && preference.source === 'anchor') && (
         <p className="readout__estimates">
-          Some of your numbers are estimates from height and weight.{' '}
+          {estimates}{' '}
           <button type="button" className="link-button" onClick={onEditBody}>
             Add your own measurements
           </button>{' '}

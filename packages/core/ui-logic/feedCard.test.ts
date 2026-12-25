@@ -3,8 +3,8 @@ import { estimateBody } from '../domain/body';
 import { preferenceSpec } from '../domain/fit';
 import { findGarment, GARMENTS } from '../domain/garments';
 import type { BrandProduct } from '../domain/links';
-import { shopBody } from '../domain/sizes';
-import { brandFeedCard, garmentFeedCard, sizedForText } from './feedCard';
+import { shopBody, type BodyRecord } from '../domain/sizes';
+import { brandFeedCard, garmentFeedCard, sizedForText, sizedFromText } from './feedCard';
 
 /** FAKE: a made-up product. */
 const top: BrandProduct = {
@@ -73,4 +73,31 @@ it('sizedForText follows the chosen units', () => {
   const body = { heightCm: 165.1, weightKg: 58.97, bodyType: 'womens' as const, overrides: {} };
   expect(sizedForText(body, 'imperial')).toBe('Sized for 5′5″, 130 lb');
   expect(sizedForText(body, 'metric')).toBe('Sized for 165 cm, 59 kg');
+});
+
+describe('sizedFromText', () => {
+  const HER = { bodyType: 'womens' } as const;
+  const SIZE = { ...HER, heightCm: 165.1, weightKg: 64.86 };
+  const BRA = { braSize: { band: 34, cup: 'C', system: 'us' } } as const;
+  const wears = (shop: 'edikted' | 'alo' | 'whitefox', kind: 'top' | 'bottoms' = 'top') => ({ shop, kind, size: 'M', fit: 'right' }) as const;
+  const cases: [string, BodyRecord, string][] = [
+    ['a typed part, over everything else', { ...SIZE, overrides: { waistCm: 74 }, worn: [wears('edikted')] }, 'Sized from your measurements'],
+    ['a chest typed for men’s clothes', { bodyType: 'mens', overrides: { chestCm: 98 } }, 'Sized from your measurements'],
+    ['one shop, over height and weight', { ...SIZE, worn: [wears('edikted'), wears('edikted', 'bottoms')] }, 'Sized from Edikted'],
+    ['two shops, in the page’s order', { ...HER, worn: [wears('alo', 'bottoms'), wears('edikted')] }, 'Sized from Edikted and Alo Yoga'],
+    ['more shops', { ...HER, worn: [wears('alo'), wears('edikted'), wears('whitefox')] }, 'Sized from 3 shops you wear'],
+    ['height and weight', SIZE, 'Sized for 5′5″, 143 lb'],
+    ['height and weight, over a bra size', { ...SIZE, overrides: BRA }, 'Sized for 5′5″, 143 lb'],
+    ['only a bra size', { ...HER, overrides: BRA }, 'Sized from your bra size'],
+    ['a height alone', { ...HER, heightCm: 165.1 }, 'Add your size'],
+    ['an inseam alone', { ...HER, overrides: { inseamCm: 76 } }, 'Add your size'],
+    ['women’s sizes, for men’s clothes', { bodyType: 'mens', overrides: BRA, worn: [wears('edikted')] }, 'Add your size'],
+  ];
+  it.each(cases)('%s', (_name, record, text) => {
+    expect(sizedFromText(shopBody(record), record, 'imperial')).toBe(text);
+  });
+
+  it('follows the chosen units', () => {
+    expect(sizedFromText(shopBody(SIZE), SIZE, 'metric')).toBe('Sized for 165 cm, 65 kg');
+  });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { estimateBody, type BodyModel } from '../body';
-import { findGarment, normalizeGarment, type Garment, type SeedGarment } from '../garments';
+import { findGarment, GARMENTS, normalizeGarment, type Garment, type SeedGarment } from '../garments';
 import { cmToIn, inToCm } from '../units';
 import { fitAllSizes, fitGarment, labelGirth, labelLength } from './fitEngine';
 import { BACK_NECK_DROP_CM, BOTTOM_WAIST, INSEAM, TOP_CHEST, WOMENS_TOP_CHEST } from './rules';
@@ -212,6 +212,37 @@ describe('fitGarment', () => {
     expect(hips.bodySource).toBe('entered');
     expect(hips).not.toHaveProperty('bodyBasis');
     expect(basisOf(fitGarment(taped, tee, 'M'), 'chest')).toBe('height-and-measurements');
+  });
+
+  it('without a weight, every estimated number says what it rests on', () => {
+    const body = { heightCm: 165, weightKg: 60, bodyType: 'womens' } as const;
+    const jacket = findGarment('port-authority-l317')!;
+    const under = { garment: findGarment('gildan-18500')!, sizeLabel: 'M' };
+    const bodies = [
+      estimateBody(body, { chestCm: 88, hipsCm: 101, weight: 'worn' }),
+      estimateBody({ ...body, overrides: { chestCm: 88, waistCm: 74, hipsCm: 98, inseamCm: 76 } }, { weight: 'measurements' }),
+      estimateBody({ ...body, overrides: { braSize: { band: 34, cup: 'C', system: 'us' } } }, { hipsCm: 101, weight: 'worn' }),
+    ];
+    for (const model of bodies) {
+      const fits = [...GARMENTS.flatMap((g) => fitAllSizes(model, g)), ...fitAllSizes(model, jacket, under)];
+      for (const fit of fits) {
+        for (const z of fit.zones) expect(z.bodyBasis !== undefined, `${fit.garmentId} ${fit.sizeLabel} ${z.zone}`).toBe(z.bodySource === 'estimated');
+      }
+    }
+  });
+
+  it('a waist or chest worked out from numbers she typed rests on them, not on the weight', () => {
+    const typed = estimateBody(
+      { heightCm: 165, weightKg: 60, bodyType: 'womens', overrides: { chestCm: 88, waistCm: 74, hipsCm: 98 } },
+      { weight: 'measurements' },
+    );
+    const zoneOf = (fit: ReturnType<typeof fitGarment>, zone: string) => fit.zones.find((z) => z.zone === zone);
+    // The band sits below the navel, so the waist there is worked out.
+    expect(zoneOf(fitGarment(typed, findGarment('corvo-slim-jean')!, '32x30'), 'waist')).toMatchObject({ bodyAt: 'band', bodyBasis: 'measurements' });
+    const under = { garment: findGarment('gildan-18500')!, sizeLabel: 'M' };
+    expect(zoneOf(fitGarment(typed, findGarment('port-authority-l317')!, 'M', under), 'chest')).toMatchObject({ bodyAt: 'over_layer', bodyBasis: 'measurements' });
+    // A length that goes by height alone.
+    expect(zoneOf(fitGarment(typed, findGarment('gildan-5000')!, 'M'), 'length')?.bodyBasis).toBe('height');
   });
 
   it('returns bands that agree with the label for every zone', () => {

@@ -24,7 +24,7 @@ import {
   type WornOver,
   type ZoneOdds,
 } from '../domain/fit';
-import { RISE_VERTICAL_RATIO, type BodyModel, type BodyType } from '../domain/body';
+import { RISE_VERTICAL_RATIO, type BodyModel, type BodyType, type EstimateBasis } from '../domain/body';
 import type { ConfidenceGrade, FitIntent, Garment, GarmentType, SourceTier, TemplateId } from '../domain/garments';
 import { cmToIn } from '../domain/units';
 import type { Reliability } from './reliability';
@@ -323,13 +323,9 @@ export function zoneLabelText(z: ZoneFit, template?: TemplateId): string {
 export interface FitSummary {
   headline: string;
   detail: string | null;
-  /** True when any scored zone relied on an estimated body measurement. */
-  usesEstimates: boolean;
 }
 
 export function summarize(fit: GarmentFit, template?: TemplateId): FitSummary {
-  const scored = fit.zones.filter((z) => z.diffCm !== null);
-  const usesEstimates = scored.some((z) => z.bodySource === 'estimated');
   const problems = fit.zones.filter((z) => z.tone === fit.overall && z.tone !== 'good');
   const detail =
     problems.length > 0
@@ -338,11 +334,11 @@ export function summarize(fit: GarmentFit, template?: TemplateId): FitSummary {
 
   switch (fit.overall) {
     case 'good':
-      return { headline: 'Should fit well', detail: null, usesEstimates };
+      return { headline: 'Should fit well', detail: null };
     case 'warn':
-      return { headline: 'Wearable, with a catch', detail, usesEstimates };
+      return { headline: 'Wearable, with a catch', detail };
     case 'bad':
-      return { headline: 'Probably won’t fit', detail, usesEstimates };
+      return { headline: 'Probably won’t fit', detail };
     default: {
       const unchecked = fit.zones.filter((z) => z.label === 'unknown').map((z) => zoneName(z.zone, fit.bodyType).toLowerCase());
       return {
@@ -351,7 +347,6 @@ export function summarize(fit: GarmentFit, template?: TemplateId): FitSummary {
           unchecked.length > 0
             ? `This size chart doesn’t let us compare the ${listOf(unchecked)}.`
             : 'This size chart doesn’t give the numbers we need to compare.',
-        usesEstimates,
       };
     }
   }
@@ -740,6 +735,39 @@ export function preferenceNote(spec: PreferenceSpec): string {
 
 // ---------- how far to trust the answer ----------
 
+/** The things an estimate can rest on, in the order a sentence names them. */
+const ESTIMATE_SOURCES = ['height', 'weight', 'measurements', 'bra size', 'worn'] as const;
+type EstimateSource = (typeof ESTIMATE_SOURCES)[number];
+
+const BASIS_SOURCES: Record<EstimateBasis, readonly EstimateSource[]> = {
+  worn: ['worn'],
+  bra: ['bra size'],
+  height: ['height'],
+  'height-and-worn': ['height', 'worn'],
+  'height-and-measurements': ['height', 'measurements'],
+  measurements: ['measurements'],
+};
+
+/** What estimates rest on, each source once: "your height and the sizes you wear". No basis = height and weight. */
+function estimatedFrom(bases: readonly (EstimateBasis | undefined)[]): string {
+  if (bases.every((b) => b === undefined)) return 'height and weight';
+  const used = new Set(bases.flatMap((b): readonly EstimateSource[] => (b ? BASIS_SOURCES[b] : ['height', 'weight'])));
+  const hers: string[] = ESTIMATE_SOURCES.filter((s) => used.has(s) && s !== 'worn');
+  if (hers.length === 0) return 'the sizes you wear';
+  return `your ${listOf(used.has('worn') ? [...hers, 'the sizes you wear'] : hers)}`;
+}
+
+/**
+ * What the body's estimated numbers rest on, among those compared with this size, for the line that
+ * offers to add measurements. null when none is estimated, or when every one of them is worked out
+ * from what she measured: there's nothing to add then.
+ */
+export function estimatesNote(fit: GarmentFit): string | null {
+  const bases = fit.zones.filter((z) => z.diffCm !== null && z.bodySource === 'estimated').map((z) => z.bodyBasis);
+  if (bases.every((b) => b === 'measurements')) return null;
+  return `Some of your numbers are estimates from ${estimatedFrom(bases)}.`;
+}
+
 export interface ReliabilityWordingOptions {
   /** The bust was set from a bra size, not from height and weight (BodyModel.bra.setsBust). */
   bustFromBra?: boolean;
@@ -763,9 +791,11 @@ export function reliabilityText(r: Reliability, bodyType: BodyType = 'mens', opt
       return 'Good confidence: real size chart and a tee you know fits.';
     case 'estimated-body': {
       if (!r.zone) return 'Fair confidence: some of your numbers are estimated from height and weight.';
-      const from = r.zone === 'chest' && options.bustFromBra ? 'your bra size' : 'height and weight';
-      return `Fair confidence: your ${zoneIs(r.zone, bodyType)} estimated from ${from}.`;
+      const basis = r.zone === 'chest' && options.bustFromBra ? 'bra' : r.basis;
+      return `Fair confidence: your ${zoneIs(r.zone, bodyType)} estimated from ${estimatedFrom([basis])}.`;
     }
+    case 'worked-out-weight':
+      return `Rough guess: your ${zoneIs(r.zone ?? 'chest', bodyType)} estimated from ${estimatedFrom([r.basis])}.`;
     case 'estimated-extras':
       return 'Fair confidence: a few of this garment’s numbers are estimated.';
     case 'unchecked-girth':
@@ -777,9 +807,13 @@ export function reliabilityText(r: Reliability, bodyType: BodyType = 'mens', opt
   }
 }
 
-/** The action after a fair line about an estimated body number, which opens Edit body; null otherwise. */
+/**
+ * The action after a line about an estimated body number, which opens Edit body; null otherwise,
+ * and when that number is already worked out from what she measured.
+ */
 export function reliabilityAction(r: Reliability): string | null {
-  return r.reason === 'estimated-body' ? 'Add your measurement' : null;
+  const aboutBody = r.reason === 'estimated-body' || r.reason === 'worked-out-weight';
+  return aboutBody && r.basis !== 'measurements' ? 'Add your measurement' : null;
 }
 
 // ---------- why this size: the deciding girth, in cm ----------

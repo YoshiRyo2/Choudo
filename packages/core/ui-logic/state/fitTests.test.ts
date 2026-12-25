@@ -90,6 +90,7 @@ describe('fitTestsCsv', () => {
     expect(isFitTestList([oldRecord])).toBe(true);
     expect(readFitTestCsv(fitTestsCsv([oldRecord]))[0]).toMatchObject({ confidence: '', confidence_reason: '', garment_source: '' });
     expect(isFitTestList([{ ...rec, prediction: { ...withSource, confidence: 'great' } }])).toBe(false);
+    expect(isFitTestList([{ ...rec, prediction: { ...withSource, confidence: 'rough', confidenceReason: 'worked-out-weight' } }])).toBe(true);
 
     const oldCsv = fitTestsCsv([rec]).replace(/,confidence,confidence_reason,garment_source\n/, '\n').replace(/,fair,estimated-body,measured\n/, '\n');
     expect(readFitTestCsv(oldCsv)[0]).toMatchObject({ confidence: '', garment_source: '', tester: 'T01' });
