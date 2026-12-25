@@ -66,6 +66,8 @@ export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (dr
     form,
     draft,
     element,
+    /** What's wrong, whether it shows yet or not. */
+    errors,
     shown: shownErrors(errors, revealed),
     edit(field: FormField, patch: Partial<BodyForm>, emptied = false) {
       const wrong = apply({ ...form, ...patch }, new Set([...typed, field]), [field], emptied);

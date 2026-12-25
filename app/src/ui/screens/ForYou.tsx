@@ -3,7 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { catalogueFor, type CatalogueScope, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import type { BodyRecord, ShopBody } from '@choudo/core/domain/sizes';
+import { modelNeeds, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, sizeToFind } from '@choudo/core/ui-logic/brandText';
 import { catalogueToggle, endOfMatchingFeedText } from '@choudo/core/ui-logic/catalogueText';
 import { brandFeedCard, garmentFeedCard, sizedFromText } from '@choudo/core/ui-logic/feedCard';
@@ -11,6 +11,7 @@ import { shownLikes } from '@choudo/core/ui-logic/state/closet';
 import { brandProductsFor, buildFeed, categoryOf, mixFeed, outOfSizeLast } from '@choudo/core/ui-logic/state/feed';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
+import { AskHeight } from '../components/AskHeight';
 import { FeedCard } from '../components/FeedCard';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Wordmark } from '../components/Wordmark';
@@ -21,10 +22,11 @@ interface ForYouProps {
   /** Show garments for the user's body type (plus unisex), or all of them. The feed is built once per scope. */
   catalogue: CatalogueScope;
   onCatalogueChange: (scope: CatalogueScope) => void;
-  /** What the garments are fitted to. */
-  model: BodyModel;
+  /** What the garments are fitted to; null until there's a height, which is asked for over them. */
+  model: BodyModel | null;
   /** Everything she gave, for the line that says what the sizes rest on. */
   record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -60,6 +62,7 @@ export function ForYou({
   onCatalogueChange,
   model,
   record,
+  onRecordChange,
   shop,
   preference,
   units,
@@ -73,11 +76,20 @@ export function ForYou({
   onOpenCloset,
 }: ForYouProps) {
   // The feed is fixed when the screen opens, so saving something doesn't reshuffle it.
-  const [feed] = useState(() => {
+  const [swipes] = useState(closet.swipes);
+  const newFeed = () => {
     const brands = brandProductsFor(brandProducts, record.bodyType, catalogue);
-    const mixed = buildFeed<Garment | BrandProduct>(mixFeed(catalogueFor(garments, record.bodyType, catalogue), brands), closet.swipes);
+    const mixed = buildFeed<Garment | BrandProduct>(mixFeed(catalogueFor(garments, record.bodyType, catalogue), brands), swipes);
     return outOfSizeLast<Garment, BrandProduct>(mixed, (product) => sizeToFind(product, shop));
-  });
+  };
+  const [feed, setFeed] = useState(newFeed);
+  // Her height, told here, may change what she can buy in her size.
+  const fitted = model !== null;
+  const [wasFitted, setWasFitted] = useState(fitted);
+  if (fitted !== wasFitted) {
+    setWasFitted(fitted);
+    if (fitted) setFeed(newFeed());
+  }
   const [filter, setFilter] = useState<Filter>('all');
   const [count, setCount] = useState(PAGE);
 
@@ -85,6 +97,11 @@ export function ForYou({
   const matching = filter === 'all' ? feed : feed.filter((item) => categoryOf(item) === filter);
   const shown = matching.slice(0, count);
   const likedCount = shownLikes(closet.liked, [...garments, ...savedProducts]).length;
+  /** The size kept with a saved piece: '' while we can't size it. */
+  const sizeOf = (item: Garment | BrandProduct) => {
+    if ('chartKey' in item) return brandAnswer(item, shop).size;
+    return model ? suggestedFit(model, item, preference).fit.sizeLabel : '';
+  };
   const scope = catalogueToggle(record.bodyType, catalogue);
 
   return (
@@ -121,10 +138,15 @@ export function ForYou({
         </button>
       </header>
 
-      <ul className="for-you__grid" aria-label="Clothes">
+      {feed.some((item) => !('chartKey' in item)) && (
+        <div className="for-you__ask">
+          <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} />
+        </div>
+      )}
+
+      <ul className="for-you__grid" aria-label="Clothes" data-answer tabIndex={-1}>
         {shown.map((item) => {
           const card = 'chartKey' in item ? brandFeedCard(item, shop) : garmentFeedCard(item, model, preference);
-          const size = 'chartKey' in item ? brandAnswer(item, shop).size : suggestedFit(model, item, preference).fit.sizeLabel;
           return (
             <FeedCard
               key={item.id}
@@ -132,7 +154,7 @@ export function ForYou({
               card={card}
               saved={closet.liked.includes(item.id)}
               onOpen={() => onOpenItem(item)}
-              onSave={() => closet.toggle(item.id, size)}
+              onSave={() => closet.toggle(item.id, sizeOf(item))}
             />
           );
         })}

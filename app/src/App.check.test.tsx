@@ -124,12 +124,12 @@ it('the Check tab has the field, the button and what it works with', () => {
   expect(localStorage.getItem(STORAGE_KEYS.fetched)).toBeNull();
 });
 
-it('without a height: the tab works, only a Uniqlo answer waits', async () => {
+it('without a height: the tab works, only a Uniqlo answer asks for one', async () => {
   store(STORAGE_KEYS.body, { bodyType: 'womens', overrides: { chestCm: 88 } });
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: 'Check a link' }));
   await checkLink(TEE_URL);
-  expect(screen.queryByTestId('check-result')).toBeNull();
+  expect(result().getByRole('form', { name: 'How tall are you?' })).toBeTruthy();
   expect(screen.queryByTestId('check-error')).toBeNull();
   await checkLink('https://edikted.com/products/old-lace-top');
   expect(within(screen.getByTestId('body-chart-result')).getByText('By Edikted’s chart, you’re an M')).toBeTruthy();

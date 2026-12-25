@@ -77,6 +77,8 @@ describe('closet data guards', () => {
   it('checks swipes', () => {
     expect(isSwipeList([])).toBe(true);
     expect(isSwipeList([{ garmentId: 'a', sizeShown: 'M', liked: true, at: '2026-11-18T10:00:00Z' }])).toBe(true);
+    // Saved before we could size it.
+    expect(isSwipeList([{ garmentId: 'a', sizeShown: '', liked: true, at: '2026-11-18T10:00:00Z' }])).toBe(true);
     expect(isSwipeList([{ garmentId: 'a', sizeShown: 'M', liked: 'yes', at: 'x' }])).toBe(false);
     expect(isSwipeList({ garmentId: 'a' })).toBe(false);
   });

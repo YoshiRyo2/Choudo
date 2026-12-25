@@ -28,7 +28,7 @@ export function FeedCard({ item, card, saved, onOpen, onSave }: FeedCardProps) {
           <span>{card.brand}</span> {card.price && <span className="num">{card.price}</span>}
         </span>
         <span className="feed-card__name">{card.name}</span>
-        <span className="feed-card__line">{card.line}</span>
+        {card.line && <span className="feed-card__line">{card.line}</span>}
         {trust && <span className={`feed-card__trust tone-${trust.tone}`}>{trust.word}</span>}
       </button>
       <button type="button" className="feed-card__save" aria-pressed={saved} data-tip={saved ? 'Remove' : 'Save'} aria-label={`Save ${card.brand} ${card.name}`} onClick={onSave}>

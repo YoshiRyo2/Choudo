@@ -50,11 +50,11 @@ function LineField({ state, field, label, value, patch, text, hintId }: LineFiel
   );
 }
 
-export function HeightAndWeight({ state }: { state: BodyFormState }) {
+export function HeightAndWeight({ state, heightOnly }: { state: BodyFormState; heightOnly?: boolean }) {
   const { form } = state;
   const metric = form.units === 'metric';
   return (
-    <div role="group" aria-label="Height and weight" className="girths">
+    <div role="group" aria-label={heightOnly ? 'Height' : 'Height and weight'} className="girths">
       {metric ? (
         <LineField state={state} field="height" label="Height, cm" value={form.heightCm} patch={(heightCm) => ({ heightCm })} />
       ) : (
@@ -63,7 +63,9 @@ export function HeightAndWeight({ state }: { state: BodyFormState }) {
           <LineField state={state} field="height" label="Inches" value={form.heightIn} patch={(heightIn) => ({ heightIn })} />
         </>
       )}
-      <LineField state={state} field="weight" label={metric ? 'Weight, kg' : 'Pounds'} value={form.weight} patch={(weight) => ({ weight })} />
+      {!heightOnly && (
+        <LineField state={state} field="weight" label={metric ? 'Weight, kg' : 'Pounds'} value={form.weight} patch={(weight) => ({ weight })} />
+      )}
     </div>
   );
 }

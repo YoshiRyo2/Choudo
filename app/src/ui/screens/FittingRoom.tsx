@@ -9,7 +9,9 @@ import {
   type UnderLayer,
 } from '@choudo/core/domain/fit';
 import { catalogueFor, categoriesIn, normalizeGarment, type CatalogueScope, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
+import { modelNeeds, type BodyRecord } from '@choudo/core/domain/sizes';
 import { catalogueToggle, emptyCategoryText } from '@choudo/core/ui-logic/catalogueText';
+import { AskHeight } from '../components/AskHeight';
 import { FitAnswer } from '../components/FitAnswer';
 import { FitSheet } from '../components/FitSheet';
 import { GarmentCarousel } from '../components/GarmentCarousel';
@@ -38,8 +40,10 @@ import { MeasuredPanel } from './measured/MeasuredPanel';
 import './FittingRoom.css';
 
 interface FittingRoomProps {
-  /** What the garments are fitted to. */
-  model: BodyModel;
+  /** What the garments are fitted to; null until there's a height, which is asked for where the figure would be. */
+  model: BodyModel | null;
+  record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
   /** Her height and weight as she gave them, which a fit test records; null when the weight was worked back. */
   body: BodyInput | null;
   /** How the user likes tops to fit. */
@@ -98,8 +102,45 @@ const CAROUSEL_LABEL: Record<GarmentCategory, string> = { top: 'Tops', bottom: '
 const TAB_ORDER: readonly GarmentCategory[] = ['top', 'bottom', 'onepiece', 'outer'];
 const TAB_LABEL: Record<GarmentCategory, string> = { top: 'Top', bottom: 'Bottom', onepiece: 'Dress', outer: 'Jacket' };
 
-export function FittingRoom({
+/** The way back and the units, with the room under them once there's a body to fit clothes to. */
+export function FittingRoom({ model, ...props }: FittingRoomProps) {
+  const { record, onRecordChange, units, onUnitsChange, onBack, onEditBody } = props;
+  return (
+    <main className={model ? 'fitting' : 'fitting is-asking'}>
+      <h1 className="visually-hidden">Fitting room</h1>
+      <header className="fitting__bar">
+        <button type="button" className="fitting__back" onClick={onBack}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          Back
+        </button>
+        <SegmentedControl
+          label="Units"
+          hideLabel
+          value={units}
+          options={[
+            { value: 'metric', label: 'cm' },
+            { value: 'imperial', label: 'in' },
+          ]}
+          onChange={onUnitsChange}
+        />
+        <button type="button" className="button button--quiet fitting__edit" onClick={onEditBody}>
+          Your size
+        </button>
+      </header>
+      <div className="fitting__ask">
+        <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} />
+      </div>
+      {model && <Room model={model} {...props} />}
+    </main>
+  );
+}
+
+function Room({
   model,
+  record,
+  onRecordChange,
   body,
   preference,
   units,
@@ -111,13 +152,11 @@ export function FittingRoom({
   onCatalogueChange,
   onSaveOutfit,
   nextOutfitName,
-  onUnitsChange,
-  onBack,
   onEditBody,
   head,
   onHeadChange,
   testing,
-}: FittingRoomProps) {
+}: FittingRoomProps & { model: BodyModel }) {
   const { bodyType } = model.measurements;
   // Test mode's measured garments, by id: always on show, whatever the body type and scope.
   const measuredReady = testing?.measured?.ready;
@@ -216,30 +255,7 @@ export function FittingRoom({
     s ? { garment: s.garment, sizeLabel: s.size, fit: s.fit } : undefined;
 
   return (
-    <main className="fitting">
-      <h1 className="visually-hidden">Fitting room</h1>
-      <header className="fitting__bar">
-        <button type="button" className="fitting__back" onClick={onBack}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-          Back
-        </button>
-        <SegmentedControl
-          label="Units"
-          hideLabel
-          value={units}
-          options={[
-            { value: 'metric', label: 'cm' },
-            { value: 'imperial', label: 'in' },
-          ]}
-          onChange={onUnitsChange}
-        />
-        <button type="button" className="button button--quiet fitting__edit" onClick={onEditBody}>
-          Your size
-        </button>
-      </header>
-
+    <>
       <div className="fitting__garment">
         {active ? (
           <div className="fitting__garment-name">
@@ -407,6 +423,10 @@ export function FittingRoom({
         )}
 
         {/* import.meta.env.DEV here, not only in App, so the build drops the panel's code. */}
+        {import.meta.env.DEV && testing && (
+          // A result keeps the tester's own height and weight, never a weight worked back.
+          <AskHeight needs={body ? null : 'height-and-weight'} record={record} units={units} onChange={onRecordChange} />
+        )}
         {import.meta.env.DEV && testing && body && (
           <FitTestPanel
             key={active ? `${active.garment.id}-${active.size}` : 'none'}
@@ -484,6 +504,6 @@ export function FittingRoom({
           />
         )}
       </section>
-    </main>
+    </>
   );
 }

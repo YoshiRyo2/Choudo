@@ -6,7 +6,7 @@ import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import { shopBody } from '@choudo/core/domain/sizes';
+import { shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { track } from '../analytics';
 import { FitFeedbackProvider } from '../state/fitFeedback';
@@ -36,7 +36,7 @@ const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => (
 /** What the page takes for a body: the fit engine's model, and what a brand's chart goes by. */
 const bust = (chestCm: number, overrides: BodyInput['overrides'] = {}) => {
   const body: BodyInput = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm, ...overrides } };
-  return { model: estimateBody(body), shop: shopBody(body) };
+  return { model: estimateBody(body), record: body, shop: shopBody(body) };
 };
 const bustM = bust(87);
 
@@ -52,6 +52,7 @@ const show = (more: Partial<Props> = {}) => {
     onToggleSave: vi.fn(),
     onBack: vi.fn(),
     onOpen: vi.fn(),
+    onRecordChange: vi.fn(),
     onTryOn: vi.fn(),
     onEditBody: vi.fn(),
     showOdds: false,
@@ -135,8 +136,9 @@ describe('a brand product', () => {
 
   it('a kind we can’t size yet: asks for what’s missing, with no size, sizes or suggestions; Shop still works', () => {
     const skirt = (n: number) => product(n, { kind: 'bottoms', title: `Lace Skirt ${n}` });
-    show({ item: skirt(1), shop: shopBody({ bodyType: 'womens', overrides: { chestCm: 87 } }), candidates: [skirt(2)] });
-    expect(screen.getByText('Add your waist or hips')).toBeTruthy();
+    const record: BodyRecord = { bodyType: 'womens', overrides: { chestCm: 87 } };
+    show({ item: skirt(1), record, shop: shopBody(record), candidates: [skirt(2)] });
+    expect(screen.getByRole('group', { name: 'Bottoms need your waist or hips.' })).toBeTruthy();
     expect(tag()).toBeUndefined();
     expect(screen.queryByRole('group', { name: 'Sizes' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/confidence|Rough guess|Based on|for you|fits you/);

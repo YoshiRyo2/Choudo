@@ -168,8 +168,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
     screen: 'tabs',
   });
   const { tab, screen } = here;
-  // Without a height an item page has nothing to show yet, so the tab under it does.
-  const item = model ? here.item : null;
+  const { item } = here;
   // Saved brand products the weekly update dropped: in Saved only, never in the feed or as a suggestion.
   const openProduct = item && 'chartKey' in item ? item : null;
   const unlisted = useSavedProducts({ liked: closet.liked, listed: brandProducts, open: openProduct, on: showsBrands });
@@ -259,11 +258,13 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
 
   return (
     <FitFeedbackProvider>
-      {item && model && (
+      {item && (
         <ItemPage
           key={item.id}
           item={item}
           model={model}
+          record={record}
+          onRecordChange={setRecord}
           shop={shop}
           preference={preference}
           units={units}
@@ -337,10 +338,11 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             unsupportedHosts={testing ? unsupportedHosts : undefined}
           />
         )}
-        {/* The rest are fitted to a full body: nothing to show without one. */}
-        {model && tab === 'fitting' && (
+        {tab === 'fitting' && (
           <FittingRoom
             model={model}
+            record={record}
+            onRecordChange={setRecord}
             body={fullBody(record)}
             preference={preference}
             units={units}
@@ -385,7 +387,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             }
           />
         )}
-        {model && tab === 'discover' && (
+        {tab === 'discover' && (
           <ForYou
             // A new scope starts a new feed (the feed is fixed while the screen is open).
             key={catalogue}
@@ -393,6 +395,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             onCatalogueChange={setCatalogue}
             model={model}
             record={record}
+            onRecordChange={setRecord}
             shop={shop}
             preference={preference}
             units={units}
@@ -406,11 +409,14 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             onOpenCloset={() => goToTab('closet')}
           />
         )}
-        {model && tab === 'closet' && (
+        {tab === 'closet' && (
           <Closet
             section={savedSection}
             onSectionChange={setSavedSection}
             model={model}
+            record={record}
+            onRecordChange={setRecord}
+            units={units}
             shop={shop}
             preference={preference}
             garments={withLinks}

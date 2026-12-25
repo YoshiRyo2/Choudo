@@ -22,6 +22,7 @@ export interface FeedCard {
   price: string | null;
   /** The size on the hang tag: your size, when you can buy it. */
   tag: string | null;
+  /** Empty for a garment until there's a height to fit it to. */
   line: string;
   /** Null when there's no size to be sure of yet. */
   trust: ReliabilityLevel | null;
@@ -49,8 +50,9 @@ export function brandFeedCard(product: BrandProduct, body: ShopBody): FeedCard {
   };
 }
 
-/** A catalogue garment, sized by the fit engine. */
-export function garmentFeedCard(garment: Garment, model: BodyModel, preference: PreferenceSpec): FeedCard {
+/** A catalogue garment, sized by the fit engine; just the garment while there's no body to fit it to. */
+export function garmentFeedCard(garment: Garment, model: BodyModel | null, preference: PreferenceSpec): FeedCard {
+  if (!model) return { brand: garment.brand, name: garment.name, price: null, tag: null, line: '', trust: null };
   const { fit, recommended } = suggestedFit(model, garment, preference);
   const odds = garmentOdds(model, garment, preference);
   return {

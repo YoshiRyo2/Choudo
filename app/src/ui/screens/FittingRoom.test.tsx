@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment, GARMENTS, publicGarments, type CatalogueScope } from '@choudo/core/domain/garments';
+import { bodyModel, fullBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import { fittingHeadline, isJustRight } from '@choudo/core/ui-logic/fitText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
@@ -36,13 +37,15 @@ const outfitIn = (size: string): Outfit => ({
 const live = publicGarments(GARMENTS, { includeSamples: false });
 const testing = { records: [], anchor: null, onAdd: () => {}, onClear: () => {} };
 
-function Room({ size, testMode = false, stored, catalogue = 'all' }: { size: string; testMode?: boolean; stored?: Outfit; catalogue?: CatalogueScope }) {
+function Room({ size, testMode = false, stored, catalogue = 'all', his = body }: { size: string; testMode?: boolean; stored?: Outfit; catalogue?: CatalogueScope; his?: BodyRecord }) {
   const [outfit, setOutfit] = useState(stored ?? outfitIn(size));
   const [head, setHead] = useState<HeadKind>('cloud');
   return (
     <FittingRoom
-      model={estimateBody(body)}
-      body={body}
+      model={bodyModel(his)}
+      record={his}
+      onRecordChange={() => {}}
+      body={fullBody(his)}
       preference={preference}
       units="metric"
       garments={live}
@@ -141,6 +144,18 @@ describe('FittingRoom', () => {
   });
 });
 
+it('men’s clothes without a weight: asks for both, with only the way back and the units around it', () => {
+  const his = { bodyType: 'mens', heightCm: 176 } as const;
+  render(<Room size={recommended} his={his} />);
+  const ask = screen.getByRole('form', { name: 'How tall are you?' });
+  expect(within(ask).getAllByRole<HTMLInputElement>('textbox').map((input) => [input.labels![0]!.textContent, input.value])).toEqual([
+    ['Height, cm', '176'],
+    ['Weight, kg', ''],
+  ]);
+  expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Back', 'Your size']);
+  expect(document.querySelector('.mannequin')).toBeNull();
+});
+
 describe('the mascot', () => {
   // Women's 165 cm / 70 kg in the surplice dress: M is suggested and "M fits you".
   const womens: BodyInput = { heightCm: 165, weightKg: 70, bodyType: 'womens' };
@@ -153,6 +168,8 @@ describe('the mascot', () => {
     return (
       <FittingRoom
         model={estimateBody(womens)}
+        record={womens}
+        onRecordChange={() => {}}
         body={womens}
         preference={preference}
         units="metric"

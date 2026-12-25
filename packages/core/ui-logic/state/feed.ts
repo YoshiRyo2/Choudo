@@ -83,10 +83,13 @@ const KIND_CATEGORY: Record<PieceKind, GarmentCategory> = { top: 'top', dress: '
 /** A garment's category, or the one a brand product's kind belongs to. */
 export const categoryOf = (item: Garment | BrandProduct): GarmentCategory => ('chartKey' in item ? KIND_CATEGORY[item.kind] : item.category);
 
+/** The closest size is the one she wears there and called loose: a piece like that is never suggested. */
+const calledLoose = ({ size, own }: Extract<ReturnType<typeof brandChartAnswer>, { kind: 'size' }>) => own?.fit === 'loose' && own.size === size;
+
 /** Whether you can buy a product in your size (and it isn't one that may be loose). */
 function inYourSize(product: BrandProduct, body: ShopBody): boolean {
   const answer = brandChartAnswer(product, body);
-  return answer.kind === 'size' && !answer.loose && product.sizesInStock.includes(answer.size);
+  return answer.kind === 'size' && !answer.loose && !calledLoose(answer) && product.sizesInStock.includes(answer.size);
 }
 
 /** Other products of the same kind you can buy in your size (none that may be loose), in the candidates' order. */
@@ -126,7 +129,7 @@ export const catalogueMatch = (piece: Pick<LinkedPiece, 'chartKey' | 'handle'>, 
 export function betterFits(piece: LinkedPiece, candidates: readonly BrandProduct[], body: ShopBody, n = 4): BrandProduct[] {
   const fits = (p: BrandProduct) => {
     const answer = brandChartAnswer(p, body);
-    return answer.kind === 'size' && !needsBetterFit(answer) && p.sizesInStock.includes(answer.size);
+    return answer.kind === 'size' && !needsBetterFit(answer) && !calledLoose(answer) && p.sizesInStock.includes(answer.size);
   };
   return candidates.filter((p) => p.kind === piece.kind && !isPiece(p, piece) && fits(p)).slice(0, n);
 }

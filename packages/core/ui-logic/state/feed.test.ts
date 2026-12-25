@@ -265,3 +265,22 @@ describe('a kind we can’t size yet', () => {
     for (const pick of [alsoFits, betterFits, similarForLess]) expect(pick(item, [cheaper], sized)).toEqual([cheaper]);
   });
 });
+
+describe('a size she called loose', () => {
+  const loose = (size: string) => shopBody({ bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size, fit: 'loose' }] });
+  const all = ['XS', 'S', 'M', 'L', 'XL'];
+  const priced = (n: number, amount: number, sizes = all) => product(n, { price: { amount, currency: 'USD' }, sizes, sizesInStock: sizes });
+
+  it.each([
+    ['the piece starts at it', loose('M'), ['M', 'L', 'XL']],
+    ['it’s the shop’s smallest', loose('XS'), all],
+  ])('%s: never suggested as a fit', (_, body, sizes) => {
+    const [item, cheaper] = [priced(1, 100, sizes), priced(2, 50, sizes)];
+    for (const pick of [alsoFits, betterFits, similarForLess]) expect(pick(item, [cheaper], body)).toEqual([]);
+  });
+
+  it('a piece that comes a size down still is', () => {
+    const [item, cheaper] = [priced(1, 100), priced(2, 50)];
+    for (const pick of [alsoFits, betterFits, similarForLess]) expect(pick(item, [cheaper], loose('M'))).toEqual([cheaper]);
+  });
+});

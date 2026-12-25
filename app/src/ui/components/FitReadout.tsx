@@ -87,7 +87,7 @@ export function FitReadout({
   return (
     <section className="readout" aria-labelledby={showSummary ? 'readout-title' : undefined}>
       {showSummary ? (
-        <header className={`readout__summary tone-${verdict.tone}`}>
+        <header className={`readout__summary tone-${verdict.tone}`} data-answer tabIndex={-1}>
           <h2 id="readout-title" className="readout__headline">
             {verdict.headline}
             {namedSize && (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
@@ -20,7 +20,9 @@ import { FoldersButton } from './FolderPicker';
 type Filter = 'all' | GarmentCategory;
 
 interface LikedTabProps {
-  model: BodyModel;
+  /** "How tall are you?", while the garments wait for it. */
+  askHeight: ReactNode;
+  model: BodyModel | null;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -48,7 +50,7 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 const FILTER_WORD: Record<Filter, string> = { all: 'garments', top: 'tops', bottom: 'bottoms', outer: 'jackets', onepiece: 'dresses' };
 
 /** Everything you've liked, newest first, filterable by tops, bottoms, jackets and dresses. */
-export function LikedTab({ model, shop, preference, garments, brandProducts, likedIds, onOpen, onUnlike, folderCount, onFolders, onOpenDiscover }: LikedTabProps) {
+export function LikedTab({ askHeight, model, shop, preference, garments, brandProducts, likedIds, onOpen, onUnlike, folderCount, onFolders, onOpenDiscover }: LikedTabProps) {
   const [picked, setFilter] = useState<Filter>('all');
   // Likes for garments the catalogue doesn't show (gone, or a sample on the public site) are skipped; storage keeps them.
   const liked = shownLikes<Garment | BrandProduct>(likedIds, [...garments, ...brandProducts]);
@@ -72,6 +74,7 @@ export function LikedTab({ model, shop, preference, garments, brandProducts, lik
 
   return (
     <section className="closet__section" aria-label="Liked garments">
+      {liked.some((g) => !('chartKey' in g)) && askHeight}
       <SegmentedControl
         label="Show"
         hideLabel
@@ -82,19 +85,16 @@ export function LikedTab({ model, shop, preference, garments, brandProducts, lik
       {shown.length === 0 ? (
         <p className="closet__note">No liked {FILTER_WORD[filter]} yet.</p>
       ) : (
-        <ul className="tile-grid">
+        <ul className="tile-grid" data-answer tabIndex={-1}>
           {shown.map((g) => {
             if ('chartKey' in g) return <BrandTile key={g.id} product={g} shop={shop} onOpen={() => onOpen(g)} onUnlike={onUnlike} />;
-            const { fit, recommended } = suggestedFit(model, g, preference);
-            const verdict = verdictLine(garmentOdds(model, g, preference), fit.sizeLabel, g);
             return (
               <li key={g.id} className="tile">
                 <button type="button" className="tile__main" onClick={() => onOpen(g)}>
                   <GarmentIcon garment={g} />
                   <span className="tile__brand">{g.brand}</span>
                   <span className="tile__name">{g.name}</span>
-                  <span className="tile__size num">{sizeLine(fit.sizeLabel, recommended)}</span>
-                  <span className={`tile__verdict tone-${verdict.tone}`}>{verdict.headline}</span>
+                  {model && <GarmentSize garment={g} model={model} preference={preference} />}
                   <GarmentBadge garment={g} />
                 </button>
                 <div className="tile__actions">
@@ -107,6 +107,18 @@ export function LikedTab({ model, shop, preference, garments, brandProducts, lik
         </ul>
       )}
     </section>
+  );
+}
+
+/** A liked garment's size for you, and how it fits. */
+function GarmentSize({ garment, model, preference }: { garment: Garment; model: BodyModel; preference: PreferenceSpec }) {
+  const { fit, recommended } = suggestedFit(model, garment, preference);
+  const verdict = verdictLine(garmentOdds(model, garment, preference), fit.sizeLabel, garment);
+  return (
+    <>
+      <span className="tile__size num">{sizeLine(fit.sizeLabel, recommended)}</span>
+      <span className={`tile__verdict tone-${verdict.tone}`}>{verdict.headline}</span>
+    </>
   );
 }
 

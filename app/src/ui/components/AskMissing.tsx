@@ -106,13 +106,13 @@ export function AskMissing({ kind, need, from, record, units, onChange, children
   );
 }
 
-type AfterPress = (run: () => void) => void;
+export type AfterPress = (run: () => void) => void;
 
 /**
  * Runs something once the press under way is over, or at once without one. Leaving a field by pressing something must not
  * move or remove that thing under her finger. A tap's mouse events all come once the finger is up, just before its click.
  */
-function useAfterPress(): AfterPress {
+export function useAfterPress(): AfterPress {
   /** What waits for the press to end; null when nothing is pressed. */
   const waiting = useRef<(() => void)[] | null>(null);
   useEffect(() => {

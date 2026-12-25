@@ -20,7 +20,7 @@ export interface CheckProps {
   /** What she told us, and saving an answer given here. */
   record: BodyRecord;
   onRecordChange: (record: BodyRecord) => void;
-  /** What the fit engine goes by, or null without a height: a Uniqlo or Zara result waits for one. */
+  /** What the fit engine goes by, or null without a height: a Uniqlo or Zara result asks for it. */
   model: BodyModel | null;
   /** What a brand's chart goes by. */
   shop: ShopBody;
@@ -138,11 +138,13 @@ export function Check({
         )}
       </div>
 
-      {state.kind === 'result' && model && (
+      {state.kind === 'result' && (
         <ResultCard
           key={state.fetched.garment.id}
           fetched={state.fetched}
           model={model}
+          record={record}
+          onRecordChange={onRecordChange}
           preference={preference}
           units={units}
           hasFitReference={hasFitReference}

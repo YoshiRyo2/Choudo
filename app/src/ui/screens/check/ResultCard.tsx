@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
+import { modelNeeds, type BodyRecord } from '@choudo/core/domain/sizes';
 import { brandText, CHECK_TEXT, colourLabel, garmentShopText, productBrand } from '@choudo/core/ui-logic/checkText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
@@ -9,6 +10,7 @@ import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { middleSize } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { productPhoto } from '../../../links/fetchUniqlo';
+import { AskHeight } from '../../components/AskHeight';
 import { FitAnswer } from '../../components/FitAnswer';
 import { FollowUpLink } from '../../components/FollowUpLink';
 import { GarmentIcon } from '../../components/GarmentIcon';
@@ -17,7 +19,10 @@ import { SizeTabs } from '../../components/SizeTabs';
 
 export interface ResultCardProps {
   fetched: ReadyFetched;
-  model: BodyModel;
+  /** Null until there's a height, which is asked for where the sizes go. */
+  model: BodyModel | null;
+  record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
   preference: PreferenceSpec;
   units: UnitSystem;
   hasFitReference: boolean;
@@ -32,12 +37,12 @@ export interface ResultCardProps {
  * (the fit engine's answer), its colours, and where to buy it or try it on. Give it a `key` per garment
  * so a new product starts on its own suggested size.
  */
-export function ResultCard({ fetched, model, preference, units, hasFitReference, onTryOn, onEditBody, onColor }: ResultCardProps) {
+export function ResultCard({ fetched, model, record, onRecordChange, preference, units, hasFitReference, onTryOn, onEditBody, onColor }: ResultCardProps) {
   const { garment, product } = fetched;
-  const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
-  const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
-  const [size, setSize] = useState(() => odds.recommended ?? middleSize(garment));
-  const yours = yourSize(odds);
+  const [picked, setPicked] = useState<string | null>(null);
+  const odds = model && garmentOdds(model, garment, preference);
+  const size = picked ?? odds?.recommended ?? middleSize(garment);
+  const yours = odds && yourSize(odds);
   const colorName = product.colorName ? colourLabel(product.colorName) : null;
   const credit = brandText(productBrand(garment)).photoCredit;
 
@@ -54,18 +59,22 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
         <p className="check-result__meta">{[product.priceText, colorName, product.cutText].filter(Boolean).join(' · ')}</p>
       </header>
 
-      <SizeTabs sizes={fits.map((f) => f.sizeLabel)} selected={size} soldOut={[]} onSelect={setSize} />
-
-      <FitAnswer
-        garment={garment}
-        size={size}
-        odds={odds}
-        fits={fits}
-        units={units}
-        hasFitReference={hasFitReference}
-        bustFromBra={model.bra?.setsBust === true}
-        onEditBody={onEditBody}
-      />
+      <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} />
+      {model && odds && (
+        <>
+          <SizeTabs sizes={garment.sizes.map((s) => s.label)} selected={size} soldOut={[]} onSelect={setPicked} />
+          <FitAnswer
+            garment={garment}
+            size={size}
+            odds={odds}
+            fits={fitAllSizes(model, garment)}
+            units={units}
+            hasFitReference={hasFitReference}
+            bustFromBra={model.bra?.setsBust === true}
+            onEditBody={onEditBody}
+          />
+        </>
+      )}
 
       {product.colors && product.colors.length > 1 && (
         <div className="check-result__colours">
@@ -100,10 +109,12 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
         <a className="button button--primary" href={product.productUrl} target="_blank" rel="noopener noreferrer">
           {garmentShopText(garment.brand, yours === null ? undefined : size)}
         </a>
-        <button type="button" className="button button--ink-outline" onClick={() => onTryOn(garment, size)}>
-          {CHECK_TEXT.tryOn}
-        </button>
-        <FollowUpLink productUrl={product.productUrl} suggestedSize={odds.recommended} />
+        {model && (
+          <button type="button" className="button button--ink-outline" onClick={() => onTryOn(garment, size)}>
+            {CHECK_TEXT.tryOn}
+          </button>
+        )}
+        <FollowUpLink productUrl={product.productUrl} suggestedSize={odds?.recommended ?? null} />
       </div>
     </section>
   );

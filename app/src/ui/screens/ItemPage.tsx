@@ -3,7 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import type { ShopBody } from '@choudo/core/domain/sizes';
+import { modelNeeds, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, brandChartAnswer, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopButtonSize } from '@choudo/core/ui-logic/itemText';
@@ -12,6 +12,8 @@ import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
+import { AskHeight } from '../components/AskHeight';
+import { AskMissing } from '../components/AskMissing';
 import { BrandFit } from '../components/BrandFit';
 import { BrandPhoto } from '../components/BrandPhoto';
 import { FitFeedback } from '../components/FitFeedback';
@@ -27,7 +29,11 @@ import './ItemPage.css';
 
 interface ItemPageProps {
   item: Garment | BrandProduct;
-  model: BodyModel;
+  /** What a garment is fitted to; null until there's a height, which its page asks for. */
+  model: BodyModel | null;
+  record: BodyRecord;
+  /** She answered what the piece needs. */
+  onRecordChange: (record: BodyRecord) => void;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -55,14 +61,15 @@ export function ItemPage({ item, ...props }: ItemPageProps) {
 type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
-function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
-  const suggested = brandAnswer(product, shop).size;
+function BrandItem({ product, record, onRecordChange, units, shop, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
+  const { size: suggested, need } = brandAnswer(product, shop);
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(suggested) ? suggested : null;
   const places = brandChartAnswer(product, shop);
+  const [picked, setPicked] = useState<string | null>(null);
   // Too big for every size: the largest is the closest.
-  const [size, setSize] = useState(yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!)));
-  const brand = BODY_CHARTS[product.chartKey].name;
+  const size = picked ?? yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!));
+  const { name: brand, brand: from } = BODY_CHARTS[product.chartKey];
   const cheaper = similarForLess(product, candidates, shop);
   const others = alsoFits(product, candidates.filter((p) => !cheaper.includes(p)), shop);
 
@@ -79,10 +86,12 @@ function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onO
         </>
       }
       saved={saved}
-      onToggleSave={() => onToggleSave(size)}
+      onToggleSave={() => onToggleSave(need ? '' : size)}
       onBack={onBack}
     >
-      <BrandFit product={product} shop={shop} yours={yours} tagged={yours !== null} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} where="item" />
+      <AskMissing kind={product.kind} need={need} from={from} record={record} units={units} onChange={onRecordChange}>
+        <BrandFit product={product} shop={shop} yours={yours} tagged={yours !== null} size={size} onSelect={setPicked} showTape={showTape} onEditBody={onEditBody} where="item" />
+      </AskMissing>
       <div className="item-page__shop">
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopButtonSize(size, product.sizesInStock)} />
         {product.unlisted && <p>{UNLISTED_NOTE}</p>}
@@ -109,13 +118,11 @@ function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onO
   );
 }
 
-/** A catalogue garment, sized by the fit engine. */
-function GarmentItem({ garment, model, preference, units, saved, onToggleSave, onBack, onTryOn, onEditBody, showOdds }: ItemProps & { garment: Garment }) {
-  const [size, setSize] = useState(() => defaultSize(model, garment, preference));
-  const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
-  const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
-  const hint = useMemo(() => measurementHint(model, garment, preference, { current: odds.recommended }), [model, garment, preference, odds]);
-  const yours = yourSize(odds);
+/** A catalogue garment, sized by the fit engine once there's a height. */
+function GarmentItem({ garment, model, record, onRecordChange, preference, units, saved, onToggleSave, onBack, onTryOn, onEditBody, showOdds }: ItemProps & { garment: Garment }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const size = model && (picked ?? defaultSize(model, garment, preference));
+  const yours = model && yourSize(garmentOdds(model, garment, preference));
 
   return (
     <ItemFrame
@@ -125,14 +132,47 @@ function GarmentItem({ garment, model, preference, units, saved, onToggleSave, o
       photo={
         <>
           <GarmentIcon garment={garment} />
-          {yours !== null && <SizeTag size={size} yours={yours} />}
+          {size && yours && <SizeTag size={size} yours={yours} />}
         </>
       }
       saved={saved}
-      onToggleSave={() => onToggleSave(size)}
+      onToggleSave={() => onToggleSave(size ?? '')}
       onBack={onBack}
     >
-      <SizeTabs sizes={fits.map((f) => f.sizeLabel)} selected={size} soldOut={[]} onSelect={setSize} />
+      <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} />
+      {model && size && (
+        <GarmentSizes
+          garment={garment}
+          model={model}
+          preference={preference}
+          units={units}
+          size={size}
+          onSelect={setPicked}
+          onTryOn={onTryOn}
+          onEditBody={onEditBody}
+          showOdds={showOdds}
+        />
+      )}
+    </ItemFrame>
+  );
+}
+
+type GarmentSizesProps = Pick<ItemProps, 'preference' | 'units' | 'onTryOn' | 'onEditBody' | 'showOdds'> & {
+  garment: Garment;
+  model: BodyModel;
+  size: string;
+  onSelect: (size: string) => void;
+};
+
+/** A garment's sizes, the whole fit of the picked one, and the way to try it on. */
+function GarmentSizes({ garment, model, preference, units, size, onSelect, onTryOn, onEditBody, showOdds }: GarmentSizesProps) {
+  const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
+  const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
+  const hint = useMemo(() => measurementHint(model, garment, preference, { current: odds.recommended }), [model, garment, preference, odds]);
+
+  return (
+    <>
+      <SizeTabs sizes={fits.map((f) => f.sizeLabel)} selected={size} soldOut={[]} onSelect={onSelect} />
       <FitReadout
         garment={garment}
         fit={fits.find((f) => f.sizeLabel === size)!}
@@ -150,7 +190,7 @@ function GarmentItem({ garment, model, preference, units, saved, onToggleSave, o
           {tryInFittingRoom(size)}
         </button>
       </div>
-    </ItemFrame>
+    </>
   );
 }
 

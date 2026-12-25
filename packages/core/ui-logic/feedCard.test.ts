@@ -69,6 +69,11 @@ it('garmentFeedCard: no tag when every size is a bad fit, and the line says why'
   expect([card.tag, card.line]).toEqual([null, 'Very likely too tight']);
 });
 
+it('garmentFeedCard: before there’s a height, the garment alone', () => {
+  const garment = findGarment('gildan-5000')!;
+  expect(garmentFeedCard(garment, null, preferenceSpec(null, null))).toEqual({ brand: garment.brand, name: garment.name, price: null, tag: null, line: '', trust: null });
+});
+
 it('sizedForText follows the chosen units', () => {
   const body = { heightCm: 165.1, weightKg: 58.97, bodyType: 'womens' as const, overrides: {} };
   expect(sizedForText(body, 'imperial')).toBe('Sized for 5′5″, 130 lb');
