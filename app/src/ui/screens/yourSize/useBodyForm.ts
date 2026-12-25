@@ -78,10 +78,10 @@ export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (dr
       flush();
     },
     flush,
-    /** A number that was only wrong for the old unit counts now. */
-    switchTo(to: UnitSystem) {
+    /** A number that was only wrong for the old unit counts now. `instead` is text to show in place of what was typed. */
+    switchTo(to: UnitSystem, instead?: Partial<BodyForm>) {
       const wrong = ALL_FIELDS.filter((field) => errors[field]);
-      apply(switchKeepingWrong(form, to, errors), new Set(wrong), wrong);
+      apply({ ...switchKeepingWrong(form, to, errors), ...instead }, new Set(wrong), wrong);
     },
     focus,
     /** True when nothing typed is wrong; else shows what is, and goes to the first. */

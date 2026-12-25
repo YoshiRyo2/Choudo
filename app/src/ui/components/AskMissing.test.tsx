@@ -65,6 +65,19 @@ it('no shop: the measurements alone, under what the piece needs', () => {
 });
 
 describe('typing a measurement', () => {
+  it('by touch, a pause ending under her finger waits until the tap is over', () => {
+    const { onChange } = show();
+    type('Waist, in', '28');
+    fireEvent.pointerDown(document.body);
+    wait(5000);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(document.body);
+    fireEvent.mouseDown(document.body);
+    fireEvent.mouseUp(document.body);
+    wait(0);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it('counts 700 ms after she stops, and changes nothing else', () => {
     const { onChange } = show();
     type('Waist, in', '2');

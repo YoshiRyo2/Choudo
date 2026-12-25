@@ -236,11 +236,9 @@ describe('leaving', () => {
 });
 
 describe('Enter', () => {
-  it('goes to the next empty field, then on to the answer', () => {
+  it('saves, closes and goes on to the answer', () => {
     show();
     type('Feet', '5');
-    enter();
-    expect(document.activeElement).toBe(field('Inches'));
     type('Inches', '5');
     enter();
     expect(current.heightCm).toBe(FIVE_FIVE);
@@ -251,7 +249,6 @@ describe('Enter', () => {
   it('no inches is 5 ft sharp', () => {
     show();
     type('Feet', '5');
-    enter();
     enter();
     expect(current.heightCm).toBe(feetInchesToCm(5, 0));
     expect(question()).toBeNull();
@@ -274,6 +271,19 @@ describe('Enter', () => {
     expect(document.activeElement).toBe(field('Height, cm'));
   });
 
+  it('goes to the next empty field while something is missing', () => {
+    show(HIM);
+    type('Feet', '5');
+    enter();
+    expect(document.activeElement).toBe(field('Inches'));
+    enter();
+    expect(document.activeElement).toBe(field('Pounds'));
+    expect(saved).toEqual([]);
+    type('Pounds', '150');
+    enter();
+    expect(current).toEqual({ ...HIM, heightCm: feetInchesToCm(5, 0), weightKg: lbToKg(150) });
+  });
+
   it('a skipped field is gone back to', () => {
     show(HIM, 'metric');
     type('Weight, kg', '70');
@@ -291,10 +301,133 @@ it('answered somewhere else: it’s gone, even with a wrong number typed here', 
   expect(question()).toBeNull();
 });
 
-it('a change of units while a height is half typed', () => {
-  const { inUnits } = show();
-  type('Feet', '5');
-  type('Inches', '5');
-  inUnits('metric');
-  expect(field('Height, cm').value).toBe('165.1');
+describe('a change of units', () => {
+  const BRA: BodyRecord = { bodyType: 'womens', overrides: { braSize: { band: 34, cup: 'C', system: 'us' } } };
+  /** Taps the unit switch, which is outside the question. */
+  const switchTo = (inUnits: (to: UnitSystem) => void, to: UnitSystem) => {
+    const el = button('Elsewhere');
+    fireEvent.mouseDown(el);
+    act(() => el.focus());
+    fireEvent.mouseUp(el);
+    inUnits(to);
+    wait(5000);
+  };
+
+  it.each([
+    ['a height alone', HER],
+    ['a height and weight', BRA],
+  ])('%s, half typed: nothing is converted or saved, and the field starts empty', (_, record) => {
+    const { inUnits } = show(record);
+    type('Feet', '5');
+    switchTo(inUnits, 'metric');
+    expect(saved).toEqual([]);
+    expect(field('Height, cm').value).toBe('');
+    act(() => field('Height, cm').focus());
+    press(button('Go'));
+    expect(current).toEqual(record);
+  });
+
+  it('half of a height a pause had saved: that goes too', () => {
+    const { inUnits } = show();
+    type('Feet', '5');
+    type('Inches', '5');
+    wait(700);
+    type('Inches', '');
+    switchTo(inUnits, 'metric');
+    expect(current).toEqual(HER);
+    expect(field('Height, cm').value).toBe('');
+  });
+
+  it('half typed over a height she gave: hers comes back, as she gave it', () => {
+    const { inUnits } = show({ ...BRA, heightCm: 170.18 });
+    type('Inches', '');
+    switchTo(inUnits, 'metric');
+    expect(field('Height, cm').value).toBe('170.2');
+    type('Weight, kg', '62');
+    wait(700);
+    expect(current).toEqual({ ...BRA, heightCm: 170.18, weightKg: 62 });
+  });
+
+  it('a whole height is saved as typed', () => {
+    const { inUnits } = show();
+    type('Feet', '5');
+    type('Inches', '5');
+    switchTo(inUnits, 'metric');
+    expect(current).toEqual({ ...HER, heightCm: FIVE_FIVE });
+    expect(question()).toBeNull();
+  });
+
+  it('a number that was only wrong for the old unit is saved, and the question closes', () => {
+    const { inUnits } = show();
+    type('Feet', '165');
+    press(button('Elsewhere'));
+    expect(saved).toEqual([]);
+    switchTo(inUnits, 'metric');
+    expect(current).toEqual({ ...HER, heightCm: 165 });
+    expect(question()).toBeNull();
+  });
+});
+
+describe('a number that couldn’t be saved yet', () => {
+  it('feet, left and come back to: Enter in the empty inches saves 5 ft sharp', () => {
+    show();
+    type('Feet', '5');
+    press(button('Elsewhere'));
+    expect(saved).toEqual([]);
+    act(() => field('Inches').focus());
+    enter();
+    expect(current).toEqual({ ...HER, heightCm: feetInchesToCm(5, 0) });
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText('The answer'));
+  });
+
+  it('feet, left and come back to: with the inches it’s whole', () => {
+    show();
+    type('Feet', '5');
+    press(button('Elsewhere'));
+    type('Inches', '5');
+    press(button('Elsewhere'));
+    expect(current).toEqual({ ...HER, heightCm: FIVE_FIVE });
+  });
+});
+
+describe('a press under way', () => {
+  it('an error waits for it, so nothing moves under the pointer', () => {
+    show(HER, 'metric');
+    type('Height, cm', '16');
+    fireEvent.mouseDown(button('Elsewhere'));
+    act(() => button('Elsewhere').focus());
+    wait(5000);
+    expect(screen.queryByText('Height should be 120–230 cm.')).toBeNull();
+    fireEvent.mouseUp(button('Elsewhere'));
+    wait(0);
+    expect(screen.getByText('Height should be 120–230 cm.')).toBeTruthy();
+  });
+
+  it('by touch it starts with the finger down, before any mouse event', () => {
+    show(HER, 'metric');
+    type('Height, cm', '165');
+    const el = button('Elsewhere');
+    fireEvent.pointerDown(el);
+    wait(5000);
+    expect(saved).toEqual([]);
+    fireEvent.pointerUp(el);
+    press(el);
+    expect(current.heightCm).toBe(165);
+    expect(question()).toBeNull();
+  });
+
+  it.each([
+    ['a scroll', (el: Element) => fireEvent.pointerCancel(el)],
+    ['a touch with no click', (el: Element) => fireEvent.pointerUp(el)],
+  ])('%s ends it too', (_, end) => {
+    show(HER, 'metric');
+    type('Height, cm', '165');
+    fireEvent.pointerDown(button('Elsewhere'));
+    wait(5000);
+    expect(saved).toEqual([]);
+    end(button('Elsewhere'));
+    wait(1000);
+    expect(current.heightCm).toBe(165);
+  });
 });

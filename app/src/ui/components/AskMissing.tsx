@@ -108,26 +108,42 @@ export function AskMissing({ kind, need, from, record, units, onChange, children
 
 export type AfterPress = (run: () => void) => void;
 
+/** After the finger is up, a tap's mouse events come within this; a press without them (a long one) is over then. */
+const TAP_MS = 500;
+
 /**
- * Runs something once the press under way is over, or at once without one. Leaving a field by pressing something must not
- * move or remove that thing under her finger. A tap's mouse events all come once the finger is up, just before its click.
+ * Runs something once the press under way is over, or at once without one: nothing may move or go from under her finger.
+ * By touch the press starts with the finger down, but its mouse events, and so its click, only come once it's up.
  */
 export function useAfterPress(): AfterPress {
   /** What waits for the press to end; null when nothing is pressed. */
   const waiting = useRef<(() => void)[] | null>(null);
   useEffect(() => {
-    const down = () => void (waiting.current ??= []);
+    let noClick: ReturnType<typeof setTimeout> | undefined;
+    const down = () => {
+      clearTimeout(noClick);
+      waiting.current ??= [];
+    };
     const up = () => {
+      clearTimeout(noClick);
       const runs = waiting.current ?? [];
       waiting.current = null;
       runs.forEach((run) => run());
     };
-    // A drag or a context menu can end a press without a mouseup.
-    const ends = ['mouseup', 'dragend', 'contextmenu'] as const;
-    document.addEventListener('mousedown', down, true);
+    const fingerUp = () => {
+      clearTimeout(noClick);
+      noClick = setTimeout(up, TAP_MS);
+    };
+    // A drag, a context menu or a scroll can end a press without a mouseup.
+    const starts = ['pointerdown', 'mousedown'] as const;
+    const ends = ['mouseup', 'dragend', 'contextmenu', 'pointercancel'] as const;
+    starts.forEach((start) => document.addEventListener(start, down, true));
+    document.addEventListener('pointerup', fingerUp, true);
     ends.forEach((end) => document.addEventListener(end, up, true));
     return () => {
-      document.removeEventListener('mousedown', down, true);
+      clearTimeout(noClick);
+      starts.forEach((start) => document.removeEventListener(start, down, true));
+      document.removeEventListener('pointerup', fingerUp, true);
       ends.forEach((end) => document.removeEventListener(end, up, true));
     };
   }, []);
@@ -184,7 +200,7 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
     setRevealed((r) => forgetIfFixed(r, field, fieldErrors(next)));
     pending.current = field;
     clearTimeout(pause.current);
-    pause.current = setTimeout(() => saveField(field, next, false), PAUSE_MS);
+    pause.current = setTimeout(() => afterPress(() => saveField(field, next, false)), PAUSE_MS);
   }
   function leave(field: OverrideField) {
     setRevealed((r) => reveal(r, [field]));

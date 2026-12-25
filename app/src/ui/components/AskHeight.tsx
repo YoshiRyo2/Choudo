@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { modelNeeds, type BodyRecord } from '@choudo/core/domain/sizes';
-import { valueOf } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
+import { valueOf, type FormField } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
+import { recordToForm } from '@choudo/core/ui-logic/screens/recordForm';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { FieldsNote, HeightAndWeight } from '../screens/yourSize/BodyFields';
 import { useBodyForm } from '../screens/yourSize/useBodyForm';
@@ -19,6 +20,8 @@ interface AskHeightProps {
   record: BodyRecord;
   units: UnitSystem;
   onChange: (record: BodyRecord) => void;
+  /** Hears whether the question is on show. */
+  onAsking?: (asking: boolean) => void;
 }
 
 /**
@@ -26,7 +29,7 @@ interface AskHeightProps {
  * shows at once. The question stays while she's in it, and goes when she leaves it or presses Enter, unless a number
  * in it is wrong. Enter goes on to what's marked `data-answer` on the same screen.
  */
-export function AskHeight({ needs, record, units, onChange }: AskHeightProps) {
+export function AskHeight({ needs, record, units, onChange, onAsking }: AskHeightProps) {
   const { heightCm, weightKg } = record;
   /** What was asked for when she began: typing changes what's needed. */
   const [held, setHeld] = useState<Needs | null>(null);
@@ -57,6 +60,8 @@ export function AskHeight({ needs, record, units, onChange }: AskHeightProps) {
   }
 
   const asked = held ?? needs;
+  const asking = asked !== null;
+  useEffect(() => onAsking?.(asking), [asking]);
   return (
     asked && (
       <Question
@@ -98,18 +103,22 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
   /** 5 ft and no inches yet. */
   const half = form.units === 'imperial' && form.heightFt.trim() !== '' && form.heightIn.trim() === '';
   const [before] = useState<Values>({ heightCm: record.heightCm, weightKg: record.weightKg });
-  /** Typed since the last save. */
-  const typed = useRef(false);
+  /** Typed and not saved yet: half a height, or a wrong number, stays here until it can be. */
+  const typed = useRef(new Set<FormField>());
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  /** Saves what changed. A wrong number, or half a height, goes back to what there was before she was asked. */
+  /** Saves what's typed. For a wrong number, or half a height, that's what there was before she was asked. */
   function settle(noInches = false) {
     clearTimeout(pause.current);
-    if (!typed.current) return;
-    typed.current = false;
-    const heightCm = errors.height || (half && !noInches) ? before.heightCm : draft.heightCm;
-    const weightKg = errors.weight ? before.weightKg : draft.weightKg;
-    const changed = { ...(heightCm !== record.heightCm && { heightCm }), ...(weightKg !== record.weightKg && { weightKg }) };
+    const changed: Values = {};
+    for (const field of fields) {
+      if (!typed.current.has(field)) continue;
+      const notYet = errors[field] || (field === 'height' && half && !noInches);
+      if (!notYet) typed.current.delete(field);
+      const key = field === 'height' ? 'heightCm' : 'weightKg';
+      const value = (notYet ? before : draft)[key];
+      if (value !== record[key]) changed[key] = value;
+    }
     if (Object.keys(changed).length > 0) onSave(changed);
   }
   // Timers, and the screen closing, need what's typed by then.
@@ -128,8 +137,20 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
   };
   useEffect(() => () => now.current.settle(), []);
   useEffect(() => {
-    if (form.units !== units) state.switchTo(units);
+    if (form.units === units) return;
+    if (half && !errors.height) {
+      // 5 ft isn't 152.4 cm: she hadn't said the inches. So it's as if she hadn't begun.
+      settle();
+      typed.current.delete('height');
+      const { heightCm, heightFt, heightIn } = recordToForm({ ...record, heightCm: before.heightCm }, units);
+      state.switchTo(units, { heightCm, heightFt, heightIn });
+    } else state.switchTo(units);
+    // The switch isn't in the question, so she has left it: what's right in the new unit is saved now.
+    setTimeout(() => now.current.left());
   }, [units]);
+
+  /** An error pushes down what's below, so it waits for the press too. */
+  const leave = (field: FormField) => afterPress(() => setTimeout(() => state.leave(field)));
 
   function enter(e: KeyboardEvent<HTMLFormElement>) {
     if (e.key !== 'Enter') return;
@@ -137,9 +158,10 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
     if (!state.check()) return;
     const inputs = [...e.currentTarget.querySelectorAll('input')];
     const at = inputs.indexOf(e.target as HTMLInputElement);
-    const empty = [...inputs.slice(at + 1), ...inputs.slice(0, at)].find((input) => input.value.trim() === '');
-    if (empty) return empty.focus();
-    if (fields.some((field) => valueOf(form, field) === undefined)) return;
+    // No inches is 5 ft sharp, as on the height page.
+    if (fields.some((field) => valueOf(form, field) === undefined)) {
+      return [...inputs.slice(at + 1), ...inputs.slice(0, at)].find((input) => input.value.trim() === '')?.focus();
+    }
     settle(true);
     onAnswered(e.currentTarget.closest('main'));
   }
@@ -151,10 +173,10 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
       aria-labelledby={id}
       noValidate
       onFocus={onFocus}
-      onChange={() => {
-        typed.current = true;
+      onChange={(e: ChangeEvent<HTMLElement>) => {
+        typed.current.add(e.target.dataset.field as FormField);
         clearTimeout(pause.current);
-        pause.current = setTimeout(() => now.current.paused(), PAUSE_MS);
+        pause.current = setTimeout(() => afterPress(() => now.current.paused()), PAUSE_MS);
       }}
       // What she pressed must still be there for its click, which comes just after the press.
       onBlur={() => {
@@ -166,7 +188,7 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
       <p id={id} className="ask-height__heading">
         How tall are you?
       </p>
-      <HeightAndWeight state={state} heightOnly={needs === 'height'} />
+      <HeightAndWeight state={{ ...state, leave }} heightOnly={needs === 'height'} />
       <FieldsNote state={state}>{null}</FieldsNote>
     </form>
   );

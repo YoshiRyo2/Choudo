@@ -105,6 +105,7 @@ const TAB_LABEL: Record<GarmentCategory, string> = { top: 'Top', bottom: 'Bottom
 /** The way back and the units, with the room under them once there's a body to fit clothes to. */
 export function FittingRoom({ model, ...props }: FittingRoomProps) {
   const { record, onRecordChange, units, onUnitsChange, onBack, onEditBody } = props;
+  const [asking, setAsking] = useState(false);
   return (
     <main className={model ? 'fitting' : 'fitting is-asking'}>
       <h1 className="visually-hidden">Fitting room</h1>
@@ -130,15 +131,16 @@ export function FittingRoom({ model, ...props }: FittingRoomProps) {
         </button>
       </header>
       <div className="fitting__ask">
-        <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} />
+        <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} onAsking={setAsking} />
       </div>
-      {model && <Room model={model} {...props} />}
+      {model && <Room model={model} asking={asking} {...props} />}
     </main>
   );
 }
 
 function Room({
   model,
+  asking,
   record,
   onRecordChange,
   body,
@@ -156,7 +158,7 @@ function Room({
   head,
   onHeadChange,
   testing,
-}: FittingRoomProps & { model: BodyModel }) {
+}: FittingRoomProps & { model: BodyModel; /** Her height is still being asked for above. */ asking: boolean }) {
   const { bodyType } = model.measurements;
   // Test mode's measured garments, by id: always on show, whatever the body type and scope.
   const measuredReady = testing?.measured?.ready;
@@ -423,7 +425,7 @@ function Room({
         )}
 
         {/* import.meta.env.DEV here, not only in App, so the build drops the panel's code. */}
-        {import.meta.env.DEV && testing && (
+        {import.meta.env.DEV && testing && !asking && (
           // A result keeps the tester's own height and weight, never a weight worked back.
           <AskHeight needs={body ? null : 'height-and-weight'} record={record} units={units} onChange={onRecordChange} />
         )}

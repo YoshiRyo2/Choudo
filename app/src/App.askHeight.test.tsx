@@ -264,6 +264,26 @@ describe('the Fitting room', () => {
     expect(within(screen.getByRole('region', { name: 'Size' })).getByRole<HTMLInputElement>('radio', { checked: true }).value).toBe('S');
   });
 
+  it('Test mode: the fit test’s question waits until the one at the top has closed', () => {
+    tools.testing = true;
+    open(TOP, { outfits: [OUTFIT] });
+    tap('Saved');
+    section('Outfits');
+    tap('Open');
+    type('Feet', '5');
+    type('Inches', '5');
+    vi.useFakeTimers();
+    type('Inches', '6');
+    act(() => void vi.advanceTimersByTime(700));
+    vi.useRealTimers();
+    expect(figures()).toBe(1);
+    expect(questions()).toHaveLength(1);
+    expect(fields()).toEqual(['Feet', 'Inches']);
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+    expect(questions()).toHaveLength(1);
+    expect(fields()).toEqual(['Feet', 'Inches', 'Pounds']);
+  });
+
   it('Test mode: a weight worked back isn’t recorded; the fit test asks for both first', () => {
     tools.testing = true;
     open({ ...TOP, heightCm: 165 }, { outfits: [OUTFIT] });
