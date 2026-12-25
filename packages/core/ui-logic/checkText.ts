@@ -1,5 +1,5 @@
 /**
- * The Check tab's wording ("What size should I buy?"): paste a product link, get a size.
+ * The Check tab's wording: paste a product link, get a size.
  * Errors say what happened and the next step, never whose fault it was.
  */
 
@@ -25,7 +25,8 @@ import { ownSizeTrust, roughTrust, sizeTrust, type Trust } from './sizeTrust';
 export type { LinkBrand } from '../domain/links';
 
 export const CHECK_TEXT = {
-  title: 'What size should I buy?',
+  /** The tab's heading, for screen readers only: the link field is what shows. */
+  title: 'Check a link',
   /** The visible label over the link field, on the website and the phone. */
   fieldLabel: 'Product link',
   field: 'Paste a Uniqlo or Zara link',
@@ -226,7 +227,7 @@ export function bodyChartText(chart: Pick<BodyChart, 'name' | 'store'>) {
 }
 
 /** "an M", "an XS", "a US 4": the article a size label is read with. */
-const withArticle = (label: string): string => `${/^(?:[AEFHILMNORSX]|8|11|18)/i.test(label) ? 'an' : 'a'} ${label}`;
+export const withArticle = (label: string): string => `${/^(?:[AEFHILMNORSX]|8|11|18)/i.test(label) ? 'an' : 'a'} ${label}`;
 
 /** "women’s" / "men’s", inside a sentence. */
 const whose = (sizing: BodyType): string => BODY_WORD[sizing].toLowerCase();
@@ -257,6 +258,13 @@ export function bodyChartHeadline(chart: Pick<BodyChart, 'name' | 'sizes' | 'siz
   const theirs = chart.sizes[chart.sizes.length - 1]?.label === answer.largest ? 'their largest size' : 'this piece’s largest size';
   return `Bigger than ${theirs} (${answer.largest}) by their ${chartWords}.`;
 }
+
+/**
+ * For a shop that sells in letters and in numbers (Oh Polly), when a link doesn't say which: "You're an S, or a 4 if it's
+ * sold in numbers." Without a `number` she's past the largest one.
+ */
+export const twoSystemsHeadline = (letters: string, number: string | null, largestNumber: string): string =>
+  `You’re ${withArticle(letters)}${number === null ? `. Their number sizes stop at ${largestNumber}.` : `, or ${withArticle(number)} if it’s sold in numbers.`}`;
 
 /** "bust" for a women's body ("chest" for a men's), "waist", "hips". */
 export const measureName = (measure: BodyMeasure, bodyType: BodyType): string => (measure === 'bust' && bodyType === 'mens' ? 'chest' : measure);

@@ -1,13 +1,14 @@
 /**
  * The item page's words for a brand product: a sentence for every size, and where your measurements
- * fall on its sizes. All from the brand's body chart (bodyChartAnswer's places): nothing is guessed.
+ * fall on its sizes. All from the brand's body chart (brandChartAnswer's places), or from the size she
+ * told us she wears there: nothing is guessed.
  */
 
 import type { BodyType } from '../domain/body';
 import { BODY_CHARTS, type BodyChartAnswer, type BrandProduct, type ChartPlace } from '../domain/links';
-import type { ChartAnswer, ShopBody } from '../domain/sizes';
+import type { ChartAnswer, ShopBody, WornSize } from '../domain/sizes';
 import { brandChartAnswer, soldOutSizes } from './brandText';
-import { bodyChartWhy, countsToward, listWords, measureName, needText } from './checkText';
+import { bodyChartWhy, countsToward, listWords, measureName, needText, withArticle } from './checkText';
 
 const chartLabels = (product: Pick<BrandProduct, 'chartKey'>): string[] => BODY_CHARTS[product.chartKey].sizes.map((s) => s.label);
 
@@ -17,19 +18,38 @@ function placeIndex(place: ChartPlace, labels: readonly string[]): number {
   return place.at === 'above' ? labels.length : labels.indexOf(countsToward(place)!);
 }
 
-/** How one size fits by the brand's chart: why it's yours, or what's too small or roomy about it. Asks for what's missing when we can't say. */
+/**
+ * What one of a shop's sizes (`labels`, smallest first) is to someone who told us hers there: the one she wears,
+ * the next one to try when hers is tight or loose, or how far it is from hers.
+ */
+export function ownSizeLine(own: Pick<WornSize, 'size' | 'fit'>, size: string, labels: readonly string[], where: 'check' | 'item'): string {
+  const hers = labels.indexOf(own.size);
+  const apart = labels.indexOf(size) - hers;
+  if (own.fit === 'loose' && hers === 0 && apart === 0) return `Your ${size} is a bit loose, and it’s their smallest size.`;
+  if (own.fit !== 'right' && apart === (own.fit === 'tight' ? 1 : -1)) return `Your ${own.size} is a bit ${own.fit}, so try ${withArticle(size)}.`;
+  if (apart === 0) return where === 'check' && own.fit === 'right' ? `You wear ${withArticle(size)} here.` : `${size} is the size you wear here.`;
+  const steps = Math.abs(apart) === 1 ? 'a size' : `${Math.abs(apart)} sizes`;
+  return `${size} is ${steps} ${apart < 0 ? 'smaller' : 'bigger'} than you wear here.`;
+}
+
+/**
+ * How one size fits by the brand's chart: why it's yours, or what's too small or roomy about it. Where she told us her size
+ * for this kind, by that instead. Asks for what's missing when we can't say.
+ */
 export function brandSizeLine(
   product: Pick<BrandProduct, 'chartKey' | 'handle' | 'kind' | 'sizes' | 'sizesInStock' | 'unlisted'>,
   body: ShopBody,
   size: string,
+  where: 'check' | 'item' = 'item',
 ): string {
   const answer = brandChartAnswer(product, body);
   if (answer.kind === 'missing') return needText(answer.need);
   const { bodyType } = body;
   const soldOut = soldOutSizes(product).includes(size) ? ' Sold out when we last checked.' : '';
+  const labels = chartLabels(product);
+  if (answer.kind === 'size' && answer.own) return ownSizeLine(answer.own, size, labels, where) + soldOut;
   if (answer.kind === 'size' && answer.size === size) return bodyChartWhy(answer, bodyType) + soldOut;
 
-  const labels = chartLabels(product);
   const picked = labels.indexOf(size);
   const used = answer.places.filter((p) => !p.unused).map((p) => ({ name: measureName(p.measure, bodyType), needs: placeIndex(p.place, labels) }));
   const clause = (words: string, places: typeof used) => (places.length > 0 ? [`${words} your ${listWords(places.map((p) => p.name), 'and')}`] : []);
@@ -50,7 +70,7 @@ export function needsBetterFit(answer: ChartAnswer): boolean {
 }
 
 /** The size the Shop button names: the picked one, when you can buy it. */
-export const shopSize = (picked: string, inStock: readonly string[]): string | undefined => (inStock.includes(picked) ? picked : undefined);
+export const shopButtonSize = (picked: string, inStock: readonly string[]): string | undefined => (inStock.includes(picked) ? picked : undefined);
 
 /** Where each measurement falls along a tape of the piece's sizes, one equal cell each: 0 its start, 1 its end. */
 export function tapeMarks(answer: BodyChartAnswer, product: Pick<BrandProduct, 'chartKey' | 'sizes'>, bodyType: BodyType): { label: string; at: number }[] {

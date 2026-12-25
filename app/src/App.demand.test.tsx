@@ -82,7 +82,7 @@ afterEach(() => {
 describe('the Check tab', () => {
   it('shows the Beta tag in its header', () => {
     open();
-    const header = screen.getByRole('heading', { level: 1, name: 'What size should I buy?' }).closest('header')!;
+    const header = screen.getByRole('heading', { level: 1, name: 'Check a link' }).closest('header')!;
     expect(within(header as HTMLElement).getByTestId('beta-tag').textContent).toBe('Beta');
   });
 

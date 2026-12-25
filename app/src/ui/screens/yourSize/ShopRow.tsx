@@ -10,7 +10,7 @@ const FITS: readonly { fit: WornFit; label: string }[] = [
 ];
 
 /** Whole rows of sizes, each at least 44 px wide on a phone. */
-const columns = (sizes: number): number => (sizes <= 5 ? 5 : sizes <= 8 ? 4 : 6);
+export const columns = (sizes: number): number => (sizes <= 5 ? 5 : sizes <= 8 ? 4 : 6);
 
 interface ShopRowProps {
   row: ShopRowText;

@@ -3,10 +3,10 @@ import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, Vi
 import type { BodyType } from '@choudo/core/domain/body';
 import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer, brandChartAnswer, brandTrust, priceText } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
 import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
-import { needsBetterFit, photoCredit, shopSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
+import { needsBetterFit, photoCredit, shopButtonSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
 import { betterFits, catalogueMatch } from '@choudo/core/ui-logic/state/feed';
 
 import { BrandPhoto } from '@/components/brand-photo';
@@ -68,7 +68,6 @@ export function BodyChartCard({ link, shop, candidates, onOpenItem, onOpenProduc
   // Too big for every size: the largest is the closest.
   const size = picked ?? yours ?? (places?.kind === 'too-big' ? places.largest : (match?.sizes ?? sizes)[0]!);
   const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, shop) : [];
-  const basis = piece && brandTrust(piece, shop)?.basis;
   const price = match && priceText(match.price);
   // Under the Women's / Men's question when it's asked: above it, an answer would push the chips down.
   const kindLine = chartApplies && kind && !picking && (
@@ -163,23 +162,20 @@ export function BodyChartCard({ link, shop, candidates, onOpenItem, onOpenProduc
       )}
 
       {piece && answer && (
-        <>
-          <BrandFit
-            product={piece}
-            shop={shop}
-            yours={yours}
-            tagged={match !== null && yours !== null}
-            size={size}
-            onSelect={setPicked}
-            showTape={testing}
-            onEditBody={onEditBody}
-          />
-          {basis && <Text style={styles.basis}>{basis}</Text>}
-        </>
+        <BrandFit
+          product={piece}
+          shop={shop}
+          yours={yours}
+          tagged={match !== null && yours !== null}
+          size={size}
+          onSelect={setPicked}
+          showTape={testing}
+          onEditBody={onEditBody}
+        />
       )}
 
       {match ? (
-        <ShopButton product={match} size={yours === null ? undefined : shopSize(size, match.sizesInStock)} stretch />
+        <ShopButton product={match} size={yours === null ? undefined : shopButtonSize(size, match.sizesInStock)} stretch />
       ) : (
         <Button title={text.openAt} onPress={() => onOpenProduct(link.url)} stretch />
       )}
@@ -233,6 +229,5 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: colors.ink },
   chipLabel: { fontFamily: fonts.textSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   chipLabelSelected: { color: colors.surface },
-  basis: { marginTop: -12, fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
   pressed: { opacity: 0.7 },
 });

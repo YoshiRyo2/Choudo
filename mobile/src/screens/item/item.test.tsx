@@ -95,6 +95,7 @@ describe('a brand product', () => {
     expect(tag()).toBe('M, your size');
     expect(screen.getByText(brandSizeLine(product(1), bustMShop, 'M'))).toBeTruthy();
     expect(screen.getByText('Fair confidence, from your measurements.')).toBeTruthy();
+    expect(screen.getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
     expect(screen.getByText('Photo: Edikted, shown unchanged')).toBeTruthy();
     expect(screen.getByText('$34.50')).toBeTruthy();
     expect(screen.getByText('Your measurements never leave your phone.')).toBeTruthy();
@@ -107,7 +108,7 @@ describe('a brand product', () => {
     expect(screen.getByText('Add your waist or hips')).toBeTruthy();
     expect(tag()).toBeUndefined();
     expect(screen.queryByLabelText('Sizes')).toBeNull();
-    expect(screen.queryByText(/confidence|Rough guess|for you$|fits you/)).toBeNull();
+    expect(screen.queryByText(/confidence|Rough guess|Based on|for you$|fits you/)).toBeNull();
     expect(shop('Shop at Edikted')).toBeTruthy();
   });
 

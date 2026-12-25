@@ -138,11 +138,14 @@ describe('the tab bar', () => {
   it('a screen that needs a height shows nothing yet, and the bar leads on', () => {
     store({ bodyType: 'womens', worn: [ED_TOP] });
     render(<App />);
-    for (const name of ['For you', 'Check a link', 'Saved']) {
+    for (const name of ['For you', 'Saved']) {
       tap(name);
       expect(tab()).toBe(name);
       expect(screen.queryByRole('main')).toBeNull();
     }
+    // The shops' charts need none, so Check is all there.
+    tap('Check a link');
+    expect([title(), field('Product link').value]).toEqual(['Check a link', '']);
     tap('Your size');
     expect(title()).toBe(SIZES);
   });

@@ -2,7 +2,7 @@
  * Body-chart mode: a size from a brand's body chart (bodyCharts.ts) and the body's own bust / waist /
  * hips, for a pasted link (parse.ts parseBodyChartLink). No garment measurements, so no fit engine:
  * each measurement finds its size on the chart and the largest one wins, except an estimated waist
- * (see bodyChartAnswer). Pure.
+ * (chartAnswer, in ../sizes). Pure.
  */
 
 import type { BodyType } from '../body';
@@ -188,31 +188,6 @@ export function placeByCm(chart: Pick<BodyChart, 'sizes' | 'unit'>, measure: Bod
   const upper = inside.length > 1 ? inside[inside.length - 1]! : ranges.findIndex(([lo]) => lo > cm);
   const lower = inside.length > 1 ? inside[0]! : upper - 1;
   return { place: { at: 'between', lower: labels[lower]!, upper: labels[upper]! }, index: upper };
-}
-
-/**
- * The size to buy by the chart: each measurement the kind needs finds its size, and the largest wins
- * (only sizes this piece is sold in; the handle picks the range). Null without a measurement to use.
- *
- * An estimated waist (in `estimated`) never decides: estimateBody's waist is at the navel, lower and
- * larger than the natural waist brand charts list, so it would push dresses and bottoms a size or two
- * up. It stays in `places`, marked `unused`. Only when nothing else is left does it still count.
- */
-export function bodyChartAnswer(
-  chart: Pick<BodyChart, 'sizes' | 'ranges' | 'unit'>,
-  handle: string,
-  kind: PieceKind,
-  body: Partial<Record<BodyMeasure, number>>,
-  estimated: readonly BodyMeasure[] = [],
-): BodyChartAnswer | null {
-  const found = MEASURES_FOR[kind].flatMap((measure) => {
-    const cm = body[measure];
-    return cm === undefined ? [] : [{ measure, cm, ...placeByCm(chart, measure, cm) }];
-  });
-  if (found.length === 0) return null;
-  const leaveOut = (m: BodyMeasure) => m === 'waist' && estimated.includes('waist');
-  const othersDecide = found.some((f) => !leaveOut(f.measure));
-  return answerFromPlaces(chart, handle, found.map((f) => (othersDecide && leaveOut(f.measure) ? { ...f, unused: true } : f)));
 }
 
 /** The answer from where each measurement falls (at least one of them used): the largest size wins. */

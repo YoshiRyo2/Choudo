@@ -24,7 +24,7 @@ export interface BrandFitProps {
   onEditBody: () => void;
 }
 
-/** A brand's piece, size by size (the website's BrandFit): its tabs, how the picked one fits by the brand's chart, and how far to trust that. */
+/** A brand's piece, size by size (the website's BrandFit): its tabs, how the picked one fits by the brand's chart, how far to trust that, and whose chart it is. */
 export function BrandFit({ product, shop, yours, tagged = yours !== null, size, onSelect, showTape, onEditBody }: BrandFitProps) {
   const answer = brandAnswer(product, shop);
   // Without a tag on a photo, the answer comes first; without a size of yours, why not.
@@ -75,6 +75,7 @@ export function BrandFit({ product, shop, yours, tagged = yours !== null, size, 
             <Text style={styles.actionText}>{trust.action}</Text>
           </Pressable>
         )}
+        <Text style={styles.trustText}>{trust.basis}</Text>
       </View>
     </>
   );

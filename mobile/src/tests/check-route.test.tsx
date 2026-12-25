@@ -89,7 +89,7 @@ beforeEach(() => {
 test('opens on the Check tab with the field, the button and what it works with', async () => {
   await open();
   expect(screen).toHavePathname('/check');
-  expect(screen.getByRole('header', { name: 'What size should I buy?' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Check a link' })).toBeTruthy();
   expect(screen.getByLabelText('Product link')).toBeTruthy();
   expect(screen.getByText('Works with Uniqlo US and Zara US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their women’s body charts.')).toBeTruthy();
   expect(screen.queryByTestId('check-result')).toBeNull();

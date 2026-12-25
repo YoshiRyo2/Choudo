@@ -3,9 +3,9 @@
  * (checkText.ts), plus its price and shop button.
  */
 
-import { BODY_CHARTS, type BrandProduct } from '../domain/links';
-import { chartAnswer, type ChartAnswer, type Need, type ShopBody } from '../domain/sizes';
-import { bodyChartHeadline, bodyChartLoose, bodyChartOtherRange, bodyChartTrust, needText } from './checkText';
+import { BODY_CHARTS, mainChart, type BodyChart, type BrandKey, type BrandProduct, type PieceKind } from '../domain/links';
+import { chartAnswer, pageChart, type ChartAnswer, type Need, type ShopBody } from '../domain/sizes';
+import { bodyChartHeadline, bodyChartLoose, bodyChartOtherRange, bodyChartTrust, needText, twoSystemsHeadline } from './checkText';
 import type { Trust } from './sizeTrust';
 
 export interface BrandAnswer {
@@ -58,6 +58,19 @@ export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 
           : null;
   const notes = [bodyChartLoose(chart, answer), bodyChartOtherRange(answer), missing].filter((note) => note !== null);
   return { size, headline: bodyChartHeadline(chart, answer, body.bodyType), notes, need: null, trust: { level, lead, rest } };
+}
+
+/**
+ * Her size at a shop that sells in letters and in numbers (Oh Polly), when nothing says which a piece comes in: both, letters
+ * first. Null at any other shop, before she can be sized, and past the letters too (their own headline says so).
+ */
+export function bothSystems(shop: BrandKey, handle: string, kind: PieceKind, body: ShopBody): string | null {
+  const [letters, numbers] = [pageChart(shop), mainChart(shop)];
+  if (letters.key === numbers.key) return null;
+  const on = (chart: BodyChart) => chartAnswer(chart, chart.ranges, handle, kind, body);
+  const [inLetters, inNumbers] = [on(letters), on(numbers)];
+  if (inLetters.kind !== 'size' || inNumbers.kind === 'missing') return null;
+  return twoSystemsHeadline(inLetters.size, inNumbers.kind === 'size' ? inNumbers.size : null, numbers.sizes[numbers.sizes.length - 1]!.label);
 }
 
 /** The size to look for among a product's stock (outOfSizeLast): '' when it isn't made in yours, null when we can't size it yet. */

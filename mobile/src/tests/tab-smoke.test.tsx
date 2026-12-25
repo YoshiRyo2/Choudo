@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 test.each([
-  ['/check', 'What size should I buy?'],
+  ['/check', 'Check a link'],
   ['/closet', 'Saved'],
   ['/your-size', 'Your size'],
 ] as const)('%s mounts with its title', async (href, title) => {

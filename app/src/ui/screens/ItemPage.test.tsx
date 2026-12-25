@@ -126,6 +126,7 @@ describe('a brand product', () => {
     expect(tag()).toBe('M your size');
     expect(screen.getByText(brandSizeLine(product(1), bustM.shop, 'M'))).toBeTruthy();
     expect(document.body.textContent).toContain('Fair confidence, from your measurements.');
+    expect(screen.getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
     expect(screen.getByText('Photo: Edikted, shown unchanged')).toBeTruthy();
     expect(screen.getByText('$34.50')).toBeTruthy();
     expect(screen.getByText('Your measurements never leave your phone.')).toBeTruthy();
@@ -138,8 +139,16 @@ describe('a brand product', () => {
     expect(screen.getByText('Add your waist or hips')).toBeTruthy();
     expect(tag()).toBeUndefined();
     expect(screen.queryByRole('group', { name: 'Sizes' })).toBeNull();
-    expect(document.body.textContent).not.toMatch(/confidence|Rough guess|for you|fits you/);
+    expect(document.body.textContent).not.toMatch(/confidence|Rough guess|Based on|for you|fits you/);
     expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
+  });
+
+  it('at a shop where she told us her size: each size against hers', () => {
+    show({ shop: shopBody({ bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] }) });
+    expect(screen.getByText('M is the size you wear here.')).toBeTruthy();
+    expect(document.body.textContent).toContain('Fair confidence: it’s the size you wear there.');
+    pick('S');
+    expect(screen.getByText('S is a size smaller than you wear here.')).toBeTruthy();
   });
 
   it('another size changes the tag, the sentence and the shop button', () => {

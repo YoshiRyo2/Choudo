@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BodyType } from '../domain/body';
-import { bodyChartAnswer, BODY_CHARTS, inchesToCm, parseProductLink, type BodyChart, type BodyChartAnswer, type ChartPlace, type PieceKind } from '../domain/links';
+import { BODY_CHARTS, inchesToCm, parseProductLink, type BodyChart, type BodyChartAnswer, type ChartPlace, type PieceKind } from '../domain/links';
 import { chartAnswer, shopBody, type BodyRecord, type ShopBody, type WornFit, type WornSize } from '../domain/sizes';
 import {
   bodyChartHeadline,
@@ -23,6 +23,7 @@ import {
   needText,
   notKindText,
   productBrand,
+  twoSystemsHeadline,
   type CheckError,
 } from './checkText';
 
@@ -83,6 +84,7 @@ describe('check error wording', () => {
 
   it('names both sites when there is no link at all, and both brands on the field', () => {
     expect(checkErrorText('no-link')).toBe('Paste a product link from uniqlo.com or zara.com.');
+    expect(CHECK_TEXT.title).toBe('Check a link');
     expect(CHECK_TEXT.field).toBe('Paste a Uniqlo or Zara link');
     expect(CHECK_TEXT.scope).toBe('Works with Uniqlo US and Zara US tops for now.');
   });
@@ -162,15 +164,29 @@ describe('the website with body charts (bodyCharts: true)', () => {
 describe('body-chart wording', () => {
   const PP = BODY_CHARTS.princesspolly;
   const ED = BODY_CHARTS.edikted;
-  const cm = (b: { bust?: number; waist?: number; hips?: number }) =>
-    Object.fromEntries(Object.entries(b).map(([k, v]) => [k, inchesToCm(v)]));
+  /** Bust, waist and hips typed in inches. */
+  const typed = ({ bust, waist, hips }: { bust?: number; waist?: number; hips?: number }): ShopBody =>
+    shopBody({
+      bodyType: 'womens',
+      overrides: {
+        ...(bust && { chestCm: inchesToCm(bust) }),
+        ...(waist && { waistCm: inchesToCm(waist) }),
+        ...(hips && { hipsCm: inchesToCm(hips) }),
+      },
+    });
   const answer = (chart = ED, handle = 's19743_burgundy', kind: 'top' | 'dress' | 'bottoms' = 'dress', body = {}) =>
-    bodyChartAnswer(chart, handle, kind, cm(body)) as BodyChartAnswer;
+    chartAnswer(chart, chart.ranges, handle, kind, typed(body)) as BodyChartAnswer;
 
   it('says the size by the brand’s chart, with the article it’s read with', () => {
     expect(bodyChartHeadline(PP, answer(PP, 'justina-bandage-top-cream', 'top', { bust: 34 }), 'womens')).toBe('By Princess Polly’s chart, you’re a US 4');
     expect(bodyChartHeadline(ED, answer(ED, 'x', 'top', { bust: 35 }), 'womens')).toBe('By Edikted’s chart, you’re an M');
     expect(bodyChartHeadline(ED, answer(ED, 'x', 'top', { bust: 31.8 }), 'womens')).toBe('By Edikted’s chart, you’re an XS');
+  });
+
+  it('a shop that sells in letters and in numbers: both, letters first', () => {
+    expect(twoSystemsHeadline('S', '4', '14')).toBe('You’re an S, or a 4 if it’s sold in numbers.');
+    expect(twoSystemsHeadline('M', '8', '14')).toBe('You’re an M, or an 8 if it’s sold in numbers.');
+    expect(twoSystemsHeadline('XXL', null, '14')).toBe('You’re an XXL. Their number sizes stop at 14.');
   });
 
   it('too big: their largest size, or this piece’s when the brand has a bigger range', () => {
@@ -343,7 +359,7 @@ describe('body-chart wording', () => {
     it('tops are unchanged: the bust decides', () => {
       const body = womens(165, 57);
       expect(answerFor(PP, 'justina-bandage-top-cream', 'top', body)).toEqual(
-        bodyChartAnswer(PP, 'justina-bandage-top-cream', 'top', { bust: body.parts.bust!.cm }),
+        answerFor(PP, 'justina-bandage-top-cream', 'top', shopBody({ bodyType: 'womens', overrides: { chestCm: body.parts.bust!.cm } })),
       );
     });
 

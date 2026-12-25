@@ -3,7 +3,7 @@ import type { BodyModel, BodyType } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import type { ShopBody } from '@choudo/core/domain/sizes';
+import type { BodyRecord, ShopBody } from '@choudo/core/domain/sizes';
 import { bodyChartText, brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
@@ -17,7 +17,11 @@ import { ResultCard } from './check/ResultCard';
 import './Check.css';
 
 export interface CheckProps {
-  model: BodyModel;
+  /** What she told us, and saving an answer given here. */
+  record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
+  /** What the fit engine goes by, or null without a height: a Uniqlo or Zara result waits for one. */
+  model: BodyModel | null;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -46,12 +50,14 @@ export interface CheckProps {
 }
 
 /**
- * The Check tab, where the site opens (the phone's CheckScreen): paste a Uniqlo US product link
+ * The Check tab (the phone's CheckScreen): paste a Uniqlo US product link
  * (and Zara US with ZARA_ON_WEB; without it a Zara link points to the iPhone app), or a Princess Polly
  * US or Edikted one (answered from the brand's body chart), see the size to buy, why, and how far to trust it. Loading and errors show inline,
  * under the field. Enter in the field checks.
  */
 export function Check({
+  record,
+  onRecordChange,
   model,
   shop,
   preference,
@@ -80,9 +86,9 @@ export function Check({
 
   return (
     <main className="check">
-      <header className="check__head">
+      <header>
         <Wordmark />
-        <h1>{CHECK_TEXT.title}</h1>
+        <h1 className="visually-hidden">{CHECK_TEXT.title}</h1>
       </header>
 
       <form
@@ -132,7 +138,7 @@ export function Check({
         )}
       </div>
 
-      {state.kind === 'result' && (
+      {state.kind === 'result' && model && (
         <ResultCard
           key={state.fetched.garment.id}
           fetched={state.fetched}
@@ -152,7 +158,10 @@ export function Check({
           link={state.link}
           told={state.told}
           onTell={onTell}
+          record={record}
           shop={shop}
+          units={units}
+          onRecordChange={onRecordChange}
           candidates={candidates}
           onOpenItem={onOpenItem}
           onEditBody={onEditBody}

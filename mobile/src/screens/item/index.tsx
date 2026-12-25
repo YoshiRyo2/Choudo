@@ -9,7 +9,7 @@ import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
-import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopSize, sizeTagNote, tryInFittingRoom } from '@choudo/core/ui-logic/itemText';
+import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopButtonSize, sizeTagNote, tryInFittingRoom } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
@@ -88,7 +88,7 @@ function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onO
       onBack={onBack}>
       <BrandFit product={product} shop={shop} yours={yours} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <View style={styles.shop}>
-        <ShopButton product={product} size={yours === null ? undefined : shopSize(size, product.sizesInStock)} stretch />
+        <ShopButton product={product} size={yours === null ? undefined : shopButtonSize(size, product.sizesInStock)} stretch />
         <ThemedText variant="small" tone="muted">
           {MEASUREMENTS_STAY}
         </ThemedText>

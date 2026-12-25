@@ -67,12 +67,14 @@ const ASK_FOR: Record<Need, 'top' | 'bottoms'> = { bust: 'top', 'waist-or-hips':
 /** What a kind lacks when another kind has sizes. Before any has, nothing counts as missing. */
 const gapIn = (kind: PieceKind, body: ShopBody): Need | null => (canSizeAny(body) ? missingNeed(kind, body) : null);
 
+/** The first shop she named, in the page's order. */
+const namedShop = ({ worn }: ShopBody): BrandKey | null => SHOP_ORDER.find((shop) => worn.some((w) => w.shop === shop)) ?? null;
+
 /** A kind on show: when it lacks something, the open shop asks for it, or else the first shop she named opens to. */
 function look(kind: PieceKind, open: BrandKey | null, body: ShopBody): YourSizeView {
   const gap = gapIn(kind, body);
   if (!gap) return { kind, open, ask: null };
-  const named = SHOP_ORDER.find((shop) => body.worn.some((w) => w.shop === shop)) ?? null;
-  return { kind, open: open ?? named, ask: ASK_FOR[gap] };
+  return { kind, open: open ?? namedShop(body), ask: ASK_FOR[gap] };
 }
 
 export const tapKind = (view: YourSizeView, kind: PieceKind, body: ShopBody): YourSizeView => look(kind, view.open, body);
@@ -119,6 +121,35 @@ export function headline(view: YourSizeView, body: ShopBody): string {
   // An open shop asks for a size, not a measurement.
   const missing = open && ask === ASK_FOR[gap] ? `${ask} size` : NEED_WORDS[gap];
   return `${NEEDS[kind]} your ${missing} too.`;
+}
+
+/** Princess Polly's labels start with it; its question says it once instead. */
+const US = 'US ';
+
+/** A shop's sizes to tap: `size` as on its chart, `label` as its button says it. */
+function sizeButtons(chart: BodyChart): { sizes: { size: string; label: string }[]; inUs: boolean } {
+  const sizes = offeredSizes(chart).map((size) => ({ size, label: size.replace(US, '') }));
+  return { sizes, inUs: sizes.some((s) => s.label !== s.size) };
+}
+
+/** What to ask before a piece can be sized, wherever its size would be. */
+export interface MissingAsk {
+  heading: string;
+  /** Her other size at the first shop she named, the quicker way to answer; null when she named none. */
+  pick: { shop: BrandKey; kind: 'top' | 'bottoms'; sizes: { size: string; label: string }[] } | null;
+  fields: readonly ('chest' | 'waist' | 'hips')[];
+}
+
+export function askMissing(kind: PieceKind, need: Need, body: ShopBody): MissingAsk {
+  const fields = need === 'bust' ? (['chest'] as const) : (['waist', 'hips'] as const);
+  const shop = namedShop(body);
+  if (shop) {
+    const asked = ASK_FOR[need];
+    const { sizes, inUs } = sizeButtons(pageChart(shop));
+    return { heading: `What ${inUs ? 'US ' : ''}size ${asked} do you wear at ${pageChart(shop).name}?`, pick: { shop, kind: asked, sizes }, fields };
+  }
+  const words = need === 'bust' && body.bodyType === 'mens' ? 'chest' : NEED_WORDS[need];
+  return { heading: `${NEEDS[kind]} your ${words}${kind === 'dress' && canSizeAny(body) ? ' too' : ''}.`, pick: null, fields };
 }
 
 /** To the nearest half inch or whole cm, in her units. */
@@ -172,9 +203,6 @@ export interface ShopRowText {
   says: string;
 }
 
-/** Princess Polly's labels start with it; its question says it once instead. */
-const US = 'US ';
-
 export function shopRow(shop: BrandKey, view: YourSizeView, body: ShopBody, units: UnitSystem): ShopRowText {
   const chart = pageChart(shop);
   const { name } = chart;
@@ -198,9 +226,8 @@ export function shopRow(shop: BrandKey, view: YourSizeView, body: ShopBody, unit
   if (row.open) {
     const kind = askedKind(view);
     const picked = told(kind);
-    const sizes = offeredSizes(chart).map((size) => ({ size, label: size.replace(US, ''), picked: size === picked?.size }));
-    const inUs = sizes.some((s) => s.label !== s.size);
-    return { ...row, question: `Your ${kind} size${inUs ? ', US' : ''}`, sizes, fit: picked?.fit ?? null };
+    const { sizes, inUs } = sizeButtons(chart);
+    return { ...row, question: `Your ${kind} size${inUs ? ', US' : ''}`, sizes: sizes.map((s) => ({ ...s, picked: s.size === picked?.size })), fit: picked?.fit ?? null };
   }
 
   const cell = shopSize(shop, view.kind, body);

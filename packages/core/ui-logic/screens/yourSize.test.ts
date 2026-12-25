@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { inchesToCm, PIECE_KINDS, type BodyMeasure, type BrandKey, type PieceKind } from '../../domain/links';
-import { SHOP_ORDER, shopBody, type BodyRecord, type WornFit, type WornSize } from '../../domain/sizes';
+import { missingNeed, SHOP_ORDER, shopBody, type BodyRecord, type WornFit, type WornSize } from '../../domain/sizes';
 import {
+  askMissing,
   canSize,
   FIRST_VIEW,
   girthField,
@@ -248,6 +249,47 @@ describe('a kind we can’t size yet', () => {
     expect(say('top', bottoms)).toBe('Tops need your bust.');
     expect(say('dress', top)).toBe('Dresses need your bottoms size too.');
     expect(say('dress', bottoms)).toBe('Dresses need your top size too.');
+  });
+});
+
+describe('asking for a missing size in place', () => {
+  const heading = (kind: PieceKind, body: typeof BUST) => askMissing(kind, missingNeed(kind, body)!, body).heading;
+
+  it('the shop she named: her other size there, or the measurements', () => {
+    const top = shopBody(wearing(ED_TOP));
+    expect(askMissing('dress', 'waist-or-hips', top)).toEqual({
+      heading: 'What size bottoms do you wear at Edikted?',
+      pick: { shop: 'edikted', kind: 'bottoms', sizes: ['XS', 'S', 'M', 'L', 'XL'].map((size) => ({ size, label: size })) },
+      fields: ['waist', 'hips'],
+    });
+    expect(heading('bottoms', top)).toBe('What size bottoms do you wear at Edikted?');
+    expect(askMissing('top', 'bust', shopBody(wearing(ED_BOTTOMS)))).toMatchObject({
+      heading: 'What size top do you wear at Edikted?',
+      pick: { shop: 'edikted', kind: 'top' },
+      fields: ['chest'],
+    });
+  });
+
+  it('several shops: the first in the page’s order', () => {
+    expect(heading('dress', shopBody(wearing(wears('meshki', 'top', 'M'), wears('alo', 'top', 'S'))))).toBe('What size bottoms do you wear at Alo Yoga?');
+  });
+
+  it('Princess Polly’s sizes go without the US the question gives', () => {
+    const { heading: question, pick } = askMissing('dress', 'waist-or-hips', shopBody(wearing(wears('princesspolly', 'top', 'US 4'))));
+    expect(question).toBe('What US size bottoms do you wear at Princess Polly?');
+    expect(pick!.sizes[1]).toEqual({ size: 'US 2', label: '2' });
+  });
+
+  it('no shop: only the measurements, by what the kind needs', () => {
+    expect(askMissing('dress', 'waist-or-hips', BUST)).toEqual({ heading: 'Dresses need your waist or hips too.', pick: null, fields: ['waist', 'hips'] });
+    expect(heading('bottoms', BUST)).toBe('Bottoms need your waist or hips.');
+    expect(heading('top', HIPS)).toBe('Tops need your bust.');
+    expect(heading('dress', HIPS)).toBe('Dresses need your bust too.');
+    expect(heading('dress', NOTHING)).toBe('Dresses need your bust.');
+  });
+
+  it('a men’s body has a chest', () => {
+    expect(heading('top', shopBody({ bodyType: 'mens' }))).toBe('Tops need your chest.');
   });
 });
 

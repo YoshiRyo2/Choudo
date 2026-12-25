@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BodyInput } from '../domain/body';
 import type { BodyChartAnswer, BrandProduct } from '../domain/links';
-import { shopBody, type ShopBody } from '../domain/sizes';
+import { shopBody, type ShopBody, type WornFit } from '../domain/sizes';
 import { brandChartAnswer } from './brandText';
 import { bodyChartWhy } from './checkText';
 import {
@@ -10,8 +10,9 @@ import {
   forYouLine,
   MEASUREMENTS_STAY,
   needsBetterFit,
+  ownSizeLine,
   photoCredit,
-  shopSize,
+  shopButtonSize,
   sizeTagNote,
   tapeMarks,
   tryInFittingRoom,
@@ -89,10 +90,69 @@ describe('brandSizeLine', () => {
   });
 });
 
-describe('shopSize', () => {
+describe('ownSizeLine', () => {
+  const line = (size: string, fit: WornFit = 'right', own = 'M', where: 'check' | 'item' = 'check') => ownSizeLine({ size: own, fit }, size, ALL_SIZES, where);
+
+  it('the size she wears, in the words each screen uses', () => {
+    expect(line('M')).toBe('You wear an M here.');
+    expect(ownSizeLine({ size: 'US 6', fit: 'right' }, 'US 6', ['US 4', 'US 6'], 'check')).toBe('You wear a US 6 here.');
+    expect(line('M', 'right', 'M', 'item')).toBe('M is the size you wear here.');
+  });
+
+  it('any other size: how far it is from hers', () => {
+    expect(line('S')).toBe('S is a size smaller than you wear here.');
+    expect(line('L')).toBe('L is a size bigger than you wear here.');
+    expect(line('XL')).toBe('XL is 2 sizes bigger than you wear here.');
+    expect(line('XS')).toBe('XS is 2 sizes smaller than you wear here.');
+  });
+
+  it('hers is tight or loose: the next size says to try it, and hers is still the one she wears', () => {
+    for (const where of ['check', 'item'] as const) {
+      expect(line('L', 'tight', 'M', where)).toBe('Your M is a bit tight, so try an L.');
+      expect(line('S', 'loose', 'M', where)).toBe('Your M is a bit loose, so try an S.');
+      expect(line('M', 'tight', 'M', where)).toBe('M is the size you wear here.');
+      expect(line('M', 'loose', 'M', where)).toBe('M is the size you wear here.');
+    }
+    expect(line('S', 'tight')).toBe('S is a size smaller than you wear here.');
+    expect(line('L', 'loose')).toBe('L is a size bigger than you wear here.');
+  });
+
+  it('loose in the smallest there is', () => {
+    expect(line('XS', 'loose', 'XS')).toBe('Your XS is a bit loose, and it’s their smallest size.');
+  });
+});
+
+describe('brandSizeLine at a shop where she told us her size', () => {
+  const wears = (fit: WornFit) => shopBody({ bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit }] });
+
+  it('goes by her size, not where her bust falls', () => {
+    expect(top.sizes.map((size) => brandSizeLine(top, wears('right'), size))).toEqual([
+      'XS is 2 sizes smaller than you wear here.',
+      'S is a size smaller than you wear here.',
+      'M is the size you wear here.',
+      'L is a size bigger than you wear here.',
+      'XL is 2 sizes bigger than you wear here.',
+    ]);
+    expect(brandSizeLine(top, wears('right'), 'M', 'check')).toBe('You wear an M here.');
+    expect(brandSizeLine(top, wears('tight'), 'L')).toBe('Your M is a bit tight, so try an L.');
+  });
+
+  it('still says when it’s sold out', () => {
+    expect(brandSizeLine({ ...top, sizesInStock: ['S'] }, wears('right'), 'M', 'check')).toBe('You wear an M here. Sold out when we last checked.');
+  });
+
+  it('bottoms when she told only a top keep the ordinary lines', () => {
+    const bottoms: BrandProduct = { ...top, handle: 'lace-skirt', kind: 'bottoms' };
+    const body = shopBody({ bodyType: 'womens', overrides: { hipsCm: 96 }, worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] });
+    expect(brandSizeLine(bottoms, body, 'M')).toBe('Your hips are in their M.');
+    expect(brandSizeLine(bottoms, body, 'S')).toBe('By their chart, S is too small for your hips.');
+  });
+});
+
+describe('shopButtonSize', () => {
   it('names the picked size only when you can buy it', () => {
-    expect(shopSize('M', ['S', 'M'])).toBe('M');
-    expect(shopSize('XS', ['S', 'M'])).toBeUndefined();
+    expect(shopButtonSize('M', ['S', 'M'])).toBe('M');
+    expect(shopButtonSize('XS', ['S', 'M'])).toBeUndefined();
   });
 });
 

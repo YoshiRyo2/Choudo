@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BodyInput } from '../domain/body';
 import { inchesToCm, PIECE_KINDS, type BrandProduct } from '../domain/links';
 import { offeredSizes, pageChart, SHOP_ORDER, shopBody, shopSize, type BodyRecord, type WornFit } from '../domain/sizes';
-import { brandAnswer, brandChartAnswer, brandTrust, priceText, shopAtText, shownPrice, soldOutSizes } from './brandText';
+import { bothSystems, brandAnswer, brandChartAnswer, brandTrust, priceText, shopAtText, shownPrice, soldOutSizes } from './brandText';
 
 /** FAKE: a made-up product, sized by Princess Polly's real chart. */
 const dress: BrandProduct = {
@@ -119,6 +119,32 @@ it('the page and a piece sold in every size agree: every shop, kind, size and fi
     }
   }
   expect([...seen].sort()).toEqual(['missing', 'size', 'stops']);
+});
+
+describe('bothSystems', () => {
+  const taped = (chestCm: number, hipsCm: number) => shopBody({ bodyType: 'womens', overrides: { chestCm, hipsCm } });
+
+  it('Oh Polly: her size in letters, then in numbers', () => {
+    expect(bothSystems('ohpolly', 'lace-top', 'top', taped(88.3, 101))).toBe('You’re an S, or a 4 if it’s sold in numbers.');
+    expect(bothSystems('ohpolly', 'lace-skirt', 'bottoms', taped(88.3, 101))).toBe('You’re an M, or a 6 if it’s sold in numbers.');
+  });
+
+  it('past the numbers: where they stop', () => {
+    expect(bothSystems('ohpolly', 'lace-top', 'top', taped(116, 123))).toBe('You’re an XXL. Their number sizes stop at 14.');
+    expect(bothSystems('ohpolly', 'lace-skirt', 'bottoms', taped(116, 123))).toBe('You’re an XXL. Their number sizes stop at 14.');
+  });
+
+  it('her own size counts in the letters she gave it in; the numbers go by cm', () => {
+    const body = shopBody({ bodyType: 'womens', overrides: { chestCm: 88.3 }, worn: [{ shop: 'ohpolly', kind: 'top', size: 'M', fit: 'right' }] });
+    expect(bothSystems('ohpolly', 'lace-top', 'top', body)).toBe('You’re an M, or a 4 if it’s sold in numbers.');
+  });
+
+  it('nothing past both, before she can be sized, or at a shop with one system', () => {
+    expect(bothSystems('ohpolly', 'lace-top', 'top', taped(130, 101))).toBeNull();
+    expect(bothSystems('ohpolly', 'lace-dress', 'dress', shopBody({ bodyType: 'womens', overrides: { chestCm: 88 } }))).toBeNull();
+    expect(bothSystems('edikted', 'lace-top', 'top', taped(88.3, 101))).toBeNull();
+    expect(bothSystems('princesspolly', 'lace-top', 'top', taped(88.3, 101))).toBeNull();
+  });
 });
 
 describe('a saved product that’s no longer listed', () => {

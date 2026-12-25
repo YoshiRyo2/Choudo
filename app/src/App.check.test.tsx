@@ -111,7 +111,10 @@ afterEach(() => {
 
 it('the Check tab has the field, the button and what it works with', () => {
   open();
-  expect(screen.getByRole('heading', { level: 1, name: 'What size should I buy?' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'Check a link' })).toBeTruthy();
+  // The heading is for screen readers: what shows first is the field, with its label.
+  expect(screen.getByRole('heading', { level: 1 }).className).toBe('visually-hidden');
+  expect(document.body.textContent).not.toContain('What size should I buy');
   expect(field().placeholder).toBe('Paste a product link');
   expect(screen.getByText('Product link').className).not.toContain('visually-hidden');
   expect(screen.getByRole('button', { name: 'Check size' })).toBeTruthy();
@@ -119,6 +122,17 @@ it('the Check tab has the field, the button and what it works with', () => {
   expect(screen.getByRole('button', { name: 'Check a link', current: 'page' })).toBeTruthy();
   // Stored data from before the Check tab (no fetched keys) loads fine.
   expect(localStorage.getItem(STORAGE_KEYS.fetched)).toBeNull();
+});
+
+it('without a height: the tab works, only a Uniqlo answer waits', async () => {
+  store(STORAGE_KEYS.body, { bodyType: 'womens', overrides: { chestCm: 88 } });
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Check a link' }));
+  await checkLink(TEE_URL);
+  expect(screen.queryByTestId('check-result')).toBeNull();
+  expect(screen.queryByTestId('check-error')).toBeNull();
+  await checkLink('https://edikted.com/products/old-lace-top');
+  expect(within(screen.getByTestId('body-chart-result')).getByText('By Edikted’s chart, you’re an M')).toBeTruthy();
 });
 
 it('a first run gets the first look, with no link field and no tab bar', () => {

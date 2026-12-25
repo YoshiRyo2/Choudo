@@ -309,9 +309,10 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             onAbout={firstVisit ? undefined : () => setAbout(true)}
           />
         )}
-        {/* The rest are fitted to a full body: nothing to show without one. */}
-        {model && tab === 'check' && (
+        {tab === 'check' && (
           <Check
+            record={record}
+            onRecordChange={setRecord}
             model={model}
             shop={shop}
             preference={preference}
@@ -336,6 +337,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             unsupportedHosts={testing ? unsupportedHosts : undefined}
           />
         )}
+        {/* The rest are fitted to a full body: nothing to show without one. */}
         {model && tab === 'fitting' && (
           <FittingRoom
             model={model}

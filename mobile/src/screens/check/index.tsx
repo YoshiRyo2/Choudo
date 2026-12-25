@@ -14,7 +14,7 @@ import { GarmentIcon } from '@/components/garment-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
 import type { CheckState } from '@/links/use-link-check';
-import { colors, fonts, radius, spacing, type } from '@/theme';
+import { colors, fonts, radius, spacing } from '@/theme';
 
 import { BodyChartCard } from './body-chart-card';
 import { ResultCard } from './result-card';
@@ -101,10 +101,10 @@ export function CheckScreen({
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
-      <Wordmark />
-      <Text style={styles.title} accessibilityRole="header">
-        {CHECK_TEXT.title}
-      </Text>
+      {/* The page's name for VoiceOver; the wordmark is what shows. */}
+      <View accessible accessibilityRole="header" accessibilityLabel={CHECK_TEXT.title}>
+        <Wordmark />
+      </View>
 
       <View style={styles.form}>
         <Text style={styles.label} nativeID="check-link-label">
@@ -223,7 +223,6 @@ export function CheckScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { gap: spacing.lg, paddingTop: spacing.md, paddingHorizontal: spacing.md, paddingBottom: 40 },
-  title: { ...type.headline, marginTop: -spacing.sm },
   form: { gap: 6 },
   label: { fontFamily: fonts.textSemiBold, fontSize: 13, lineHeight: 18, color: colors.ink },
   // An underline, not a box: the website's .check__field.

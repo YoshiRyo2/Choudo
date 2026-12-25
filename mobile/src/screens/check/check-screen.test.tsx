@@ -50,7 +50,10 @@ afterEach(() => jest.restoreAllMocks());
 
 test('a visible Product link label over the field, which shows what to paste', async () => {
   await show();
-  expect(screen.getByRole('header', { name: 'What size should I buy?' })).toBeTruthy();
+  // The heading is for VoiceOver only: the field comes first.
+  expect(screen.getByRole('header', { name: 'Check a link' })).toBeTruthy();
+  expect(screen.queryByText('Check a link')).toBeNull();
+  expect(screen.queryByText(/What size should I buy/)).toBeNull();
   expect(screen.getByText('Product link')).toBeTruthy();
   expect(field().props.placeholder).toBe('Paste a product link');
   expect(field().props.returnKeyType).toBe('go');
