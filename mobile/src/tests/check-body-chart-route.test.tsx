@@ -2,6 +2,7 @@
 // chart with nothing fetched, a why-line in the chart's terms, confidence at most fair, and no "Try it on".
 import Storage from 'expo-sqlite/kv-store';
 import * as WebBrowser from 'expo-web-browser';
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { BodyInput } from '@choudo/core/domain/body';
 import { inchesToCm } from '@choudo/core/domain/links';
@@ -95,6 +96,35 @@ test('an Edikted style code: asks what kind of piece; a rough guess from height 
 
   await fireEvent.press(card().getByRole('button', { name: 'Add your measurement' }));
   expect(screen).toHavePathname('/your-size');
+});
+
+describe('a link that doesn’t say whose piece it is', () => {
+  const UNISEX_JACKET = 'https://www.aloyoga.com/products/u4061p-alpine-hooded-jacket-espresso-heather';
+  const womens = () => card().getByRole('button', { name: 'Women’s' });
+
+  test('the answer lasts through “Add your measurement”, and the new number counts at once', async () => {
+    await open(ESTIMATED);
+    await checkLink(UNISEX_JACKET);
+    await fireEvent.press(womens());
+    await fireEvent.press(card().getByRole('button', { name: 'Add your measurement' }));
+    await fireEvent.changeText(screen.getByLabelText('Full bust'), '39');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await act(async () => router.navigate('/check'));
+    expect(womens().props.accessibilityState).toEqual({ selected: true });
+    expect(card().getByText('By Alo Yoga’s chart, you’re an L')).toBeTruthy();
+  });
+
+  test('an answer is for its own piece: the next link asks again', async () => {
+    // A men's body gets no brand products by default, so both links still ask if the weekly update adds one of them.
+    await open({ heightCm: 178, weightKg: 75, bodyType: 'mens' });
+    await checkLink(UNISEX_JACKET);
+    await fireEvent.press(womens());
+    await checkLink('https://www.aloyoga.com/products/u3031rg-accolade-crew-neck-pullover-vintage-pink');
+    expect(womens().props.accessibilityState).toEqual({ selected: false });
+    await fireEvent.press(womens());
+    // A pullover: the jacket's "Top" isn't carried over either.
+    expect(card().getByText('What kind of piece is it?')).toBeTruthy();
+  });
 });
 
 test('a page on their store that is not a product: asks for a product link, remembers nothing', async () => {

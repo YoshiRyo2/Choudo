@@ -5,6 +5,7 @@
  * (see bodyChartAnswer). Pure.
  */
 
+import type { BodyType } from '../body';
 import { chartSizesCm, soldSizes, type BodyChart, type BodyMeasure } from './bodyCharts';
 import { titleCase } from './names';
 import type { BodyChartLink } from './parse';
@@ -45,6 +46,27 @@ function kindOfWords(text: string): PieceKind | null {
 /** What kind of piece a link is, from its handle's words, else its collection's; null when neither says (ask). */
 export function pieceKindOf(link: Pick<BodyChartLink, 'handle' | 'collection'>): PieceKind | null {
   return kindOfWords(link.handle) ?? (link.collection ? kindOfWords(link.collection) : null);
+}
+
+/** "mens" or "womens" as a word of its own; null for neither, or both. */
+function sizingOfWords(text: string): BodyType | null {
+  const words = text.split(/[-_:\s]+/);
+  const mens = words.some((w) => isWord(w, 'men'));
+  const womens = words.some((w) => isWord(w, 'women'));
+  return mens === womens ? null : mens ? 'mens' : 'womens';
+}
+
+/**
+ * Whose sizes a link's piece comes in; null when the link doesn't say (ask). Alo sells both: its handles start with a
+ * style code, m1204r- for men's, w2791r- for women's, u4061p- for unisex. An m- handle ending "-womens" is the men's
+ * piece listed again for women, still in men's sizes. The other brands sell women's pieces (White Fox tags a few men's,
+ * but nothing in their links says so).
+ */
+export function pieceSizingOf({ chart, handle, collection = '' }: Pick<BodyChartLink, 'chart' | 'handle' | 'collection'>): BodyType | null {
+  const word = sizingOfWords(handle);
+  if (chart !== 'alo') return word ?? sizingOfWords(collection) ?? 'womens';
+  if (/^m\d/.test(handle)) return 'mens';
+  return word ?? (/^w\d/.test(handle) ? 'womens' : sizingOfWords(collection));
 }
 
 /** The words that name a type of piece within its kind ("Similar for less" compares only the same type). */

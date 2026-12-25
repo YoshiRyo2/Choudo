@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { BodyModel } from '@choudo/core/domain/body';
-import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import type { BodyModel, BodyType } from '@choudo/core/domain/body';
+import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
 import { brandAnswer, brandChartAnswer, brandTrust, priceText } from '@choudo/core/ui-logic/brandText';
-import { BODY_CHART_TEXT, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
+import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
+import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
 import { needsBetterFit, photoCredit, shopSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
 import { betterFits, catalogueMatch } from '@choudo/core/ui-logic/state/feed';
 
@@ -36,13 +37,20 @@ const PHOTO_MAX_HEIGHT = 360;
 /**
  * A body-chart brand's product (Princess Polly, Edikted), size by size by the brand's body chart (the
  * website's BodyChartCard). Nothing is fetched: its photo, price and stock show only when Choudo's
- * catalogue has it. Then, when your measurements land in more than one size, pieces that fit in one.
+ * catalogue has it. Every chart is a women's one, so a men's piece gets no size, and a link that doesn't
+ * say asks first. Then, when your measurements land in more than one size, pieces that fit in one.
  * Give it a `key` per link.
  */
 export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProduct, onEditBody, testing }: BodyChartCardProps) {
   const chart = BODY_CHARTS[link.chart];
   const text = bodyChartText(chart);
   const match = catalogueMatch({ chartKey: link.chart, handle: link.handle }, candidates);
+  // The link first: Alo lists some men's pieces for women too, and those are in the catalogue.
+  const said = pieceSizingOf(link) ?? (match ? chart.sizing : null);
+  const [told, setTold] = useState<BodyType | null>(null);
+  const sizing = said ?? told;
+  const chartApplies = sizing === chart.sizing;
+  const refusal = bodyChartRefusal(chart, sizing, link.handle);
   const [kind, setKind] = useState<PieceKind | null>(() => match?.kind ?? pieceKindOf(link));
   const [picking, setPicking] = useState(kind === null);
   /** The size picked for this kind; your size until then. */
@@ -52,7 +60,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
 
   // Without stock to go by, nothing is marked sold out.
   const sizes = [...soldSizes(chart, link.handle).sizes];
-  const piece = kind && { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind };
+  const piece = chartApplies && kind ? { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind } : null;
   const answer = piece && brandAnswer(piece, model);
   const yours = piece && answer && piece.sizes.includes(answer.size) ? answer.size : null;
   const places = piece && brandChartAnswer(piece, model);
@@ -61,6 +69,22 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
   const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, model) : [];
   const basis = piece && brandTrust(piece, model).basis;
   const price = match && priceText(match.price);
+  // Under the Women's / Men's question when it's asked: above it, an answer would push the chips down.
+  const kindLine = chartApplies && kind && !picking && (
+    <View style={styles.kindRow}>
+      <Text style={styles.kind}>{PIECE_KIND_LABEL[kind]} ·</Text>
+      <Pressable accessibilityRole="button" testID="change-kind" onPress={() => setPicking(true)} style={styles.kindLink}>
+        <Text style={styles.link}>{notKindText(kind)}</Text>
+      </Pressable>
+    </View>
+  );
+
+  function tell(next: BodyType) {
+    setTold(next);
+    const refused = bodyChartRefusal(chart, next, link.handle);
+    // Queued, so VoiceOver says it after reading the chip it just pressed, not instead of it.
+    if (refused) AccessibilityInfo.announceForAccessibilityWithOptions(`${refused.title} ${refused.why}`, { queue: true });
+  }
 
   return (
     <View style={styles.card} testID="body-chart-result">
@@ -80,19 +104,40 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
         <Text style={styles.name} accessibilityRole="header">
           {match?.title ?? bodyChartName(link.handle) ?? text.unnamed}
         </Text>
-        {kind && !picking && (
-          <View style={styles.kindRow}>
-            <Text style={styles.kind}>{PIECE_KIND_LABEL[kind]} ·</Text>
-            <Pressable accessibilityRole="button" testID="change-kind" onPress={() => setPicking(true)} style={styles.kindLink}>
-              <Text style={styles.link}>{notKindText(kind)}</Text>
-            </Pressable>
-          </View>
-        )}
+        {said !== null && kindLine}
       </View>
 
-      {picking && (
+      {said === null && (
         <View style={styles.block}>
-          <Text style={styles.kind}>{BODY_CHART_TEXT.askKind}</Text>
+          <Text style={styles.text}>{BODY_CHART_TEXT.askSizing}</Text>
+          <Text style={styles.kind}>{BODY_CHART_TEXT.askSizingHelp}</Text>
+          <View style={styles.chips} accessibilityLabel={BODY_CHART_TEXT.askSizing}>
+            {(['womens', 'mens'] as const).map((s) => (
+              <Pressable
+                key={s}
+                accessibilityRole="button"
+                accessibilityState={{ selected: s === told }}
+                onPress={() => tell(s)}
+                style={({ pressed }) => [styles.chip, s === told && styles.chipSelected, pressed && styles.pressed]}>
+                <Text style={[styles.chipLabel, s === told && styles.chipLabelSelected]}>{BODY_WORD[s]}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {refusal && (
+        <View style={styles.block}>
+          <Text style={[styles.text, styles.bold]}>{refusal.title}</Text>
+          <Text style={styles.text}>{refusal.why}</Text>
+        </View>
+      )}
+
+      {said === null && kindLine}
+
+      {chartApplies && picking && (
+        <View style={styles.block}>
+          <Text style={styles.text}>{BODY_CHART_TEXT.askKind}</Text>
           <View style={styles.chips} accessibilityLabel={BODY_CHART_TEXT.askKind}>
             {PIECE_KINDS.map((k) => {
               const selected = k === kind;
@@ -171,6 +216,8 @@ const styles = StyleSheet.create({
   kindLink: { minHeight: 44, justifyContent: 'center' },
   link: { fontFamily: fonts.textSemiBold, fontSize: 13, lineHeight: 19, color: colors.ink, textDecorationLine: 'underline' },
   block: { gap: 8 },
+  text: { fontFamily: fonts.text, fontSize: 16, lineHeight: 23, color: colors.ink },
+  bold: { fontFamily: fonts.textBold },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     alignItems: 'center',

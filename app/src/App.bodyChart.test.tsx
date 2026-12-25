@@ -84,6 +84,7 @@ const pressed = () => tabs().find((t) => t.getAttribute('aria-pressed') === 'tru
 const pick = (size: string) => fireEvent.click(card().getByRole('button', { name: size }));
 const tag = () => document.querySelector('[data-testid="body-chart-result"] .hang-tag')?.textContent;
 const better = () => screen.queryByRole('region', { name: 'These fit you better' });
+const forLess = () => screen.queryByRole('region', { name: 'Similar for less' });
 
 beforeEach(() => {
   feed.products = [];
@@ -203,6 +204,194 @@ it('a page on their store that is not a product: asks for a product link, counts
   expect(screen.getByTestId('check-error').textContent).toBe('Paste a product link from us.princesspolly.com.');
   expect(vi.mocked(track)).not.toHaveBeenCalled();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+describe('men’s pieces and men’s bodies: every chart here is a women’s one', () => {
+  /** Height and weight only, sized in men's clothes. */
+  const MENS_BODY: BodyInput = { heightCm: 178, weightKg: 75, bodyType: 'mens' };
+  const MENS_TEE = 'https://www.aloyoga.com/products/m1204r-the-triumph-crew-neck-tee-black';
+  const WOMENS_TANK = 'https://www.aloyoga.com/products/w2791r-ribbed-delicate-lounge-tank-taupe';
+  /** A unisex style: Alo's link doesn't say. */
+  const UNISEX_JACKET = 'https://www.aloyoga.com/products/u4061p-alpine-hooded-jacket-espresso-heather';
+  const WHY_NOT = 'It comes in men’s sizes, and Choudo only has Alo Yoga’s women’s chart.';
+
+  const sizeRow = () => card().queryByRole('group', { name: 'Sizes' });
+  const question = () => card().queryByRole('group', { name: 'Is it a women’s or men’s piece?' });
+  const whose = (name: string) => within(question()!).getByRole('button', { name });
+
+  function expectNoSize(why = WHY_NOT) {
+    expect(card().getByText('Choudo can’t size this one yet.')).toBeTruthy();
+    expect(card().getByText(why)).toBeTruthy();
+    expect(sizeRow()).toBeNull();
+    expect(card().queryByText(/you’re an? /)).toBeNull();
+    expect(screen.queryByTestId('fit-followup')).toBeNull();
+  }
+
+  it.each([
+    ['men’s', MENS_BODY],
+    ['women’s', ESTIMATED],
+  ])('a men’s tee, a %s body: no size, and why; the way to the piece stays', async (_, body) => {
+    open(body);
+    await checkLink(MENS_TEE);
+    expectNoSize();
+    // Nothing to ask: no answer would give it a size.
+    expect(question()).toBeNull();
+    expect(card().queryByRole('button', { name: 'Not a top?' })).toBeNull();
+    expect((card().getByRole('link', { name: 'Open at Alo Yoga' }) as HTMLAnchorElement).href).toBe(MENS_TEE);
+  });
+
+  it('a men’s body on a women’s piece: a size, said to be by a women’s chart and only a rough guess', async () => {
+    open(MENS_BODY);
+    await checkLink(WOMENS_TANK);
+    expect(question()).toBeNull();
+    expect(card().getByText('By Alo Yoga’s women’s chart, you’re an L')).toBeTruthy();
+    expect(pressed()).toBe('L');
+    expect(trust()).toBe('Rough guess: this is a women’s chart, and your chest is estimated from height and weight. Add your measurement');
+  });
+
+  it('a link that doesn’t say: asks before giving a size, and either answer can be changed', async () => {
+    open(MENS_BODY);
+    await checkLink(UNISEX_JACKET);
+    const help = 'The link doesn’t say. If it’s unisex, pick the sizes you wear.';
+    expect(card().getByRole('group', { name: 'Is it a women’s or men’s piece?', description: help })).toBeTruthy();
+    expect(card().getByRole('link', { name: 'Open at Alo Yoga' })).toBeTruthy();
+    expect(sizeRow()).toBeNull();
+    expect(card().queryByText(WHY_NOT)).toBeNull();
+    expect(card().queryByRole('button', { name: 'Not a top?' })).toBeNull();
+
+    fireEvent.click(whose('Women’s'));
+    expect(whose('Women’s').getAttribute('aria-pressed')).toBe('true');
+    expect(card().getByText('By Alo Yoga’s women’s chart, you’re an L')).toBeTruthy();
+    expect(card().getByRole('button', { name: 'Not a top?' })).toBeTruthy();
+
+    fireEvent.click(whose('Men’s'));
+    expect(whose('Women’s').getAttribute('aria-pressed')).toBe('false');
+    expectNoSize();
+
+    fireEvent.click(whose('Women’s'));
+    expect(pressed()).toBe('L');
+    expect(card().queryByText(WHY_NOT)).toBeNull();
+  });
+
+  it('what an answer adds comes after the chips, so they stay where they were tapped', async () => {
+    open(MENS_BODY);
+    await checkLink(UNISEX_JACKET);
+    fireEvent.click(whose('Women’s'));
+    expect(card().getAllByRole('button').slice(0, 4).map((b) => b.textContent)).toEqual(['Women’s', 'Men’s', 'Not a top?', 'XXS']);
+  });
+
+  it('asks a women’s body too, then sizes it as always', async () => {
+    open(ESTIMATED);
+    await checkLink(UNISEX_JACKET);
+    expect(sizeRow()).toBeNull();
+    fireEvent.click(whose('Women’s'));
+    expect(card().getByText(/^By Alo Yoga’s chart, you’re an? /)).toBeTruthy();
+    expect(trust()).toBe('Rough guess: your bust is estimated from height and weight. Add your measurement');
+  });
+
+  it('asks whose it is before what kind it is, one question at a time', async () => {
+    open(MENS_BODY);
+    await checkLink('https://www.aloyoga.com/products/u3031rg-accolade-crew-neck-pullover-vintage-pink');
+    expect(card().queryByText('What kind of piece is it?')).toBeNull();
+    fireEvent.click(whose('Women’s'));
+    expect(card().getByText('What kind of piece is it?')).toBeTruthy();
+    fireEvent.click(whose('Men’s'));
+    expectNoSize();
+    expect(card().queryByText('What kind of piece is it?')).toBeNull();
+  });
+
+  it('a tap on Men’s is read out: the lines land in a live region that was already there', async () => {
+    open(MENS_BODY);
+    await checkLink(UNISEX_JACKET);
+    const live = screen.getByTestId('body-chart-result').querySelector('[aria-live="polite"]')!;
+    expect(live.textContent).toBe('');
+    fireEvent.click(whose('Men’s'));
+    expect([...live.children].map((line) => line.textContent)).toEqual(['Choudo can’t size this one yet.', WHY_NOT]);
+  });
+
+  it('the same piece pasted again from a men’s collection: the link beats the tap', async () => {
+    open(MENS_BODY);
+    await checkLink(UNISEX_JACKET);
+    fireEvent.click(whose('Women’s'));
+    await checkLink('https://www.aloyoga.com/collections/mens-jackets/products/u4061p-alpine-hooded-jacket-espresso-heather');
+    expectNoSize();
+    expect(question()).toBeNull();
+  });
+
+  it('an answer is for its own piece: the next link asks again', async () => {
+    open(MENS_BODY);
+    await checkLink(UNISEX_JACKET);
+    fireEvent.click(whose('Women’s'));
+    await checkLink('https://www.aloyoga.com/products/u3031rg-accolade-crew-neck-pullover-vintage-pink');
+    expect(whose('Women’s').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(whose('Women’s'));
+    // A pullover: the jacket's "Top" isn't carried over either.
+    expect(card().getByText('What kind of piece is it?')).toBeTruthy();
+  });
+
+  it('an answer lasts through “Add your measurement”: back from Your size, the new number counts at once', async () => {
+    open(ESTIMATED);
+    await checkLink(UNISEX_JACKET);
+    fireEvent.click(whose('Women’s'));
+    fireEvent.click(card().getByRole('button', { name: 'Add your measurement' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /^Full bust/ }), { target: { value: '39' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByTestId('body-chart-result');
+    expect(whose('Women’s').getAttribute('aria-pressed')).toBe('true');
+    expect(card().getByText('By Alo Yoga’s chart, you’re an L')).toBeTruthy();
+  });
+
+  it('a check of the same link again keeps the answer', async () => {
+    open(MENS_BODY);
+    await checkLink(UNISEX_JACKET);
+    fireEvent.click(whose('Women’s'));
+    await checkLink(UNISEX_JACKET);
+    expect(whose('Women’s').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  describe('a piece in the catalogue', () => {
+    const alo = (handle: string, title: string, kind: BrandProduct['kind'] = 'top') =>
+      edikted(1, {
+        id: `alo:${handle}`,
+        chartKey: 'alo',
+        handle,
+        title,
+        url: `https://www.aloyoga.com/products/${handle}`,
+        price: { amount: 128, currency: 'USD' },
+        sizes: ['S', 'M', 'L', 'XL', '2XL'],
+        sizesInStock: ['S', 'M', 'L', 'XL', '2XL'],
+        kind,
+      });
+
+    it('men’s joggers Alo lists for women too: no size, nor anything picked by one', async () => {
+      const womens = alo('w51369r-waffle-weekend-escape-jogger-black', 'Waffle Weekend Escape Jogger - Black', 'bottoms');
+      const relisted = alo('m5198r-edition-sueded-jogger-black-womens', 'Edition Sueded Jogger - Black', 'bottoms');
+      feed.products = [womens, relisted, polly(2, { title: 'Polly Joggers', kind: 'bottoms' }), edikted(3, { title: 'Lace Joggers', kind: 'bottoms' })];
+      // Alo: waist and hips in different sizes. Princess Polly: both in one.
+      open(inches(34, 28, 39));
+      await checkLink(womens.url);
+      expect(tag()).toContain('your size');
+      expect(better()).toBeTruthy();
+      expect(forLess()).toBeTruthy();
+
+      await checkLink(relisted.url);
+      expectNoSize('Alo Yoga sells it to women in men’s sizes, and Choudo only has their women’s chart.');
+      expect(card().getByText('$128')).toBeTruthy();
+      expect(card().getByRole('link', { name: 'Shop at Alo Yoga' })).toBeTruthy();
+      expect(tag()).toBeUndefined();
+      expect(better()).toBeNull();
+      expect(forLess()).toBeNull();
+    });
+
+    it('a unisex one it lists for women: nothing to ask', async () => {
+      const listed = alo('u3041rg-accolade-full-zip-hoodie-gravel', 'Accolade Full Zip Hoodie - Gravel');
+      feed.products = [listed];
+      open(ALL_M);
+      await checkLink(listed.url);
+      expect(question()).toBeNull();
+      expect(tag()).toContain('your size');
+    });
+  });
 });
 
 describe('a piece in the catalogue', () => {
@@ -328,7 +517,6 @@ describe('These fit you better', () => {
 });
 
 describe('Similar for less', () => {
-  const forLess = () => screen.queryByRole('region', { name: 'Similar for less' });
   const usd = (amount: number) => ({ price: { amount, currency: 'USD' } });
   const DRESS = 'https://edikted.com/products/old-lace-dress';
   const pasted = edikted(9, { handle: 'old-lace-dress', title: 'Old Lace Mini Dress', ...usd(100) });

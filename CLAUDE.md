@@ -43,7 +43,17 @@ well-named modules over clever ones.
   `catalogueMatch` finds it by brand and handle),
   `pieceKindOf` (top / dress / bottoms from the handle's or collection's words, else ask),
   `bodyChartAnswer` (each measurement's size, the largest wins, only sizes the piece is sold in).
-  Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated).
+  Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated, or for a men's body).
+  **Every chart is the brand's women's one** (`sizing`), so `pieceSizingOf` first says whose sizes the piece comes in:
+  a men's piece gets no size (`bodyChartRefusal`), and when the link doesn't say, the card asks Women's / Men's (a piece the
+  catalogue has counts as women's). The website keeps the answer in `useLinkCheck`, since Your size takes the card's place
+  there. Only Alo sells both: a style code `m1204r-` is men's (even in a handle ending `-womens`: the men's piece listed
+  again), then the word mens / womens in the handle, then a code `w2791r-` is women's, then the word in the collection;
+  `u4061p-` is unisex, so ask. The other brands count as women's unless the link says men's (White Fox tags a few pieces
+  `mens` with nothing in the link: those still get a size); a new brand that sells men's needs its own rule there.
+  A men's body keeps its size on a women's piece, said to be by the "women's chart" and only a rough guess
+  (`bodyChartHeadline`, `bodyChartTrust`) on Check and the item page. Elsewhere there's less room: Saved names the chart,
+  For you's one line may be a note instead (sold out, may be loose), and the "L for you" tiles give only the size.
 - **Brand feed (website only for now).** For you mixes in real products from the body-chart brands, each with
   your size by that brand's chart (`bodyChartAnswer`; never the fit engine, never the mannequin, never seed.json).
   They are a static file, `domain/links/brandProducts.generated.json`, written by `npm run catalogue:sync`

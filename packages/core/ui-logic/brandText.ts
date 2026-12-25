@@ -51,7 +51,7 @@ export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 
           ? soldOutNote(size)
           : null;
   const notes = [bodyChartLoose(chart, answer), bodyChartOtherRange(answer), missing].filter((note) => note !== null);
-  return { size, headline: bodyChartHeadline(chart, answer), notes, trust: { level, line } };
+  return { size, headline: bodyChartHeadline(chart, answer, model.measurements.bodyType), notes, trust: { level, line } };
 }
 
 /** "$52", "$34.50". */

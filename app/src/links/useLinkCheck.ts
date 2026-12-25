@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { BodyType } from '@choudo/core/domain/body';
 import {
   linkBrand,
   parseBodyChartLink,
@@ -24,8 +25,11 @@ export type CheckState =
   | { kind: 'idle' }
   | { kind: 'loading'; brand: LinkBrand }
   | { kind: 'result'; fetched: ReadyFetched }
-  /** A body-chart brand's product: answered from its body chart, nothing fetched. */
-  | { kind: 'body-chart'; link: BodyChartLink }
+  /**
+   * A body-chart brand's product: answered from its body chart, nothing fetched. `told`: whose piece it is, once someone
+   * has said; kept here because Your size and the other tabs take the card's place.
+   */
+  | { kind: 'body-chart'; link: BodyChartLink; told: BodyType | null }
   /** `chart`: a page on a body-chart brand's store that isn't a product. */
   | { kind: 'error'; error: CheckError; brand?: LinkBrand; chart?: BodyChartKey };
 
@@ -63,6 +67,8 @@ export interface LinkCheck {
   retry: () => void;
   /** Show a stored product's result again, from the cache. */
   showStored: (garmentId: string) => void;
+  /** Whose piece the checked link is, when the link doesn't say (BodyChartCard asks). */
+  tell: (sizing: BodyType) => void;
 }
 
 /**
@@ -124,7 +130,8 @@ export function useLinkCheck(storage: LinkStorage, events: LinkCheckEvents = {},
         }
         latest.current.events.onChecked?.();
         latest.current.events.onBodyChart?.();
-        setState({ kind: 'body-chart', link: chartLink });
+        // The same piece checked again keeps its answer.
+        setState((was) => ({ kind: 'body-chart', link: chartLink, told: was.kind === 'body-chart' && was.link.url === chartLink.url ? was.told : null }));
         return;
       }
       const link = parseProductLink(text);
@@ -163,5 +170,7 @@ export function useLinkCheck(storage: LinkStorage, events: LinkCheckEvents = {},
     [show],
   );
 
-  return { state, check, retry, showStored };
+  const tell = useCallback((told: BodyType) => setState((was) => (was.kind === 'body-chart' ? { ...was, told } : was)), []);
+
+  return { state, check, retry, showStored, tell };
 }
