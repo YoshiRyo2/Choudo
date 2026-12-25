@@ -71,7 +71,10 @@ export function chartAnswer(chart: BodyChart, sold: readonly SizeRange[], handle
     return [decidingPart(body, measure) ? at : { ...at, unused: true }];
   });
   const soldHere = { sizes: chart.sizes, ranges: sold };
-  const answer = answerFromPlaces(soldHere, handle, placed);
+  const found = answerFromPlaces(soldHere, handle, placed);
+  // Hers is loose, and the piece starts at it: still the one to buy, and her own.
+  const startsAtHers = found.kind === 'size' && found.loose && own?.fit === 'loose' && found.size === own.size;
+  const answer = startsAtHers ? { ...found, loose: false } : found;
   // Loose is a larger size than hers, and a gap in the sizes sold leaves one she can't buy.
   const isHers = own && answer.kind === 'size' && !answer.loose && soldSizes(soldHere, handle).sizes.includes(answer.size);
   return isHers ? { ...answer, own: { size: own.size, fit: own.fit } } : answer;

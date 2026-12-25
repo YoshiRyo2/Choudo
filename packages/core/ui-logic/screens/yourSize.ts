@@ -67,8 +67,11 @@ const ASK_FOR: Record<Need, 'top' | 'bottoms'> = { bust: 'top', 'waist-or-hips':
 /** What a kind lacks when another kind has sizes. Before any has, nothing counts as missing. */
 const gapIn = (kind: PieceKind, body: ShopBody): Need | null => (canSizeAny(body) ? missingNeed(kind, body) : null);
 
-/** The first shop she named, in the page's order. */
-const namedShop = ({ worn }: ShopBody): BrandKey | null => SHOP_ORDER.find((shop) => worn.some((w) => w.shop === shop)) ?? null;
+/** A shop she named: `from` when it's one of them, else the first in the page's order. */
+function namedShop({ worn }: ShopBody, from?: BrandKey): BrandKey | null {
+  const named = SHOP_ORDER.filter((shop) => worn.some((w) => w.shop === shop));
+  return named.find((shop) => shop === from) ?? named[0] ?? null;
+}
 
 /** A kind on show: when it lacks something, the open shop asks for it, or else the first shop she named opens to. */
 function look(kind: PieceKind, open: BrandKey | null, body: ShopBody): YourSizeView {
@@ -135,14 +138,15 @@ function sizeButtons(chart: BodyChart): { sizes: { size: string; label: string }
 /** What to ask before a piece can be sized, wherever its size would be. */
 export interface MissingAsk {
   heading: string;
-  /** Her other size at the first shop she named, the quicker way to answer; null when she named none. */
+  /** Her other size at a shop she named, the quicker way to answer; null when she named none. */
   pick: { shop: BrandKey; kind: 'top' | 'bottoms'; sizes: { size: string; label: string }[] } | null;
   fields: readonly ('chest' | 'waist' | 'hips')[];
 }
 
-export function askMissing(kind: PieceKind, need: Need, body: ShopBody): MissingAsk {
+/** `from` is the piece's own shop: asked about first, when she named it. */
+export function askMissing(kind: PieceKind, need: Need, body: ShopBody, from?: BrandKey): MissingAsk {
   const fields = need === 'bust' ? (['chest'] as const) : (['waist', 'hips'] as const);
-  const shop = namedShop(body);
+  const shop = namedShop(body, from);
   if (shop) {
     const asked = ASK_FOR[need];
     const { sizes, inUs } = sizeButtons(pageChart(shop));

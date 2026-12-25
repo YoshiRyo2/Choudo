@@ -1,4 +1,3 @@
-import { useEffect, useRef, type ReactNode } from 'react';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, brandChartAnswer, brandTrust, soldOutNote, soldOutSizes } from '@choudo/core/ui-logic/brandText';
@@ -23,34 +22,28 @@ interface BrandFitProps {
   onEditBody: () => void;
   /** Says her own size in Check's words, or the item page's. */
   where: 'check' | 'item';
-  /** The question to answer, while a measurement is missing. */
-  ask?: ReactNode;
 }
 
 /** A brand's piece, size by size: its tabs, how the picked one fits by the brand's chart, how far to trust that, and whose chart it is. */
-export function BrandFit({ product, shop, yours, tagged, headline, size, onSelect, showTape, onEditBody, where, ask }: BrandFitProps) {
+export function BrandFit({ product, shop, yours, tagged, headline, size, onSelect, showTape, onEditBody, where }: BrandFitProps) {
   const answer = brandAnswer(product, shop);
-  // Without a size of yours, why not comes first.
-  const first = [...(tagged ? [] : [headline ?? answer.headline]), ...(yours === null ? answer.notes : [])];
   // The sentence already says when one is sold out.
   const notes = size === yours ? answer.notes.filter((n) => n !== soldOutNote(size)) : [];
   const places = brandChartAnswer(product, shop);
   const trust = brandTrust(product, shop);
-  const missing = answer.need !== null;
-  const answerEl = useRef<HTMLDivElement>(null);
-  const wasMissing = useRef(missing);
-  useEffect(() => {
-    // The question she answered is gone, and the focus with it: on to the answer in its place.
-    if (wasMissing.current && !missing && document.activeElement === document.body) answerEl.current!.focus();
-    wasMissing.current = missing;
-  }, [missing]);
   // Nothing to say size by size until we know enough: just what to add.
-  if (places.kind === 'missing' || !trust) return ask ?? <p>{answer.headline}</p>;
+  if (places.kind === 'missing' || !trust) return <p>{answer.headline}</p>;
+
+  // Her own size there isn't the chart's doing: the sentence says whose it is.
+  const isOwn = places.kind === 'size' && places.own !== undefined;
+  const lead = headline ?? (isOwn ? null : answer.headline);
+  // Without a size of yours, why not comes first.
+  const first = [...(tagged || !lead ? [] : [lead]), ...(yours === null ? answer.notes : [])];
 
   return (
     <>
       {first.length > 0 && (
-        <div className="brand-fit__first" ref={answerEl} tabIndex={-1}>
+        <div className="brand-fit__first" data-answer tabIndex={-1}>
           {first.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -66,7 +59,7 @@ export function BrandFit({ product, shop, yours, tagged, headline, size, onSelec
           onSelect={onSelect}
         />
       )}
-      <div className="brand-fit__answer" aria-live="polite" ref={first.length > 0 ? undefined : answerEl} tabIndex={-1}>
+      <div className="brand-fit__answer" aria-live="polite" data-answer={first.length > 0 ? undefined : true} tabIndex={-1}>
         <p className="brand-fit__sentence">{brandSizeLine(product, shop, size, where)}</p>
         {notes.map((note) => (
           <p key={note}>{note}</p>

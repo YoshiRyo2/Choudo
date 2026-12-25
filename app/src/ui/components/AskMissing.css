@@ -19,3 +19,14 @@
 .ask-missing .shop-row__sizes button {
   border-color: var(--field-edge);
 }
+/* Spaced as whatever it stands in. */
+.ask-missing__answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
+}
+/* Focus is only moved here so it's read out: nothing to press. */
+.ask-missing:focus,
+.ask-missing__answer:focus {
+  outline: none;
+}

@@ -153,19 +153,20 @@ export function BodyChartCard({ link, told, onTell, record, shop, units, onRecor
       )}
 
       {piece && answer && (
-        <BrandFit
-          product={piece}
-          shop={shop}
-          yours={yours}
-          tagged={match !== null && yours !== null}
-          headline={match ? null : bothSystems(chart.brand, link.handle, piece.kind, shop)}
-          size={size}
-          onSelect={setPicked}
-          showTape={showTape}
-          onEditBody={onEditBody}
-          where="check"
-          ask={answer.need && <AskMissing kind={piece.kind} need={answer.need} record={record} units={units} onChange={onRecordChange} />}
-        />
+        <AskMissing kind={piece.kind} need={answer.need} from={chart.brand} record={record} units={units} onChange={onRecordChange}>
+          <BrandFit
+            product={piece}
+            shop={shop}
+            yours={yours}
+            tagged={match !== null && yours !== null}
+            headline={match ? null : bothSystems(chart.brand, link.handle, piece.kind, shop)}
+            size={size}
+            onSelect={setPicked}
+            showTape={showTape}
+            onEditBody={onEditBody}
+            where="check"
+          />
+        </AskMissing>
       )}
 
       <div className="check-result__actions">

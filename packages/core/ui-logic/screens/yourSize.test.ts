@@ -280,6 +280,15 @@ describe('asking for a missing size in place', () => {
     expect(pick!.sizes[1]).toEqual({ size: 'US 2', label: '2' });
   });
 
+  it('several shops: the one the piece is from if she named it, else the first in the page’s order', () => {
+    const body = shopBody(wearing(ED_TOP, wears('whitefox', 'top', 'M')));
+    const shop = (from?: BrandKey) => askMissing('dress', 'waist-or-hips', body, from).pick!.shop;
+    expect(shop('whitefox')).toBe('whitefox');
+    expect(askMissing('dress', 'waist-or-hips', body, 'whitefox').heading).toBe('What size bottoms do you wear at White Fox?');
+    expect(shop('alo')).toBe('edikted');
+    expect(shop()).toBe('edikted');
+  });
+
   it('no shop: only the measurements, by what the kind needs', () => {
     expect(askMissing('dress', 'waist-or-hips', BUST)).toEqual({ heading: 'Dresses need your waist or hips too.', pick: null, fields: ['waist', 'hips'] });
     expect(heading('bottoms', BUST)).toBe('Bottoms need your waist or hips.');

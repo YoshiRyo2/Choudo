@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import '../test/dom';
+import { useState } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PieceKind } from '@choudo/core/domain/links';
-import type { BodyRecord, Need, WornSize } from '@choudo/core/domain/sizes';
+import { missingNeed, shopBody, type BodyRecord, type Need, type WornSize } from '@choudo/core/domain/sizes';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
 import { AskMissing } from './AskMissing';
@@ -17,7 +18,11 @@ const BUST_ONLY: BodyRecord = { bodyType: 'womens', overrides: { chestCm: 88 } }
 
 function show(record: BodyRecord = HER, { kind = 'dress', need = 'waist-or-hips', units = 'imperial' }: { kind?: PieceKind; need?: Need; units?: UnitSystem } = {}) {
   const onChange = vi.fn();
-  const view = render(<AskMissing kind={kind} need={need} record={record} units={units} onChange={onChange} />);
+  const view = render(
+    <AskMissing kind={kind} need={need} from="edikted" record={record} units={units} onChange={onChange}>
+      <p>The answer</p>
+    </AskMissing>,
+  );
   return { onChange, ...view };
 }
 const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
@@ -114,7 +119,11 @@ describe('typing a measurement', () => {
     type('Hips, cm', '101');
     fireEvent.blur(field('Hips, cm'));
     const saved = onChange.mock.calls[0]![0] as BodyRecord;
-    rerender(<AskMissing kind="dress" need="waist-or-hips" record={saved} units="metric" onChange={onChange} />);
+    rerender(
+      <AskMissing kind="dress" need="waist-or-hips" from="edikted" record={saved} units="metric" onChange={onChange}>
+        <p>The answer</p>
+      </AskMissing>,
+    );
     type('Hips, cm', '');
     wait(2000);
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -128,5 +137,181 @@ describe('typing a measurement', () => {
     unmount();
     wait(2000);
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+/** As a screen uses it: what she answers is kept, and the answer stands in its place once nothing is missing. */
+describe('with an answer to show', () => {
+  let saved: BodyRecord;
+  function Screen({ first, kind: firstKind }: { first: BodyRecord; kind: PieceKind }) {
+    const [record, setRecord] = useState(first);
+    const [kind, setKind] = useState(firstKind);
+    saved = record;
+    return (
+      <>
+        <input aria-label="Product link" />
+        <button type="button" onClick={() => setKind('top')}>
+          Not a dress?
+        </button>
+        <AskMissing kind={kind} need={missingNeed(kind, shopBody(record))} from="edikted" record={record} units="imperial" onChange={setRecord}>
+          <p data-answer tabIndex={-1}>
+            The answer
+          </p>
+        </AskMissing>
+        <a href="#shop">Open at Edikted</a>
+      </>
+    );
+  }
+  const open = (first: BodyRecord = HER, kind: PieceKind = 'dress') => render(<Screen first={first} kind={kind} />);
+  const question = () => screen.queryByRole('group');
+  const answer = () => screen.queryByText('The answer');
+  const hips = () => saved.overrides?.hipsCm;
+  const size = (name: string) => screen.getByRole('button', { name });
+  const settle = () => wait(0);
+
+  function typeIn(name: string, value: string) {
+    act(() => field(name).focus());
+    type(name, value);
+  }
+  /** A tap in the order a browser sends it, `during` it still down. */
+  function press(el: HTMLElement, during: () => void = () => {}) {
+    fireEvent.mouseDown(el);
+    act(() => el.focus());
+    during();
+    fireEvent.mouseUp(el);
+    fireEvent.click(el, { detail: 1 });
+    settle();
+  }
+
+  it('shows the answer alone when nothing is missing', () => {
+    open({ ...HER, overrides: { hipsCm: 96 } });
+    expect(question()).toBeNull();
+    expect(answer()).toBeTruthy();
+  });
+
+  it('a pause mid-number: the answer comes under the field, which keeps its text and focus, and follows what she types next', () => {
+    open();
+    typeIn('Hips, in', '38');
+    expect(answer()).toBeNull();
+    wait(900);
+    expect(answer()).toBeTruthy();
+    const input = field('Hips, in');
+    expect([input.value, document.activeElement]).toEqual(['38', input]);
+    type('Hips, in', '38.8');
+    wait(900);
+    expect(field('Hips, in')).toBe(input);
+    expect(hips()).toBeCloseTo(98.552);
+  });
+
+  it('waist, then Tab, then hips: both count, and the question goes once she leaves it', () => {
+    open();
+    typeIn('Waist, in', '28');
+    act(() => field('Hips, in').focus());
+    settle();
+    expect(answer()).toBeTruthy();
+    typeIn('Hips, in', '38.5');
+    act(() => screen.getByRole('link').focus());
+    settle();
+    expect(saved.overrides).toMatchObject({ waistCm: expect.closeTo(71.12), hipsCm: expect.closeTo(97.79) });
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('link'));
+  });
+
+  it('a size pressed right after typing counts, and nothing moves under the press', () => {
+    open();
+    typeIn('Hips, in', '36');
+    const large = size('L');
+    press(large, () => {
+      wait(2000);
+      expect(size('L')).toBe(large);
+      expect(answer()).toBeNull();
+    });
+    expect(saved.worn).toEqual([ED_TOP, { shop: 'edikted', kind: 'bottoms', size: 'L', fit: 'right' }]);
+    expect(hips()).toBeCloseTo(91.44);
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(answer());
+  });
+
+  it('leaving for the link field: the number counts, the question goes, and focus stays where she put it', () => {
+    open();
+    typeIn('Hips, in', '38');
+    press(field('Product link'), () => expect(answer()).toBeNull());
+    expect(hips()).toBeCloseTo(96.52);
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(field('Product link'));
+  });
+
+  it('a wrong number she leaves for something: no message moves it until the press is over', () => {
+    open();
+    typeIn('Hips, in', '380');
+    press(screen.getByRole('link'), () => expect(screen.queryByText(/^Hips should be/)).toBeNull());
+    expect(screen.getByText(/^Hips should be/)).toBeTruthy();
+    expect(question()).toBeTruthy();
+  });
+
+  it('only the start of a number was saved, and what she left is wrong: the start goes too', () => {
+    open();
+    typeIn('Hips, in', '38');
+    wait(900);
+    type('Hips, in', '388');
+    act(() => field('Product link').focus());
+    settle();
+    expect(saved).toEqual(HER);
+    expect(answer()).toBeNull();
+    expect(field('Hips, in').value).toBe('388');
+    expect(field('Hips, in').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('Enter goes to the answer; on a wrong number or none it stays put', () => {
+    open();
+    for (const wrong of ['', '380']) {
+      typeIn('Hips, in', wrong);
+      fireEvent.keyDown(field('Hips, in'), { key: 'Enter' });
+      expect(document.activeElement).toBe(field('Hips, in'));
+    }
+    type('Hips, in', '38');
+    fireEvent.keyDown(field('Hips, in'), { key: 'Enter' });
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(answer());
+  });
+
+  it('a second thing missing: it asks for that only once she’s done with the first', () => {
+    open({ bodyType: 'womens' });
+    typeIn('Bust, in', '34');
+    wait(900);
+    expect(field('Bust, in').value).toBe('34');
+    expect(question()!.textContent).toContain('Dresses need your bust.');
+    fireEvent.keyDown(field('Bust, in'), { key: 'Enter' });
+    expect(question()!.textContent).toContain('Dresses need your waist or hips too.');
+    expect(document.activeElement).toBe(question());
+    expect(answer()).toBeNull();
+  });
+
+  it('somewhere that can’t be focused, or another window, leaves the question up', () => {
+    open();
+    typeIn('Hips, in', '38');
+    act(() => field('Hips, in').blur());
+    wait(2000);
+    expect(field('Hips, in').value).toBe('38');
+    expect(answer()).toBeTruthy();
+  });
+
+  it('another kind of piece: its own question or answer at once', () => {
+    open();
+    typeIn('Hips, in', '38');
+    wait(900);
+    fireEvent.click(screen.getByRole('button', { name: 'Not a dress?' }));
+    expect(question()).toBeNull();
+    expect(answer()).toBeTruthy();
+  });
+
+  it('a press that takes the whole screen away still keeps the number', () => {
+    const { unmount } = open();
+    typeIn('Hips, in', '38');
+    fireEvent.mouseDown(document.body);
+    act(() => field('Hips, in').blur());
+    fireEvent.mouseUp(document.body);
+    expect(hips()).toBeCloseTo(96.52);
+    unmount();
   });
 });

@@ -151,6 +151,27 @@ describe('her own size when the piece isn’t sold in it', () => {
     expect(answer).not.toHaveProperty('own');
   });
 
+  it('hers is loose, and it’s the smallest this piece comes in: still her own, never called loose', () => {
+    const ed = BODY_CHARTS.edikted;
+    const body = womens({ worn: [wears('edikted', 'top', 'S', 'loose')] });
+    expect(chartAnswer(ed, [{ sizes: ['S', 'M', 'L'] }], 'x-top', 'top', body)).toMatchObject({
+      kind: 'size',
+      size: 'S',
+      loose: false,
+      own: { size: 'S', fit: 'loose' },
+    });
+    // Her US 14 starts the Curve range.
+    expect(pp('US 14', 'loose', 'justina-top-curve')).toMatchObject({ size: 'US 14', loose: false, own: { size: 'US 14', fit: 'loose' } });
+  });
+
+  it('hers is loose and the piece starts above it, or skips the next size down: not her own', () => {
+    expect(pp('US 12', 'loose', 'justina-top-curve')).toMatchObject({ size: 'US 14', loose: true });
+    expect(pp('US 12', 'loose', 'justina-top-curve')).not.toHaveProperty('own');
+    const gap = chartAnswer(PP, [{ sizes: ['US 0', 'US 6'] }], 'x-top', 'top', womens({ worn: [wears('princesspolly', 'top', 'US 6', 'loose')] }));
+    expect(gap).toMatchObject({ kind: 'size', size: 'US 4' });
+    expect(gap).not.toHaveProperty('own');
+  });
+
   it('a gap in the sizes it comes in: her size, which isn’t one of them', () => {
     const answer = chartAnswer(PP, [{ sizes: ['US 2', 'US 6'] }], 'x-top', 'top', womens({ worn: [wears('princesspolly', 'top', 'US 4')] }));
     expect(answer).toMatchObject({ kind: 'size', size: 'US 4', loose: false });

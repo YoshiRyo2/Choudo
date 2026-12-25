@@ -20,12 +20,20 @@ function placeIndex(place: ChartPlace, labels: readonly string[]): number {
 
 /**
  * What one of a shop's sizes (`labels`, smallest first) is to someone who told us hers there: the one she wears,
- * the next one to try when hers is tight or loose, or how far it is from hers.
+ * the next one to try when hers is tight or loose, or how far it is from hers. `smallest` is the smallest this piece comes in.
  */
-export function ownSizeLine(own: Pick<WornSize, 'size' | 'fit'>, size: string, labels: readonly string[], where: 'check' | 'item'): string {
+export function ownSizeLine(
+  own: Pick<WornSize, 'size' | 'fit'>,
+  size: string,
+  labels: readonly string[],
+  where: 'check' | 'item',
+  smallest = labels[0]!,
+): string {
   const hers = labels.indexOf(own.size);
   const apart = labels.indexOf(size) - hers;
-  if (own.fit === 'loose' && hers === 0 && apart === 0) return `Your ${size} is a bit loose, and it’s their smallest size.`;
+  if (own.fit === 'loose' && apart === 0 && size === smallest) {
+    return `Your ${size} is a bit loose, and it’s ${hers === 0 ? 'their smallest size' : 'the smallest this piece comes in'}.`;
+  }
   if (own.fit !== 'right' && apart === (own.fit === 'tight' ? 1 : -1)) return `Your ${own.size} is a bit ${own.fit}, so try ${withArticle(size)}.`;
   if (apart === 0) return where === 'check' && own.fit === 'right' ? `You wear ${withArticle(size)} here.` : `${size} is the size you wear here.`;
   const steps = Math.abs(apart) === 1 ? 'a size' : `${Math.abs(apart)} sizes`;
@@ -47,7 +55,9 @@ export function brandSizeLine(
   const { bodyType } = body;
   const soldOut = soldOutSizes(product).includes(size) ? ' Sold out when we last checked.' : '';
   const labels = chartLabels(product);
-  if (answer.kind === 'size' && answer.own) return ownSizeLine(answer.own, size, labels, where) + soldOut;
+  if (answer.kind === 'size' && answer.own) {
+    return ownSizeLine(answer.own, size, labels, where, labels.find((l) => product.sizes.includes(l))) + soldOut;
+  }
   if (answer.kind === 'size' && answer.size === size) return bodyChartWhy(answer, bodyType) + soldOut;
 
   const picked = labels.indexOf(size);

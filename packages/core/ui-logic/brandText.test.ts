@@ -139,6 +139,10 @@ describe('bothSystems', () => {
     expect(bothSystems('ohpolly', 'lace-top', 'top', body)).toBe('You’re an M, or a 4 if it’s sold in numbers.');
   });
 
+  it('a men’s body: nothing, so the headline that says it’s the women’s chart shows', () => {
+    expect(bothSystems('ohpolly', 'lace-top', 'top', shopBody({ bodyType: 'mens', overrides: { chestCm: 100 } }))).toBeNull();
+  });
+
   it('nothing past both, before she can be sized, or at a shop with one system', () => {
     expect(bothSystems('ohpolly', 'lace-top', 'top', taped(130, 101))).toBeNull();
     expect(bothSystems('ohpolly', 'lace-dress', 'dress', shopBody({ bodyType: 'womens', overrides: { chestCm: 88 } }))).toBeNull();

@@ -62,11 +62,12 @@ export function brandAnswer(product: Pick<BrandProduct, 'chartKey' | 'handle' | 
 
 /**
  * Her size at a shop that sells in letters and in numbers (Oh Polly), when nothing says which a piece comes in: both, letters
- * first. Null at any other shop, before she can be sized, and past the letters too (their own headline says so).
+ * first. Null at any other shop, before she can be sized, past the letters too, and for a men's body (the chart's own
+ * headline says those).
  */
 export function bothSystems(shop: BrandKey, handle: string, kind: PieceKind, body: ShopBody): string | null {
   const [letters, numbers] = [pageChart(shop), mainChart(shop)];
-  if (letters.key === numbers.key) return null;
+  if (letters.key === numbers.key || body.bodyType !== letters.sizing) return null;
   const on = (chart: BodyChart) => chartAnswer(chart, chart.ranges, handle, kind, body);
   const [inLetters, inNumbers] = [on(letters), on(numbers)];
   if (inLetters.kind !== 'size' || inNumbers.kind === 'missing') return null;

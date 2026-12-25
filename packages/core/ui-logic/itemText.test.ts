@@ -137,6 +137,18 @@ describe('brandSizeLine at a shop where she told us her size', () => {
     expect(brandSizeLine(top, wears('tight'), 'L')).toBe('Your M is a bit tight, so try an L.');
   });
 
+  it('hers is loose and the smallest this piece comes in: says so, unless it’s the shop’s smallest', () => {
+    const loose = (size: string) => shopBody({ bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size, fit: 'loose' }] });
+    const fromS: BrandProduct = { ...top, sizes: ['S', 'M', 'L'], sizesInStock: ['S', 'M', 'L'] };
+    for (const where of ['check', 'item'] as const) {
+      expect(brandSizeLine(fromS, loose('S'), 'S', where)).toBe('Your S is a bit loose, and it’s the smallest this piece comes in.');
+      expect(brandSizeLine(fromS, loose('S'), 'M', where)).toBe('M is a size bigger than you wear here.');
+      expect(brandSizeLine(top, loose('XS'), 'XS', where)).toBe('Your XS is a bit loose, and it’s their smallest size.');
+      expect(brandSizeLine(top, loose('S'), 'S', where)).toBe('S is the size you wear here.');
+    }
+    expect(needsBetterFit(brandChartAnswer(fromS, loose('S')))).toBe(false);
+  });
+
   it('still says when it’s sold out', () => {
     expect(brandSizeLine({ ...top, sizesInStock: ['S'] }, wears('right'), 'M', 'check')).toBe('You wear an M here. Sold out when we last checked.');
   });

@@ -247,6 +247,15 @@ describe('sizes she told us she wears', () => {
     expect(sentence()).toBe('M is the size you wear here.');
   });
 
+  it('her own size is the reason, so the chart’s headline is left out', async () => {
+    for (const fit of ['right', 'tight', 'loose'] as const) {
+      open(wearing(wears('top', 'M', fit)));
+      await checkLink(ED_TOP);
+      expect(card().queryByText(/^By Edikted’s chart/)).toBeNull();
+      cleanup();
+    }
+  });
+
   it('loose in their smallest size: says so once, never “may be loose”, and offers nothing better', async () => {
     feed.products = [polly(1, { kind: 'top', title: 'Polly Top' })];
     open(wearing(wears('top', 'XS', 'loose')));
@@ -307,6 +316,13 @@ describe('sizes she told us she wears', () => {
       await checkLink(SKIRT);
       expect(card().getByText('You’re an M, or a 6 if it’s sold in numbers.')).toBeTruthy();
       expect(pressed()).toBe('M');
+    });
+
+    it('a men’s body: the women’s chart, said to be one', async () => {
+      open({ bodyType: 'mens', heightCm: 178, weightKg: 75 });
+      await checkLink(TOP);
+      expect(card().getByText(/^By Oh Polly’s women’s chart, you’re an? /)).toBeTruthy();
+      expect(card().queryByText(/sold in numbers/)).toBeNull();
     });
 
     it('past the numbers, and past both', async () => {
@@ -374,6 +390,36 @@ describe('sizes she told us she wears', () => {
       expect(pressed()).toBe('M');
       expect(saved()).toMatchObject({ worn: [wears('top', 'M')], overrides: { hipsCm: expect.closeTo(95.25) } });
       expect(document.activeElement!.textContent).toContain('By Edikted’s chart, you’re an M');
+    });
+
+    it('a number still being typed: the answer follows it, under the question', async () => {
+      open(wearing(wears('top', 'M')));
+      await checkLink(ED_DRESS);
+      vi.useFakeTimers();
+      try {
+        const hips = card().getByRole<HTMLInputElement>('textbox', { name: 'Hips, in' });
+        act(() => hips.focus());
+        fireEvent.change(hips, { target: { value: '38' } });
+        act(() => void vi.advanceTimersByTime(900));
+        expect(pressed()).toBe('M');
+        fireEvent.change(hips, { target: { value: '38.8' } });
+        act(() => void vi.advanceTimersByTime(900));
+        expect(pressed()).toBe('L');
+        expect(document.activeElement).toBe(hips);
+        act(() => screen.getByLabelText('Product link').focus());
+        act(() => void vi.advanceTimersByTime(0));
+        expect(asks('What size bottoms do you wear at Edikted?')).toBeNull();
+        expect(pressed()).toBe('L');
+        expect(document.activeElement).toBe(screen.getByLabelText('Product link'));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('several shops: her size at the one the piece is from', async () => {
+      open(wearing(wears('top', 'M'), wears('top', 'M', 'right', 'whitefox')));
+      await checkLink('https://whitefoxboutique.com/products/lace-dress');
+      expect(asks('What size bottoms do you wear at White Fox?')).toBeTruthy();
     });
 
     it('only a typed bust: the fields alone', async () => {
