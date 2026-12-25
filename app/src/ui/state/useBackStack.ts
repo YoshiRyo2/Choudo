@@ -22,7 +22,7 @@ export function useBackStack<T>(first: T) {
       const to = entryDepth();
       const place = places.current[to];
       if (place === undefined) {
-        // An entry from before a reload: its screen is gone, so step back off it, once.
+        // An entry from before a reload or `startOver`: its screen is gone, so step back off it, once.
         if (!leaving.current) history.go(depth.current - to);
         leaving.current = true;
         return;
@@ -64,5 +64,11 @@ export function useBackStack<T>(first: T) {
     replace(place);
   };
 
-  return { here, open, replace, close, closeAll };
+  /** The same, for good: Forward can't bring the closed screens back. */
+  const startOver = (place: T) => {
+    closeAll(place);
+    places.current.length = 1;
+  };
+
+  return { here, open, replace, close, closeAll, startOver };
 }

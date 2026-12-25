@@ -162,7 +162,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
   const [firstVisit] = useState(!sized);
   const [about, setAbout] = useState(false);
   const closet = useCloset();
-  const { here, open, replace, close, closeAll } = useBackStack<Place>({
+  const { here, open, replace, close, closeAll, startOver } = useBackStack<Place>({
     tab: openingTab({ hasSizes: sized, hasBrandFeed }),
     item: null,
     screen: 'tabs',
@@ -378,7 +378,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
                             setFitStyle(null);
                             setRecord(null);
                             setStarted(false);
-                            closeAll({ tab: 'size', item: null, screen: 'tabs' });
+                            startOver({ tab: 'size', item: null, screen: 'tabs' });
                           },
                         }
                       : undefined,

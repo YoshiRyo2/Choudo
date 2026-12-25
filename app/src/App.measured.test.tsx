@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { enterBody } from './ui/test/body';
-import { arriveAtApp, historySettled } from './ui/test/browserHistory';
+import { arriveAtApp, browserForward, historySettled } from './ui/test/browserHistory';
 import { goToFittingRoom } from './ui/test/fittingRoom';
 import { measuredGarment } from '@choudo/core/ui-logic/state/measured';
 import { STORAGE_KEYS, type FitTestRecord, type StoredMeasured } from '@choudo/core/ui-logic/state/stored';
@@ -159,6 +159,10 @@ describe('a measured garment in Test mode', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Know your size before you buy.');
     expect(screen.queryByRole('navigation')).toBeNull();
     await historySettled();
+    // The last tester's Fitting room is gone for good.
+    await browserForward();
+    await historySettled();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Know your size before you buy.');
     enterBody(170, 70);
     await historySettled();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your size, shop by shop.');
