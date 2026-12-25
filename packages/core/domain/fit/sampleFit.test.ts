@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estimateBody, type BodyModel } from '../body';
 import { findGarment, normalizeGarment, type Garment, type SeedGarment } from '../garments';
+import { bodyModel } from '../sizes';
 import { inToCm } from '../units';
 import { preferenceSpec } from './preference';
 import { normal, seededRng } from './random';
@@ -272,6 +273,20 @@ describe('measurementHint', () => {
 
   it('says nothing when there is no recommendation', () => {
     expect(measurementHint(bodyWith({ chestCm: 100 }, 'estimated'), UNKNOWN_CHEST_TEE, regular)).toBeNull();
+  });
+
+  it('keeps the spread of the girths that come from the sizes she wears', () => {
+    // As if the waist were measured, the bust and hips still rest on her sizes: with the
+    // height-and-weight spread instead, the pick would move for a reason that isn't the waist.
+    const body = bodyModel({
+      bodyType: 'womens',
+      heightCm: 165,
+      worn: [
+        { shop: 'edikted', kind: 'top', size: 'M', fit: 'right' },
+        { shop: 'edikted', kind: 'bottoms', size: 'M', fit: 'right' },
+      ],
+    })!;
+    expect(measurementHint(body, findGarment('landsend-sheath-dress')!, regular)).toBeNull();
   });
 });
 

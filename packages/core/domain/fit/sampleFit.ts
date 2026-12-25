@@ -371,6 +371,8 @@ export function measurementHint(
       const measured: BodyModel = {
         measurements: { ...body.measurements, [key]: body.measurements[key] + z * bodySdCm(body, key) },
         sources: { ...body.sources, [key]: 'entered' },
+        // The girths she didn't measure keep the spread they had.
+        ...(body.basis ? { basis: body.basis } : {}),
       };
       const pick = recommendSize(measured, garment, spec, options);
       if (pick !== null) picks.add(pick);
