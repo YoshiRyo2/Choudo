@@ -576,6 +576,15 @@ describe.each(['mouse', 'touch'] as const)('a field left by a press (%s)', (by) 
     expect(onChange.mock.lastCall![0]).toEqual({ ...NEW, worn: [ED_TOP], overrides: { hipsCm: 39.5 * 2.54 } });
   });
 
+  it('the next field, typed in before the press is over: both count', () => {
+    const { onChange } = open();
+    typeIn('Bust', '34.5');
+    press(field('Waist'), by, () => type('Waist', '28'));
+    wait(700);
+    expect(onChange.mock.lastCall![0]).toEqual({ ...NEW, overrides: { chestCm: 34.5 * 2.54, waistCm: 28 * 2.54 } });
+    expect(girths()).toEqual(['34.5', '28', '']);
+  });
+
   it('something off the page gets the number before its click', () => {
     const { onChange } = open();
     typeIn('Bust', '34.5');
@@ -589,6 +598,18 @@ describe.each(['mouse', 'touch'] as const)('a field left by a press (%s)', (by) 
 
 describe('a tap that leaves the field focused, as on some phones', () => {
   beforeEach(() => void vi.useFakeTimers());
+
+  it('a long touch on the next field, with no mouse events: both numbers count', () => {
+    const { onChange } = open();
+    typeIn('Bust', '34.5');
+    fireEvent.pointerDown(field('Waist'));
+    act(() => field('Waist').focus());
+    wait(600);
+    fireEvent.pointerUp(field('Waist'));
+    type('Waist', '28');
+    wait(2000);
+    expect(onChange.mock.lastCall![0]).toEqual({ ...NEW, overrides: { chestCm: 34.5 * 2.54, waistCm: 28 * 2.54 } });
+  });
 
   it('a shop stays open after the pause', () => {
     const { onChange } = open();

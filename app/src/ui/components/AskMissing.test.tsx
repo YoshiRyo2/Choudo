@@ -144,12 +144,23 @@ describe('typing a measurement', () => {
     expect(onChange.mock.calls[1]).toEqual([BUST_ONLY]);
   });
 
-  it('nothing is saved after it’s gone', () => {
-    const { onChange, unmount } = show();
-    type('Waist, in', '28');
+  it('a number typed just before the screen closes counts, once', () => {
+    const { onChange, unmount } = show(BUST_ONLY, { units: 'metric' });
+    type('Hips, cm', '101');
     unmount();
     wait(2000);
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onChange.mock.calls).toEqual([[{ bodyType: 'womens', overrides: { chestCm: 88, hipsCm: 101 } }]]);
+  });
+
+  it.each(['', '3', '38..'])('the screen closes on “%s”: nothing is saved', (text) => {
+    const { onChange, unmount } = show();
+    type('Hips, in', '38');
+    wait(700);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    type('Hips, in', text);
+    unmount();
+    wait(2000);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -301,6 +312,23 @@ describe('with an answer to show', () => {
     fireEvent.keyDown(field('Waist, in'), { key: 'Enter' });
     expect(saved.overrides?.waistCm).toBeCloseTo(28.5 * 2.54);
     expect(question()).toBeNull();
+  });
+
+  it('the next field typed in before the press is over: both count', () => {
+    open();
+    typeIn('Waist, in', '28');
+    press(field('Hips, in'), () => type('Hips, in', '38.5'));
+    wait(700);
+    expect(saved.overrides).toMatchObject({ waistCm: expect.closeTo(71.12), hipsCm: expect.closeTo(97.79) });
+  });
+
+  it('the same with a wrong number first: it’s said, and the good one counts', () => {
+    open();
+    typeIn('Waist, in', '280');
+    press(field('Hips, in'), () => type('Hips, in', '38.5'));
+    wait(700);
+    expect(screen.getByText(/^Waist should be/)).toBeTruthy();
+    expect(saved.overrides).toEqual({ inseamCm: 80.3, hipsCm: expect.closeTo(97.79) });
   });
 
   it('Enter goes to the answer; on a wrong number or none it stays put', () => {

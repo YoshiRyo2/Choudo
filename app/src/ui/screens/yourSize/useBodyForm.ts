@@ -88,14 +88,14 @@ export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (dr
     flush,
     /**
      * Reads the numbers again in the other unit. Those in `as` stay as typed, and count now if they're right there:
-     * by default the ones that are wrong in this unit. `instead` is text to show in place of what was typed.
+     * by default the ones that are wrong in this unit. `from` is the record to read, when it isn't the one typed.
      * Returns the record as it is then, and what's still wrong.
      */
-    switchTo(to: UnitSystem, as: readonly FormField[] = ALL_FIELDS.filter((field) => errors[field]), instead?: Partial<BodyForm>) {
-      const next = { ...inUnits(draft, form, to, as), ...instead };
+    switchTo(to: UnitSystem, as: readonly FormField[] = ALL_FIELDS.filter((field) => errors[field]), from = draft) {
+      const next = inUnits(from, form, to, as);
       const nowTyped = new Set(as);
       const wrong = errorsIn(next, nowTyped);
-      const after = withFields(draft, next, as);
+      const after = withFields(from, next, as);
       setForm(next);
       setTyped(nowTyped);
       setRevealed((r) => as.reduce((left, field) => forgetIfFixed(left, field, wrong), r));

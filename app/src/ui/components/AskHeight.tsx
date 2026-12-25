@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { modelNeeds, type BodyRecord } from '@choudo/core/domain/sizes';
 import { valueOf, type FormField } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
-import { recordToForm } from '@choudo/core/ui-logic/screens/recordForm';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { FieldsNote, HeightAndWeight } from '../screens/yourSize/BodyFields';
 import { useBodyForm } from '../screens/yourSize/useBodyForm';
@@ -97,19 +96,21 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
   const { form, errors, draft } = state;
   const id = useId();
   const fields = needs === 'height' ? (['height'] as const) : (['height', 'weight'] as const);
+  /** She pressed Enter in the blank Inches: none, until the height is typed in again. */
+  const noInches = useRef(false);
   /** 5 ft and no inches yet. */
-  const half = form.units === 'imperial' && form.heightFt.trim() !== '' && form.heightIn.trim() === '';
+  const isHalf = () => form.units === 'imperial' && form.heightFt.trim() !== '' && form.heightIn.trim() === '' && !noInches.current;
   const [before] = useState<Values>({ heightCm: record.heightCm, weightKg: record.weightKg });
   /** Typed and not saved yet: half a height, or a wrong number, stays here until it can be. */
   const typed = useRef(new Set<FormField>());
 
   /** Saves what's typed. For a wrong number, or half a height, that's what there was before she was asked. */
-  function settle(noInches = false) {
+  function settle() {
     pause.cancel();
     const changed: Values = {};
     for (const field of fields) {
       if (!typed.current.has(field)) continue;
-      const notYet = errors[field] || (field === 'height' && half && !noInches);
+      const notYet = errors[field] || (field === 'height' && isHalf());
       if (!notYet) typed.current.delete(field);
       const key = field === 'height' ? 'heightCm' : 'weightKg';
       const value = (notYet ? before : draft)[key];
@@ -118,7 +119,7 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
     if (Object.keys(changed).length > 0) onSave(changed);
   }
   function paused() {
-    if (!half && fields.every((field) => valueOf(form, field) !== undefined && !errors[field])) settle();
+    if (!isHalf() && fields.every((field) => valueOf(form, field) !== undefined && !errors[field])) settle();
   }
   const pause = usePause(paused, afterPress);
   // What waits for a press, and the screen closing, need what's typed by then.
@@ -136,12 +137,11 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
   useEffect(() => () => now.current.settle(), []);
   useEffect(() => {
     if (form.units === units) return;
-    if (half && !errors.height) {
+    if (isHalf() && !errors.height) {
       // 5 ft isn't 152.4 cm: she hadn't said the inches. So it's as if she hadn't begun.
       settle();
       typed.current.delete('height');
-      const { heightCm, heightFt, heightIn } = recordToForm({ ...record, heightCm: before.heightCm }, units);
-      state.switchTo(units, undefined, { heightCm, heightFt, heightIn });
+      state.switchTo(units, undefined, { ...draft, heightCm: before.heightCm });
     } else state.switchTo(units);
     // The switch isn't in the question, so she has left it: what's right in the new unit is saved now.
     setTimeout(() => now.current.left());
@@ -153,15 +153,17 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
   function enter(e: KeyboardEvent<HTMLFormElement>) {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (!state.check()) return;
     const inputs = [...e.currentTarget.querySelectorAll('input')];
     const at = inputs.indexOf(e.target as HTMLInputElement);
     // Inches come next; Enter there with none is 5 ft sharp, as on the height page.
-    if (half && at === 0) return inputs[1]!.focus();
+    if (isHalf() && at === 1) noInches.current = true;
+    if (!state.check()) return;
+    if (isHalf() && at === 0) return inputs[1]!.focus();
     if (fields.some((field) => valueOf(form, field) === undefined)) {
       return [...inputs.slice(at + 1), ...inputs.slice(0, at)].find((input) => input.value.trim() === '')?.focus();
     }
-    settle(true);
+    noInches.current = true;
+    settle();
     onAnswered(e.currentTarget.closest('main'));
   }
 
@@ -173,7 +175,9 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
       noValidate
       onFocus={onFocus}
       onChange={(e: ChangeEvent<HTMLElement>) => {
-        typed.current.add(e.target.dataset.field as FormField);
+        const field = e.target.dataset.field as FormField;
+        if (field === 'height') noInches.current = false;
+        typed.current.add(field);
         pause.restart();
       }}
       // What she pressed must still be there for its click, which comes just after the press.

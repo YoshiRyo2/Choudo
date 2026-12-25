@@ -297,6 +297,29 @@ describe('Enter', () => {
     expect(current).toEqual({ ...HIM, heightCm: feetInchesToCm(5, 0), weightKg: lbToKg(150) });
   });
 
+  it('in the blank Inches is remembered: leaving from Pounds saves 5 ft sharp too', () => {
+    show(HIM);
+    type('Feet', '5');
+    enter();
+    enter();
+    type('Pounds', '130');
+    press(button('Elsewhere'));
+    expect(current).toEqual({ ...HIM, heightCm: feetInchesToCm(5, 0), weightKg: lbToKg(130) });
+    expect(question()).toBeNull();
+  });
+
+  it('until the height is edited again: then it’s half a height as before', () => {
+    show(HIM);
+    type('Feet', '5');
+    enter();
+    enter();
+    type('Feet', '6');
+    type('Pounds', '130');
+    press(button('Elsewhere'));
+    expect(current).toEqual({ ...HIM, weightKg: lbToKg(130) });
+    expect(question()).toBeTruthy();
+  });
+
   it('a skipped field is gone back to', () => {
     show(HIM, 'metric');
     type('Weight, kg', '70');
@@ -338,6 +361,32 @@ describe('a change of units', () => {
     act(() => field('Height, cm').focus());
     press(button('Go'));
     expect(current).toEqual(record);
+  });
+
+  it.each([
+    ['a height alone', HER],
+    ['a height and weight', BRA],
+  ])('%s, half typed, there and back: still empty, and she can answer', (_, record) => {
+    const { inUnits } = show(record);
+    type('Feet', '5');
+    switchTo(inUnits, 'metric');
+    switchTo(inUnits, 'imperial');
+    expect([field('Feet').value, field('Inches').value]).toEqual(['', '']);
+    expect(saved).toEqual([]);
+    type('Feet', '5');
+    type('Inches', '5');
+    wait(700);
+    press(button('Elsewhere'));
+    expect(current.heightCm).toBe(FIVE_FIVE);
+  });
+
+  it('half typed over a height she gave, there and back: hers again', () => {
+    const { inUnits } = show({ ...BRA, heightCm: 170.18 });
+    type('Inches', '');
+    switchTo(inUnits, 'metric');
+    switchTo(inUnits, 'imperial');
+    expect([field('Feet').value, field('Inches').value]).toEqual(['5', '7']);
+    expect(current.heightCm).toBe(170.18);
   });
 
   it('half of a height a pause had saved: that goes too', () => {

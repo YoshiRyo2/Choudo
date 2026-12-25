@@ -3,7 +3,8 @@ import type { ShopBody } from '@choudo/core/domain/sizes';
 import { girthField } from '@choudo/core/ui-logic/screens/yourSize';
 import { FieldError } from '../../components/NumberInput';
 import { errorId, LineField } from './BodyFields';
-import { GIRTH_FIELDS, type GirthField, type Girths } from './useGirths';
+import type { Girths } from './useGirths';
+import { GIRTH_FIELDS, type GirthField } from './useTypedGirths';
 
 const GIRTHS: Record<GirthField, { measure: BodyMeasure; name: string }> = {
   chest: { measure: 'bust', name: 'Bust' },

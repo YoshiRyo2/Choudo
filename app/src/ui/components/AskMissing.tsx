@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
 import { missingNeed, shopBody, tellSize, type BodyRecord, type Need } from '@choudo/core/domain/sizes';
-import type { OverrideField } from '@choudo/core/ui-logic/screens/bodyForm';
 import { withField } from '@choudo/core/ui-logic/screens/recordForm';
 import { askMissing, type MissingAsk } from '@choudo/core/ui-logic/screens/yourSize';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
@@ -9,7 +8,8 @@ import { track } from '../analytics';
 import { errorId, LineField } from '../screens/yourSize/BodyFields';
 import { columns } from '../screens/yourSize/ShopRow';
 import { useBodyForm } from '../screens/yourSize/useBodyForm';
-import { useAfterPress, usePause, type AfterPress } from '../state/typing';
+import { useTypedGirths, type GirthField } from '../screens/yourSize/useTypedGirths';
+import { useAfterPress, type AfterPress } from '../state/typing';
 import '../screens/YourSize.css';
 import './AskMissing.css';
 import { FieldError } from './NumberInput';
@@ -123,42 +123,27 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
   // One tap can both save a typed number (its field loses focus) and pick a size: each must see the other's change.
   const latest = useRef(record);
   latest.current = record;
-  /** Typed and not saved yet. */
-  const pending = useRef<OverrideField | null>(null);
   const id = useId();
 
   function save(next: BodyRecord) {
     latest.current = next;
     onChange(next);
   }
-  /**
-   * Saves the number typed last. An emptied field counts only when she has left it, and so does a wrong
-   * number: what a pause saved was only the start of it, so that goes.
-   */
-  function settle(left: boolean) {
-    const field = pending.current;
-    if (!field) return;
+  /** A field left empty or wrong has no number: what a pause saved was only the start of one, so that goes. */
+  function saveField(field: GirthField) {
     const none = form.overrides[field] === '' || errors[field] !== undefined;
-    if (none && !left) return;
-    pending.current = null;
     const before = latest.current;
     const next = withField(before, none ? { ...form, overrides: { ...form.overrides, [field]: '' } } : form, field);
     if (next.overrides?.[`${field}Cm`] === before.overrides?.[`${field}Cm`]) return;
     if (!none) track('measurement-typed');
     save(next);
   }
-  const pause = usePause(() => settle(false), afterPress);
-  function leave(field: OverrideField) {
-    state.leave(field);
-    if (pending.current !== field) return;
-    pause.cancel();
-    settle(true);
-  }
-  const now = useRef(leave);
-  now.current = leave;
+  const girths = useTypedGirths(state, saveField, afterPress);
+  // The browser's Back can close the screen over a number she has just typed.
+  useEffect(() => () => girths.saveGood(), []);
 
-  function enter(field: OverrideField, question: HTMLElement) {
-    leave(field);
+  function enter(field: GirthField, question: HTMLElement) {
+    girths.leaveNow(field);
     const wrong = errors[field] ? field : fields.find((f) => errors[f]);
     if (wrong) question.querySelector<HTMLElement>(`[data-field='${wrong}']`)!.focus();
     else if (missingNeed(asked.kind, shopBody(latest.current)) !== asked.need) onAnswered();
@@ -176,7 +161,7 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
               key={size}
               type="button"
               onClick={() => {
-                if (pending.current) leave(pending.current);
+                girths.leaveAll();
                 track('worn-size-added');
                 save(tellSize(latest.current, { shop: pick.shop, kind: pick.kind, size, fit: 'right' }));
                 onAnswered();
@@ -191,18 +176,7 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
         {fields.map((field) => (
           <LineField
             key={field}
-            state={{
-              ...state,
-              edit(...typed) {
-                state.edit(...typed);
-                pending.current = field;
-                pause.restart();
-              },
-              leave() {
-                pause.cancel();
-                afterPress(() => now.current(field));
-              },
-            }}
+            state={girths}
             field={field}
             label={`${field === 'chest' && record.bodyType === 'womens' ? 'Bust' : NAME[field]}, ${form.units === 'metric' ? 'cm' : 'in'}`}
             value={form.overrides[field]}
