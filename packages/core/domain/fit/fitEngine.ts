@@ -183,6 +183,17 @@ function bandsFor(rule: Rule, tightAllowanceCm: number): FitBand[] {
 /** What a layer underneath adds to the body, per body key, for zones marked `layered`. */
 type LayerAdd = Partial<Record<'chestCm' | 'waistCm', number>>;
 
+/** How unsure a body number is, by what it rests on: least for one she typed, most through a weight she never gave. */
+function unsureness(body: BodyModel, key: 'waistCm' | 'hipsCm'): number {
+  if (body.sources[key] === 'entered') return 0;
+  const basis = body.basis?.[key];
+  if (basis === undefined) return 2; // height and weight
+  return basis === 'worn' ? 1 : 3;
+}
+
+/** A waist where a band sits is worked out between the waist and the hips, so it's only as sure as the less sure of the two. */
+const bandBasisKey = (body: BodyModel): 'waistCm' | 'hipsCm' => (unsureness(body, 'hipsCm') > unsureness(body, 'waistCm') ? 'hipsCm' : 'waistCm');
+
 /** How one zone of one size fits. Exported for tests; use fitGarment. */
 export function fitZone(spec: ZoneSpec, body: BodyModel, garment: Garment, gs: GarmentSize, layer?: LayerAdd): ZoneFit {
   const size = gs.measurements;
@@ -196,7 +207,7 @@ export function fitZone(spec: ZoneSpec, body: BodyModel, garment: Garment, gs: G
   // Fraction-scale girth bounds become cm for this body, so labels, bands and ease all read in cm.
   const rule = zoneRule.kind === 'girth' ? girthRuleInCm(zoneRule, bodyCm) : zoneRule;
   const bodySource = workedOut ? 'estimated' : body.sources[spec.bodyKey];
-  const bodyBasis = bodySource === 'estimated' ? body.basis?.[spec.bodyKey] : undefined;
+  const bodyBasis = bodySource === 'estimated' ? body.basis?.[workedOut && spec.bodyAt === 'band' ? bandBasisKey(body) : spec.bodyKey] : undefined;
   const garmentCm = size[spec.garmentKey];
   const garmentOrigin = gs.provenance[spec.garmentKey]?.origin;
   const tightAllowanceCm = stretchAllowance(rule, stretchOf(garment, spec.garmentKey)) * bodyCm;

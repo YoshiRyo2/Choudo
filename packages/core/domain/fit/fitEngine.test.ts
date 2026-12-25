@@ -245,6 +245,27 @@ describe('fitGarment', () => {
     expect(zoneOf(fitGarment(typed, findGarment('gildan-5000')!, 'M'), 'length')?.bodyBasis).toBe('height');
   });
 
+  it('a waist worked out between her waist and hips rests on the less sure of the two', () => {
+    const body = { heightCm: 165, weightKg: 60, bodyType: 'womens' } as const;
+    const waistOf = (model: ReturnType<typeof estimateBody>, id: string, size: string) => fitGarment(model, findGarment(id)!, size).zones.find((z) => z.zone === 'waist')!;
+    const typed = { ...body, overrides: { chestCm: 88, waistCm: 74 } };
+
+    // Hips known only through a weight worked back from her bust: her own waist doesn't make up for it.
+    const throughWeight = estimateBody(typed, { weight: 'measurements' });
+    for (const [id, size] of [['corvo-slim-jean', '32x30'], ['landsend-a-line-skirt', '10']] as const) {
+      expect(waistOf(throughWeight, id, size), id).toMatchObject({ bodyAt: 'band', bodySource: 'estimated', bodyBasis: 'height-and-measurements' });
+    }
+    // Hips from the sizes she wears, with a weight of her own and without one.
+    expect(waistOf(estimateBody(typed, { hipsCm: 101 }), 'corvo-slim-jean', '32x30').bodyBasis).toBe('worn');
+    expect(waistOf(estimateBody(typed, { hipsCm: 101, weight: 'measurements' }), 'corvo-slim-jean', '32x30').bodyBasis).toBe('worn');
+    // Hips she typed, or surer than her waist: the waist's own.
+    expect(waistOf(estimateBody({ ...body, overrides: { hipsCm: 98 } }, { weight: 'measurements' }), 'corvo-slim-jean', '32x30').bodyBasis).toBe('height-and-measurements');
+    expect(waistOf(estimateBody(body, { hipsCm: 101, weight: 'worn' }), 'corvo-slim-jean', '32x30').bodyBasis).toBe('height-and-worn');
+    expect(waistOf(estimateBody(body, { hipsCm: 101 }), 'corvo-slim-jean', '32x30')).not.toHaveProperty('bodyBasis');
+    // Today's details alone: nothing to say.
+    expect(waistOf(estimateBody(typed), 'corvo-slim-jean', '32x30')).not.toHaveProperty('bodyBasis');
+  });
+
   it('returns bands that agree with the label for every zone', () => {
     for (const id of ['knightweave-tee', 'fieldline-oxford', 'fieldline-jogger', 'corvo-slim-jean']) {
       const g = findGarment(id)!;
