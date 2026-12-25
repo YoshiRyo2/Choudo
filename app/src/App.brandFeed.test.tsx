@@ -2,7 +2,7 @@
 // Brand products (Princess Polly, Edikted) in For you and the Closet.
 import './ui/test/dom';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BodyInput } from '@choudo/core/domain/body';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
@@ -106,15 +106,112 @@ it('a liked product shows as a small card with your size and no folder button', 
   expect(screen.getByText('By Edikted’s chart, you’re an M')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Shop at Edikted' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /folder/i })).toBeNull();
+  // Shop here is kept too (no size named), so the piece's item page can ask later.
+  fireEvent.click(screen.getByRole('link', { name: 'Shop at Edikted' }));
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.fitFeedback)!)).toEqual([expect.objectContaining({ size: null })]);
   fireEvent.click(screen.getByRole('button', { name: 'Unlike Edikted Lace Top' }));
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
 });
 
-it('a liked product gone from the file is skipped, never deleted', () => {
+it('a liked product gone before it was ever copied is skipped, never deleted', () => {
   products.length = 0;
   open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.swipes)!)).toEqual([liked]);
+});
+
+describe('a saved product the weekly update drops', () => {
+  const priced: BrandProduct = { ...product, price: { amount: 52, currency: 'USD' }, checkedOn: '2025-12-03' };
+  const copies = () => JSON.parse(localStorage.getItem(STORAGE_KEYS.savedProducts) ?? '[]') as { id: string }[];
+  /** The next visit, once the update has replaced the list. */
+  const comeBack = (list: BrandProduct[]) => {
+    cleanup();
+    products.splice(0, products.length, ...list);
+    open('Saved');
+  };
+  const other: BrandProduct = { ...product, id: 'edikted:2', title: 'Mesh Top', handle: 'mesh-top' };
+
+  it('stays in Saved, saying how old its price is and nothing about stock', () => {
+    products.splice(0, 1, priced);
+    open('For you');
+    fireEvent.click(screen.getByRole('button', { name: 'Save Edikted Lace Top' }));
+    comeBack([other]);
+    const tile = screen.getByRole('listitem');
+    expect(within(tile).getByRole('img', { name: 'Lace Top' })).toBeTruthy();
+    expect(within(tile).getByText('$52 when checked Dec 3, 2025')).toBeTruthy();
+    expect(within(tile).getByText('No longer in our list. Check the shop for sizes.')).toBeTruthy();
+    expect(within(tile).getByText('By Edikted’s chart, you’re an M')).toBeTruthy();
+    expect(tile.textContent).not.toMatch(/sold out|in stock/i);
+    expect(within(tile).getByRole<HTMLAnchorElement>('link', { name: 'Shop at Edikted' }).href).toBe(product.url);
+  });
+
+  it('one saved before copies were kept is copied on the next visit, without a tap', () => {
+    products.splice(0, 1, priced);
+    open('For you', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+    expect(copies().map((c) => c.id)).toEqual(['edikted:1']);
+    comeBack([]);
+    expect(screen.getByText('Lace Top')).toBeTruthy();
+  });
+
+  it('opens its item page; unsaved and saved again there, it’s still in Saved', () => {
+    products.splice(0, 1, priced);
+    open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+    comeBack([other]);
+    fireEvent.click(screen.getByRole('button', { name: /^Edikted ?Lace Top|Lace Top By/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+    const heart = screen.getByRole('button', { name: 'Save Edikted Lace Top' });
+    fireEvent.click(heart);
+    expect(copies()).toEqual([]);
+    fireEvent.click(heart);
+    expect(copies()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Lace Top')).toBeTruthy();
+    comeBack([other]);
+    expect(screen.getByText('Lace Top')).toBeTruthy();
+  });
+
+  it('unliked, it’s gone, and so is its copy', () => {
+    open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+    comeBack([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Unlike Edikted Lace Top' }));
+    expect(screen.getByText('Nothing liked yet')).toBeTruthy();
+    expect(copies()).toEqual([]);
+  });
+
+  it('is never a card in For you', () => {
+    open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+    comeBack([other]);
+    fireEvent.click(screen.getByRole('button', { name: 'Unlike Edikted Lace Top' }));
+    fireEvent.click(screen.getByRole('button', { name: 'For you' }));
+    expect(cards().some(isLaceTop)).toBe(false);
+  });
+
+  it('back in the list, it shows once, as listed', () => {
+    products.splice(0, 1, priced);
+    open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+    comeBack([other]);
+    comeBack([priced]);
+    expect(screen.getAllByText('Lace Top')).toHaveLength(1);
+    expect(screen.queryByText(/No longer in our list/)).toBeNull();
+  });
+
+  it('the public site shows no copy and keeps it as it is, until the brand feed is on', () => {
+    open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+    const kept = copies();
+    devTools.on = false;
+    comeBack([]);
+    expect(screen.getByText('Nothing liked yet')).toBeTruthy();
+    expect(copies()).toEqual(kept);
+    flag.on = true;
+    comeBack([other]);
+    expect(screen.getByText('Lace Top')).toBeTruthy();
+  });
+
+  it('the public site copies nothing while the brand feed is off', () => {
+    devTools.on = false;
+    open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
+    expect(localStorage.getItem(STORAGE_KEYS.savedProducts)).toBeNull();
+  });
 });
 
 it('a product sold out in your size is the last card', () => {

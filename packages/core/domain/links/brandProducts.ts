@@ -26,6 +26,13 @@ export interface BrandProduct {
   kind: PieceKind;
   /** ISO, UTC. */
   publishedAt: string;
+  /** The day its brand's prices were read ("2026-12-03"): added when the page loads the list (withCheckedOn), not in the file. */
+  checkedOn?: string;
+  /**
+   * A saved copy of a product the list no longer has (ui-logic/state/savedProducts.ts). Nobody knows its stock:
+   * `sizesInStock` is empty, and that doesn't mean sold out.
+   */
+  unlisted?: true;
 }
 
 /**
@@ -113,6 +120,9 @@ function readBase(brand: BrandKey, raw: unknown): Base | { dropped: DropReason }
   return { raw, id, handle, title, published, photos, kind };
 }
 
+/** A product's page on its brand's own store. */
+export const productUrl = (chart: Pick<BodyChart, 'store'>, handle: string): string => `${chart.store}/products/${handle}`;
+
 /** The product's sizes read with one chart (its size option and labels), or why that chart can't. */
 function readSizes(chart: BodyChart, { raw, id, handle, title, published, photos, kind }: Base): Read {
   const option = (chart.sizeOption ?? 'Size').toLowerCase();
@@ -133,7 +143,7 @@ function readSizes(chart: BodyChart, { raw, id, handle, title, published, photos
       chartKey: chart.key,
       handle,
       title: titleCase(title),
-      url: `${chart.store}/products/${handle}`,
+      url: productUrl(chart, handle),
       photos,
       price: price > 0 ? { amount: price, currency: chart.currency } : null,
       sizes: labels.filter((l) => variants.some((v) => sizeOf(v) === l)),

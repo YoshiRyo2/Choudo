@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estimateBody } from '../../domain/body';
 import type { BrandProduct } from '../../domain/links';
-import { alsoFits, betterFits, brandProductsFor, buildFeed, catalogueMatch, mixFeed, likedIds, outOfSizeLast, recordSwipe, unlike } from './feed';
+import { alsoFits, betterFits, brandProductsFor, buildFeed, catalogueMatch, mixFeed, likedIds, outOfSizeLast, recordSwipe, similarForLess, unlike } from './feed';
 import type { Swipe } from './stored';
 
 const garments = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
@@ -194,5 +194,47 @@ describe('catalogueMatch', () => {
     const letters = product(1, { id: 'princesspolly:1', chartKey: 'princesspolly-letters', handle: 'h' });
     expect(catalogueMatch({ chartKey: 'princesspolly', handle: 'h' }, [letters])).toBe(letters);
     expect(catalogueMatch({ chartKey: 'princesspolly', handle: 'h' }, [product(1, { handle: 'h' })])).toBeNull();
+  });
+});
+
+describe('similarForLess', () => {
+  const bustM = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } });
+  const usd = (amount: number) => ({ price: { amount, currency: 'USD' } });
+  const item = product(1, usd(100));
+  const ids = (candidates: BrandProduct[], from = item, model = bustM) => similarForLess(from, candidates, model).map((p) => p.id);
+
+  it('at least 20% cheaper, closest in price first, three at most', () => {
+    const candidates = [product(2, usd(30)), product(3, usd(80)), product(4, usd(80.01)), product(5, usd(55)), product(6, usd(70)), item];
+    expect(ids(candidates)).toEqual(['edikted:3', 'edikted:6', 'edikted:5']);
+  });
+
+  it('same kind and same type only', () => {
+    expect(ids([product(2, { ...usd(50), kind: 'dress' }), product(3, { ...usd(50), title: 'Lace Corset' }), product(4, usd(50))])).toEqual(['edikted:4']);
+  });
+
+  it('only pieces you can buy in your size', () => {
+    expect(
+      ids([
+        product(2, { ...usd(50), sizesInStock: ['L'] }),
+        product(3, { ...usd(50), sizes: ['L', 'XL'], sizesInStock: ['L', 'XL'] }),
+        product(4, { ...usd(50), sizes: ['XS', 'S'], sizesInStock: ['XS', 'S'] }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('nothing without two prices in the same currency', () => {
+    expect(ids([product(2, usd(50))], product(1))).toEqual([]);
+    expect(ids([product(2), product(3, { price: { amount: 50, currency: 'GBP' } })])).toEqual([]);
+  });
+
+  it('a dress or bottoms whose name doesn’t say what it is has nothing similar; a plain top does', () => {
+    const overalls = product(1, { ...usd(85), kind: 'dress', title: 'Chasing Sun Denim Overalls Washed Brown', handle: 'overalls' });
+    expect(ids([product(2, { ...usd(61.6), kind: 'dress', title: 'Kat Leopard Print Satin Effect Dress', handle: 'kat' })], overalls)).toEqual([]);
+    expect(ids([product(2, usd(50))])).toEqual(['edikted:2']);
+  });
+
+  it('nothing for a body no piece comes in', () => {
+    const bigger = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 140 } });
+    expect(ids([product(2, usd(50))], item, bigger)).toEqual([]);
   });
 });

@@ -3,18 +3,20 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, earnsCommission, type BrandProduct } from '@choudo/core/domain/links';
-import { brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, COMMISSION_LINE, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopSize } from '@choudo/core/ui-logic/itemText';
-import { alsoFits } from '@choudo/core/ui-logic/state/feed';
+import { alsoFits, similarForLess } from '@choudo/core/ui-logic/state/feed';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
 import { BrandFit } from '../components/BrandFit';
 import { BrandPhoto } from '../components/BrandPhoto';
+import { FitFeedback } from '../components/FitFeedback';
 import { FitReadout } from '../components/FitReadout';
 import { OddsNote, tryInFittingRoom } from '../components/FitSheet';
+import { ForLess } from '../components/ForLess';
 import { GarmentIcon } from '../components/GarmentIcon';
 import { SizeTag } from '../components/HangTag';
 import { ShopLink } from '../components/ShopLink';
@@ -27,7 +29,7 @@ interface ItemPageProps {
   model: BodyModel;
   preference: PreferenceSpec;
   units: UnitSystem;
-  /** The brand products "Also fits you" picks from. */
+  /** The brand products "Similar for less" and "Also fits you" pick from. */
   candidates: readonly BrandProduct[];
   saved: boolean;
   onToggleSave: (size: string) => void;
@@ -58,13 +60,14 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
   // Too big for every size: the largest is the closest.
   const [size, setSize] = useState(yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!)));
   const brand = BODY_CHARTS[product.chartKey].name;
-  const others = alsoFits(product, candidates, model);
+  const cheaper = similarForLess(product, candidates, model);
+  const others = alsoFits(product, candidates.filter((p) => !cheaper.includes(p)), model);
 
   return (
     <ItemFrame
       brand={brand}
       name={product.title}
-      price={priceText(product.price)}
+      price={shownPrice(product)}
       photo={
         <>
           <BrandPhoto product={product} className="item-page__img" sizes="(min-width: 768px) 50vw, 100vw" />
@@ -79,9 +82,12 @@ function BrandItem({ product, model, candidates, saved, onToggleSave, onBack, on
       <BrandFit product={product} model={model} yours={yours} tagged={yours !== null} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
       <div className="item-page__shop">
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopSize(size, product.sizesInStock)} />
+        {product.unlisted && <p>{UNLISTED_NOTE}</p>}
         <p>{MEASUREMENTS_STAY}</p>
         {earnsCommission(product) && <p>{COMMISSION_LINE}</p>}
+        <FitFeedback productId={product.id} />
       </div>
+      <ForLess from={product} items={cheaper} model={model} onOpenItem={onOpen} />
       {others.length > 0 && (
         <section className="item-page__also" aria-labelledby="also-fits">
           <h2 id="also-fits">{ALSO_FITS_YOU}</h2>

@@ -11,6 +11,9 @@ import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { bustBody, bustM, fakeProduct as product } from '@/tests/fixtures/brand-products';
 
 import { ItemPage, type ItemPageProps } from './index';
+import Storage from 'expo-sqlite/kv-store';
+import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
+import { forgetThisLaunch } from '@/hooks/use-persistent-state';
 
 jest.mock('expo-web-browser', () => ({ __esModule: true, openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })) }));
 const WebBrowser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
@@ -48,6 +51,38 @@ const sizes = () => within(screen.getByLabelText('Sizes'));
 const picked = () => sizes().getAllByRole('button').find((b) => b.props.accessibilityState?.selected)!.props.accessibilityLabel;
 const pick = (size: string) => fireEvent.press(sizes().getByRole('button', { name: size }));
 const shop = (name: string) => screen.getByRole('button', { name });
+
+
+/** "How did it fit?" is kept per launch and in storage: each test starts from neither. */
+beforeEach(() => {
+  Storage.clearSync();
+  forgetThisLaunch();
+});
+
+describe('a brand product: how did it fit?', () => {
+  const question = () => screen.queryByLabelText('How did the M fit?');
+
+  test('asks nothing until Shop is tapped, then asks how the size Shop named fit', async () => {
+    await show();
+    expect(question()).toBeNull();
+    await fireEvent.press(shop('Shop the M at Edikted'));
+    expect(within(question()!).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Too small', 'Just right', 'Too big', 'Didn’t buy it']);
+    expect(screen.getByText('Only you see your answer. It stays on this device.')).toBeTruthy();
+  });
+
+  test('an answer shows in words with Change, is kept on the phone, and Change asks again', async () => {
+    await show();
+    await fireEvent.press(shop('Shop the M at Edikted'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Too small' }));
+    expect(screen.getByText('The M was too small.')).toBeTruthy();
+    expect(question()).toBeNull();
+    expect(JSON.parse(Storage.getItemSync(STORAGE_KEYS.fitFeedback)!)).toEqual([
+      expect.objectContaining({ productId: 'edikted:1', size: 'M', answer: 'too-small' }),
+    ]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Change' }));
+    expect(question()).toBeTruthy();
+  });
+});
 
 describe('a brand product', () => {
   test('opens on your size: its tag, why, how far to trust it, and where to buy it', async () => {

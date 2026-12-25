@@ -7,6 +7,7 @@ import {
   bodyChartLoose,
   bodyChartMarks,
   bodyChartOtherRange,
+  bodyChartRefusal,
   bodyChartText,
   bodyChartTrust,
   bodyChartWhy,
@@ -133,7 +134,7 @@ describe('the website with body charts (bodyCharts: true)', () => {
   it('names each body-chart brand once in the scope line and the brand-naming errors; the field just asks for a link', () => {
     expect(checkFieldText(web)).toEqual({
       field: 'Paste a product link',
-      scope: 'Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their body charts.',
+      scope: 'Works with Uniqlo US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their women’s body charts.',
     });
     expect(checkErrorText('no-link', undefined, web)).toBe(
       'Paste a product link from uniqlo.com, us.princesspolly.com, edikted.com, www.aloyoga.com, us.ohpolly.com, whitefoxboutique.com or www.meshki.us.',
@@ -146,7 +147,7 @@ describe('the website with body charts (bodyCharts: true)', () => {
   it('the phone (Zara too) names the same brands', () => {
     expect(checkFieldText({ bodyCharts: true })).toEqual({
       field: 'Paste a product link',
-      scope: 'Works with Uniqlo US and Zara US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their body charts.',
+      scope: 'Works with Uniqlo US and Zara US tops for now, and Princess Polly US, Edikted, Alo Yoga, Oh Polly US, White Fox and Meshki US by their women’s body charts.',
     });
   });
 
@@ -166,18 +167,41 @@ describe('body-chart wording', () => {
     bodyChartAnswer(chart, handle, kind, cm(body)) as BodyChartAnswer;
 
   it('says the size by the brand’s chart, with the article it’s read with', () => {
-    expect(bodyChartHeadline(PP, answer(PP, 'justina-bandage-top-cream', 'top', { bust: 34 }))).toBe('By Princess Polly’s chart, you’re a US 4');
-    expect(bodyChartHeadline(ED, answer(ED, 'x', 'top', { bust: 35 }))).toBe('By Edikted’s chart, you’re an M');
-    expect(bodyChartHeadline(ED, answer(ED, 'x', 'top', { bust: 31.8 }))).toBe('By Edikted’s chart, you’re an XS');
+    expect(bodyChartHeadline(PP, answer(PP, 'justina-bandage-top-cream', 'top', { bust: 34 }), 'womens')).toBe('By Princess Polly’s chart, you’re a US 4');
+    expect(bodyChartHeadline(ED, answer(ED, 'x', 'top', { bust: 35 }), 'womens')).toBe('By Edikted’s chart, you’re an M');
+    expect(bodyChartHeadline(ED, answer(ED, 'x', 'top', { bust: 31.8 }), 'womens')).toBe('By Edikted’s chart, you’re an XS');
   });
 
   it('too big: their largest size, or this piece’s when the brand has a bigger range', () => {
     const big = answer(PP, 'justina-bandage-top-cream', 'top', { bust: 45 });
-    expect(bodyChartHeadline(PP, big)).toBe('Bigger than this piece’s largest size (US 12) by their chart.');
+    expect(bodyChartHeadline(PP, big, 'womens')).toBe('Bigger than this piece’s largest size (US 12) by their chart.');
     expect(bodyChartOtherRange(big)).toBe('Their Curve range goes up to US 20.');
     const huge = answer(PP, 'elaia-3-4-sleeve-top-black-curve', 'top', { bust: 60 });
-    expect(bodyChartHeadline(PP, huge)).toBe('Bigger than their largest size (US 20) by their chart.');
+    expect(bodyChartHeadline(PP, huge, 'womens')).toBe('Bigger than their largest size (US 20) by their chart.');
     expect(bodyChartOtherRange(huge)).toBeNull();
+  });
+
+  it('a men’s body: the size, or that it’s too big, by their women’s chart', () => {
+    expect(bodyChartHeadline(ED, answer(ED, 'x', 'top', { bust: 35 }), 'mens')).toBe('By Edikted’s women’s chart, you’re an M');
+    expect(bodyChartHeadline(PP, answer(PP, 'justina-bandage-top-cream', 'top', { bust: 45 }), 'mens')).toBe(
+      'Bigger than this piece’s largest size (US 12) by their women’s chart.',
+    );
+  });
+
+  it('a men’s piece: no size, and why. Nothing while nobody has said whose it is, or when the chart is for it', () => {
+    const tee = 'm1204r-the-triumph-crew-neck-tee-black';
+    expect(bodyChartRefusal(BODY_CHARTS.alo, 'mens', tee)).toEqual({
+      title: 'Choudo can’t size this one yet.',
+      why: 'It comes in men’s sizes, and Choudo only has Alo Yoga’s women’s chart.',
+    });
+    expect(bodyChartRefusal(BODY_CHARTS.alo, null, tee)).toBeNull();
+    expect(bodyChartRefusal(BODY_CHARTS.alo, 'womens', tee)).toBeNull();
+  });
+
+  it('a men’s piece the brand lists for women too: says so, as its name ends in “Womens”', () => {
+    expect(bodyChartRefusal(BODY_CHARTS.alo, 'mens', 'm3245r-double-take-hoodie-dune-grass-womens')?.why).toBe(
+      'Alo Yoga sells it to women in men’s sizes, and Choudo only has their women’s chart.',
+    );
   });
 
   it('why: the deciding measurement first, “so” when they differ or fall between sizes', () => {
@@ -219,6 +243,28 @@ describe('body-chart wording', () => {
       action: 'Add your measurement',
     });
     expect(bodyChartTrust(ED, top, ['bust'], 'womens').line).toBe('Rough guess: your bust is estimated from height and weight.');
+  });
+
+  it('confidence for a men’s body: a rough guess however it was measured, because the chart is a women’s one', () => {
+    const top = answer(ED, 'x', 'top', { bust: 35 });
+    expect(bodyChartTrust(ED, top, [], 'mens')).toEqual({
+      level: 'rough',
+      line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.',
+      basis: 'Based on Edikted’s body chart, not this piece’s own measurements.',
+      action: null,
+    });
+    expect(bodyChartTrust(ED, top, ['bust'], 'mens')).toEqual({
+      level: 'rough',
+      line: 'Rough guess: this is a women’s chart, and your chest is estimated from height and weight.',
+      basis: 'Based on Edikted’s body chart, not this piece’s own measurements.',
+      action: 'Add your measurement',
+    });
+    // Chest and hips typed in, an estimated waist left out: adding it would still help.
+    const dress = bodyChartAnswer(ED, 'x', 'dress', cm({ bust: 35, waist: 28, hips: 38 }), ['waist'])!;
+    expect(bodyChartTrust(ED, dress, ['waist'], 'mens')).toMatchObject({
+      line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.',
+      action: 'Add your measurement',
+    });
   });
 
   it('reads the body: typed numbers and a bra size count as not estimated', () => {

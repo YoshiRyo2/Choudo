@@ -15,7 +15,7 @@ well-named modules over clever ones.
   It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
   up) and fixed events, each once per session: `fitting-room-opened`,
   `fit-details-opened`, `discover-opened`, `check-opened`, `closet-opened`, `garment-saved`, `link-checked`,
-  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, `item-opened`, and `unsupported-<shop>` for a
+  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, `item-opened`, `for-less-opened`, and `unsupported-<shop>` for a
   link it can't read, the shop a key from core's fixed list (`domain/links/shopKey.ts`; `zara`,
   `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, garment names,
   links, hosts or stored data. Only `ui/analytics.ts`
@@ -43,7 +43,17 @@ well-named modules over clever ones.
   `catalogueMatch` finds it by brand and handle),
   `pieceKindOf` (top / dress / bottoms from the handle's or collection's words, else ask),
   `bodyChartAnswer` (each measurement's size, the largest wins, only sizes the piece is sold in).
-  Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated).
+  Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated, or for a men's body).
+  **Every chart is the brand's women's one** (`sizing`), so `pieceSizingOf` first says whose sizes the piece comes in:
+  a men's piece gets no size (`bodyChartRefusal`), and when the link doesn't say, the card asks Women's / Men's (a piece the
+  catalogue has counts as women's). The website keeps the answer in `useLinkCheck`, since Your size takes the card's place
+  there. Only Alo sells both: a style code `m1204r-` is men's (even in a handle ending `-womens`: the men's piece listed
+  again), then the word mens / womens in the handle, then a code `w2791r-` is women's, then the word in the collection;
+  `u4061p-` is unisex, so ask. The other brands count as women's unless the link says men's (White Fox tags a few pieces
+  `mens` with nothing in the link: those still get a size); a new brand that sells men's needs its own rule there.
+  A men's body keeps its size on a women's piece, said to be by the "women's chart" and only a rough guess
+  (`bodyChartHeadline`, `bodyChartTrust`) on Check and the item page. Elsewhere there's less room: Saved names the chart,
+  For you's one line may be a note instead (sold out, may be loose), and the "L for you" tiles give only the size.
 - **Brand feed (website only for now).** For you mixes in real products from the body-chart brands, each with
   your size by that brand's chart (`bodyChartAnswer`; never the fit engine, never the mannequin, never seed.json).
   They are a static file, `domain/links/brandProducts.generated.json`, written by `npm run catalogue:sync`
@@ -152,9 +162,12 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  stampSeen.ts (which stamps have dropped this session; sessionStorage), migrate.ts,
                  fetched.ts (the fetched list: addFetched max 30 newest first, 7-day isFresh, readyFetched
                  drops rows that fail the seed checks; withColor / replaceFetched: a colour chip's choice,
-                 stored with the entry; addUnsupportedHost max 50)
+                 stored with the entry; addUnsupportedHost max 50),
+                 savedProducts.ts (copies of saved brand products: keepSavedProducts, unlistedProducts)
     itemText.ts  the item page: a sentence for every size (brandSizeLine), where you fall on the sizes (tapeMarks),
                  whether another piece may fit better (needsBetterFit)
+    forLessText.ts "Similar for less": its heading, "save $17", and the note with the oldest price date shown
+                 (withCheckedOn puts each brand's date on its products when the page loads the list)
     brandText.ts what a brand product's card says (brandAnswer: the Check tab's sentences; priceText, shopAtText)
     checkText.ts the Check tab's wording and its blameless error lines (linkError, canRetry), brand-aware:
                  checkErrorText(error, brand, reads), brandText(brand) (loading, Open at, photo credit), productBrand;
@@ -186,12 +199,13 @@ app/src/
                  from g.head; skin.test.tsx checks the body and garments are identical under every head),
                  Stamp/ (the ちょうど seal, useStampDrop), FeedCard + HangTag, SizeTabs, SizeTape,
                  BrandFit (a brand piece's tabs, tape, sentence and trust line: the item page and Check),
+                 ForLess ("Similar for less" tiles: the item page and Check),
                  FitAnswer ("M fits you", verdict line, why-line in cm, reliability line over the stage),
                  GarmentIcon (card picture: photo or flat drawing),
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
                  AboutSheet (from the body screen and the Closet header),
                  ConfirmButton, TapeScale, SegmentedControl, NumberInput
-    state/       usePersistentState (localStorage), useCloset.ts, useBackStack.ts (what's on show, one history entry per opened screen),
+    state/       usePersistentState (localStorage), useCloset.ts, useSavedProducts.ts, useBackStack.ts (what's on show, one history entry per opened screen),
                  useScreenScroll.ts (each screen starts at its top; Back from an item page returns to the tile that opened it)
     motion.ts    the figure's hop when the stamp lands (translate only)
     focus.ts     refocus after a remount without a tap-drawn ring (`[data-pointer-focus]`)
@@ -336,9 +350,12 @@ app/public/sw.js  service worker (offline), registered by the production build o
                touches other sites, so GoatCounter (gc.zgo.at, goatcounter.com) is never cached
 app/public/privacy.html, support.html  static pages the App Store listing links to (the site's tokens and its
                own font files in public/fonts/); dist:check fails without them or a link back to the app
+.github/workflows/check.yml  on every pull request: the deploy's check, build and dist:check, deploying nothing
 .github/workflows/deploy-pages.yml  checks core + app, builds app/ and deploys it to GitHub Pages on every push to main
 .github/workflows/catalogue-sync.yml  Sundays (or by hand): npm run catalogue:sync; when the brand catalogue changed,
                npm run check, then force-pushes catalogue/weekly and opens (or updates) a PR into main with the report
+.github/workflows/health-check.yml  daily (or by hand): npm run health:check; fails when a reader breaks (Uniqlo, Zara, the fetch
+               service, each brand store), warns when a brand turns the runner away
 .github/workflows/deploy-worker.yml  deploys worker/ to Cloudflare when worker/ or core's domain/links/ changes on
                main (or by hand); skipped with a notice until the CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
                secrets exist; smoke test: waits up to 3 min (every 15 s) while Cloudflare's HTML
@@ -652,6 +669,8 @@ npm test           # app unit tests, once (core's run from the root)
 npm run test:watch # app unit tests, watch mode
 npm run check      # app only: typecheck + tests + data:check (the root check runs core too)
 npm run data:check # garment data report: grade, warnings, errors, audit per garment
+npm run health:check # asks Uniqlo, Zara, the fetch service and each brand store for one product and runs the app's readers
+                   # (app/scripts/health-check.mjs; ✅ read, ⚠️ turned away, ❌ broken: exit 1)
 npm run catalogue:sync # brand products from the stores' public lists (commit the generated file; --summary <file> adds a Markdown report)
 npm run dist:check # after npm run build: URLs under the base (/), only GoatCounter loaded from elsewhere, the code names
                    # no site beyond the fetch service, image.uniqlo.com, static.zara.net, www.zara.com and the ones it named before, sw.js, no dev pages or local-only photos
@@ -720,10 +739,12 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
 - dist:check's `DEV_ONLY_TEXT` holds the page's text, so a build that ships it fails.
 
 ## Deploy (GitHub Pages)
+- Every pull request runs `.github/workflows/check.yml`: the same install, check, build and `dist:check` as the deploy,
+  on the PR merged into `main` as it was then. If `main` has moved since, update the branch before merging.
 - Every push to `main` runs `.github/workflows/deploy-pages.yml` from the repo root: install,
   `npm run check` (core + app + mobile + worker), `npm run build -w app`, `npm run dist:check -w app`, then deploy to https://trychoudo.com/.
   Pages' source must be "GitHub Actions" and its custom domain `trychoudo.com` (repo settings; no `CNAME` file).
-  The old address (`yoshiryo2.github.io`) redirects there; the fetch service's CORS list keeps it until it's removed.
+  The old address (`yoshiryo2.github.io`) redirects there; the fetch service's CORS list no longer names it.
 - The brand catalogue syncs every Sunday (`.github/workflows/catalogue-sync.yml`): it opens a "Weekly catalogue sync"
   PR only when the file changed, with each brand's kept / dropped counts and photos on `BRAND_IMAGE_HOSTS`; merge it
   when the summary looks right. Needs Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to
@@ -750,7 +771,14 @@ chest + waist (when scored) + length; the CSV column stays
 `sizing`, bottoms columns come last, then `worn_over`, then `confidence`, `confidence_reason` and
 `garment_source`; older records and CSVs read them blank), `measured` (web, Test mode only: hand-measured
 garments `{ garment, tester, savedAt }`, newest first, each checked on load, never read or written by the
-production build). Keys from
+production build), `fitFeedback` (web and phone: "How did it fit?" after Shop on a brand product,
+`{ productId, size, shoppedAt, answer?, answeredAt? }`, one per product, newest first, max 100; every Shop records
+(item page, Check card, Liked; web `ShopLink` through `ui/state/fitFeedback.tsx`'s provider in App, phone `ShopButton`
+through `useFitFeedback`), and the item page asks under Shop once it was tapped (the Check card doesn't: the website's
+already has the fit follow-up link)
+(`ui-logic/state/fitFeedback.ts`, web `FitFeedback`, phone `fit-feedback.tsx`); nothing reads it yet and nothing is sent), `savedProducts` (web: a
+copy of each saved brand product, without its stock, refreshed while it's listed and deleted when it's unsaved;
+`ui-logic/state/savedProducts.ts`, web `useSavedProducts.ts`; each copy is checked on its own when read). Keys from
 before the Choudo rename used the app's old prefix; `migrateAppRename` moves them over
 (when both exist, the `choudo.*` key wins).
 
@@ -775,6 +803,10 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   Back returns to that tab), on your size. A brand product: a sentence for whichever size is picked (`brandSizeLine`:
   the chart's places, no thresholds of its own), Shop, and "Also fits you" (`alsoFits`). A garment: `FitReadout` and
   "Try … in the fitting room". `FitSheet` is the Fitting room's only.
+  "Similar for less" (`similarForLess`, website only for now) sits above "Also fits you", and in Check under "These fit
+  you better": up to three pieces of the same `pieceType` (`domain/links/bodyChartFit.ts`, from the name's words) at least
+  20% cheaper in the same currency, your size in stock and not loose, closest in price first (none for a dress or bottoms whose name has no type word), never one the section above it
+  shows; nothing when there are none. Never call them "the same fit": body charts don't say how a piece is cut.
   The measuring tape (`SizeTape`, `tapeMarks`) shows in Test mode only, until users have tried it.
 - Check a link's result looks like an item page, with no mannequin (Try it on opens the Fitting room). A body-chart link
   the catalogue has (`catalogueMatch`) gets its photo, price and stock. When its answer is loose, too big or split between
@@ -788,7 +820,10 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
 - Brand products take turns with the garments (`mixFeed`: one of each brand's, newest first); ones you can't get in
   your size come after every other card (`outOfSizeLast`). A men's body sees
   them only with All (`brandProductsFor`: the charts are women's). Liked ones are in the Closet's Liked tab only
-  (no folders or outfits yet); one gone from the generated file is skipped, its swipe kept.
+  (no folders or outfits yet). On the website one the weekly update drops stays there from its copy (`savedProducts`),
+  marked `unlisted`: its price says when it was checked, and nothing says a size is in stock or sold out (use
+  `soldOutSizes` and `shownPrice`, never `sizesInStock` or `priceText` directly). It's never in the feed or suggested. On
+  the phone (no copies yet), and for one dropped before it was copied, it's skipped and its swipe kept.
 - Unliking a garment or deleting an outfit removes it from every folder.
 
 ## Code navigation: Graphify first

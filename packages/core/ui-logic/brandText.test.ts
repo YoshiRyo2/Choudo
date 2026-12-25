@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estimateBody, type BodyInput } from '../domain/body';
 import { inchesToCm, type BrandProduct } from '../domain/links';
-import { brandAnswer, priceText, shopAtText } from './brandText';
+import { brandAnswer, priceText, shopAtText, shownPrice, soldOutSizes } from './brandText';
 
 /** FAKE: a made-up product, sized by Princess Polly's real chart. */
 const dress: BrandProduct = {
@@ -66,8 +66,35 @@ describe('brandAnswer', () => {
     expect(answer).toMatchObject({ size: 'US 0', notes: ['US 0 is their smallest size, so it may be loose.'] });
   });
 
-  it('words a men’s body’s answer as anyone’s', () => {
-    expect(brandAnswer(dress, inches(34, 27, 37, 'mens')).headline).toBe('By Princess Polly’s chart, you’re a US 4');
+  it('a men’s body: the same size, said to be by a women’s chart and only a rough guess', () => {
+    expect(brandAnswer(dress, inches(34, 27, 37, 'mens'))).toEqual({
+      size: 'US 4',
+      headline: 'By Princess Polly’s women’s chart, you’re a US 4',
+      notes: [],
+      trust: { level: 'rough', line: 'Rough guess: this is a women’s chart, and you’re sized in men’s clothes.' },
+    });
+  });
+});
+
+describe('a saved product that’s no longer listed', () => {
+  const unlisted: BrandProduct = { ...dress, sizesInStock: [], unlisted: true, checkedOn: '2026-12-03' };
+  const dec = new Date('2026-12-22T12:00:00Z');
+
+  it('nobody knows its stock: your size isn’t called sold out', () => {
+    expect(brandAnswer(unlisted, inches(36, 29, 39))).toMatchObject({ size: 'US 6', notes: [] });
+    expect(soldOutSizes(unlisted)).toEqual([]);
+    expect(soldOutSizes(dress)).toEqual(['US 0', 'US 6', 'US 8', 'US 10']);
+  });
+
+  it('its price says when it was checked, with the year once that’s another one', () => {
+    expect(shownPrice(unlisted, dec)).toBe('$52 when checked Dec 3');
+    expect(shownPrice(unlisted, new Date('2027-01-05T12:00:00Z'))).toBe('$52 when checked Dec 3, 2026');
+    expect(shownPrice({ ...unlisted, price: null }, dec)).toBeNull();
+    expect(shownPrice({ ...unlisted, checkedOn: undefined }, dec)).toBeNull();
+  });
+
+  it('a listed product’s price is just the price', () => {
+    expect(shownPrice({ ...dress, checkedOn: '2026-12-03' }, dec)).toBe('$52');
   });
 });
 

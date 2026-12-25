@@ -2,8 +2,8 @@
 # when it changed. Never commits to main. A store that says no is a warning, never a failure: that brand
 # keeps its previous products.
 # Needs Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create and
-# approve pull requests". A PR opened with the workflow's token starts no other workflow (nothing runs
-# on pull requests; the deploy runs on merge).
+# approve pull requests". A PR opened with the workflow's token starts no other workflow, so check.yml
+# doesn't run on it: the Check step below already did the same check.
 name: Catalogue sync
 
 on:

@@ -17,12 +17,11 @@ import { UNIQLO_PRODUCT_CODE, uniqloUrls } from '@choudo/core/domain/links/urls'
 import { ZARA_PRODUCT_ID, ZARA_SEO_ID, zaraUrls } from '@choudo/core/domain/links/zaraUrls';
 
 /**
- * Who may read the answers: the site, its old address (until the move to trychoudo.com is done),
- * and the Vite dev (5173) and preview (4173) servers.
+ * Who may read the answers: the site and the Vite dev (5173) and preview (4173) servers. The old address
+ * (yoshiryo2.github.io) only redirects to the site now, so it no longer needs to read them.
  */
 export const ALLOWED_ORIGINS: readonly string[] = [
   'https://trychoudo.com',
-  'https://yoshiryo2.github.io',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:4173',

@@ -5,7 +5,8 @@
 import type { BodyType } from '../domain/body';
 import type { CatalogueScope, GarmentCategory } from '../domain/garments';
 
-const BODY_WORD: Record<BodyType, string> = { womens: 'Women’s', mens: 'Men’s' };
+/** Whose clothes, as a label: the "Show" control here, the Women’s / Men’s chips in the Check tab. */
+export const BODY_WORD: Record<BodyType, string> = { womens: 'Women’s', mens: 'Men’s' };
 
 /** The two choices of the "Show" control. */
 export function catalogueOptions(bodyType: BodyType): { value: CatalogueScope; label: string }[] {

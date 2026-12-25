@@ -5,6 +5,7 @@
  * (see bodyChartAnswer). Pure.
  */
 
+import type { BodyType } from '../body';
 import { chartSizesCm, soldSizes, type BodyChart, type BodyMeasure } from './bodyCharts';
 import { titleCase } from './names';
 import type { BodyChartLink } from './parse';
@@ -29,8 +30,8 @@ const KIND_WORDS: Record<PieceKind, readonly string[]> = {
 const DRESS_LENGTHS = ['mini', 'midi', 'maxi'];
 
 const singular = (word: string) => word.replace(/(?:es|s)$/, '');
-const kindOfWord = (word: string): PieceKind | undefined =>
-  PIECE_KINDS.find((k) => KIND_WORDS[k].some((w) => word === w || singular(word) === w || word === `${w}s` || word === `${w}es`));
+const isWord = (word: string, w: string) => word === w || singular(word) === w || word === `${w}s` || word === `${w}es`;
+const kindOfWord = (word: string): PieceKind | undefined => PIECE_KINDS.find((k) => KIND_WORDS[k].some((w) => isWord(word, w)));
 
 /** The kind a run of words names: the last word that names one ("shirt-dress" is a dress, "short-sleeve-top" a top). */
 function kindOfWords(text: string): PieceKind | null {
@@ -45,6 +46,62 @@ function kindOfWords(text: string): PieceKind | null {
 /** What kind of piece a link is, from its handle's words, else its collection's; null when neither says (ask). */
 export function pieceKindOf(link: Pick<BodyChartLink, 'handle' | 'collection'>): PieceKind | null {
   return kindOfWords(link.handle) ?? (link.collection ? kindOfWords(link.collection) : null);
+}
+
+/** "mens" or "womens" as a word of its own; null for neither, or both. */
+function sizingOfWords(text: string): BodyType | null {
+  const words = text.split(/[-_:\s]+/);
+  const mens = words.some((w) => isWord(w, 'men'));
+  const womens = words.some((w) => isWord(w, 'women'));
+  return mens === womens ? null : mens ? 'mens' : 'womens';
+}
+
+/**
+ * Whose sizes a link's piece comes in; null when the link doesn't say (ask). Alo sells both: its handles start with a
+ * style code, m1204r- for men's, w2791r- for women's, u4061p- for unisex. An m- handle ending "-womens" is the men's
+ * piece listed again for women, still in men's sizes. The other brands sell women's pieces (White Fox tags a few men's,
+ * but nothing in their links says so).
+ */
+export function pieceSizingOf({ chart, handle, collection = '' }: Pick<BodyChartLink, 'chart' | 'handle' | 'collection'>): BodyType | null {
+  const word = sizingOfWords(handle);
+  if (chart !== 'alo') return word ?? sizingOfWords(collection) ?? 'womens';
+  if (/^m\d/.test(handle)) return 'mens';
+  return word ?? (/^w\d/.test(handle) ? 'womens' : sizingOfWords(collection));
+}
+
+/** The words that name a type of piece within its kind ("Similar for less" compares only the same type). */
+const TYPE_WORDS: Record<PieceKind, Readonly<Record<string, readonly string[]>>> = {
+  dress: { mini: ['mini'], midi: ['midi'], maxi: ['maxi'], romper: ['romper', 'playsuit'] },
+  top: {
+    knit: ['sweater', 'knit', 'cardigan', 'pullover'],
+    sweatshirt: ['sweatshirt', 'hoodie'],
+    jacket: ['jacket', 'coat', 'blazer', 'bomber'],
+    tank: ['tank', 'cami', 'halter', 'tube', 'bandeau'],
+    shirt: ['shirt', 'blouse'],
+    tee: ['tee'],
+    corset: ['corset', 'bustier'],
+    bodysuit: ['bodysuit'],
+  },
+  bottoms: {
+    jeans: ['jean'],
+    pants: ['pant', 'trouser', 'sweatpant', 'jogger'],
+    leggings: ['legging'],
+    skirt: ['skirt', 'skort'],
+    shorts: ['short', 'jort'],
+  },
+};
+
+/** What a piece is within its kind ("mini", "knit", "jeans"): the last such word of its name, else of its handle, else just its kind. */
+export function pieceType(piece: { kind: PieceKind; title: string; handle: string }): string {
+  const types = Object.entries(TYPE_WORDS[piece.kind]);
+  for (const text of [piece.title, piece.handle]) {
+    const words = text.toLowerCase().replace(/\bt[-\s]shirt/g, 'tee').split(/[^a-z]+/);
+    for (const word of words.reverse()) {
+      const type = types.find(([, names]) => names.some((w) => isWord(word, w)));
+      if (type) return type[0];
+    }
+  }
+  return piece.kind;
 }
 
 /** A style code, not words: Edikted's "s19743_burgundy". */

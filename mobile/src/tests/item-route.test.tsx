@@ -121,3 +121,19 @@ test('a store build: a brand product’s page isn’t there (home is Check a lin
   await open('/item/edikted%3A11261568417959');
   expect(screen).toHavePathname('/check');
 });
+
+test('Shop, then "How did it fit?": the answer is kept on the phone and shows again on the next visit', async () => {
+  await open();
+  await act(() => fireEvent.press(firstBrandCard()));
+  await press(/^Shop /);
+  expect(screen.getByRole('header', { name: /^How did (the \S+|it) fit\?$/ })).toBeTruthy();
+  await press('Too big');
+  expect(read<{ productId: string; answer?: string }[]>(STORAGE_KEYS.fitFeedback)).toEqual([
+    expect.objectContaining({ productId: expect.stringMatching(/^edikted:/), answer: 'too-big' }),
+  ]);
+  expect(screen.getByText(/was too big\.$/)).toBeTruthy();
+
+  await press('Back');
+  await act(() => fireEvent.press(firstBrandCard()));
+  expect(screen.getByText(/was too big\.$/)).toBeTruthy();
+});

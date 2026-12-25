@@ -4,8 +4,10 @@
  * chart (Princess Polly's US sizes and its letters); its main chart has `key === brand` and carries
  * the brand's hosts, the others have none. The numbers are copied as published, in the unit printed
  * (inches or cm), so each line can be checked against the source; `chartSizesCm` gives them in cm.
- * Never guess a number: copy it from the brand's own size guide. Pure, imports nothing.
+ * Never guess a number: copy it from the brand's own size guide. Pure, imports only a type.
  */
+
+import type { BodyType } from '../body';
 
 /** A brand read by its body charts. */
 export type BrandKey = 'princesspolly' | 'edikted' | 'alo' | 'ohpolly' | 'whitefox' | 'meshki';
@@ -54,6 +56,8 @@ export interface BodyChart {
   store: string;
   /** Hosts whose product links are read with this chart (lower case): the main chart's only, [] on the others. */
   hosts: readonly string[];
+  /** Whose bodies it measures. Every chart here is the brand's women's one. */
+  sizing: BodyType;
   /** Where the chart was copied from. */
   sourceUrl: string;
   checkedOn: string;
@@ -76,6 +80,7 @@ const PRINCESS_POLLY: BodyChart = {
   name: 'Princess Polly',
   store: 'https://us.princesspolly.com',
   hosts: ['us.princesspolly.com'],
+  sizing: 'womens',
   // The "Size guide" on every product page (checked on this one). The site's /pages/size-guide shows
   // an older chart (US 0–12, bust and hip 1 in smaller): not this one.
   sourceUrl: 'https://us.princesspolly.com/products/lucky-one-lace-mini-dress-black',
@@ -109,6 +114,7 @@ const EDIKTED: BodyChart = {
   name: 'Edikted',
   store: 'https://edikted.com',
   hosts: ['edikted.com', 'www.edikted.com'],
+  sizing: 'womens',
   sourceUrl: 'https://edikted.com/pages/size-guide',
   checkedOn: '2026-11-29',
   unit: 'in',
@@ -132,6 +138,7 @@ const PRINCESS_POLLY_LETTERS: BodyChart = {
   name: 'Princess Polly',
   store: 'https://us.princesspolly.com',
   hosts: [],
+  sizing: 'womens',
   sourceUrl: 'https://us.princesspolly.com/pages/sizing',
   checkedOn: '2026-12-05',
   unit: 'in',
@@ -153,6 +160,7 @@ const ALO: BodyChart = {
   name: 'Alo Yoga',
   store: 'https://www.aloyoga.com',
   hosts: ['www.aloyoga.com', 'aloyoga.com'],
+  sizing: 'womens',
   // Women, United States, the Bodysuits & Dresses tab (the same numbers as every other tab).
   sourceUrl: 'https://www.aloyoga.com/pages/size-chart',
   checkedOn: '2026-12-05',
@@ -177,6 +185,7 @@ const OH_POLLY: BodyChart = {
   name: 'Oh Polly',
   store: 'https://us.ohpolly.com',
   hosts: ['us.ohpolly.com'],
+  sizing: 'womens',
   sourceUrl: 'https://us.ohpolly.com/pages/us-size-guide',
   checkedOn: '2026-12-05',
   unit: 'cm',
@@ -202,6 +211,7 @@ const OH_POLLY_ALPHA: BodyChart = {
   name: 'Oh Polly',
   store: 'https://us.ohpolly.com',
   hosts: [],
+  sizing: 'womens',
   sourceUrl: 'https://us.ohpolly.com/pages/us-size-guide',
   checkedOn: '2026-12-05',
   unit: 'cm',
@@ -225,6 +235,7 @@ const WHITE_FOX: BodyChart = {
   name: 'White Fox',
   store: 'https://whitefoxboutique.com',
   hosts: ['whitefoxboutique.com', 'www.whitefoxboutique.com'],
+  sizing: 'womens',
   sourceUrl: 'https://whitefoxboutique.com/pages/size-guide?category=clothing',
   checkedOn: '2026-12-05',
   unit: 'cm',
@@ -253,6 +264,7 @@ const MESHKI: BodyChart = {
   name: 'Meshki',
   store: 'https://www.meshki.us',
   hosts: ['www.meshki.us', 'meshki.us'],
+  sizing: 'womens',
   sourceUrl: 'https://www.meshki.us/pages/size-guide',
   checkedOn: '2026-12-09',
   unit: 'cm',

@@ -8,10 +8,14 @@ import { findGarment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { track } from '../analytics';
+import { FitFeedbackProvider } from '../state/fitFeedback';
 import { ItemPage } from './ItemPage';
 
 vi.mock('../analytics', async (original) => ({ ...(await original<typeof import('../analytics')>()), track: vi.fn() }));
-beforeEach(() => vi.mocked(track).mockClear());
+beforeEach(() => {
+  vi.mocked(track).mockClear();
+  localStorage.clear();
+});
 
 /** FAKE: made-up products, sized by Edikted's real chart. */
 const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => ({
@@ -50,12 +54,65 @@ const show = (more: Partial<Props> = {}) => {
     showTape: false,
     ...more,
   };
-  render(<ItemPage {...props} />);
+  // As in App: Shop and "How did it fit?" share one list.
+  render(
+    <FitFeedbackProvider>
+      <ItemPage {...props} />
+    </FitFeedbackProvider>,
+  );
   return props;
 };
 const tag = () => document.querySelector('.hang-tag')?.textContent;
 const pressed = () => within(screen.getByRole('group', { name: 'Sizes' })).getByRole('button', { pressed: true }).textContent;
 const pick = (size: string) => fireEvent.click(screen.getByRole('button', { name: size }));
+
+describe('a brand product: how did it fit?', () => {
+  const question = (name = 'How did the M fit?') => screen.queryByRole('group', { name });
+
+  it('asks nothing until Shop is tapped, then asks how the size Shop named fit', () => {
+    show();
+    expect(question()).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Shop the M at Edikted' }));
+    expect(vi.mocked(track).mock.calls).toContainEqual(['brand-shop-opened']);
+    const asked = question()!;
+    expect(within(asked).getAllByRole('button').map((b) => b.textContent)).toEqual(['Too small', 'Just right', 'Too big', 'Didn’t buy it']);
+    expect(document.activeElement).not.toBe(within(asked).getByRole('button', { name: 'Too small' }));
+    expect(screen.getByText('Only you see your answer. It stays on this device.')).toBeTruthy();
+  });
+
+  it('a size out of stock is shopped without one, and asked about without one', () => {
+    show({ item: product(1, { sizesInStock: ['XS', 'S'] }) });
+    fireEvent.click(screen.getByRole('link', { name: 'Shop at Edikted' }));
+    expect(question('How did it fit?')).toBeTruthy();
+  });
+
+  it('shows the answer with Change (focus moves there), keeps it after a reload, and Change asks again', () => {
+    show();
+    fireEvent.click(screen.getByRole('link', { name: 'Shop the M at Edikted' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Too big' }));
+    expect(screen.getByText('The M was too big.')).toBeTruthy();
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change' }));
+    expect(JSON.parse(localStorage.getItem('choudo.fitFeedback.v1')!)).toEqual([
+      expect.objectContaining({ productId: 'edikted:1', size: 'M', answer: 'too-big' }),
+    ]);
+
+    cleanup();
+    show();
+    expect(screen.getByText('The M was too big.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect(question()).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Too small' }));
+  });
+
+  it('another product asks nothing', () => {
+    show();
+    fireEvent.click(screen.getByRole('link', { name: 'Shop the M at Edikted' }));
+    cleanup();
+    show({ item: product(2) });
+    expect(question()).toBeNull();
+  });
+});
 
 describe('a brand product', () => {
   it('opens on your size: its tag, why, how far to trust it, and where to buy it', () => {
@@ -125,6 +182,26 @@ describe('a brand product', () => {
     expect(screen.getByRole('link', { name: 'Shop the M at Edikted' })).toBeTruthy();
   });
 
+  it('no longer listed: an old price, no size called in stock or sold out, and Shop names none', () => {
+    show({ item: product(1, { sizesInStock: [], unlisted: true, checkedOn: '2025-12-03' }) });
+    expect(pressed()).toBe('M');
+    expect(tag()).toBe('M your size');
+    expect(screen.getByText('$34.50 when checked Dec 3, 2025')).toBeTruthy();
+    expect(screen.getByText('No longer in our list. Check the shop for sizes.')).toBeTruthy();
+    expect(screen.getByRole<HTMLAnchorElement>('link', { name: 'Shop at Edikted' }).href).toBe('https://edikted.com/products/lace-top-1');
+    for (const size of product(1).sizes) {
+      pick(size);
+      expect(document.body.textContent).not.toMatch(/sold out|in stock/i);
+    }
+  });
+
+  it('no longer listed: similar pieces for less say which day’s price the savings are from', () => {
+    const item = product(1, { sizesInStock: [], unlisted: true, checkedOn: '2025-12-03' });
+    show({ item, candidates: [product(2, { price: { amount: 20, currency: 'USD' } })] });
+    const forLess = within(screen.getByRole('region', { name: 'Similar for less' }));
+    expect(forLess.getByText(/^Savings are from this piece’s Dec 3, 2025 price\./)).toBeTruthy();
+  });
+
   it('the measuring tape, only when asked for, picks sizes too', () => {
     show();
     expect(screen.queryByRole('group', { name: /^Where your/ })).toBeNull();
@@ -150,6 +227,30 @@ describe('a brand product', () => {
   it('has no “Also fits you” without any', () => {
     show();
     expect(screen.queryByText('Also fits you')).toBeNull();
+  });
+
+  const priced = (n: number, amount: number) => product(n, { price: { amount, currency: 'USD' }, checkedOn: '2026-12-03' });
+
+  it('similar pieces for less, above the others that fit you, and never in both', () => {
+    const { onOpen } = show({ item: priced(1, 75), candidates: [priced(2, 58), priced(3, 74), priced(4, 52)] });
+    const forLess = screen.getByRole('region', { name: 'Similar for less' });
+    const also = screen.getByRole('region', { name: 'Also fits you' });
+    expect(within(forLess).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Edikted $58 save $17 M for you',
+      'Edikted $52 save $23 M for you',
+    ]);
+    expect(within(forLess).getByText('Prices checked Dec 3. Shipping isn’t included.')).toBeTruthy();
+    expect(within(also).getAllByRole('button')).toHaveLength(1);
+    expect(forLess.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(within(forLess).getAllByRole('button')[0]!);
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(priced(2, 58));
+    expect(vi.mocked(track)).toHaveBeenCalledWith('for-less-opened');
+  });
+
+  it('has no “Similar for less” when nothing is cheap enough', () => {
+    show({ item: priced(1, 75), candidates: [priced(2, 74)] });
+    expect(screen.queryByText('Similar for less')).toBeNull();
   });
 
   it('offers Your size when a measurement is missing, and only then', () => {
