@@ -35,8 +35,16 @@ function put<T extends object, K extends keyof T>(record: T, key: K, value: T[K]
   return (value === undefined ? rest : { ...rest, [key]: value }) as T;
 }
 
-/** The record with one field as typed. Emptied takes it out; half-typed or out of range leaves the record alone. */
-export function withField(record: BodyRecord, form: BodyForm, field: FormField): BodyRecord {
+/** 5 ft and no inches yet: not a height, unless she says it's 5 ft sharp. */
+export const isHalfHeight = (form: BodyForm): boolean =>
+  form.units === 'imperial' && form.heightFt.trim() !== '' && form.heightIn.trim() === '';
+
+/**
+ * The record with one field as typed. Emptied takes it out; half-typed (feet without inches too, unless
+ * `feetSharp`) or out of range leaves the record alone.
+ */
+export function withField(record: BodyRecord, form: BodyForm, field: FormField, { feetSharp = false } = {}): BodyRecord {
+  if (field === 'height' && isHalfHeight(form) && !feetSharp) return record;
   const empty = textOf(form, field).trim() === '';
   if (!empty && fieldErrors(form)[field]) return record;
 

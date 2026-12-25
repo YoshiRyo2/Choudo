@@ -99,6 +99,20 @@ describe('the browser’s Back and Forward', () => {
   });
 });
 
+it('feet alone on the height page aren’t a height, by its Back or the browser’s', async () => {
+  open(HERS);
+  tap('Add height, weight or bra size');
+  type('Feet', '5');
+  tap('Back');
+  await historySettled();
+  expect(title()).toBe('Your size, shop by shop.');
+  expect(stored()).toEqual(HERS);
+  tap('Add height, weight or bra size');
+  type('Feet', '5');
+  await browserBack();
+  expect(stored()).toEqual(HERS);
+});
+
 it('a first men’s form saved with Enter: he’s still in the field', async () => {
   render(<App />);
   tap('Use height and weight');

@@ -38,7 +38,8 @@ well-named modules over clever ones.
   (`domain/links/bodyCharts.ts`, copied as published in the unit printed (`unit: 'in' | 'cm'`; cm charts stay cm),
   with `sourceUrl` and `checkedOn`; never guess a number), not the fit engine. A brand may have more than one chart
   (Princess Polly's US sizes and its letters; Oh Polly's numeric and alpha): its main chart (`key === brand`) carries
-  its hosts and reads pasted links; a catalogue product picks its chart by its size option and labels
+  its hosts, and pasted links are read by it, except that the website answers an Oh Polly link from the letters chart
+  and names her number size beside it (`bothSystems`; the phone gives the number alone); a catalogue product picks its chart by its size option and labels
   (`readBrandProduct`). `parseBodyChartLink` (kept apart from `parseProductLink`; both Check flows call it first, and
   `BodyChartCard` / the phone's `body-chart-card.tsx` show the answer, by the matched catalogue product's chart when
   `catalogueMatch` finds it by brand and handle),
@@ -155,7 +156,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  __fixtures__/ (real Uniqlo and Zara responses; the Uniqlo details one byte for byte). No fetch, no React.
     sizes/       what she told us → her size at each shop. record.ts (BodyRecord: any detail may be missing; WornSize = shop,
                  kind, label, fit, kept as she gave it; SHOP_ORDER, pageChart (Oh Polly's letters), usableWorn, tellSize,
-                 forgetSize, fullBody: the phone's body, or null), shopBody.ts (bust / waist / hips, each from its best source:
+                 forgetSize, fullBody: the body the fit engine needs, or null without both height and weight), shopBody.ts (bust / waist / hips, each from its best source:
                  tape → sizes she wears → bra size → height + weight; worn sizes count 80 % when height + weight are there,
                  never for the waist; `apart`: two shops over 10 cm apart), shopSize.ts (chartAnswer, missingNeed,
                  decidingPart: a waist decides only when typed; shopSize: a row on Your size), bodyModel.ts (bodyModel: the
@@ -331,7 +332,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  (DEV_TOOLS = __DEV__ or the preview variant: gates Test mode's switch and panel, never in
                  production; the mannequin lab stays __DEV__ only), export-fit-tests.ts (core's fitTestsCsv
                  to a cache file with expo-file-system, then the share sheet)
-  src/screens/   body/ (BodyScreen: Your size as on the website, copy from core bodyText.ts; first run or the tab; estimate-list under the form),
+  src/screens/   body/ (BodyScreen: the phone's own Your size form, height and weight needed, copy from core bodyText.ts; first run or the tab; estimate-list under the form),
                  check/ (CheckScreen: field, inline loading, errors with Retry where it helps, recent checks,
                  Test mode's unsupported hosts; result-card.tsx: name, price, colour and cut in words;
                  Uniqlo's photo for the chosen colour, large and as it is ("Photo: Uniqlo"), beside Choudo's
@@ -827,8 +828,14 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   the For you feed is the catalogue's, as on the phone.
 - **Your size (website; the phone keeps its own form).** Three numbers and six shops: a number typed or a size tapped (then
   just right / a bit tight / a bit loose) fills in the rest, estimates marked "est.". A kind it can't size asks for what's
-  missing. Men get one form, saved with Save. Every field that takes a body number shares one rule: half-typed or wrong text
-  is never saved, an emptied field counts only once it's left, and a number she didn't type is never rewritten.
+  missing. Men get one form: its first Save makes the record men's, and from then on each good number is kept as it's typed
+  (while height and weight are both there and right).
+  Every field that takes a body number shares one rule: wrong text is never saved, an emptied field counts only once it's
+  left, and a number she didn't type is never rewritten. Feet with blank Inches aren't a height (`isHalfHeight`): only "See my
+  sizes", Save, or Enter in the blank Inches makes them feet sharp, and a unit change converts nothing. What differs is when a
+  good number is saved, and what a wrong one leaves: the height page and the saved men's form save as she types, Your size
+  and the questions on a pause or on leaving. Wrong, the last good number stays; but `AskMissing` (bust, waist, hips) then
+  has none, and `AskHeight` goes back to what there was before it asked.
 - For you's cards: `ui-logic/feedCard.ts` picks the hang tag's size (only one you can buy), one fit line and
   one confidence word. 24 show at a time. A garment's tag, here, on its item page and in Check a link, is `yourSize`
   (fitText.ts): none when every size is a bad fit.

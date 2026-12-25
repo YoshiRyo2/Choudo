@@ -39,7 +39,7 @@ export function MensForm({ record, units, onSave, onUnitsChange, onWomens, extra
       return;
     }
     setAsked(false);
-    const next = state.flush();
+    const next = state.finish();
     setKept(next);
     onSave(next);
   }
@@ -56,6 +56,7 @@ export function MensForm({ record, units, onSave, onUnitsChange, onWomens, extra
         ref={state.element}
         className="body-fields"
         noValidate
+        onKeyDown={state.enterHeight}
         onSubmit={(e) => {
           e.preventDefault();
           save();

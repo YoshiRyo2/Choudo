@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '../test/dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { BodyRecord, WornSize } from '@choudo/core/domain/sizes';
@@ -178,6 +178,84 @@ describe('from a page with sizes', () => {
     fireEvent.submit(field('Pounds').form!);
     expect(saved(onChange)).toEqual(WITH_SIZE);
     fill('Feet', '5');
+    fill('Inches', '4');
+    expect(saved(onChange)).toEqual({ ...WITH_SIZE, heightCm: feetInchesToCm(5, 4) });
+  });
+});
+
+describe('feet with no inches', () => {
+  const enter = (name: string) => {
+    field(name).focus();
+    // A browser goes on to press the form's button, unless the key is taken.
+    if (fireEvent.keyDown(field(name), { key: 'Enter' })) {
+      const submit = field(name).form!.querySelector<HTMLButtonElement>('[type=submit]');
+      if (submit) fireEvent.click(submit);
+    }
+  };
+
+  it('aren’t saved as she types, leaves the field or goes back', () => {
+    const { onChange, onDone } = open(WITH_SIZE, { adding: true });
+    fill('Feet', '5');
+    fireEvent.blur(field('Inches'));
+    tap('Back');
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('are feet sharp once she presses “See my sizes”', () => {
+    const { onChange, onDone } = open();
+    fill('Feet', '5');
+    fill('Pounds', '143');
+    expect(saved(onChange)).toEqual({ ...NEW, weightKg: lbToKg(143) });
+    tap('See my sizes');
+    expect(saved(onChange)).toEqual({ ...NEW, heightCm: feetInchesToCm(5, 0), weightKg: lbToKg(143) });
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('Enter in Feet goes to the blank Inches; there, it says there are none', () => {
+    const { onChange, onDone } = open(WITH_SIZE, { adding: true });
+    fireEvent.change(field('Feet'), { target: { value: '5' } });
+    enter('Feet');
+    expect(document.activeElement).toBe(field('Inches'));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    enter('Inches');
     expect(saved(onChange)).toEqual({ ...WITH_SIZE, heightCm: feetInchesToCm(5, 0) });
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('so it does with no sizes to see yet, and leaving then keeps it', () => {
+    const { onChange } = open();
+    fireEvent.change(field('Feet'), { target: { value: '5' } });
+    expect(screen.queryByRole('button', { name: 'See my sizes' })).toBeNull();
+    enter('Inches');
+    fireEvent.blur(field('Inches'));
+    expect(saved(onChange)).toEqual({ ...NEW, heightCm: feetInchesToCm(5, 0) });
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    expect(field('Height, cm').value).toBe('152.4');
+  });
+
+  it('a height she gave stays while its inches are blank', () => {
+    const { onChange } = open({ ...NEW, heightCm: 170.18 });
+    fill('Inches', '');
+    tap('Back');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('convert to nothing: the field starts empty, or with the height she gave', () => {
+    const { onChange } = open();
+    fill('Feet', '5');
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    expect(field('Height, cm').value).toBe('');
+    fireEvent.click(screen.getByRole('radio', { name: 'ft, lb' }));
+    expect([field('Feet').value, field('Inches').value]).toEqual(['', '']);
+    expect(onChange).not.toHaveBeenCalled();
+    cleanup();
+
+    const given = open({ ...NEW, heightCm: 170 });
+    fill('Inches', '');
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    expect(field('Height, cm').value).toBe('170');
+    expect(given.onChange).not.toHaveBeenCalled();
   });
 });

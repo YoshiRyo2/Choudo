@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { modelNeeds, type BodyRecord } from '@choudo/core/domain/sizes';
 import { valueOf, type FormField } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
+import { isHalfHeight } from '@choudo/core/ui-logic/screens/recordForm';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { FieldsNote, HeightAndWeight } from '../screens/yourSize/BodyFields';
 import { useBodyForm } from '../screens/yourSize/useBodyForm';
@@ -99,13 +100,13 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
   /** She pressed Enter in the blank Inches: none, until the height is typed in again. */
   const noInches = useRef(false);
   /** 5 ft and no inches yet. */
-  const isHalf = () => form.units === 'imperial' && form.heightFt.trim() !== '' && form.heightIn.trim() === '' && !noInches.current;
+  const isHalf = () => isHalfHeight(form) && !noInches.current;
   const [before] = useState<Values>({ heightCm: record.heightCm, weightKg: record.weightKg });
   /** Typed and not saved yet: half a height, or a wrong number, stays here until it can be. */
   const typed = useRef(new Set<FormField>());
 
   /** Saves what's typed. For a wrong number, or half a height, that's what there was before she was asked. */
-  function settle() {
+  function settle(from = draft) {
     pause.cancel();
     const changed: Values = {};
     for (const field of fields) {
@@ -113,7 +114,7 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
       const notYet = errors[field] || (field === 'height' && isHalf());
       if (!notYet) typed.current.delete(field);
       const key = field === 'height' ? 'heightCm' : 'weightKg';
-      const value = (notYet ? before : draft)[key];
+      const value = (notYet ? before : from)[key];
       if (value !== record[key]) changed[key] = value;
     }
     if (Object.keys(changed).length > 0) onSave(changed);
@@ -156,14 +157,17 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
     const inputs = [...e.currentTarget.querySelectorAll('input')];
     const at = inputs.indexOf(e.target as HTMLInputElement);
     // Inches come next; Enter there with none is 5 ft sharp, as on the height page.
-    if (isHalf() && at === 1) noInches.current = true;
+    if (isHalf() && at === 1) {
+      noInches.current = true;
+      state.finish();
+    }
     if (!state.check()) return;
     if (isHalf() && at === 0) return inputs[1]!.focus();
     if (fields.some((field) => valueOf(form, field) === undefined)) {
       return [...inputs.slice(at + 1), ...inputs.slice(0, at)].find((input) => input.value.trim() === '')?.focus();
     }
     noInches.current = true;
-    settle();
+    settle(state.finish());
     onAnswered(e.currentTarget.closest('main'));
   }
 

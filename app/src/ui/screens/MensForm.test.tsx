@@ -131,10 +131,34 @@ describe('once saved', () => {
   it('takes an emptied field out only once he leaves it', () => {
     const { onSave } = open(HIS);
     type('Chest, in', '');
-    type('Inches', '');
     expect(onSave).not.toHaveBeenCalled();
+    fireEvent.blur(field('Chest, in'));
+    expect(onSave).toHaveBeenLastCalledWith({ ...HIS, overrides: { inseamCm: 81.28 } });
+  });
+
+  it('feet with no inches wait for Save, and hold nothing else up', () => {
+    const { onSave } = open(HIS);
+    type('Inches', '');
     fireEvent.blur(field('Inches'));
-    expect(onSave).toHaveBeenLastCalledWith({ ...HIS, heightCm: feetInchesToCm(5, 0), overrides: { inseamCm: 81.28 } });
+    expect(onSave).not.toHaveBeenCalled();
+    type('Chest, in', '44');
+    const chest = { ...HIS, overrides: { ...HIS.overrides, chestCm: inToCm(44) } };
+    expect(onSave).toHaveBeenLastCalledWith(chest);
+    tap('Save');
+    expect(onSave).toHaveBeenLastCalledWith({ ...chest, heightCm: feetInchesToCm(5, 0) });
+    expect(screen.getByRole('status').textContent).toBe('Saved on this device.');
+    fireEvent.blur(field('Inches'));
+    expect(screen.getByRole('status').textContent).toBe('Saved on this device.');
+  });
+
+  it('or for Enter in the blank Inches; in Feet it goes there', () => {
+    const { onSave } = open(HIS);
+    type('Inches', '');
+    fireEvent.keyDown(field('Feet'), { key: 'Enter' });
+    expect(document.activeElement).toBe(field('Inches'));
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.keyDown(field('Inches'), { key: 'Enter' });
+    expect(onSave).toHaveBeenLastCalledWith({ ...HIS, heightCm: feetInchesToCm(5, 0) });
   });
 
   it('cleared and typed again, a half-typed number never takes the saved one out', () => {
@@ -195,6 +219,13 @@ describe('once saved', () => {
     tap('Save');
     expect(onSave).toHaveBeenLastCalledWith(big);
   });
+});
+
+it('the switch to women’s leaves out feet with no inches', () => {
+  const { onWomens } = open(HERS);
+  type('Feet', '5');
+  tap('Shop women’s clothes');
+  expect(onWomens).toHaveBeenCalledWith(HERS);
 });
 
 it('the switch to women’s keeps what was typed', () => {

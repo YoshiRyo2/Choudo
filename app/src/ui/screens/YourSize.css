@@ -199,8 +199,6 @@
   background: var(--bg);
 }
 .shop-row__aside {
-  flex: none;
-  max-width: 60%;
   color: var(--muted);
   font-size: 0.9375rem;
   text-align: right;

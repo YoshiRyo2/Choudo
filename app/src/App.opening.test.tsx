@@ -173,6 +173,7 @@ describe('height and weight', () => {
     tap('Add height, weight or bra size');
     expect(title()).toBe('Add height, weight or bra size.');
     fill('Feet', '5');
+    fill('Inches', '0');
     tap('Back');
     expect(stored()).toEqual({ bodyType: 'womens', worn: [ED_TOP], heightCm: 152.4 });
     expect(row('Edikted').getAttribute('aria-label')).toMatch(/^Edikted, M,/);
@@ -219,6 +220,7 @@ describe('men’s clothes', () => {
     render(<App />);
     tap('Use height and weight');
     fill('Feet', '5');
+    fill('Inches', '9');
     tap('Shop men’s clothes');
     expect([title(), bar(), field('Feet').value]).toEqual([MENS, null, '5']);
     fillHis();

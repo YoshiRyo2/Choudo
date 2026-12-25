@@ -116,6 +116,10 @@ select {
 [data-pointer-focus]:focus-visible {
   outline: none;
 }
+/* A screen's title only has the focus so it's read out: nothing to press, so never a ring. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
 
 .num {
   font-family: var(--font-text);

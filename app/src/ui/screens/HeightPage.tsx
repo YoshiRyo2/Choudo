@@ -32,10 +32,11 @@ export function HeightPage({ record, units, adding, onChange, onUnitsChange, onD
         ref={state.element}
         className="body-fields"
         noValidate
+        onKeyDown={state.enterHeight}
         onSubmit={(e) => {
           e.preventDefault();
           if (!state.check()) return;
-          state.flush();
+          state.finish();
           onDone();
         }}
       >
@@ -53,7 +54,7 @@ export function HeightPage({ record, units, adding, onChange, onUnitsChange, onD
           <p>Stays on this device.</p>
         </FieldsNote>
 
-        {hasSizes(state.draft) && (
+        {hasSizes(state.finished) && (
           <button type="submit" className="button button--primary body-fields__submit your-size__fill">
             See my sizes
           </button>

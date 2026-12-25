@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import type { BodyRecord } from '@choudo/core/domain/sizes';
 import {
   ALL_FIELDS,
@@ -11,7 +11,7 @@ import {
   type FormField,
 } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
 import type { BodyForm } from '@choudo/core/ui-logic/screens/bodyForm';
-import { inUnits, recordToForm, withField } from '@choudo/core/ui-logic/screens/recordForm';
+import { inUnits, isHalfHeight, recordToForm, withField } from '@choudo/core/ui-logic/screens/recordForm';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 export type BodyFormState = ReturnType<typeof useBodyForm>;
@@ -46,8 +46,10 @@ export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (dr
   const [revealed, setRevealed] = useState(NONE);
   const element = useRef<HTMLFormElement>(null);
   const errors = errorsIn(form, typed);
-  /** The record as the form has it now, emptied fields too. */
+  /** The record as the form has it now, emptied fields too. Feet with no inches aren't in it. */
   const draft = withFields(good, form, emptied);
+  /** The same once she's done with the form: feet with no inches are feet sharp. */
+  const finished = isHalfHeight(form) ? withField(draft, form, 'height', { feetSharp: true }) : draft;
 
   function keep(next: BodyRecord, from: BodyForm, wrong: FieldErrors) {
     if (next === good) return;
@@ -55,16 +57,22 @@ export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (dr
     onDraft?.(next, (['height', 'weight'] as const).every((field) => valueOf(from, field) !== undefined && !wrong[field]));
   }
   const focus = (field: FormField) => element.current!.querySelector<HTMLInputElement>(`[data-field='${field}']`)!.focus();
-  /** Counts the emptied fields, as nobody is in them any more. Returns the record they leave. */
-  function flush(): BodyRecord {
+  /** Counts the emptied fields, as nobody is in them any more. */
+  function flush() {
     setEmptied(NONE);
     keep(draft, form, errors);
-    return draft;
+  }
+  /** She pressed the form's button, or Enter in the blank Inches. Returns the record. */
+  function finish(): BodyRecord {
+    setEmptied(NONE);
+    keep(finished, form, errors);
+    return finished;
   }
 
   return {
     form,
     draft,
+    finished,
     typed,
     element,
     /** What's wrong, whether it shows yet or not. */
@@ -85,7 +93,16 @@ export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (dr
       setRevealed((r) => reveal(r, [field]));
       flush();
     },
-    flush,
+    finish,
+    /** For the form's `onKeyDown`: Enter in Feet goes on to blank Inches, and there it says there are none. */
+    enterHeight(e: KeyboardEvent<HTMLFormElement>) {
+      if (e.key !== 'Enter' || !isHalfHeight(form) || errors.height) return;
+      const [feet, inches] = e.currentTarget.querySelectorAll<HTMLInputElement>("[data-field='height']");
+      if (e.target === inches) finish();
+      if (e.target !== feet) return;
+      e.preventDefault();
+      inches!.focus();
+    },
     /**
      * Reads the numbers again in the other unit. Those in `as` stay as typed, and count now if they're right there:
      * by default the ones that are wrong in this unit. `from` is the record to read, when it isn't the one typed.

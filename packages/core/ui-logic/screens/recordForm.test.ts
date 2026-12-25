@@ -59,6 +59,16 @@ describe('withField', () => {
     expect(withField(record, typed(record, { weight: '1.2.3' }), 'weight')).toBe(record);
   });
 
+  it('feet without inches are half a height, until she says they’re feet sharp', () => {
+    const record: BodyRecord = { ...HER, heightCm: 170 };
+    const half = typed(HER, { heightFt: '5' });
+    expect(withField(HER, half, 'height')).toBe(HER);
+    expect(withField(record, half, 'height')).toBe(record);
+    expect(withField(record, half, 'height', { feetSharp: true })).toEqual({ ...HER, heightCm: feetInchesToCm(5, 0) });
+    expect(withField(HER, typed(HER, { heightFt: '5', heightIn: '0' }), 'height')).toEqual({ ...HER, heightCm: feetInchesToCm(5, 0) });
+    expect(withField(HER, typed(HER, { heightCm: '165' }, 'metric'), 'height')).toEqual({ ...HER, heightCm: 165 });
+  });
+
   it('reads a bra size with its letters', () => {
     const form = typed(HER, { braSize: '34dd', braSystem: 'uk' });
     expect(withField(HER, form, 'braSize')).toEqual({ ...HER, overrides: { braSize: { band: 34, cup: 'DD', system: 'uk' } } });
