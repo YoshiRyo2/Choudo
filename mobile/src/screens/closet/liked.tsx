@@ -3,9 +3,9 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
-import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import { BODY_CHARTS, earnsCommission, type BrandProduct } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, COMMISSION_LINE } from '@choudo/core/ui-logic/brandText';
 import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
 import { categoryOf } from '@choudo/core/ui-logic/state/feed';
@@ -216,6 +216,7 @@ function BrandTile({ product, shop, onOpen, onUnlike }: { product: BrandProduct;
           <Heart />
         </Pressable>
       </TileActions>
+      {earnsCommission(product) && <Text style={[tileText.brand, styles.commission]}>{COMMISSION_LINE}</Text>}
     </Tile>
   );
 }
@@ -230,6 +231,7 @@ const styles = StyleSheet.create({
   // Two 19 pt lines (size line + verdict), 4 above and below as the text has.
   skeleton: { gap: 7, paddingTop: 10, paddingBottom: 10, width: '100%' },
   bar: { height: 12, borderRadius: 6, backgroundColor: colors.line },
+  commission: { marginTop: 4 },
   heart: { width: 44, height: 44, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
   emptyTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },

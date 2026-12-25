@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { BodyType } from '@choudo/core/domain/body';
-import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { bodyChartName, BODY_CHARTS, earnsCommission, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
 import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
 import { needsBetterFit, photoCredit, shopButtonSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
@@ -179,6 +179,7 @@ export function BodyChartCard({ link, shop, candidates, onOpenItem, onOpenProduc
       ) : (
         <Button title={text.openAt} onPress={() => onOpenProduct(link.url)} stretch />
       )}
+      {match && earnsCommission(match) && <Text style={styles.commission}>{COMMISSION_LINE}</Text>}
 
       {kind && better.length > 0 && <BetterFits items={better} kind={kind} shop={shop} onOpenItem={onOpenItem} />}
     </View>
@@ -229,5 +230,6 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: colors.ink },
   chipLabel: { fontFamily: fonts.textSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   chipLabelSelected: { color: colors.surface },
+  commission: { marginTop: -12, fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
   pressed: { opacity: 0.7 },
 });

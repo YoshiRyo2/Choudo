@@ -87,6 +87,9 @@ export function priceText(price: BrandProduct['price']): string | null {
   return price.amount.toLocaleString('en-US', { style: 'currency', currency: price.currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+/** Shown by Shop when its link carries Choudo's affiliate tag (earnsCommission), and only then. */
+export const COMMISSION_LINE = 'Choudo may earn a commission when you buy through this link.';
+
 /** "Dec 3", the same day in every time zone. With `now`, "Dec 3, 2025" for another year's. */
 export function dayText(day: string, now?: Date): string {
   const date = new Date(day);

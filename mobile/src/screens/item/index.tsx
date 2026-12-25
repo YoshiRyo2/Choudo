@@ -5,9 +5,9 @@ import Svg, { Path } from 'react-native-svg';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import { BODY_CHARTS, earnsCommission, type BrandProduct } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopButtonSize, sizeTagNote, tryInFittingRoom } from '@choudo/core/ui-logic/itemText';
 import { alsoFits } from '@choudo/core/ui-logic/state/feed';
@@ -92,6 +92,11 @@ function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onO
         <ThemedText variant="small" tone="muted">
           {MEASUREMENTS_STAY}
         </ThemedText>
+        {earnsCommission(product) && (
+          <ThemedText variant="small" tone="muted">
+            {COMMISSION_LINE}
+          </ThemedText>
+        )}
         <FitFeedback productId={product.id} />
       </View>
       {others.length > 0 && <AlsoFits others={others} shop={shop} onOpen={onOpen} />}

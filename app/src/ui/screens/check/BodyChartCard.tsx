@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { BodyType } from '@choudo/core/domain/body';
-import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { bodyChartName, BODY_CHARTS, earnsCommission, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
 import { pageChart, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
-import { bothSystems, brandAnswer, brandChartAnswer, priceText } from '@choudo/core/ui-logic/brandText';
+import { bothSystems, brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
 import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
 import { needsBetterFit, shopButtonSize } from '@choudo/core/ui-logic/itemText';
@@ -178,6 +178,7 @@ export function BodyChartCard({ link, told, onTell, record, shop, units, onRecor
           </a>
         )}
         {answer && <FollowUpLink productUrl={link.url} suggestedSize={suggested} />}
+        {match && earnsCommission(match) && <p className="check-result__meta">{COMMISSION_LINE}</p>}
       </div>
 
       {kind && better.length > 0 && <BetterFits items={better} kind={kind} shop={shop} onOpenItem={onOpenItem} />}

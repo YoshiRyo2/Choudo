@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import { BODY_CHARTS, earnsCommission, type BrandProduct } from '@choudo/core/domain/links';
 import { modelNeeds, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer, brandChartAnswer, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, brandChartAnswer, COMMISSION_LINE, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopButtonSize } from '@choudo/core/ui-logic/itemText';
 import { alsoFits, similarForLess } from '@choudo/core/ui-logic/state/feed';
@@ -96,6 +96,7 @@ function BrandItem({ product, record, onRecordChange, units, shop, candidates, s
         <ShopLink product={product} className="button button--primary" size={yours === null ? undefined : shopButtonSize(size, product.sizesInStock)} />
         {product.unlisted && <p>{UNLISTED_NOTE}</p>}
         <p>{MEASUREMENTS_STAY}</p>
+        {earnsCommission(product) && <p>{COMMISSION_LINE}</p>}
         <FitFeedback productId={product.id} />
       </div>
       <ForLess from={product} items={cheaper} shop={shop} onOpenItem={onOpen} />

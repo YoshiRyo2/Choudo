@@ -4,7 +4,8 @@ import './ui/test/dom';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BodyInput } from '@choudo/core/domain/body';
-import type { BrandProduct } from '@choudo/core/domain/links';
+import { AFFILIATE_PROGRAMS, type BrandProduct } from '@choudo/core/domain/links';
+import { COMMISSION_LINE } from '@choudo/core/ui-logic/brandText';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
 import { arriveAtApp, browserBack, hasLeftTheSite, historySettled } from './ui/test/browserHistory';
@@ -111,6 +112,27 @@ it('a liked product shows as a small card with your size and no folder button', 
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.fitFeedback)!)).toEqual([expect.objectContaining({ size: null })]);
   fireEvent.click(screen.getByRole('button', { name: 'Unlike Edikted Lace Top' }));
   expect(screen.getByText('Nothing liked yet')).toBeTruthy();
+});
+
+it('Saved says Choudo may earn a commission under a tagged Shop link, and only there', () => {
+  const polly: BrandProduct = { ...product, id: 'princesspolly:2', chartKey: 'princesspolly-letters', title: 'Polly Top', url: 'https://us.princesspolly.com/products/polly-top' };
+  products.push(polly);
+  const swipes = { [STORAGE_KEYS.swipes]: [liked, { ...liked, garmentId: polly.id }] };
+  open('Saved', WOMENS, swipes);
+  expect(screen.getAllByRole('link', { name: /^Shop at/ })).toHaveLength(2);
+  expect(screen.queryByText(COMMISSION_LINE)).toBeNull();
+  cleanup();
+
+  // FAKE: made-up ids.
+  AFFILIATE_PROGRAMS.edikted = { network: 'awin', publisherId: '1', advertiserId: '2' };
+  try {
+    open('Saved', WOMENS, swipes);
+    const line = screen.getByText(COMMISSION_LINE);
+    const tile = within(line.closest('li')!);
+    expect(tile.getByRole('link', { name: 'Shop at Edikted' }).getAttribute('href')).toContain('awin1.com');
+  } finally {
+    AFFILIATE_PROGRAMS.edikted = null;
+  }
 });
 
 it('a liked product gone before it was ever copied is skipped, never deleted', () => {

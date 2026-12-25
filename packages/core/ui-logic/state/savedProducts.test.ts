@@ -63,7 +63,7 @@ describe('unlistedProducts', () => {
 
   it('its link goes to the brand’s own store, whatever is stored', () => {
     const copy = { ...copyOf(product(1)), url: 'https://evil.test/' };
-    expect(unlistedProducts([copy], []).map(outboundUrl)).toEqual(['https://edikted.com/products/lace-top-1']);
+    expect(unlistedProducts([copy], []).map((p) => outboundUrl(p))).toEqual(['https://edikted.com/products/lace-top-1']);
   });
 
   it('shows photos from the brands’ image hosts only, and no product without one', () => {

@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
-import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import { BODY_CHARTS, earnsCommission, type BrandProduct } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
+import { brandAnswer, COMMISSION_LINE, shownPrice, UNLISTED_NOTE } from '@choudo/core/ui-logic/brandText';
 import { BrandPhoto } from '../../components/BrandPhoto';
 import { GarmentBadge } from '../../components/GarmentBadge';
 import { GarmentIcon } from '../../components/GarmentIcon';
@@ -144,6 +144,7 @@ function BrandTile({ product, shop, onOpen, onUnlike }: { product: BrandProduct;
         <ShopLink product={product} className="button button--outline button--small" />
         <UnlikeButton name={`${brand} ${product.title}`} onClick={() => onUnlike(product.id)} />
       </div>
+      {earnsCommission(product) && <p className="tile__commission">{COMMISSION_LINE}</p>}
     </li>
   );
 }

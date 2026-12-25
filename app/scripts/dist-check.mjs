@@ -32,6 +32,7 @@ const { localOnlyFiles } = await load('../packages/core/domain/garments/photo.ts
 const { FETCH_SERVICE, UNIQLO_IMAGE_HOST, ZARA_IMAGE_HOST, BRAND_FEED_ON_WEB, WAITLIST_FORM, FIT_FOLLOWUP_FORM } = await load('src/links/service.ts');
 const { BRAND_IMAGE_HOSTS } = await load('../packages/core/ui-logic/state/brandFeed.ts');
 const { BODY_CHARTS } = await load('../packages/core/domain/links/bodyCharts.ts');
+const { AFFILIATE_HOSTS, taggedBrands } = await load('../packages/core/domain/links/affiliate.ts');
 const brandProducts = JSON.parse(readFileSync(resolve(appDir, '../packages/core/domain/links/brandProducts.generated.json'), 'utf8')).products;
 
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
@@ -53,6 +54,8 @@ const allowedHosts = [
   'www.uniqlo.com',
   'www.zara.com',
   ...Object.values(BODY_CHARTS).map((chart) => hostOf(chart.store)),
+  // Affiliate networks' link hosts (core's affiliate.ts builds Shop's links through them once a brand approves).
+  ...Object.values(AFFILIATE_HOSTS),
   ...[...JSON.stringify(SEED_GARMENTS).matchAll(/https?:\/\/[^"\s\\]+/g)].map(([url]) => hostOf(url)),
   'www.w3.org',
   'react.dev',
@@ -72,6 +75,7 @@ const problems = distProblems({
   scripts,
   hosts: { allowed: allowedHosts, service: FETCH_SERVICE },
   brandFeed: { on: BRAND_FEED_ON_WEB, products: brandProducts },
+  affiliate: { tagged: taggedBrands() },
   siteUrl: PAGES_URL,
   pages: Object.fromEntries(
     REQUIRED_PAGES.filter((page) => existsSync(resolve(dist, page))).map((page) => [page, readFileSync(resolve(dist, page), 'utf8')]),
