@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { BodyModel, BodyType } from '@choudo/core/domain/body';
-import { bodyChartName, BODY_CHARTS, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
-import { brandAnswer, brandChartAnswer, brandTrust, priceText } from '@choudo/core/ui-logic/brandText';
+import { bodyChartName, BODY_CHARTS, earnsCommission, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
+import { brandAnswer, brandChartAnswer, brandTrust, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
 import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
 import { needsBetterFit, photoCredit, shopSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
@@ -182,6 +182,7 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
       ) : (
         <Button title={text.openAt} onPress={() => onOpenProduct(link.url)} stretch />
       )}
+      {match && earnsCommission(match) && <Text style={styles.basis}>{COMMISSION_LINE}</Text>}
 
       {kind && better.length > 0 && <BetterFits items={better} kind={kind} model={model} onOpenItem={onOpenItem} />}
     </View>

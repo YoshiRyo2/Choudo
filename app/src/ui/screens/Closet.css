@@ -116,6 +116,11 @@
   margin-top: 8px;
 }
 .tile__actions .button--quiet { padding: 0 8px; }
+.tile__commission {
+  margin: 4px 0 0;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
 
 /* The filled heart sits in the tile's corner. */
 .tile__unlike {

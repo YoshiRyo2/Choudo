@@ -58,12 +58,14 @@ export const PREVIEW_TAGS = ['description', 'og:type', 'og:title', 'og:descripti
  *   links, SVG namespaces, React's error links); `service`, the fetch service's address,
  *   which a script must name exactly (a build pointed at another VITE_FETCH_BASE fails).
  *   brandFeed: `on` (BRAND_FEED_ON_WEB) and the generated brand products: none may ship while it's off.
+ *   affiliate: `tagged`, the brands whose Shop links carry an affiliate tag (core taggedBrands). The
+ *   brand feed may be on only with at least one, and privacy.html must mention a commission once any is.
  *   siteUrl: the site's full address (build/pagesBase.ts PAGES_URL). When given, index.html must
  *   have every PREVIEW_TAGS tag, og:url must be it, and og:image an absolute URL under it with
  *   its file in dist/ (link previews ignore relative paths).
  * @returns {string[]}
  */
-export function distProblems({ files, indexHtml, manifest, localOnly, base, swSource, analytics, pages = {}, scripts = {}, hosts, brandFeed, siteUrl }) {
+export function distProblems({ files, indexHtml, manifest, localOnly, base, swSource, analytics, pages = {}, scripts = {}, hosts, brandFeed, affiliate, siteUrl }) {
   const problems = [];
   const have = new Set(files);
   const origin = 'https://pages.invalid';
@@ -130,6 +132,16 @@ export function distProblems({ files, indexHtml, manifest, localOnly, base, swSo
 
   for (const [file, text] of Object.entries(scripts)) {
     for (const t of DEV_ONLY_TEXT) if (text.includes(t)) problems.push(`${file} has Test mode's "${t}": dev-only code shipped`);
+  }
+
+  // Decision (status doc): no brand feed before its links carry tags, and no tagged link without the
+  // privacy policy's commission line.
+  if (affiliate) {
+    if (brandFeed?.on && affiliate.tagged.length === 0) problems.push('BRAND_FEED_ON_WEB is on, but no brand has an affiliate program yet (core domain/links/affiliate.ts)');
+    const privacy = pages?.['privacy.html'];
+    if (affiliate.tagged.length > 0 && privacy !== undefined && !/commission/i.test(privacy)) {
+      problems.push('privacy.html must say Choudo may earn a commission before affiliate links ship');
+    }
   }
 
   if (brandFeed && !brandFeed.on) {
