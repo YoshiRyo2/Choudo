@@ -54,8 +54,8 @@ function placeByWorn(chart: BodyChart, { size, fit }: WornSize): Pick<PlacedMeas
 /**
  * Her size in a piece sold in the ranges `sold` (the handle picks one), or what's missing. A size
  * she wears there stands in for the measurements it covers: her own for this kind for all of them;
- * for a dress, her top for the bust and her bottoms for the waist and hips. `own` is set only when
- * her size for this very kind is the answer.
+ * for a dress, her top for the bust and her bottoms for the waist and hips, though a waist she hasn't
+ * typed isn't counted then. `own` is set only when her size for this very kind is the answer.
  */
 export function chartAnswer(chart: BodyChart, sold: readonly SizeRange[], handle: string, kind: PieceKind, body: ShopBody): ChartAnswer {
   const need = missingNeed(kind, body);
@@ -66,9 +66,8 @@ export function chartAnswer(chart: BodyChart, sold: readonly SizeRange[], handle
     if (!part) return [];
     const { cm } = part;
     const worn = own ?? toldOn(chart, KIND_FOR[measure], body);
-    if (worn) return [{ measure, cm, ...placeByWorn(chart, worn) }];
-    const at = { measure, cm, ...placeByCm(chart, measure, cm) };
-    return [decidingPart(body, measure) ? at : { ...at, unused: true }];
+    const at = { measure, cm, ...(worn ? placeByWorn(chart, worn) : placeByCm(chart, measure, cm)) };
+    return [own || decidingPart(body, measure) ? at : { ...at, unused: true }];
   });
   const soldHere = { sizes: chart.sizes, ranges: sold };
   const found = answerFromPlaces(soldHere, handle, placed);

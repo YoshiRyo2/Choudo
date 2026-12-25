@@ -198,6 +198,20 @@ describe('a dress where she told us her top or bottoms, not her dress size', () 
     expect(answer).not.toHaveProperty('own');
   });
 
+  it('her bottoms size counts for the hips, and for the waist only when she typed one', () => {
+    const waist = (record: Omit<BodyRecord, 'bodyType'>) => {
+      const answer = dress(record);
+      return answer.kind === 'missing' ? answer : answer.places.find((p) => p.measure === 'waist');
+    };
+    const worn = [wears('edikted', 'top', 'S'), wears('edikted', 'bottoms', 'M')];
+    expect(dress({ worn })).toMatchObject({ kind: 'size', size: 'M', deciding: 'hips' });
+    expect(waist({ worn })).toMatchObject({ place: { at: 'in', size: 'M' }, unused: true });
+    expect(waist({ worn, ...SIZE })).toMatchObject({ unused: true });
+    expect(waist({ worn, overrides: inches(undefined, 28) })).not.toHaveProperty('unused');
+    // Her dress size there covers it.
+    expect(waist({ worn: [...worn, wears('edikted', 'dress', 'M')] })).not.toHaveProperty('unused');
+  });
+
   it('a told bottoms size replaces a typed waist too; the bust still goes by cm', () => {
     // 34 in at the waist is an XL.
     const overrides = inches(34.5, 34);

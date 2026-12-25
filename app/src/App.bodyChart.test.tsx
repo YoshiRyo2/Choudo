@@ -265,6 +265,15 @@ describe('sizes she told us she wears', () => {
     expect(better()).toBeNull();
   });
 
+  it('a dress, from her top and bottoms there: a waist she hasn’t typed isn’t counted', async () => {
+    open(wearing(wears('top', 'S'), wears('bottoms', 'M')));
+    await checkLink(ED_DRESS);
+    expect(pressed()).toBe('M');
+    expect(sentence()).toBe('Your hips are in their M, your bust is in their S, so M. Your waist is estimated, so it isn’t used. Add your waist to count it.');
+    pick('L');
+    expect(sentence()).toBe('By their chart, L is roomy for your bust and hips.');
+  });
+
   it('another kind there keeps the ordinary lines', async () => {
     open({ ...wearing(wears('top', 'M')), overrides: { hipsCm: 96 } });
     await checkLink(ED_SKIRT);
