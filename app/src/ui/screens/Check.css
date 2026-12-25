@@ -12,6 +12,7 @@
 
 .check__form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .check__form label {

@@ -1,7 +1,7 @@
 # Choudo — CLAUDE.md
 
 Choudo is a virtual clothing try-on app. Users browse shirts and pants and see how each
-**size** would actually fit a mannequin scaled to their height and weight. The core
+**size** would actually fit a mannequin scaled to their body. The core
 promise is **true-to-size fit**: compare a garment's real measurements (from the brand's
 size chart) to the user's body, zone by zone, and report the difference in cm.
 
@@ -15,9 +15,10 @@ well-named modules over clever ones.
   It counts page views (with the URL's query, so `?utm_campaign=…&utm_source=…` links show
   up) and fixed events, each once per session: `fitting-room-opened`,
   `fit-details-opened`, `discover-opened`, `check-opened`, `closet-opened`, `garment-saved`, `link-checked`,
-  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, `item-opened`, `for-less-opened`, and `unsupported-<shop>` for a
+  `link-unsupported`, `body-chart-checked`, `waitlist-opened`, `fit-followup-opened`, `brand-shop-opened`, `item-opened`, `for-less-opened`,
+  `sizes-shown`, `worn-size-added`, `measurement-typed`, and `unsupported-<shop>` for a
   link it can't read, the shop a key from core's fixed list (`domain/links/shopKey.ts`; `zara`,
-  `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, garment names,
+  `uniqlo-other`, else `other`). Nothing personal is ever sent: no body numbers, sizes, shops she named, garment names,
   links, hosts or stored data. Only `ui/analytics.ts`
   talks to GoatCounter; never rewrite the page URL before its first count. `mobile/` has none.
 - **Product links (phone and website).** The Check tab reads Uniqlo US's public size-chart and
@@ -42,8 +43,10 @@ well-named modules over clever ones.
   `BodyChartCard` / the phone's `body-chart-card.tsx` show the answer, by the matched catalogue product's chart when
   `catalogueMatch` finds it by brand and handle),
   `pieceKindOf` (top / dress / bottoms from the handle's or collection's words, else ask),
-  `bodyChartAnswer` (each measurement's size, the largest wins, only sizes the piece is sold in).
-  Nothing is fetched; confidence is at most fair (rough when a measurement it used is estimated, or for a men's body).
+  `chartAnswer` (`domain/sizes/`: the size she wears at that shop, else each measurement's size, the largest wins, only sizes
+  the piece is sold in; or `missing`, what to ask her for). An estimated waist is never used (ours is at the navel).
+  Nothing is fetched; confidence is at most fair (`sizeTrust.ts`; rough from height and
+  weight or a dress size alone, when two shops disagree, or for a men's body).
   **Every chart is the brand's women's one** (`sizing`), so `pieceSizingOf` first says whose sizes the piece comes in:
   a men's piece gets no size (`bodyChartRefusal`), and when the link doesn't say, the card asks Women's / Men's (a piece the
   catalogue has counts as women's). The website keeps the answer in `useLinkCheck`, since Your size takes the card's place
@@ -55,7 +58,7 @@ well-named modules over clever ones.
   (`bodyChartHeadline`, `bodyChartTrust`) on Check and the item page. Elsewhere there's less room: Saved names the chart,
   For you's one line may be a note instead (sold out, may be loose), and the "L for you" tiles give only the size.
 - **Brand feed (website only for now).** For you mixes in real products from the body-chart brands, each with
-  your size by that brand's chart (`bodyChartAnswer`; never the fit engine, never the mannequin, never seed.json).
+  your size by that brand's chart (`chartAnswer`; never the fit engine, never the mannequin, never seed.json).
   They are a static file, `domain/links/brandProducts.generated.json`, written by `npm run catalogue:sync`
   (`app/scripts/brand-catalogue.mjs`, one store per brand: run by hand on a developer's machine and committed, or
   weekly by `.github/workflows/catalogue-sync.yml`, which opens a PR and never commits to main; never by the site,
@@ -71,9 +74,10 @@ well-named modules over clever ones.
   `/zara/<6–12 digits>/size-guide`, and only ever calls the addresses core's `uniqloUrls()` and
   `zaraUrls` build (`domain/links/urls.ts`, `zaraUrls.ts`, both import nothing). Never add a route that
   takes a URL, forwards the visitor's headers, cookies or IP, or follows a redirect. It logs nothing.
-- **No face, no photo, no camera.** Body input = height + weight + body type ("Size me in
-  women's / men's clothes"), plus optional chest (full bust) / waist / hips / inseam
-  overrides and, for a women's body, an optional bra size.
+- **No face, no photo, no camera.** Body input = body type plus any of: chest (full bust) / waist / hips / inseam,
+  height, weight and, for a women's body, the sizes she wears at the body-chart shops and a bra size. On the website none
+  is required of a woman and a man gives height and weight; the phone's own form still needs both and takes no worn sizes.
+  The follow-up form's link leaves the size out at a shop whose size she told us (`BodyChartCard`).
 - **No AR, body scanning, or photo avatars yet.** Keep the mannequin behind one component
   so a 3D/SMPL renderer can replace it later — but don't build it.
 - **Body proportions come only from the fit engine; drawing is a skin on top.** Any mannequin
@@ -149,9 +153,19 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  BODYSUIT / POLO only, sleeve from the name else the numbers (≥ 45 cm long, < 30 short, between
                  short + "Mid-length"), same FetchedProduct as Uniqlo; isMissingZaraGuide: Zara's no-guide 404),
                  __fixtures__/ (real Uniqlo and Zara responses; the Uniqlo details one byte for byte). No fetch, no React.
+    sizes/       what she told us → her size at each shop. record.ts (BodyRecord: any detail may be missing; WornSize = shop,
+                 kind, label, fit, kept as she gave it; SHOP_ORDER, pageChart (Oh Polly's letters), usableWorn, tellSize,
+                 forgetSize, fullBody: the phone's body, or null), shopBody.ts (bust / waist / hips, each from its best source:
+                 tape → sizes she wears → bra size → height + weight; worn sizes count 80 % when height + weight are there,
+                 never for the waist; `apart`: two shops over 10 cm apart), shopSize.ts (chartAnswer, missingNeed,
+                 decidingPart: a waist decides only when typed; shopSize: a row on Your size), bodyModel.ts (bodyModel: the
+                 fit engine's body, or null; modelNeeds: the height, or height and weight, to ask for)
   ui-logic/      the UI's pure helpers, kept at their app/src/ui sub-paths
-    screens/     bodyForm.ts, bodyText.ts (Your size wording, shared by web and phone), bodyFieldErrors.ts (per-field checks shown on blur), bodyPreview.ts
-                 (a typical body until height + weight are valid), anchorForm.ts
+    screens/     yourSize.ts (the website's Your size: which kind and shop are on show, what a tap or a number does, its headline and
+                 rows; askMissing, hasSizes), recordForm.ts (a BodyRecord ↔ form text, one field at a time: withField; inUnits:
+                 other units read from the record, so no number drifts), bodyForm.ts, bodyText.ts (the phone's Your size wording; the
+                 web takes its field labels), bodyFieldErrors.ts (per-field checks shown on blur), bodyPreview.ts (a typical body
+                 until height + weight are valid; the phone's mannequin lab), anchorForm.ts
     components/  Mannequin/ (geometry.ts, topShape.ts, templates/pants.ts + skirt.ts + jacket.ts + dress.ts + leggings.ts,
                  photoWarp.ts, view.ts: Front/Back is a drawing option only — same body, same fit, same pins;
                  heads.ts: cloud / peach / bunny head layout), Stamp/stampGlyphs.ts (generated by
@@ -176,6 +190,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
     fitText.ts   all user-facing fit wording (and isJustRight: when the ちょうど stamp shows), incl.
                  reliabilityText / reliabilityAction and whyLine ("M gives you 8 cm of room at the
                  chest; L gives 14 cm.", DECIDING_ZONE per template); catalogueText.ts;
+    sizeTrust.ts how sure a body-chart size is and what it rests on (sizeTrust; ownSizeTrust: the size she wears there), at most fair
     reliability.ts  reliability(fit, garment, { hasFitReference }) -> good | fair | rough + reason
                  (RELIABILITY_RULES: a first guess until the fit test);
                  closetText.ts (outfitLine, shared by the web Closet and the phone's)
@@ -190,23 +205,31 @@ app/src/
                  useLinkCheck.ts (parse, dispatch by brand, fetch, store;
                  the stored lists come from App, which keeps them and builds the one ready list)
   ui/            React (app icons and favicon: app/public/, made by npm run icons)
-    screens/     Check + check/ (ResultCard: Uniqlo and Zara; BodyChartCard + BetterFits: the body-chart brands; where the
-                 site opens without brand products),
-                 BodyScreen (input), AnchorScreen (fit reference), FittingRoom (browse + size + fit),
+    screens/     Check + check/ (ResultCard: Uniqlo and Zara; BodyChartCard + BetterFits: the body-chart brands),
+                 YourSize (where a first visit opens: bust / waist / hips and the six shops), HeightPage (height, weight, then bra
+                 size and inseam), MensForm (Your size for men) + yourSize/ (ShopRow, GirthFields, BodyFields, BodyExtras: fit
+                 reference, About, Test mode; useBodyForm: a form's text and the record it makes, useGirths, useTypedGirths:
+                 when a typed girth is saved), AnchorScreen (fit reference), FittingRoom (browse + size + fit),
                  FitTestPanel (Test mode), measured/ (Test mode: MeasuredPanel, MeasuredSheet, measuredForm.ts),
                  ForYou (the feed grid; the phone's Discover still swipes), ItemPage (one piece, size by size), Closet + closet/ (Liked, Folders, Outfits tabs)
     components/  Mannequin/ (Mannequin.tsx: the SVG; MascotHead.tsx: the fit-reactive face, a skin laid out
                  from g.head; skin.test.tsx checks the body and garments are identical under every head),
                  Stamp/ (the ちょうど seal, useStampDrop), FeedCard + HangTag, SizeTabs, SizeTape,
-                 BrandFit (a brand piece's tabs, tape, sentence and trust line: the item page and Check),
+                 BrandFit (a brand piece's tabs, tape, sentence and trust line: the item page and Check; `brandTrust` is null when a
+                 measurement is missing),
+                 AskMissing (in place of a brand piece's size: her size at a shop or the measurement it needs), AskHeight ("How tall are
+                 you?", where clothes would be fitted),
                  ForLess ("Similar for less" tiles: the item page and Check),
                  FitAnswer ("M fits you", verdict line, why-line in cm, reliability line over the stage),
                  GarmentIcon (card picture: photo or flat drawing),
                  GarmentCarousel, GarmentBadge, SizePicker, FitReadout, FitSheet, Sheet (<dialog>), TabBar, NameForm,
-                 AboutSheet (from the body screen and the Closet header),
+                 AboutSheet (from Your size, its height page and men's form, and the Closet header),
                  ConfirmButton, TapeScale, SegmentedControl, NumberInput
-    state/       usePersistentState (localStorage), useCloset.ts, useSavedProducts.ts, useBackStack.ts (what's on show, one history entry per opened screen),
-                 useScreenScroll.ts (each screen starts at its top; Back from an item page returns to the tile that opened it)
+    state/       usePersistentState (localStorage), useCloset.ts, useSavedProducts.ts, useBackStack.ts (what's on show, one history entry per opened screen; every
+                 move leaves the field first, so a waiting number is saved; startOver: Forward can't bring the closed screens back),
+                 useScreenScroll.ts (each screen starts at its top, on its title when the button used is gone; Back from an item page
+                 returns to the tile that opened it), typing.ts (when a typed number counts: usePause, 700 ms, never under a press;
+                 useAfterPress, numberText, leaveField)
     motion.ts    the figure's hop when the stamp lands (translate only)
     focus.ts     refocus after a remount without a tap-drawn ring (`[data-pointer-focus]`)
     analytics.ts track(event): the fixed GoatCounter events, once per session; a no-op without it
@@ -240,7 +263,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  expo-sharing's sheet; a cancel says nothing, no sharing says so),
                  dev/mannequin.tsx (the mannequin lab; redirects to /fitting-room unless __DEV__, so never in a store
                  build; the Fitting room shows its button in development only).
-                 (tabs)/check.tsx is the Check tab ("What size should I buy?": paste a Uniqlo US or Zara US link,
+                 (tabs)/check.tsx is the Check tab (paste a Uniqlo US or Zara US link,
                  useLinkCheck; "Try it on" wears it and pushes /fitting-room; "Open at Uniqlo / Zara" in
                  expo-web-browser). fitting-room.tsx is the Fitting room, pushed over the tabs (not a tab) with a
                  Back button (back, else home `/`); anything that means it goes to `/fitting-room`. (tabs)/discover.tsx is Discover: native tabs all
@@ -481,8 +504,8 @@ or `app/`. The UI only calls their public functions.
   (`zoneName`, `describeZone`, `summarize`, `measureHintText`; `GarmentFit.bodyType`).
 
 ## Body estimates (source of truth is `domain/body/`)
-- `bodyType: "womens" | "mens"` on the body input. A new visitor's form starts on women's
-  (`EMPTY_FORM`) and in ft/lb (`DEFAULT_UNITS`); anything stored wins. v1 bodies were men's.
+- `bodyType: "womens" | "mens"` on the body input. A new visitor starts on women's
+  (`NEW_RECORD` in `App.tsx`; the phone's `EMPTY_FORM`) and in ft/lb (`DEFAULT_UNITS`); anything stored wins. v1 bodies were men's.
 - Men's girths: power law from an ANSUR II-rounded reference body (unchanged since v1).
 - Women's bust, waist, hips and inseam: least-squares on height and weight over the ANSUR II
   female public data (1,986 women), each coefficient cited with R² and residual SD in
@@ -490,6 +513,10 @@ or `app/`. The UI only calls their public functions.
 - Bust, best first: measured full bust → bra size (band + cup inches, A = 1; US and UK letters
   differ after D) → height + weight. A bra-size bust stays "estimated" (`BodyModel.bra`) with
   its own spread (`BRA_BUST_SD_CM`).
+- With a `BodyRecord` (`bodyModel`), her worn sizes come before the bra size for the bust, and before height + weight for
+  the hips. A woman's missing weight is worked back from her bust and hips, taped or worn; it's never shown, stored or used
+  on a shop's chart. Those numbers stay "estimated", and `BodyModel.basis` (`EstimateBasis`) says what each rests on when it
+  isn't height + weight; zones carry it as `bodyBasis`, and `estimatesNote` (`fitText.ts`) words it in both fit readouts.
 - A cup above C widens the torso-length spread (`CUP_TORSO_SD_CM_PER_IN`) — an assumption,
   never a shift in the length itself.
 - Leg keys (pants; estimated only, none can be entered yet): thigh, knee (just above it), calf,
@@ -532,11 +559,12 @@ or `app/`. The UI only calls their public functions.
   `formatPercent` and the odds stay for Test mode and `npm run fit:report`.
 - Reliability (`ui-logic/reliability.ts`, wording in `fitText.ts`): **rough** for a placeholder, when
   a non-optional zone of this size compares an estimated garment number (`garmentOrigin:
-  'estimated'`), for an unscored grade, or when half the size's needed zones can't be checked — the
+  'estimated'`), for an unscored grade, when half the size's needed zones can't be checked, or
+  when a needed girth is known only through a worked-back weight (`worked-out-weight`) — the
   grade `estimated` alone doesn't make it rough (Gildan 18500's estimated hem band is optional);
   **good** with a verified / charted grade and every needed girth typed in (or a top's chest covered
   by an anchor tee); **fair** otherwise, naming the first estimated girth with an "Add your
-  measurement" link to Edit body, or "a few of this garment's numbers are estimated" (`estimated-extras`). Shown as FitAnswer's last line and at the top of Fit details; estimated body numbers there
+  measurement" link to Your size, or "a few of this garment's numbers are estimated" (`estimated-extras`). Shown as FitAnswer's last line and at the top of Fit details; estimated body numbers there
   carry `ESTIMATED_MARK`. The rules are a first guess (`RELIABILITY_RULES`) until the fit test.
 - Why-line (`whyLine` in `fitText.ts`, web Fitting room and the phone's Check tab): the deciding girth (`DECIDING_ZONE`:
   chest for tops / knits / jackets / dresses, waist for bottoms) for this size and the next size up
@@ -686,8 +714,8 @@ needs them).
 
 ## Fit test sessions (closet sessions, laptop only)
 Test mode exists only under `npm run dev`; the live site never has it.
-1. From `app/`: `npm run dev`, open http://localhost:5173, enter a body, then Edit body → switch on
-   **Test mode**. Go to the Fitting room (For you → a drawn garment → Try it in the fitting room).
+1. From `app/`: `npm run dev`, open http://localhost:5173, enter a body with height and weight, then switch on
+   **Test mode** at the foot of Your size → Add height, weight or bra size (men's: of the form, once saved). Go to the Fitting room (For you → a drawn garment → Try it in the fitting room).
 2. Measure the tester's own piece **laid flat**, exactly as each field's hint says (the fit-test
    gate assumes it matches a brand chart's method). **Add a measured garment** (Measured garments
    panel): tester (e.g. T01), piece (next free number), type, sizing, the size on the tag, stretch,
@@ -702,7 +730,7 @@ Test mode exists only under `npm run dev`; the live site never has it.
    there are photos and permission). Delete a piece with Delete (asks "Delete T01 · piece 2?"); no
    editing: delete and re-add.
 5. **Start next tester** clears the body, fit style and fit reference (measured garments and results
-   stay), so each tester enters their own body.
+   stay) and opens the first look, so each tester enters their own body.
 
 ## Link-fit test page (laptop only, `npm run dev`)
 A private experiment, never on the live site or the phone: `/dev/link-fit` reads almost any brand's
@@ -758,9 +786,10 @@ product link for a top and draws that shirt's own photo on the mannequin at ever
   (`ui/devTools.ts`; the panel and its switch are guarded by `import.meta.env.DEV` where drawn).
 - local-only photos are never warped and are deleted from `dist/`; `dist:check` fails if one ships.
 Logic that can be pure (geometry, form parsing, wording) lives in its own `.ts` file with
-tests; components stay thin. localStorage keys are versioned (`choudo.body.v2`): bump the
+tests; components stay thin. localStorage keys are versioned (`choudo.body.v3`): bump the
 version when a stored shape changes, and move old data in `ui-logic/state/migrate.ts` (runs once at
-start-up). Keys today: `body` (v2: `bodyType`, optional `braSize`), `units`, `outfit` (v3, fitting
+start-up). Keys today: `body` (v3, a `BodyRecord`: `bodyType`, and optional height, weight,
+overrides and `worn` sizes; a v2 body moves over as it is), `units`, `outfit` (v3, fitting
 room: top, bottom, `outerId/outerSize` (a jacket slot never filled by default) and
 `onepieceId/onepieceSize` (a dress: top and bottom stay null while it's worn)), `swipes` (one
 `{garmentId, sizeShown, liked, at}` per garment), `folders`, `outfits` (v3, saved, with the jacket and dress slots), `anchor` (tee the user likes), `fitStyle`, `catalogue` (`matching` | `all`),
@@ -787,15 +816,19 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   worn; it opens on Dress when one is worn). A dress takes the place of the top and bottom; a top
   or bottom takes it off. A worn jacket's sizes, odds, hint and fit sheet are worked out over the
   top or dress, and its readout says "With your hoodie under it" plus layer notes.
-- Navigation is a bottom `TabBar` (For you / Check a link / Saved / Your size, which opens the body screen)
-  with plain state in `App.tsx`. The app opens on For you when it has brand products (`openingTab`: dev, Test
-  mode or `BRAND_FEED_ON_WEB`), else on Check. The Fitting room opens from a garment or a saved outfit, and its
+- Navigation is a bottom `TabBar` (For you / Check a link / Saved / Your size)
+  with plain state in `App.tsx`. The site opens on Your size, or on For you once she has sizes and it has brand products
+  (`openingTab`: dev, Test mode or `BRAND_FEED_ON_WEB`); no tab bar until the first sizes. The Fitting room opens from a garment or a saved outfit, and its
   Back returns there; the fitting-room outfit, the
   closet data and the fetched list live in `App` so any screen can put clothes on the mannequin.
-  The browser's own Back closes the open screen (item page, Fitting room, Your size, fit reference) and leaves
+  The browser's own Back closes the open screen (item page, Fitting room, height page, men's form, Your size from a link, fit reference) and leaves
   the site only from a main tab: open and close screens through `useBackStack`, which never changes the URL.
   Garments from links come first in the Fitting room (tagged "From your link") and the Closet;
   the For you feed is the catalogue's, as on the phone.
+- **Your size (website; the phone keeps its own form).** Three numbers and six shops: a number typed or a size tapped (then
+  just right / a bit tight / a bit loose) fills in the rest, estimates marked "est.". A kind it can't size asks for what's
+  missing. Men get one form, saved with Save. Every field that takes a body number shares one rule: half-typed or wrong text
+  is never saved, an emptied field counts only once it's left, and a number she didn't type is never rewritten.
 - For you's cards: `ui-logic/feedCard.ts` picks the hang tag's size (only one you can buy), one fit line and
   one confidence word. 24 show at a time. A garment's tag, here, on its item page and in Check a link, is `yourSize`
   (fitText.ts): none when every size is a bad fit.
