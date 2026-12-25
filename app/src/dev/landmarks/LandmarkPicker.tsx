@@ -12,13 +12,14 @@ import { findGarment } from '@choudo/core/domain/garments';
 import type { Garment, GarmentImage, LandmarkName, PhotoSide } from '@choudo/core/domain/garments/types';
 import { pantsLandmarks, templateOf, topLandmarks } from '@choudo/core/domain/garments/categories';
 import { validateImage } from '@choudo/core/domain/garments/validate';
+import { fullBody } from '@choudo/core/domain/sizes';
 import { licenceForSave } from './seedWrite';
 import { bodyGeometry } from '@choudo/core/ui-logic/components/Mannequin/geometry';
 import { Mannequin } from '../../ui/components/Mannequin/Mannequin';
 import { foldedPieces, warpPantsPieces, warpPieces } from '@choudo/core/ui-logic/components/Mannequin/photoWarp';
 import { pantsShape } from '@choudo/core/ui-logic/components/Mannequin/templates/pants';
 import { topShape } from '@choudo/core/ui-logic/components/Mannequin/topShape';
-import { STORAGE_KEYS, isStoredBody } from '@choudo/core/ui-logic/state/stored';
+import { STORAGE_KEYS, isBodyRecord } from '@choudo/core/ui-logic/state/stored';
 import { PICKER_KITS, foldWarning, kitFor, nextPoint, previewSizes, type PickerKit } from './pickerModel';
 import { formatImage } from './seedWrite';
 import { alphaMask, insetMask, suggestLandmarks, suggestPantsLandmarks, type XY } from './suggest';
@@ -40,7 +41,7 @@ const DEFAULT_BODY: BodyInput = { heightCm: 176, weightKg: 78, bodyType: 'mens' 
 function storedBody(): BodyInput {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(STORAGE_KEYS.body) ?? 'null');
-    return v && isStoredBody(v) ? v : DEFAULT_BODY;
+    return (isBodyRecord(v) ? fullBody(v) : null) ?? DEFAULT_BODY;
   } catch {
     return DEFAULT_BODY;
   }

@@ -16,9 +16,12 @@ export type StorageLike = {
   removeItem(key: string): void;
 };
 
-/** Keys from before v2. They only ever existed under the old app name. */
+/** Keys from older versions. The first v1 ones only ever existed under the old app name. */
 export const LEGACY_KEYS = {
   bodyV1: 'nimbus.body.v1',
+  /** A full body, before any detail could be missing, under both app names (the rename only moves current keys). */
+  bodyV2: 'choudo.body.v2',
+  bodyV2Old: 'nimbus.body.v2',
   fitTestsV1: 'nimbus.fitTests.v1',
   fitTestsV2: 'choudo.fitTests.v2',
   /** v2 under the app's old name, from before the rename (the rename only moves current keys). */
@@ -39,7 +42,7 @@ export const LEGACY_KEYS = {
 export const OLD_PREFIX = 'nimbus.';
 export const PREFIX = 'choudo.';
 
-/** The pre-rename name of a current key: "choudo.body.v2" -> "nimbus.body.v2". */
+/** The pre-rename name of a current key: "choudo.units.v1" -> "nimbus.units.v1". */
 export const oldNameOf = (key: string): string => OLD_PREFIX + key.slice(PREFIX.length);
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -55,6 +58,9 @@ export function migrateBodyV1(v: unknown): BodyInput | null {
   const next = { ...rest, bodyType: sizing === 'womens' ? 'womens' : 'mens' };
   return isStoredBody(next) && next !== null ? (next as BodyInput) : null;
 }
+
+/** A v2 body, which already is a v3 record. Null when it isn't a usable body. */
+const migrateBodyV2 = (v: unknown): BodyInput | null => (isStoredBody(v) ? v : null);
 
 /** v1 fit-test records, with each prediction's body moved to v2, then on to v3. Records that still don't fit are dropped. */
 export function migrateFitTestsV1(v: unknown): FitTestRecord[] {
@@ -156,8 +162,10 @@ export function migrateStorage(given?: StorageLike): void {
     if (!storage) return;
     // Rename first, so a current-version key beats a v1 one, as it did before the rename.
     migrateAppRename(storage);
-    move(storage, LEGACY_KEYS.bodyV1, STORAGE_KEYS.body, migrateBodyV1);
     // Newest first: move() never overwrites, so the most recent data wins.
+    move(storage, LEGACY_KEYS.bodyV2, STORAGE_KEYS.body, migrateBodyV2);
+    move(storage, LEGACY_KEYS.bodyV2Old, STORAGE_KEYS.body, migrateBodyV2);
+    move(storage, LEGACY_KEYS.bodyV1, STORAGE_KEYS.body, migrateBodyV1);
     move(storage, LEGACY_KEYS.fitTestsV2, STORAGE_KEYS.fitTests, migrateFitTestsV2);
     move(storage, LEGACY_KEYS.fitTestsV2Old, STORAGE_KEYS.fitTests, migrateFitTestsV2);
     move(storage, LEGACY_KEYS.fitTestsV1, STORAGE_KEYS.fitTests, migrateFitTestsV1);

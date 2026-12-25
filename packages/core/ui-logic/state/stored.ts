@@ -3,15 +3,19 @@
  * back. Bump a key's version when its shape changes.
  */
 
-import { validateBodyInput, type BodyInput } from '../../domain/body';
+import { INPUT_LIMITS, validateBodyInput, type BodyInput } from '../../domain/body';
 import { FIT_STYLES, validateMeasuredAnchor, type Anchor, type FitStyle } from '../../domain/fit';
 import { CATALOGUE_SCOPES, type CatalogueScope, type SeedGarment } from '../../domain/garments';
 import type { FetchedProduct } from '../../domain/links';
+import type { BodyRecord } from '../../domain/sizes';
 import { RELIABILITY_LEVELS, RELIABILITY_REASONS, type ReliabilityLevel, type ReliabilityReason } from '../reliability';
 
 export const STORAGE_KEYS = {
-  /** v2: `sizing` became `bodyType`, plus an optional bra size (migrate.ts moves v1 over). */
-  body: 'choudo.body.v2',
+  /**
+   * v3: a BodyRecord, where any detail but `bodyType` may be missing, plus the sizes she wears.
+   * v2 was a full body (`sizing` became `bodyType`, an optional bra size). migrate.ts moves older ones over.
+   */
+  body: 'choudo.body.v3',
   units: 'choudo.units.v1',
   /** v3: a dress slot (onepieceId, onepieceSize); v2 added the jacket slot. migrate.ts moves older ones over. */
   outfit: 'choudo.outfit.v3',
@@ -223,14 +227,25 @@ function isBraSize(v: unknown): boolean {
   return isRecord(v) && typeof v.band === 'number' && typeof v.cup === 'string' && (v.system === 'us' || v.system === 'uk');
 }
 
-export function isStoredBody(v: unknown): v is BodyInput | null {
+/**
+ * The saved record: any detail but the body type may be missing; the numbers it has must be plausible.
+ * Any `worn` list reads: `usableWorn` checks each entry when it's used, so one bad size never loses the rest.
+ */
+export function isBodyRecord(v: unknown): v is BodyRecord | null {
   if (v === null) return true;
   if (!isRecord(v)) return false;
-  if (typeof v.heightCm !== 'number' || typeof v.weightKg !== 'number') return false;
   if (v.bodyType !== 'mens' && v.bodyType !== 'womens') return false;
+  if (v.worn !== undefined && !Array.isArray(v.worn)) return false;
   if (v.overrides !== undefined && !isRecord(v.overrides)) return false;
   if (isRecord(v.overrides) && v.overrides.braSize !== undefined && !isBraSize(v.overrides.braSize)) return false;
-  return validateBodyInput(v as unknown as BodyInput).length === 0;
+  // A missing height or weight is fine here, so a plausible one stands in for the check.
+  const { heightCm = INPUT_LIMITS.heightCm.min, weightKg = INPUT_LIMITS.weightKg.min } = v;
+  return validateBodyInput({ ...v, heightCm, weightKg } as BodyInput).length === 0;
+}
+
+/** A full body, height and weight included. */
+export function isStoredBody(v: unknown): v is BodyInput | null {
+  return isBodyRecord(v) && (v === null || (v.heightCm !== undefined && v.weightKg !== undefined));
 }
 
 export const isUnitSystem = (v: unknown): v is UnitSystem => v === 'metric' || v === 'imperial';

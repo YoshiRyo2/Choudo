@@ -58,6 +58,27 @@ describe('the mascot head choice', () => {
   });
 });
 
+describe('the saved record', () => {
+  const store = (record: object) => localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(record));
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('still asks for a height and weight when either is missing', () => {
+    store({ bodyType: 'womens', heightCm: 165 });
+    render(<App />);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.getByLabelText('Weight')).toBeTruthy();
+  });
+
+  it('keeps a full body whose worn sizes are damaged', () => {
+    store({ heightCm: 165, weightKg: 62, bodyType: 'womens', worn: [null, 'M'] });
+    render(<App />);
+    expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('For you');
+  });
+});
+
 describe('getting around', () => {
   beforeEach(() => {
     localStorage.clear();

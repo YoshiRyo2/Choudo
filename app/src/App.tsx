@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec, type Anchor, type FitStyle } from '@choudo/core/domain/fit';
 import { findGarment, GARMENTS, publicGarments, type CatalogueScope, type Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import { fullBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import { MascotHeadContext } from './ui/components/Mannequin/MascotHead';
 import { BRAND_PRODUCTS } from './links/brandFeed';
@@ -35,6 +36,7 @@ import {
   DEFAULT_UNITS,
   EMPTY_OUTFIT,
   isAnchor,
+  isBodyRecord,
   isBoolean,
   isCatalogueScope,
   isFetchedList,
@@ -42,7 +44,6 @@ import {
   isFitTestList,
   isHeadKind,
   isOutfit,
-  isStoredBody,
   isStringList,
   isUnitSystem,
   STORAGE_KEYS,
@@ -89,7 +90,8 @@ const TAB_EVENTS: Record<Tab, TrackEvent> = {
 };
 
 function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: HeadKind) => void }) {
-  const [body, setBody] = usePersistentState<BodyInput | null>(STORAGE_KEYS.body, null, isStoredBody);
+  const [record, setBody] = usePersistentState<BodyRecord | null>(STORAGE_KEYS.body, null, isBodyRecord);
+  const body = useMemo(() => fullBody(record), [record]);
   const [units, setUnits] = usePersistentState<UnitSystem>(STORAGE_KEYS.units, DEFAULT_UNITS, isUnitSystem);
   const [outfit, setOutfit] = usePersistentState<Outfit>(STORAGE_KEYS.outfit, EMPTY_OUTFIT, isOutfit);
   const [anchor, setAnchor] = usePersistentState<Anchor | null>(STORAGE_KEYS.anchor, null, isAnchor);
