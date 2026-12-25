@@ -27,9 +27,9 @@ export function AboutSheet({ onClose }: { onClose: () => void }) {
           what you check. Zara links work in the iPhone app for now.
         </p>
         <p>
-          The waitlist and the “how it fits” follow-up are Google Forms that open in a new tab. Nothing goes to
-          Google until you send the form; the follow-up comes filled in with only the product’s link and the size
-          Choudo suggested. At a shop whose size you told us, the size is left out.
+          The waitlist and the “how it fits” follow-up are Google Forms that open in a new tab. Opening the
+          follow-up passes Google only the product’s link and the size Choudo suggested; nothing else goes there
+          until you send the form. At a shop whose size you told us, the size is left out.
         </p>
         <p>
           We count anonymous visits, and which screens are opened, with GoatCounter. When a link is from a shop

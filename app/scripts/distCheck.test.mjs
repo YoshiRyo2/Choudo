@@ -168,10 +168,10 @@ describe('distProblems', () => {
 
 describe('distProblems: link previews', () => {
   const siteUrl = 'https://trychoudo.com/';
-  const tags = `<meta name="description" content="Paste a clothing link, get the size to buy and why." />
+  const tags = `<meta name="description" content="Enter your bust, waist and hips, or a size you already wear, and see your size at each shop." />
 <meta property="og:type" content="website" />
-<meta property="og:title" content="Choudo: what size should I buy?" />
-<meta property="og:description" content="Paste a clothing link, get the size to buy and why." />
+<meta property="og:title" content="Choudo: know your size before you buy" />
+<meta property="og:description" content="Enter your bust, waist and hips, or a size you already wear, and see your size at each shop." />
 <meta property="og:url" content="https://trychoudo.com/" />
 <meta property="og:image" content="https://trychoudo.com/og-image.png" />
 <meta name="twitter:card" content="summary_large_image" />`;
