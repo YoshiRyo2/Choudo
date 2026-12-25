@@ -296,6 +296,32 @@ describe('a number that’s out of range', () => {
     expect(document.activeElement).toBe(field('Bust'));
     expect(title()).toBe('Your size, shop by shop.');
   });
+
+  it('keeps and saves every number that must be cm, from one tap', () => {
+    const { onChange, onUnitsChange } = open();
+    enter('Bust', '90');
+    enter('Waist', '75');
+    enter('Hips', '98');
+    expect(screen.getAllByRole('alert')).toHaveLength(3);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Use cm' })[1]!);
+    expect(onUnitsChange.mock.calls).toEqual([['metric']]);
+    expect((['Bust', 'Waist', 'Hips'] as const).map((name) => field(name).value)).toEqual(['90', '75', '98']);
+    expect(onChange.mock.lastCall![0]).toEqual({ ...NEW, overrides: { chestCm: 90, waistCm: 75, hipsCm: 98 } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.activeElement).toBe(field('Waist'));
+  });
+
+  it('converts only what was right in inches, and leaves a number that’s wrong in both as typed', () => {
+    const { onChange } = open();
+    enter('Bust', '34.5');
+    tap('Bottoms');
+    enter('Waist', '75');
+    enter('Hips', '300');
+    tap('Use cm');
+    expect((['Bust', 'Waist', 'Hips'] as const).map((name) => field(name).value)).toEqual(['87.6', '75', '300']);
+    expect(onChange.mock.lastCall![0]).toEqual({ ...NEW, overrides: { chestCm: 34.5 * 2.54, waistCm: 75 } });
+    expect(screen.getByRole('alert').textContent).toBe('Hips should be 60–180 cm.');
+  });
 });
 
 describe('with sizes', () => {

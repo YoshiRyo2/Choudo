@@ -82,17 +82,22 @@ export function GirthFields({ record, body, units, onSave, onUseCm }: GirthField
     save(girth, form, true);
   }
 
-  const inCm = (field: Girth['field']): BodyForm => {
+  /** The form in cm. Only a number that's right in inches is converted: any other stays as she typed it. */
+  function inCm(): BodyForm {
     const metric = switchUnits(form, 'metric');
-    return { ...metric, overrides: { ...metric.overrides, [field]: form.overrides[field] } };
-  };
-  function useCm(girth: Girth, next: BodyForm) {
+    const overrides = { ...metric.overrides };
+    for (const { field } of GIRTHS) if (errors[field]) overrides[field] = form.overrides[field];
+    return { ...metric, overrides };
+  }
+  function useCm(tapped: Girth, next: BodyForm) {
+    const stillWrong = fieldErrors(next);
+    const fixed = GIRTHS.filter(({ field }) => errors[field] && !stillWrong[field]);
     setForm(next);
-    setRevealed((r) => forgetIfFixed(r, girth.field, fieldErrors(next)));
+    setRevealed((r) => fixed.reduce((left, { field }) => forgetIfFixed(left, field, stillWrong), r));
     onUseCm!();
-    save(girth, next, true);
+    for (const girth of fixed) save(girth, next, true);
     // The button goes; the number stays in hand.
-    inputs.current[girth.field]?.focus();
+    inputs.current[tapped.field]?.focus();
   }
 
   const unit = units === 'metric' ? 'cm' : 'in';
@@ -132,7 +137,7 @@ export function GirthFields({ record, body, units, onSave, onUseCm }: GirthField
       {GIRTHS.map((girth) => {
         const { field } = girth;
         if (!shown[field]) return null;
-        const cm = units === 'imperial' && onUseCm ? inCm(field) : null;
+        const cm = units === 'imperial' && onUseCm ? inCm() : null;
         return (
           <div key={field} className="girths__error">
             <FieldError id={`${id}-${field}`} message={shown[field]} />
