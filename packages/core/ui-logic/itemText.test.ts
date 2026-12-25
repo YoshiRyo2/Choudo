@@ -234,7 +234,7 @@ describe('tapeMarks', () => {
 
 describe('the item page’s fixed words, one copy for the website and the phone', () => {
   it('says them as the website always has', () => {
-    expect(MEASUREMENTS_STAY).toBe('Your measurements never leave your phone.');
+    expect(MEASUREMENTS_STAY).toBe('Your measurements never leave your device.');
     expect(ALSO_FITS_YOU).toBe('Also fits you');
     expect(photoCredit('Edikted')).toBe('Photo: Edikted, shown unchanged');
     expect(forYouLine('M')).toBe('M for you');

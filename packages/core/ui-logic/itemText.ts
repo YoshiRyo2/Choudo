@@ -95,7 +95,7 @@ export function tapeMarks(answer: BodyChartAnswer, product: Pick<BrandProduct, '
 }
 
 /** Under the Shop button. */
-export const MEASUREMENTS_STAY = 'Your measurements never leave your phone.';
+export const MEASUREMENTS_STAY = 'Your measurements never leave your device.';
 
 /** The heading over other pieces in your size. */
 export const ALSO_FITS_YOU = 'Also fits you';

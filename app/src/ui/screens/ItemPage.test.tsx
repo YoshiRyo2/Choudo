@@ -130,7 +130,7 @@ describe('a brand product', () => {
     expect(screen.getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
     expect(screen.getByText('Photo: Edikted, shown unchanged')).toBeTruthy();
     expect(screen.getByText('$34.50')).toBeTruthy();
-    expect(screen.getByText('Your measurements never leave your phone.')).toBeTruthy();
+    expect(screen.getByText('Your measurements never leave your device.')).toBeTruthy();
     expect(vi.mocked(track).mock.calls).toEqual([['item-opened']]);
   });
 
