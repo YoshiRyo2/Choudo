@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import type { BodyRecord, WornSize } from '../../domain/sizes';
+import { feetInchesToCm, inToCm, lbToKg } from '../../domain/units';
+import { recordToForm, switchKeepingWrong, withField } from './recordForm';
+
+const HER: BodyRecord = { bodyType: 'womens' };
+const WORN: WornSize[] = [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }];
+
+describe('recordToForm', () => {
+  it('leaves blank what she hasn’t given', () => {
+    const form = recordToForm(HER, 'imperial');
+    expect([form.heightFt, form.heightIn, form.heightCm, form.weight, form.braSize]).toEqual(['', '', '', '', '']);
+    expect(recordToForm({ ...HER, heightCm: 165 }, 'metric')).toMatchObject({ heightCm: '165', weight: '' });
+    expect(recordToForm({ ...HER, weightKg: 60 }, 'metric')).toMatchObject({ heightCm: '', weight: '60' });
+  });
+
+  it('fills in the rest in her units', () => {
+    const record: BodyRecord = {
+      bodyType: 'mens',
+      heightCm: 177.8,
+      weightKg: 80,
+      overrides: { chestCm: 101.6, inseamCm: 81.28 },
+    };
+    expect(recordToForm(record, 'imperial')).toMatchObject({
+      heightFt: '5',
+      heightIn: '10',
+      weight: '176.4',
+      bodyType: 'mens',
+      overrides: { chest: '40', waist: '', hips: '', inseam: '32' },
+    });
+  });
+});
+
+describe('withField', () => {
+  const typed = (record: BodyRecord, patch: Partial<ReturnType<typeof recordToForm>>, units: 'metric' | 'imperial' = 'imperial') => ({
+    ...recordToForm(record, units),
+    ...patch,
+  });
+
+  it('keeps one typed field, in cm and kg, and everything else as it was', () => {
+    const record = { ...HER, weightKg: 60.123, worn: WORN };
+    expect(withField(record, typed(record, { heightFt: '5', heightIn: '5' }), 'height')).toEqual({ ...record, heightCm: feetInchesToCm(5, 5) });
+    expect(withField(HER, typed(HER, { weight: '143' }), 'weight')).toEqual({ ...HER, weightKg: lbToKg(143) });
+    const form = recordToForm(HER, 'imperial');
+    expect(withField(HER, { ...form, overrides: { ...form.overrides, inseam: '30' } }, 'inseam')).toEqual({ ...HER, overrides: { inseamCm: inToCm(30) } });
+  });
+
+  it('takes an emptied field out', () => {
+    const record: BodyRecord = { ...HER, heightCm: 165, weightKg: 60, overrides: { inseamCm: 76 } };
+    const empty = recordToForm(HER, 'metric');
+    expect(withField(record, empty, 'height')).toEqual({ ...HER, weightKg: 60, overrides: { inseamCm: 76 } });
+    expect(withField(record, empty, 'weight')).toEqual({ ...HER, heightCm: 165, overrides: { inseamCm: 76 } });
+    expect(withField(record, empty, 'inseam')).toEqual({ ...HER, heightCm: 165, weightKg: 60 });
+  });
+
+  it('never keeps a half-typed or impossible number: the last good one stays', () => {
+    const record: BodyRecord = { ...HER, weightKg: 65 };
+    expect(withField(record, typed(record, { weight: '14' }), 'weight')).toBe(record);
+    expect(withField(record, typed(record, { weight: '1.2.3' }), 'weight')).toBe(record);
+  });
+
+  it('reads a bra size with its letters', () => {
+    const form = typed(HER, { braSize: '34dd', braSystem: 'uk' });
+    expect(withField(HER, form, 'braSize')).toEqual({ ...HER, overrides: { braSize: { band: 34, cup: 'DD', system: 'uk' } } });
+    expect(withField(HER, { ...form, braSize: '34' }, 'braSize')).toBe(HER);
+    const kept = withField(HER, form, 'braSize');
+    expect(withField(kept, { ...form, braSize: '' }, 'braSize')).toEqual(HER);
+  });
+});
+
+describe('switchKeepingWrong', () => {
+  it('converts good numbers, and leaves as typed one that only makes sense in the other unit', () => {
+    const form = { ...recordToForm(HER, 'imperial'), heightFt: '165', weight: '143' };
+    expect(switchKeepingWrong(form, 'metric')).toMatchObject({ units: 'metric', heightCm: '165', weight: '64.9' });
+  });
+
+  it('does the same for a measurement and a weight, and back to feet', () => {
+    const metric = { ...recordToForm(HER, 'metric'), heightCm: '5', weight: '15' };
+    expect(switchKeepingWrong(metric, 'imperial')).toMatchObject({ heightFt: '5', heightIn: '', weight: '15' });
+    const form = recordToForm(HER, 'imperial');
+    const wide = { ...form, overrides: { ...form.overrides, chest: '101', waist: '33' } };
+    expect(switchKeepingWrong(wide, 'metric').overrides).toMatchObject({ chest: '101', waist: '83.8' });
+  });
+});

@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
-import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import { useState } from 'react';
+import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { catalogueFor, type CatalogueScope, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import type { ShopBody } from '@choudo/core/domain/sizes';
+import type { BodyRecord, ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, sizeToFind } from '@choudo/core/ui-logic/brandText';
 import { catalogueToggle, endOfMatchingFeedText } from '@choudo/core/ui-logic/catalogueText';
-import { brandFeedCard, garmentFeedCard, sizedForText } from '@choudo/core/ui-logic/feedCard';
+import { brandFeedCard, garmentFeedCard, sizedFromText } from '@choudo/core/ui-logic/feedCard';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
 import { brandProductsFor, buildFeed, categoryOf, mixFeed, outOfSizeLast } from '@choudo/core/ui-logic/state/feed';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
@@ -21,7 +21,10 @@ interface ForYouProps {
   /** Show garments for the user's body type (plus unisex), or all of them. The feed is built once per scope. */
   catalogue: CatalogueScope;
   onCatalogueChange: (scope: CatalogueScope) => void;
-  body: BodyInput;
+  /** What the garments are fitted to. */
+  model: BodyModel;
+  /** Everything she gave, for the line that says what the sizes rest on. */
+  record: BodyRecord;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -55,7 +58,8 @@ const PAGE = 24;
 export function ForYou({
   catalogue,
   onCatalogueChange,
-  body,
+  model,
+  record,
   shop,
   preference,
   units,
@@ -68,11 +72,10 @@ export function ForYou({
   onOpenCheck,
   onOpenCloset,
 }: ForYouProps) {
-  const model = useMemo(() => estimateBody(body), [body]);
   // The feed is fixed when the screen opens, so saving something doesn't reshuffle it.
   const [feed] = useState(() => {
-    const brands = brandProductsFor(brandProducts, body.bodyType, catalogue);
-    const mixed = buildFeed<Garment | BrandProduct>(mixFeed(catalogueFor(garments, body.bodyType, catalogue), brands), closet.swipes);
+    const brands = brandProductsFor(brandProducts, record.bodyType, catalogue);
+    const mixed = buildFeed<Garment | BrandProduct>(mixFeed(catalogueFor(garments, record.bodyType, catalogue), brands), closet.swipes);
     return outOfSizeLast<Garment, BrandProduct>(mixed, (product) => sizeToFind(product, shop));
   });
   const [filter, setFilter] = useState<Filter>('all');
@@ -82,7 +85,7 @@ export function ForYou({
   const matching = filter === 'all' ? feed : feed.filter((item) => categoryOf(item) === filter);
   const shown = matching.slice(0, count);
   const likedCount = shownLikes(closet.liked, [...garments, ...savedProducts]).length;
-  const scope = catalogueToggle(body.bodyType, catalogue);
+  const scope = catalogueToggle(record.bodyType, catalogue);
 
   return (
     <main className="for-you">
@@ -91,7 +94,7 @@ export function ForYou({
         <div className="for-you__bar">
           <Wordmark />
           <button type="button" className="for-you__body" onClick={onEditBody}>
-            {sizedForText(body, units)}
+            {sizedFromText(shop, record, units)}
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
               <path d="M4 20h4L19 9l-4-4L4 16z" />
             </svg>
@@ -145,7 +148,7 @@ export function ForYou({
             <h2>No more garments</h2>
             {catalogue === 'matching' ? (
               <>
-                <p>{endOfMatchingFeedText(body.bodyType)}</p>
+                <p>{endOfMatchingFeedText(record.bodyType)}</p>
                 <button type="button" className="button button--outline" onClick={() => onCatalogueChange('all')}>
                   Show all garments
                 </button>

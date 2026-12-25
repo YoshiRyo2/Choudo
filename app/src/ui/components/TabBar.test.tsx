@@ -6,9 +6,8 @@ import { openingTab, TabBar, type Tab } from './TabBar';
 
 function bar(current: Tab) {
   const onChange = vi.fn();
-  const onYourSize = vi.fn();
-  render(<TabBar current={current} onChange={onChange} onYourSize={onYourSize} />);
-  return { onChange, onYourSize };
+  render(<TabBar current={current} onChange={onChange} />);
+  return { onChange };
 }
 const current = () => screen.queryAllByRole('button', { current: 'page' }).map((b) => b.textContent);
 
@@ -27,11 +26,11 @@ it('marks none in the Fitting room', () => {
   expect(current()).toEqual([]);
 });
 
-it('Your size opens the body screen: it isn’t a tab', () => {
-  const { onChange, onYourSize } = bar('check');
+it('Your size is a tab like the others', () => {
+  const { onChange } = bar('size');
+  expect(current()).toEqual(['Your size']);
   fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
-  expect(onYourSize).toHaveBeenCalledOnce();
-  expect(onChange).not.toHaveBeenCalled();
+  expect(onChange).toHaveBeenCalledWith('size');
 });
 
 it('a tab goes to its section', () => {
@@ -40,6 +39,7 @@ it('a tab goes to its section', () => {
   expect(onChange).toHaveBeenCalledWith('closet');
 });
 
-it('opens on For you only when there are brand products', () => {
-  expect([openingTab(true), openingTab(false)]).toEqual(['discover', 'check']);
+it('opens on Your size until there are both sizes and brand products', () => {
+  const open = (hasSizes: boolean, hasBrandFeed: boolean) => openingTab({ hasSizes, hasBrandFeed });
+  expect([open(false, false), open(false, true), open(true, false), open(true, true)]).toEqual(['size', 'size', 'size', 'discover']);
 });

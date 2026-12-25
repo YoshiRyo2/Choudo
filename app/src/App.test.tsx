@@ -65,11 +65,12 @@ describe('the saved record', () => {
     sessionStorage.clear();
   });
 
-  it('still asks for a height and weight when either is missing', () => {
-    store({ bodyType: 'womens', heightCm: 165 });
+  it('a height alone is kept, and filled in when she opens the height page', () => {
+    store({ bodyType: 'womens', heightCm: 165.1 });
     render(<App />);
     expect(screen.queryByRole('navigation')).toBeNull();
-    expect(screen.getByLabelText('Weight')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use height and weight' }));
+    expect(['Feet', 'Inches', 'Pounds'].map((name) => screen.getByRole<HTMLInputElement>('textbox', { name }).value)).toEqual(['5', '5', '']);
   });
 
   it('keeps a full body whose worn sizes are damaged', () => {
@@ -162,23 +163,34 @@ describe('the browser’s own Back', () => {
     expect(hasLeftTheSite()).toBe(true);
   });
 
-  it('closes Your size', async () => {
+  it('closes Your size when a link in a tab opened it', async () => {
+    render(<App />);
+    click(/^Sized /);
+    expect(tab()).toBe('Your size');
+    await browserBack();
+    expect(tab()).toBe('For you');
+    expect(hasLeftTheSite()).toBe(false);
+  });
+
+  it('leaves the site from Your size as a main tab', async () => {
     render(<App />);
     click('Saved');
     click('Your size');
     await browserBack();
-    expect(tab()).toBe('Saved');
-    expect(hasLeftTheSite()).toBe(false);
+    expect(hasLeftTheSite()).toBe(true);
   });
 
-  it('closes the fit-reference step, then Your size', async () => {
+  it('closes the fit-reference step, the height page, then Your size', async () => {
     render(<App />);
-    click('Your size');
-    const yourSize = heading();
+    click(/^Sized /);
+    click('Add height, weight or bra size');
+    const heightPage = heading();
     click('Add a tee you like');
-    expect(heading()).not.toBe(yourSize);
+    expect(heading()).not.toBe(heightPage);
     await browserBack();
-    expect(heading()).toBe(yourSize);
+    expect(heading()).toBe(heightPage);
+    await browserBack();
+    expect(tab()).toBe('Your size');
     await browserBack();
     expect(tab()).toBe('For you');
     expect(hasLeftTheSite()).toBe(false);
@@ -195,19 +207,19 @@ describe('the browser’s own Back', () => {
 
   it('leaves the scroll to the app, which starts every screen at its top', () => {
     render(<App />);
-    click('Your size');
+    click(/^Sized /);
     expect(history.scrollRestoration).toBe('manual');
   });
 
-  it('leaves the site after Your size was cancelled or saved in the app', async () => {
+  it('leaves the site after the height page’s Back and See my sizes', async () => {
     render(<App />);
     click('Your size');
-    click('Cancel');
-    await historySettled();
-    click('Your size');
-    click('Save');
-    await historySettled();
-    expect(tab()).toBe('For you');
+    for (const leave of ['Back', 'See my sizes']) {
+      click('Add height, weight or bra size');
+      click(leave);
+      await historySettled();
+    }
+    expect(tab()).toBe('Your size');
     await browserBack();
     expect(hasLeftTheSite()).toBe(true);
   });
@@ -235,7 +247,7 @@ describe('the browser’s own Back', () => {
 
   it('leaves the site after a reload, which starts on the opening tab', async () => {
     render(<App />);
-    click('Your size');
+    click(/^Sized /);
     cleanup();
     render(<App />);
     await historySettled();
@@ -253,42 +265,38 @@ describe('a first visit', () => {
     sessionStorage.clear();
   });
 
-  it('starts on women’s clothes, in feet and pounds', () => {
+  it('starts on women’s clothes, in inches, feet and pounds', () => {
     render(<App />);
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Women’s clothes' }).checked).toBe(true);
+    expect(screen.getByRole('textbox', { name: 'Bust, in' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use height and weight' }));
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'ft, lb' }).checked).toBe(true);
     expect(screen.getByRole('textbox', { name: 'Feet' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Inches' })).toBeTruthy();
   });
 
-  it('takes cm and kg after choosing them', () => {
+  it('takes cm and kg after choosing them, on every page', () => {
     render(<App />);
     enterBody(165, 58);
-    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
+    expect(screen.getByRole('textbox', { name: 'Waist, cm' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'For you' }));
     expect(screen.getByText('Sized for 165 cm, 58 kg')).toBeTruthy();
   });
 
-  it('goes straight to the app, without the fit-reference step', () => {
+  it('shows her sizes next, without the fit-reference step', () => {
     render(<App />);
     enterBody(165, 60);
-    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
-    expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('For you');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your size, shop by shop.');
+    expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Your size');
   });
 
-  it('a bust typed on the first visit survives opening Your size and cancelling', () => {
+  it('a bust typed on the first visit survives a look at another tab', () => {
     render(<App />);
-    enterBody(165, 60);
-    const bust = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Full bust/ });
-    fireEvent.change(bust(), { target: { value: '91' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
-
+    const bust = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Bust/ });
+    fireEvent.change(bust(), { target: { value: '36' } });
+    fireEvent.blur(bust());
     fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
     fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
-    fireEvent.change(bust(), { target: { value: '120' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Saved');
-    fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
-    expect(bust().value).toBe('91');
+    expect(bust().value).toBe('36');
   });
 });
 
@@ -299,6 +307,7 @@ it('a returning visitor keeps their saved body type and units', () => {
   localStorage.setItem(STORAGE_KEYS.units, JSON.stringify('metric'));
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: 'Your size' }));
-  expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Men’s clothes' }).checked).toBe(true);
+  expect(screen.getByRole('button', { name: 'Shop women’s clothes' })).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Height, cm' }).value).toBe('176');
   expect(screen.getByRole<HTMLInputElement>('radio', { name: 'cm, kg' }).checked).toBe(true);
 });

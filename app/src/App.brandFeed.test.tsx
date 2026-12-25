@@ -357,7 +357,20 @@ it('Your size opened from an item page goes back to it', async () => {
   open('For you', { heightCm: 165, weightKg: 58, bodyType: 'womens' });
   fireEvent.click(screen.getByRole('button', { name: /Lace Top.*(Fair|Rough)/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Add your/ }));
-  expect(screen.getByRole('heading', { level: 1, name: 'Your size' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'Your size, shop by shop.' })).toBeTruthy();
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Your size');
   await browserBack();
   expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+});
+
+it('a tab picked on a Your size opened from an item page is a main tab: Back leaves', async () => {
+  await arriveAtApp();
+  open('For you', { heightCm: 165, weightKg: 58, bodyType: 'womens' });
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*(Fair|Rough)/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Add your/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  await historySettled();
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Saved');
+  await browserBack();
+  expect(hasLeftTheSite()).toBe(true);
 });

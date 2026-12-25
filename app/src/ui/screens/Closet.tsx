@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
@@ -27,7 +27,8 @@ interface Filing {
 interface ClosetProps {
   section: ClosetTab;
   onSectionChange: (section: ClosetTab) => void;
-  body: BodyInput;
+  /** What the garments are fitted to. */
+  model: BodyModel;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -47,7 +48,7 @@ interface ClosetProps {
 export function Closet({
   section: tab,
   onSectionChange: setTab,
-  body,
+  model,
   shop,
   preference,
   garments,
@@ -58,7 +59,6 @@ export function Closet({
   onWear,
   onOpenDiscover,
 }: ClosetProps) {
-  const model = useMemo(() => estimateBody(body), [body]);
   const current = useMemo(() => resolveOutfit(outfit, model, preference, garments, garments), [outfit, model, preference, garments]);
   const [filing, setFiling] = useState<Filing | null>(null);
   const [about, setAbout] = useState(false);

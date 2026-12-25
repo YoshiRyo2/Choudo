@@ -2,7 +2,7 @@
 import '../test/dom';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { BodyInput } from '@choudo/core/domain/body';
+import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { shopBody, type ShopBody } from '@choudo/core/domain/sizes';
@@ -39,7 +39,8 @@ function Feed({ products, shop = shopBody(body), onOpenCheck = () => {}, onOpenI
     <ForYou
       catalogue="matching"
       onCatalogueChange={() => {}}
-      body={body}
+      model={estimateBody(body)}
+      record={body}
       shop={shop}
       preference={preferenceSpec(null, null)}
       units="metric"

@@ -57,6 +57,12 @@ export function useBackStack<T>(first: T) {
     history.back();
     replace(place);
   };
+  /** Closes every open screen, and shows `place` as the main tab. */
+  const closeAll = (place: T) => {
+    if (depth.current > 0) history.go(-depth.current);
+    depth.current = 0;
+    replace(place);
+  };
 
-  return { here, open, replace, close };
+  return { here, open, replace, close, closeAll };
 }

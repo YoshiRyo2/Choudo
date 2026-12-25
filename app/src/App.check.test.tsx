@@ -64,7 +64,9 @@ function open(body: BodyInput | null = WOMENS) {
   if (body) store(STORAGE_KEYS.body, body);
   store(STORAGE_KEYS.units, 'metric');
   render(<App />);
-  // Opening on Check counts check-opened; the tests below look at what comes after.
+  // The site opens on Your size, which a first visit has nothing to leave for.
+  if (body) fireEvent.click(screen.getByRole('button', { name: 'Check a link' }));
+  // Opening Check counts check-opened; the tests below look at what comes after.
   vi.mocked(track).mockClear();
 }
 
@@ -107,7 +109,7 @@ afterEach(() => {
   cleanup();
 });
 
-it('opens on the Check tab with the field, the button and what it works with', () => {
+it('the Check tab has the field, the button and what it works with', () => {
   open();
   expect(screen.getByRole('heading', { level: 1, name: 'What size should I buy?' })).toBeTruthy();
   expect(field().placeholder).toBe('Paste a product link');
@@ -119,7 +121,7 @@ it('opens on the Check tab with the field, the button and what it works with', (
   expect(localStorage.getItem(STORAGE_KEYS.fetched)).toBeNull();
 });
 
-it('a first run (no body) gets the Body screen, as before', () => {
+it('a first run gets the first look, with no link field and no tab bar', () => {
   open(null);
   expect(screen.queryByRole('textbox', { name: 'Product link' })).toBeNull();
   expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();

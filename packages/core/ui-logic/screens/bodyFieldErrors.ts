@@ -39,7 +39,7 @@ const FIELD_NAME: Record<LimitKey, string> = {
 };
 
 /** A field's value in cm or kg, or undefined when it's blank (or not a number). */
-function valueOf(form: BodyForm, field: Exclude<FormField, 'braSize'>): number | undefined {
+export function valueOf(form: BodyForm, field: Exclude<FormField, 'braSize'>): number | undefined {
   const metric = form.units === 'metric';
   if (field === 'height') {
     if (metric) return parseNumber(form.heightCm);

@@ -5,7 +5,8 @@
   padding: 24px 24px 32px;
 }
 
-.your-size__wordmark {
+/* Both classes: styles.css loads after this file, and its .wordmark is bigger. */
+.your-size .your-size__wordmark {
   font-size: 1.625rem;
 }
 

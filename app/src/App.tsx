@@ -1,25 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec, type Anchor, type FitStyle } from '@choudo/core/domain/fit';
 import { findGarment, GARMENTS, publicGarments, type CatalogueScope, type Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import { fullBody, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
+import { bodyModel, fullBody, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import { MascotHeadContext } from './ui/components/Mannequin/MascotHead';
 import { BRAND_PRODUCTS } from './links/brandFeed';
 import { BRAND_FEED_ON_WEB } from './links/service';
 import { useLinkCheck } from './links/useLinkCheck';
 import { track, unsupportedEvent, type TrackEvent } from './ui/analytics';
+import { AboutSheet } from './ui/components/AboutSheet';
 import { openingTab, TabBar, type Tab } from './ui/components/TabBar';
 import { DEV_TOOLS, devToolsOn } from './ui/devTools';
 import { fitReferenceLine } from '@choudo/core/ui-logic/fitText';
 import { AnchorScreen } from './ui/screens/AnchorScreen';
-import { BodyScreen } from './ui/screens/BodyScreen';
 import { Check } from './ui/screens/Check';
 import { Closet, type ClosetTab } from './ui/screens/Closet';
 import { FittingRoom } from './ui/screens/FittingRoom';
 import { ForYou } from './ui/screens/ForYou';
+import { HeightPage } from './ui/screens/HeightPage';
 import { ItemPage } from './ui/screens/ItemPage';
+import { MensForm } from './ui/screens/MensForm';
+import { YourSize } from './ui/screens/YourSize';
+import type { BodyExtrasProps } from './ui/screens/yourSize/BodyExtras';
+import { hasSizes } from '@choudo/core/ui-logic/screens/yourSize';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
 import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
 import { findFetched, RECENT_CHECKS, readyFetched, replaceFetched, withColor } from '@choudo/core/ui-logic/state/fetched';
@@ -54,8 +58,8 @@ import {
 } from '@choudo/core/ui-logic/state/stored';
 
 /**
- * Enter your body once, then check a product link's size, or move between the fitting
- * room, the For you feed and your Closet. Everything the user enters is kept in this
+ * Say what you know of your body once on Your size, then check a product link's size, or move
+ * between the fitting room, the For you feed and your Closet. Everything the user enters is kept in this
  * browser's localStorage and never leaves the device: a pasted link's product code goes to
  * the fetch service (links/fetchUniqlo.ts; links/fetchZara.ts only with ZARA_ON_WEB) and on to the brand, nothing else. The production
  * build only counts anonymous visits and the fixed steps in ui/analytics.ts.
@@ -75,14 +79,21 @@ interface Place {
   tab: Tab;
   /** The item page on show, over the tab it was opened from. */
   item: Garment | BrandProduct | null;
-  /** The main tabs, Your size, or the fit-reference step (opened from Your size). */
-  screen: 'tabs' | 'body' | 'fit';
+  /** The main tabs, or what Your size opens: height and weight, the men's form until it's saved, the fit reference. */
+  screen: 'tabs' | 'height' | 'mens' | 'fit';
+  /** A tab opened over another: the Fitting room, or Your size from an "Add your measurement" link. */
+  over?: true;
+  /** The height page was opened from a page with sizes, to add to them. */
+  adding?: boolean;
 }
+
+/** A visitor who hasn't told us anything. */
+const NEW_RECORD: BodyRecord = { bodyType: 'womens' };
 
 const NO_BRAND_PRODUCTS: typeof BRAND_PRODUCTS = [];
 
-/** The step counted when each section is shown. */
-const TAB_EVENTS: Record<Tab, TrackEvent> = {
+/** The step counted when each section is shown. Your size has none: it counts what's done there. */
+const TAB_EVENTS: Partial<Record<Tab, TrackEvent>> = {
   check: 'check-opened',
   fitting: 'fitting-room-opened',
   discover: 'discover-opened',
@@ -90,8 +101,9 @@ const TAB_EVENTS: Record<Tab, TrackEvent> = {
 };
 
 function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: HeadKind) => void }) {
-  const [record, setBody] = usePersistentState<BodyRecord | null>(STORAGE_KEYS.body, null, isBodyRecord);
-  const body = useMemo(() => fullBody(record), [record]);
+  const [stored, setRecord] = usePersistentState<BodyRecord | null>(STORAGE_KEYS.body, null, isBodyRecord);
+  const record = stored ?? NEW_RECORD;
+  const { bodyType } = record;
   const [units, setUnits] = usePersistentState<UnitSystem>(STORAGE_KEYS.units, DEFAULT_UNITS, isUnitSystem);
   const [outfit, setOutfit] = usePersistentState<Outfit>(STORAGE_KEYS.outfit, EMPTY_OUTFIT, isOutfit);
   const [anchor, setAnchor] = usePersistentState<Anchor | null>(STORAGE_KEYS.anchor, null, isAnchor);
@@ -140,24 +152,40 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
       onBodyChart: () => track('body-chart-checked'),
     },
   );
-  const model = useMemo(() => (body ? estimateBody(body) : null), [body]);
-  const shop = useMemo(() => (body ? shopBody(body) : null), [body]);
+  // Two bodies: what the shops' charts go by, any part of which may be missing, and what the fit engine needs, or null.
+  const shop = useMemo(() => shopBody(record), [record]);
+  const model = useMemo(() => bodyModel(record), [record]);
+  const sized = hasSizes(record);
+  // The tab bar comes with the first sizes, and stays if they're taken back.
+  const [started, setStarted] = useState(sized);
+  if (sized && !started) setStarted(true);
+  const [firstVisit] = useState(!sized);
+  const [about, setAbout] = useState(false);
   const closet = useCloset();
-  const { here, open, replace, close } = useBackStack<Place>({ tab: openingTab(hasBrandFeed), item: null, screen: 'tabs' });
-  const { tab, item, screen } = here;
+  const { here, open, replace, close, closeAll } = useBackStack<Place>({
+    tab: openingTab({ hasSizes: sized, hasBrandFeed }),
+    item: null,
+    screen: 'tabs',
+  });
+  const { tab, screen } = here;
+  // Without a height an item page has nothing to show yet, so the tab under it does.
+  const item = model ? here.item : null;
   // Saved brand products the weekly update dropped: in Saved only, never in the feed or as a suggestion.
   const openProduct = item && 'chartKey' in item ? item : null;
   const unlisted = useSavedProducts({ liked: closet.liked, listed: brandProducts, open: openProduct, on: showsBrands });
   const savedProducts = useMemo(() => [...brandProducts, ...unlisted], [brandProducts, unlisted]);
   /** The Saved section on show, kept so Back from an outfit returns to it. */
   const [savedSection, setSavedSection] = useState<ClosetTab>('liked');
-  const onTabs = body !== null && screen === 'tabs';
+  const onTabs = screen === 'tabs';
   useEffect(() => {
-    if (onTabs) track(TAB_EVENTS[tab]);
+    if (onTabs && TAB_EVENTS[tab]) track(TAB_EVENTS[tab]);
   }, [onTabs, tab]);
-  const onTabsClick = useScreenScroll([onTabs, screen, tab, item], item !== null);
+  // Men's clothes have their own form in place of Your size. Saving it only changes how it's open, so it stays as it is.
+  const mens = screen === 'mens' || (onTabs && tab === 'size' && bodyType === 'mens');
+  const page = mens ? 'mens' : onTabs ? tab : screen;
+  const onTabsClick = useScreenScroll([page, item], item !== null);
 
-  if (body && screen === 'fit') {
+  if (screen === 'fit') {
     return (
       <AnchorScreen
         units={units}
@@ -173,63 +201,63 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
     );
   }
 
-  if (!body || !model || !shop || screen === 'body') {
+  const extras: BodyExtrasProps = {
+    reference: {
+      line: fitReferenceLine(anchor, fitStyle, units, findGarment),
+      isSet: anchor !== null || fitStyle !== null,
+      onChange: () => open({ ...here, screen: 'fit' }),
+      onRemove: () => {
+        setAnchor(null);
+        setFitStyle(null);
+      },
+    },
+    onAbout: () => setAbout(true),
+    testMode: DEV_TOOLS ? { on: testMode, onChange: setTestMode } : undefined,
+  };
+  const aboutSheet = about && <AboutSheet onClose={() => setAbout(false)} />;
+
+  if (screen === 'height') {
     return (
-      <BodyScreen
-        initial={body}
-        hasBrandFeed={hasBrandFeed}
-        units={units}
-        onDone={(input, u) => {
-          setBody(input);
-          setUnits(u);
-          // A first visit (or Test mode's next tester) didn't open Your size, so there's nothing to close.
-          if (screen === 'body') close();
-        }}
-        onCancel={body ? () => close() : undefined}
-        testMode={body && DEV_TOOLS ? { on: testMode, onChange: setTestMode } : undefined}
-        fitReference={
-          body
-            ? {
-                line: fitReferenceLine(anchor, fitStyle, units, findGarment),
-                isSet: anchor !== null || fitStyle !== null,
-                onChange: (input, u) => {
-                  // Keep what was typed on the body form before leaving it.
-                  if (input) {
-                    setBody(input);
-                    setUnits(u);
-                  }
-                  open({ ...here, screen: 'fit' });
-                },
-                onRemove: () => {
-                  setAnchor(null);
-                  setFitStyle(null);
-                },
-              }
-            : undefined
-        }
-      />
+      <>
+        <HeightPage
+          record={record}
+          units={units}
+          adding={here.adding === true}
+          onChange={setRecord}
+          onUnitsChange={setUnits}
+          onDone={() => close()}
+          // In its place, so Back from the men's form goes to Your size.
+          onMens={() => replace({ ...here, screen: 'mens' })}
+          extras={extras}
+        />
+        {aboutSheet}
+      </>
     );
   }
 
-  const candidates = brandProductsFor(brandProducts, body.bodyType, catalogue);
-  const editBody = () => open({ ...here, screen: 'body' });
-  /** The Fitting room opens over a tab, so picking a tab there closes it. */
-  const goToTab = (next: Tab) => (tab === 'fitting' ? close : replace)({ ...here, tab: next });
+  const candidates = brandProductsFor(brandProducts, bodyType, catalogue);
+  const editBody = () => open({ tab: 'size', item: null, screen: 'tabs', over: true });
+  /** Picking a tab closes whatever this one was opened over. */
+  const goToTab = (next: Tab) => {
+    if (next !== tab) (here.over ? closeAll : replace)({ tab: next, item: null, screen: 'tabs' });
+  };
   /** A piece an item page suggests takes its place: Back goes to the tab. */
   const openItem = (next: Garment | BrandProduct) => (item ? replace : open)({ ...here, item: next });
   /** Put an outfit on the mannequin and go and look at it. */
   const wear = (next: Outfit) => {
     setOutfit(next);
-    (item ? replace : open)({ ...here, item: null, tab: 'fitting' });
+    (item ? replace : open)({ tab: 'fitting', item: null, screen: 'tabs', over: true });
   };
   const tryOn = (garment: Garment, size: string) => wear(wearGarment(outfit, garment, size));
   // The result as the rest of the app has it (the one ready list), once it's stored; the check's own copy until then.
   const checkedId = link.state.kind === 'result' ? link.state.fetched.garment.id : null;
   const checked = checkedId ? fetched.find((f) => f.garment.id === checkedId) : undefined;
 
+  const hasTabBar = started && onTabs;
+
   return (
     <FitFeedbackProvider>
-      {item && (
+      {item && model && (
         <ItemPage
           key={item.id}
           item={item}
@@ -249,8 +277,36 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
         />
       )}
       {/* Kept while an item is open, so Back finds it as it was. */}
-      <div className="app-shell" hidden={item !== null} onClickCapture={onTabsClick}>
-        {tab === 'check' && (
+      <div className={hasTabBar ? 'app-shell' : undefined} hidden={item !== null} onClickCapture={onTabsClick}>
+        {page === 'mens' && (
+          <MensForm
+            record={record}
+            units={units}
+            onSave={(next) => {
+              setRecord(next);
+              if (screen === 'mens') close();
+            }}
+            onUnitsChange={setUnits}
+            onWomens={(next) => {
+              setRecord(next);
+              if (screen === 'mens') close();
+            }}
+            extras={extras}
+          />
+        )}
+        {/* It reads the record when it's created. Whatever replaces the record does so while this isn't on show. */}
+        {page === 'size' && (
+          <YourSize
+            record={record}
+            units={units}
+            onChange={setRecord}
+            onUnitsChange={setUnits}
+            onHeight={() => open({ ...here, screen: 'height', adding: sized })}
+            onAbout={firstVisit ? undefined : () => setAbout(true)}
+          />
+        )}
+        {/* The rest are fitted to a full body: nothing to show without one. */}
+        {model && tab === 'check' && (
           <Check
             model={model}
             shop={shop}
@@ -276,9 +332,10 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             unsupportedHosts={testing ? unsupportedHosts : undefined}
           />
         )}
-        {tab === 'fitting' && (
+        {model && tab === 'fitting' && (
           <FittingRoom
-            body={body}
+            model={model}
+            body={fullBody(record)}
             preference={preference}
             units={units}
             garments={fittingGarments}
@@ -299,7 +356,7 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
                 ? {
                     records: fitTests,
                     anchor,
-                    onAdd: (record) => setFitTests([...fitTests, record]),
+                    onAdd: (result) => setFitTests([...fitTests, result]),
                     onClear: () => setFitTests([]),
                     measured: import.meta.env.DEV
                       ? {
@@ -307,11 +364,13 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
                           ready: measured,
                           onSave: (entry) => setMeasuredList(addMeasured(measuredList, entry)),
                           onDelete: (id) => setMeasuredList(removeMeasured(measuredList, id)),
-                          // Each tester enters their own body; measured garments and results stay.
+                          // Each tester starts from the first look; measured garments and results stay.
                           onNextTester: () => {
                             setAnchor(null);
                             setFitStyle(null);
-                            setBody(null);
+                            setRecord(null);
+                            setStarted(false);
+                            closeAll({ tab: 'size', item: null, screen: 'tabs' });
                           },
                         }
                       : undefined,
@@ -320,13 +379,14 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             }
           />
         )}
-        {tab === 'discover' && (
+        {model && tab === 'discover' && (
           <ForYou
             // A new scope starts a new feed (the feed is fixed while the screen is open).
             key={catalogue}
             catalogue={catalogue}
             onCatalogueChange={setCatalogue}
-            body={body}
+            model={model}
+            record={record}
             shop={shop}
             preference={preference}
             units={units}
@@ -340,11 +400,11 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             onOpenCloset={() => goToTab('closet')}
           />
         )}
-        {tab === 'closet' && (
+        {model && tab === 'closet' && (
           <Closet
             section={savedSection}
             onSectionChange={setSavedSection}
-            body={body}
+            model={model}
             shop={shop}
             preference={preference}
             garments={withLinks}
@@ -356,8 +416,9 @@ function Screens({ head, onHeadChange }: { head: HeadKind; onHeadChange: (head: 
             onOpenDiscover={() => goToTab('discover')}
           />
         )}
-        <TabBar current={tab} onChange={goToTab} onYourSize={editBody} />
+        {hasTabBar && <TabBar current={tab} onChange={goToTab} />}
       </div>
+      {aboutSheet}
     </FitFeedbackProvider>
   );
 }

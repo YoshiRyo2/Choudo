@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import type { BodyInput, BodyModel } from '@choudo/core/domain/body';
 import {
   fitAllSizes,
   type Anchor,
@@ -38,7 +38,10 @@ import { MeasuredPanel } from './measured/MeasuredPanel';
 import './FittingRoom.css';
 
 interface FittingRoomProps {
-  body: BodyInput;
+  /** What the garments are fitted to. */
+  model: BodyModel;
+  /** Her height and weight as she gave them, which a fit test records; null when the weight was worked back. */
+  body: BodyInput | null;
   /** How the user likes tops to fit. */
   preference: PreferenceSpec;
   units: UnitSystem;
@@ -96,6 +99,7 @@ const TAB_ORDER: readonly GarmentCategory[] = ['top', 'bottom', 'onepiece', 'out
 const TAB_LABEL: Record<GarmentCategory, string> = { top: 'Top', bottom: 'Bottom', onepiece: 'Dress', outer: 'Jacket' };
 
 export function FittingRoom({
+  model,
   body,
   preference,
   units,
@@ -114,14 +118,14 @@ export function FittingRoom({
   onHeadChange,
   testing,
 }: FittingRoomProps) {
-  const model = useMemo(() => estimateBody(body), [body]);
+  const { bodyType } = model.measurements;
   // Test mode's measured garments, by id: always on show, whatever the body type and scope.
   const measuredReady = testing?.measured?.ready;
   const measuredIds = useMemo(() => new Set((measuredReady ?? []).map((m) => m.garment.id)), [measuredReady]);
   const shown = useMemo(() => {
-    const matching = new Set(catalogueFor(garments, body.bodyType, catalogue));
+    const matching = new Set(catalogueFor(garments, bodyType, catalogue));
     return garments.filter((g) => matching.has(g) || measuredIds.has(g.id));
-  }, [garments, body.bodyType, catalogue, measuredIds]);
+  }, [garments, bodyType, catalogue, measuredIds]);
   // A stored garment the catalogue hides (a sample on the public site) is swapped, not shown; storage is left alone.
   const outfit = useMemo(() => resolveOutfit(saved, model, preference, shown, garments), [saved, model, preference, shown, garments]);
   const findGarment = (id: string) => garments.find((g) => g.id === id);
@@ -204,7 +208,7 @@ export function FittingRoom({
 
   // The Show chip lives in the carousel, which remounts when the scope changes;
   // put focus back on the new chip so a keyboard user isn't dropped.
-  const show = catalogueToggle(body.bodyType, catalogue);
+  const show = catalogueToggle(bodyType, catalogue);
   // null: leave focus alone; otherwise how the chip was activated.
   const refocusShow = useRef<null | 'pointer' | 'keyboard'>(null);
 
@@ -389,7 +393,7 @@ export function FittingRoom({
           />
         ) : (
           <div className="fitting__empty">
-            <p>{emptyCategoryText(body.bodyType, tab)}</p>
+            <p>{emptyCategoryText(bodyType, tab)}</p>
             <button type="button" className="button button--outline button--small" onClick={() => onCatalogueChange('all')}>
               Show all
             </button>
@@ -403,7 +407,7 @@ export function FittingRoom({
         )}
 
         {/* import.meta.env.DEV here, not only in App, so the build drops the panel's code. */}
-        {import.meta.env.DEV && testing && (
+        {import.meta.env.DEV && testing && body && (
           <FitTestPanel
             key={active ? `${active.garment.id}-${active.size}` : 'none'}
             garment={active ? active.garment : null}
@@ -423,7 +427,7 @@ export function FittingRoom({
                 </button>
               )
             }
-            bodyType={body.bodyType}
+            bodyType={bodyType}
             onSave={(answers) => {
               if (!active) return;
               const prediction = predictionFor({

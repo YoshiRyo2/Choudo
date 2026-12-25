@@ -41,6 +41,7 @@ function Room({ size, testMode = false, stored, catalogue = 'all' }: { size: str
   const [head, setHead] = useState<HeadKind>('cloud');
   return (
     <FittingRoom
+      model={estimateBody(body)}
       body={body}
       preference={preference}
       units="metric"
@@ -151,6 +152,7 @@ describe('the mascot', () => {
     const [head, setHead] = useState<HeadKind>('cloud');
     return (
       <FittingRoom
+        model={estimateBody(womens)}
         body={womens}
         preference={preference}
         units="metric"

@@ -8,6 +8,7 @@ import { inchesToCm, type BrandProduct } from '@choudo/core/domain/links';
 import type { BodyInput } from '@choudo/core/domain/body';
 import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import { App } from './App';
+import { browserBack } from './ui/test/browserHistory';
 import { track } from './ui/analytics';
 
 // None unless a test adds some, as on the public site today.
@@ -162,7 +163,7 @@ it('an Edikted style code: asks what kind of piece; a rough guess from height an
   expect(card().getByRole('button', { name: 'Not bottoms?' })).toBeTruthy();
 
   fireEvent.click(card().getByRole('button', { name: 'Add your measurement' }));
-  expect(screen.getByRole('heading', { level: 1, name: 'Your size' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'Your size, shop by shop.' })).toBeTruthy();
 });
 
 it('an Edikted link from a collection reads its kind from the collection', async () => {
@@ -335,8 +336,10 @@ describe('men’s pieces and men’s bodies: every chart here is a women’s one
     await checkLink(UNISEX_JACKET);
     fireEvent.click(whose('Women’s'));
     fireEvent.click(card().getByRole('button', { name: 'Add your measurement' }));
-    fireEvent.change(screen.getByRole('textbox', { name: /^Full bust/ }), { target: { value: '39' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const bust = screen.getByRole('textbox', { name: /^Bust/ });
+    fireEvent.change(bust, { target: { value: '39' } });
+    fireEvent.blur(bust);
+    await browserBack();
     await screen.findByTestId('body-chart-result');
     expect(whose('Women’s').getAttribute('aria-pressed')).toBe('true');
     expect(card().getByText('By Alo Yoga’s chart, you’re an L')).toBeTruthy();
