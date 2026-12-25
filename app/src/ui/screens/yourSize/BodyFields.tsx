@@ -1,32 +1,35 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { ALL_FIELDS, type FormField } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
 import type { BodyForm, OverrideField } from '@choudo/core/ui-logic/screens/bodyForm';
 import { overrideLabel } from '@choudo/core/ui-logic/screens/bodyText';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { FieldError } from '../../components/NumberInput';
 import { SegmentedControl } from '../../components/SegmentedControl';
+import { numberText } from '../../state/typing';
 import type { BodyFormState } from './useBodyForm';
 import '../YourSize.css';
 import './BodyFields.css';
 
 /** Each field's message has a fixed id, so its input can point at it: one of these forms is on show at a time. */
-const errorId = (field: FormField) => `body-${field}-error`;
+export const errorId = (field: FormField) => `body-${field}-error`;
 const INSEAM_HINT = 'body-inseam-hint';
 
 interface LineFieldProps {
-  state: BodyFormState;
+  state: Pick<BodyFormState, 'shown' | 'edit' | 'leave'>;
   field: FormField;
   /** With its unit: "Chest, in". */
-  label: string;
+  label: ReactNode;
   value: string;
   patch: (text: string) => Partial<BodyForm>;
   /** A bra size: letters too. */
   text?: boolean;
   hintId?: string;
+  placeholder?: string;
+  onEnter?: (e: KeyboardEvent<HTMLInputElement>) => void;
 }
 
 /** A number on a line, as on Your size. */
-function LineField({ state, field, label, value, patch, text, hintId }: LineFieldProps) {
+export function LineField({ state, field, label, value, patch, text, hintId, placeholder, onEnter }: LineFieldProps) {
   const wrong = state.shown[field] !== undefined;
   return (
     <label className="girths__field">
@@ -38,11 +41,13 @@ function LineField({ state, field, label, value, patch, text, hintId }: LineFiel
         enterKeyHint="done"
         autoComplete="off"
         value={value}
+        placeholder={placeholder}
         onChange={(e) => {
-          const typed = text ? e.target.value : e.target.value.replace(/[^\d.,]/g, '');
+          const typed = text ? e.target.value : numberText(e.target.value);
           state.edit(field, patch(typed), typed.trim() === '');
         }}
         onBlur={() => state.leave(field)}
+        onKeyDown={onEnter && ((e) => e.key === 'Enter' && onEnter(e))}
         aria-invalid={wrong || undefined}
         aria-describedby={[wrong && errorId(field), hintId].filter(Boolean).join(' ') || undefined}
       />

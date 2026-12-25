@@ -5,11 +5,8 @@ import { recordToForm } from '@choudo/core/ui-logic/screens/recordForm';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { FieldsNote, HeightAndWeight } from '../screens/yourSize/BodyFields';
 import { useBodyForm } from '../screens/yourSize/useBodyForm';
-import { useAfterPress, type AfterPress } from './AskMissing';
+import { useAfterPress, usePause, type AfterPress } from '../state/typing';
 import './AskHeight.css';
-
-/** A height counts once she stops typing for this long. */
-const PAUSE_MS = 700;
 
 type Needs = NonNullable<ReturnType<typeof modelNeeds>>;
 type Values = Pick<BodyRecord, 'heightCm' | 'weightKg'>;
@@ -105,11 +102,10 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
   const [before] = useState<Values>({ heightCm: record.heightCm, weightKg: record.weightKg });
   /** Typed and not saved yet: half a height, or a wrong number, stays here until it can be. */
   const typed = useRef(new Set<FormField>());
-  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   /** Saves what's typed. For a wrong number, or half a height, that's what there was before she was asked. */
   function settle(noInches = false) {
-    clearTimeout(pause.current);
+    pause.cancel();
     const changed: Values = {};
     for (const field of fields) {
       if (!typed.current.has(field)) continue;
@@ -121,18 +117,20 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
     }
     if (Object.keys(changed).length > 0) onSave(changed);
   }
-  // Timers, and the screen closing, need what's typed by then.
-  const now = useRef({ paused: () => {}, left: () => {}, settle });
+  function paused() {
+    if (!half && fields.every((field) => valueOf(form, field) !== undefined && !errors[field])) settle();
+  }
+  const pause = usePause(paused, afterPress);
+  // What waits for a press, and the screen closing, need what's typed by then.
+  const now = useRef({ left: () => {}, leave: state.leave, settle });
   now.current = {
-    paused() {
-      if (!half && fields.every((field) => valueOf(form, field) !== undefined && !errors[field])) settle();
-    },
     left() {
       // Still in it: she went on to its next field, or to another window.
-      if (state.element.current?.contains(document.activeElement)) return now.current.paused();
+      if (state.element.current?.contains(document.activeElement)) return paused();
       settle();
       if (!errors.height && !errors.weight) onLeft();
     },
+    leave: state.leave,
     settle,
   };
   useEffect(() => () => now.current.settle(), []);
@@ -143,14 +141,14 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
       settle();
       typed.current.delete('height');
       const { heightCm, heightFt, heightIn } = recordToForm({ ...record, heightCm: before.heightCm }, units);
-      state.switchTo(units, { heightCm, heightFt, heightIn });
+      state.switchTo(units, undefined, { heightCm, heightFt, heightIn });
     } else state.switchTo(units);
     // The switch isn't in the question, so she has left it: what's right in the new unit is saved now.
     setTimeout(() => now.current.left());
   }, [units]);
 
   /** An error pushes down what's below, so it waits for the press too. */
-  const leave = (field: FormField) => afterPress(() => setTimeout(() => state.leave(field)));
+  const leave = (field: FormField) => afterPress(() => setTimeout(() => now.current.leave(field)));
 
   function enter(e: KeyboardEvent<HTMLFormElement>) {
     if (e.key !== 'Enter') return;
@@ -158,7 +156,8 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
     if (!state.check()) return;
     const inputs = [...e.currentTarget.querySelectorAll('input')];
     const at = inputs.indexOf(e.target as HTMLInputElement);
-    // No inches is 5 ft sharp, as on the height page.
+    // Inches come next; Enter there with none is 5 ft sharp, as on the height page.
+    if (half && at === 0) return inputs[1]!.focus();
     if (fields.some((field) => valueOf(form, field) === undefined)) {
       return [...inputs.slice(at + 1), ...inputs.slice(0, at)].find((input) => input.value.trim() === '')?.focus();
     }
@@ -175,12 +174,11 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered, a
       onFocus={onFocus}
       onChange={(e: ChangeEvent<HTMLElement>) => {
         typed.current.add(e.target.dataset.field as FormField);
-        clearTimeout(pause.current);
-        pause.current = setTimeout(() => afterPress(() => now.current.paused()), PAUSE_MS);
+        pause.restart();
       }}
       // What she pressed must still be there for its click, which comes just after the press.
       onBlur={() => {
-        clearTimeout(pause.current);
+        pause.cancel();
         afterPress(() => setTimeout(() => now.current.left()));
       }}
       onKeyDown={enter}

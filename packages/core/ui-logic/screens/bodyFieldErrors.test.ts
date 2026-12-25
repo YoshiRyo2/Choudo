@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_FORM, type BodyForm } from './bodyForm';
-import { ALL_FIELDS, fieldErrors, forgetIfFixed, reveal, shownErrors, type FormField } from './bodyFieldErrors';
+import { ALL_FIELDS, fieldErrors, forgetIfFixed, reveal, shownErrors, valueOf, type FormField } from './bodyFieldErrors';
 
 const form = (patch: Partial<BodyForm>): BodyForm => ({ ...EMPTY_FORM, bodyType: 'mens', ...patch });
 
@@ -32,6 +32,24 @@ describe('fieldErrors', () => {
       inseam: 'Inseam should be 50–110 cm.',
     });
     expect(fieldErrors(form({ overrides, bodyType: 'womens' })).chest).toBe('Bust should be 60–180 cm.');
+  });
+
+  it('gives the range for text that isn’t a number too', () => {
+    const overrides = { chest: '34.5.5', waist: '.', hips: '38..', inseam: ' ' };
+    expect(fieldErrors(form({ units: 'imperial', overrides, bodyType: 'womens', weight: '14.3.' }))).toEqual({
+      weight: 'Weight should be 66–551 lb.',
+      chest: 'Bust should be 24–71 in.',
+      waist: 'Waist should be 20–71 in.',
+      hips: 'Hips should be 24–71 in.',
+    });
+    expect(fieldErrors(form({ heightCm: '1,7,0' }))).toEqual({ height: 'Height should be 120–230 cm.' });
+  });
+
+  it('inches that aren’t a number don’t pass for none', () => {
+    const typed = form({ units: 'imperial', heightFt: '5', heightIn: '5..' });
+    expect(valueOf(typed, 'height')).toBeUndefined();
+    expect(fieldErrors(typed)).toEqual({ height: 'Height should be 47–91 in total.' });
+    expect(valueOf(form({ units: 'imperial', heightFt: '5' }), 'height')).toBeCloseTo(152.4);
   });
 
   it('includes a bra size it can’t read, for a women’s body only', () => {

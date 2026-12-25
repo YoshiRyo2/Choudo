@@ -2,6 +2,7 @@
 import '../test/dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inchesToCm } from '@choudo/core/domain/links';
 import type { BodyRecord, WornSize } from '@choudo/core/domain/sizes';
@@ -436,5 +437,236 @@ describe('the counts', () => {
   it('sizes she already had', () => {
     open(TAPED);
     expect(counted()).toEqual(['sizes-shown']);
+  });
+});
+
+type Girth = 'Bust' | 'Waist' | 'Hips';
+const GIRTH_NAMES: readonly Girth[] = ['Bust', 'Waist', 'Hips'];
+const girths = () => GIRTH_NAMES.map((name) => field(name).value);
+const isOpen = (shop: string) => row(shop).getAttribute('aria-expanded') === 'true';
+const kindShown = () => within(screen.getByRole('group', { name: 'Kind of clothes' })).getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true')!.textContent;
+const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+const typeIn = (name: Girth, value: string) => {
+  act(() => field(name).focus());
+  type(name, value);
+};
+/** A press in the order a browser sends it; focus moves as the mouse goes down, `during` it still is. */
+function press(el: HTMLElement, by: 'mouse' | 'touch' = 'mouse', during: () => void = () => {}) {
+  if (by === 'touch') {
+    fireEvent.pointerDown(el);
+    wait(100);
+    fireEvent.pointerUp(el);
+  }
+  fireEvent.mouseDown(el);
+  act(() => el.focus());
+  during();
+  fireEvent.mouseUp(el);
+  expect(el.isConnected).toBe(true);
+  // In a browser React draws between one listener and the next, so what the page does first can take the button away.
+  el.addEventListener('click', () => flushSync(() => {}), { capture: true, once: true });
+  fireEvent.click(el, { detail: 1 });
+  wait(0);
+}
+
+describe('cm or inches', () => {
+  it('“Use cm” is there with sizes on show too, and keeps every number typed that can be cm', () => {
+    const { onChange } = open();
+    enter('Waist', '65');
+    expect(title()).toBe('Your size, shop by shop.');
+    enter('Bust', '90');
+    enter('Hips', '98');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Use cm' })[0]!);
+    expect(girths()).toEqual(['90', '65', '98']);
+    expect(onChange.mock.lastCall![0]).toEqual({ ...NEW, overrides: { chestCm: 90, waistCm: 65, hipsCm: 98 } });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('65 in is a waist like any other: the unit switch converts it', () => {
+    const { onChange } = open();
+    enter('Waist', '65');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    expect(field('Waist').value).toBe('165.1');
+    // It was converted, so it's no longer a number she typed.
+    fireEvent.click(screen.getByRole('radio', { name: 'ft, lb' }));
+    enter('Bust', '90');
+    tap('Use cm');
+    expect(girths()).toEqual(['90', '165.1', '']);
+    expect(onChange.mock.lastCall![0]).toEqual({ ...NEW, overrides: { chestCm: 90, waistCm: 65 * 2.54 } });
+  });
+
+  it('the unit switch leaves a number that’s out of range as typed, and it counts if it’s right there', () => {
+    const { onChange } = open({ ...NEW, overrides: { waistCm: 70 } });
+    enter('Bust', '90');
+    enter('Hips', '300');
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    expect(girths()).toEqual(['90', '70', '300']);
+    expect(onChange.mock.calls).toEqual([[{ ...NEW, overrides: { waistCm: 70, chestCm: 90 } }]]);
+    expect(screen.getByRole('alert').textContent).toBe('Hips should be 60–180 cm.');
+  });
+
+  it('faults and converts only what she typed: saved hips of 180 cm stay exactly that', () => {
+    const big: BodyRecord = { ...NEW, overrides: { hipsCm: 180 } };
+    const { onChange } = open(big);
+    expect(field('Hips').value).toBe('70.9');
+    fireEvent.focus(field('Hips'));
+    fireEvent.blur(field('Hips'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    expect(field('Hips').value).toBe('180');
+    fireEvent.click(screen.getByRole('radio', { name: 'ft, lb' }));
+    expect(onChange).not.toHaveBeenCalled();
+    enter('Bust', '90');
+    tap('Use cm');
+    expect(girths()).toEqual(['90', '', '180']);
+    expect(onChange.mock.calls).toEqual([[{ ...NEW, overrides: { hipsCm: 180, chestCm: 90 } }]]);
+  });
+
+  it('a unit tapped with a field just emptied: it’s empty in the new one too', () => {
+    const { onChange } = open(TAPED);
+    typeIn('Bust', '');
+    fireEvent.click(screen.getByRole('radio', { name: 'cm, kg' }));
+    expect(field('Bust').value).toBe('');
+    expect(onChange.mock.lastCall![0].overrides).toEqual({ waistCm: inchesToCm(28), hipsCm: inchesToCm(39.5) });
+  });
+});
+
+describe.each(['mouse', 'touch'] as const)('a field left by a press (%s)', (by) => {
+  beforeEach(() => void vi.useFakeTimers());
+
+  it('a wrong number: the shop opens, and only then does the message move it', () => {
+    const { onChange } = open();
+    typeIn('Bust', '90');
+    press(row('Alo Yoga'), by, () => {
+      wait(2000);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+    expect(isOpen('Alo Yoga')).toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe('Bust should be 24–71 in.');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a right one while another shop is open: that one closes, the pressed one opens', () => {
+    const { onChange } = open();
+    tap('Edikted');
+    typeIn('Bust', '34.5');
+    press(row('Alo Yoga'), by, () => {
+      wait(2000);
+      expect([isOpen('Edikted'), title()]).toEqual([true, 'Know your size before you buy.']);
+    });
+    expect([isOpen('Edikted'), isOpen('Alo Yoga')]).toEqual([false, true]);
+    expect(onChange.mock.calls).toEqual([[{ ...NEW, overrides: { chestCm: 34.5 * 2.54 } }]]);
+    wait(2000);
+    expect(isOpen('Alo Yoga')).toBe(true);
+  });
+
+  it('the open shop itself: it closes', () => {
+    open();
+    tap('Edikted');
+    typeIn('Bust', '34.5');
+    press(row('Edikted'), by);
+    expect(isOpen('Edikted')).toBe(false);
+  });
+
+  it('a size in the open shop: both count, the size for what was asked', () => {
+    const { onChange } = open();
+    tap('Edikted');
+    typeIn('Hips', '39.5');
+    press(screen.getByRole('button', { name: 'M' }), by, () => wait(2000));
+    expect(onChange.mock.lastCall![0]).toEqual({ ...NEW, worn: [ED_TOP], overrides: { hipsCm: 39.5 * 2.54 } });
+  });
+
+  it('something off the page gets the number before its click', () => {
+    const { onChange } = open();
+    typeIn('Bust', '34.5');
+    fireEvent.mouseDown(document.body);
+    act(() => field('Bust').blur());
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.mouseUp(document.body);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a tap that leaves the field focused, as on some phones', () => {
+  beforeEach(() => void vi.useFakeTimers());
+
+  it('a shop stays open after the pause', () => {
+    const { onChange } = open();
+    typeIn('Bust', '34.5');
+    wait(300);
+    fireEvent.click(row('Alo Yoga'));
+    expect(onChange).toHaveBeenCalledOnce();
+    wait(2000);
+    expect(isOpen('Alo Yoga')).toBe(true);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('a kind stays picked after the pause', () => {
+    open();
+    tap('Edikted');
+    typeIn('Hips', '39.5');
+    tap('Dresses');
+    wait(2000);
+    expect(kindShown()).toBe('Dresses');
+    expect(title()).toBe('Dresses need your bust too.');
+  });
+
+  it('“Use height and weight” opens with the number saved', () => {
+    const { onChange, onHeight } = open();
+    typeIn('Bust', '34.5');
+    tap('Use height and weight');
+    expect(onHeight).toHaveBeenCalledOnce();
+    expect(onChange.mock.calls).toEqual([[{ ...NEW, overrides: { chestCm: 34.5 * 2.54 } }]]);
+  });
+
+  it('a tap in the field she’s typing in isn’t leaving it', () => {
+    open();
+    typeIn('Bust', '3');
+    fireEvent.click(field('Bust'));
+    wait(2000);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+it('a number typed just before the page closes counts', () => {
+  const { onChange, unmount } = open();
+  type('Bust', '34.5');
+  unmount();
+  expect(onChange.mock.calls).toEqual([[{ ...NEW, overrides: { chestCm: 34.5 * 2.54 } }]]);
+});
+
+it.each(['34.5.5', '.', '3,4,5'])('“%s” isn’t a number: says the range on leaving, and the last good one stays', (text) => {
+  vi.useFakeTimers();
+  const { onChange } = open();
+  typeIn('Bust', '34.5');
+  wait(700);
+  type('Bust', text);
+  wait(2000);
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.blur(field('Bust'));
+  expect(screen.getByRole('alert').textContent).toBe('Bust should be 24–71 in.');
+  expect(screen.queryByRole('button', { name: 'Use cm' })).toBeNull();
+  expect(onChange.mock.calls).toEqual([[{ ...NEW, overrides: { chestCm: 34.5 * 2.54 } }]]);
+  expect(sizes()).toEqual(FROM_BUST);
+});
+
+describe('filling in', () => {
+  /** Each row's size, tag or "Stops at". A new one fades in. */
+  const filled = () => SHOPS.map((shop) => row(shop).lastElementChild!);
+
+  it('the tag fades as the other sizes do', () => {
+    open({ ...NEW, worn: [ED_TOP] });
+    expect(row('Edikted').querySelector('.shop-row__tag')).toBeTruthy();
+    expect(filled().map((el) => el.classList.contains('your-size__fill'))).toEqual(SHOPS.map(() => true));
+  });
+
+  it.each([
+    ['sizes', TAPED],
+    ['stops', { ...NEW, overrides: { chestCm: 125, hipsCm: 140 } }],
+  ])('on a change of kind every row fades, even one whose %s stay the same', (_, record) => {
+    open(record);
+    const before = filled();
+    tap('Bottoms');
+    expect(filled().filter((el) => before.includes(el))).toEqual([]);
   });
 });

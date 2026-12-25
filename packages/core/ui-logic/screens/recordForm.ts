@@ -7,8 +7,8 @@
 import { parseBraSize, type BodyOverrides } from '../../domain/body';
 import type { BodyRecord } from '../../domain/sizes';
 import type { UnitSystem } from '../state/stored';
-import { fieldErrors, valueOf, type FieldErrors, type FormField } from './bodyFieldErrors';
-import { inputToForm, OVERRIDE_FIELDS, switchUnits, type BodyForm } from './bodyForm';
+import { fieldErrors, valueOf, type FormField } from './bodyFieldErrors';
+import { inputToForm, OVERRIDE_FIELDS, type BodyForm } from './bodyForm';
 
 /** The record as form text, blank where nothing is given. */
 export function recordToForm(record: BodyRecord, units: UnitSystem): BodyForm {
@@ -55,16 +55,22 @@ export function withField(record: BodyRecord, form: BodyForm, field: FormField):
   return put(record, 'overrides', Object.keys(overrides).length > 0 ? overrides : undefined);
 }
 
-/** `switchUnits`, except that a wrong number stays as typed: it was probably meant in the other unit. */
-export function switchKeepingWrong(form: BodyForm, units: UnitSystem, wrong: FieldErrors = fieldErrors(form)): BodyForm {
-  const next = switchUnits(form, units);
-  if (next === form) return form;
+/**
+ * The form in other units: the record's numbers read again, so none drifts, except that `keep` stays as
+ * typed (a number that was wrong was probably meant in the other unit).
+ */
+export function inUnits(record: BodyRecord, form: BodyForm, units: UnitSystem, keep: readonly FormField[]): BodyForm {
+  if (form.units === units) return form;
+  const next = recordToForm(record, units);
   const overrides = { ...next.overrides };
-  for (const field of OVERRIDE_FIELDS) if (wrong[field]) overrides[field] = form.overrides[field];
+  for (const field of OVERRIDE_FIELDS) if (keep.includes(field)) overrides[field] = form.overrides[field];
+  const height = textOf(form, 'height');
   return {
     ...next,
     overrides,
-    ...(wrong.height ? { heightCm: textOf(form, 'height'), heightFt: textOf(form, 'height'), heightIn: '' } : {}),
-    ...(wrong.weight ? { weight: form.weight } : {}),
+    braSize: form.braSize,
+    braSystem: form.braSystem,
+    ...(keep.includes('height') ? { heightCm: height, heightFt: height, heightIn: '' } : {}),
+    ...(keep.includes('weight') ? { weight: form.weight } : {}),
   };
 }

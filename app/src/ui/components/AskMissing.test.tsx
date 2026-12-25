@@ -156,6 +156,8 @@ describe('typing a measurement', () => {
 /** As a screen uses it: what she answers is kept, and the answer stands in its place once nothing is missing. */
 describe('with an answer to show', () => {
   let saved: BodyRecord;
+  /** Not a dress, or a dress after all. */
+  const otherKind = () => fireEvent.click(screen.getByRole('button', { name: 'Not a dress?' }));
   function Screen({ first, kind: firstKind }: { first: BodyRecord; kind: PieceKind }) {
     const [record, setRecord] = useState(first);
     const [kind, setKind] = useState(firstKind);
@@ -163,7 +165,7 @@ describe('with an answer to show', () => {
     return (
       <>
         <input aria-label="Product link" />
-        <button type="button" onClick={() => setKind('top')}>
+        <button type="button" onClick={() => setKind(kind === 'top' ? 'dress' : 'top')}>
           Not a dress?
         </button>
         <AskMissing kind={kind} need={missingNeed(kind, shopBody(record))} from="edikted" record={record} units="imperial" onChange={setRecord}>
@@ -275,6 +277,32 @@ describe('with an answer to show', () => {
     expect(field('Hips, in').getAttribute('aria-invalid')).toBe('true');
   });
 
+  it.each(['38..', '38.8.8'])('a pause saved 38, and she left “%s”: 38 isn’t her answer, and the question stays with what’s wrong', (text) => {
+    open();
+    typeIn('Hips, in', '38');
+    wait(900);
+    type('Hips, in', text);
+    act(() => field('Product link').focus());
+    settle();
+    expect(saved).toEqual(HER);
+    expect(answer()).toBeNull();
+    expect(question()).toBeTruthy();
+    expect(field('Hips, in').value).toBe(text);
+    expect(screen.getByText(/^Hips should be/)).toBeTruthy();
+  });
+
+  it('a pause that waited for a press saves the number on show', () => {
+    open();
+    typeIn('Waist, in', '28');
+    fireEvent.mouseDown(field('Waist, in'));
+    wait(900);
+    type('Waist, in', '28.5');
+    fireEvent.mouseUp(field('Waist, in'));
+    fireEvent.keyDown(field('Waist, in'), { key: 'Enter' });
+    expect(saved.overrides?.waistCm).toBeCloseTo(28.5 * 2.54);
+    expect(question()).toBeNull();
+  });
+
   it('Enter goes to the answer; on a wrong number or none it stays put', () => {
     open();
     for (const wrong of ['', '380']) {
@@ -371,6 +399,17 @@ describe('with an answer to show', () => {
     typeIn('Hips, in', '38');
     wait(900);
     fireEvent.click(screen.getByRole('button', { name: 'Not a dress?' }));
+    expect(question()).toBeNull();
+    expect(answer()).toBeTruthy();
+  });
+
+  it('and back again: the question she had answered doesn’t return', () => {
+    open();
+    typeIn('Hips, in', '38');
+    wait(900);
+    expect(question()).toBeTruthy();
+    otherKind();
+    otherKind();
     expect(question()).toBeNull();
     expect(answer()).toBeTruthy();
   });

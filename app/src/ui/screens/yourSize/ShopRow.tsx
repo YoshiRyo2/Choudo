@@ -1,4 +1,5 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
+import type { PieceKind } from '@choudo/core/domain/links';
 import type { WornFit } from '@choudo/core/domain/sizes';
 import type { ShopRowText } from '@choudo/core/ui-logic/screens/yourSize';
 import { clickedByPointer, refocus } from '../../focus';
@@ -14,6 +15,8 @@ export const columns = (sizes: number): number => (sizes <= 5 ? 5 : sizes <= 8 ?
 
 interface ShopRowProps {
   row: ShopRowText;
+  /** The kind on show: a change of it fills every row in again. */
+  kind: PieceKind;
   onToggle: () => void;
   /** A size was tapped; `picked` when it was already hers, which takes it back. */
   onSize: (size: string, picked: boolean) => void;
@@ -21,7 +24,7 @@ interface ShopRowProps {
 }
 
 /** One shop: its name with her size there, opening to the sizes it sells. */
-export function ShopRow({ row, onToggle, onSize, onFit }: ShopRowProps) {
+export function ShopRow({ row, kind, onToggle, onSize, onFit }: ShopRowProps) {
   const section = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   // A shop low on a short phone scrolls up just enough to show its sizes.
@@ -48,11 +51,15 @@ export function ShopRow({ row, onToggle, onSize, onFit }: ShopRowProps) {
           )}
         </span>
         {row.size && (
-          <span key={row.size} className={row.tag ? 'shop-row__tag' : 'shop-row__size your-size__fill'}>
+          <span key={`${kind} ${row.size}`} className={`${row.tag ? 'shop-row__tag' : 'shop-row__size'} your-size__fill`}>
             {row.size}
           </span>
         )}
-        {row.stops && <span className="shop-row__aside your-size__fill">{row.stops}</span>}
+        {row.stops && (
+          <span key={kind} className="shop-row__aside your-size__fill">
+            {row.stops}
+          </span>
+        )}
         {row.question && <span className="shop-row__aside">{row.question}</span>}
       </button>
       {row.open && (

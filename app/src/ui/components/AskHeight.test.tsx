@@ -246,11 +246,24 @@ describe('Enter', () => {
     expect(document.activeElement).toBe(screen.getByText('The answer'));
   });
 
-  it('no inches is 5 ft sharp', () => {
+  it('in Feet goes to a blank Inches; there, none is 5 ft sharp', () => {
     show();
     type('Feet', '5');
     enter();
+    expect(saved).toEqual([]);
+    expect(document.activeElement).toBe(field('Inches'));
+    enter();
     expect(current.heightCm).toBe(feetInchesToCm(5, 0));
+    expect(question()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText('The answer'));
+  });
+
+  it('in Feet with the inches already in saves', () => {
+    show();
+    type('Inches', '5');
+    type('Feet', '5');
+    enter();
+    expect(current.heightCm).toBe(FIVE_FIVE);
     expect(question()).toBeNull();
   });
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PieceKind } from '@choudo/core/domain/links';
+import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
 import { SHOP_ORDER, shopBody, type BodyRecord, type ShopBody, type WornFit } from '@choudo/core/domain/sizes';
 import {
   canSize,
@@ -17,9 +17,10 @@ import {
 import { sizeTrust } from '@choudo/core/ui-logic/sizeTrust';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
-import { SegmentedControl } from '../components/SegmentedControl';
-import { GirthFields, type GirthKey } from './yourSize/GirthFields';
+import { UnitSwitch } from './yourSize/BodyFields';
+import { GirthFields } from './yourSize/GirthFields';
 import { ShopRow } from './yourSize/ShopRow';
+import { useGirths, type GirthKey } from './yourSize/useGirths';
 import './YourSize.css';
 
 interface YourSizeProps {
@@ -64,7 +65,8 @@ export function YourSize({ record, units, onChange, onUnitsChange, lastKind, onK
   const body = shopBody(record);
   const [view, setView] = useState(() => openingView(body, lastKind));
   const [said, setSaid] = useState('');
-  // One tap can both save a typed number (its field loses focus) and pick a size: each must see the other's change.
+  const page = useRef<HTMLElement>(null);
+  // One tap can both save a typed number (`saveWaiting`) and pick a size: each must see the other's change.
   const now = useRef({ record, view });
   now.current = { record, view };
 
@@ -92,10 +94,26 @@ export function YourSize({ record, units, onChange, onUnitsChange, lastKind, onK
     if (cm !== undefined) track('measurement-typed');
     save({ record: after, view: measured(now.current.view, shopBody(before), shopBody(after)) });
   }
+  const girths = useGirths({ record, units, onSave: saveGirth, onUnitsChange, page });
+
+  // In the tap's own handler: a listener on the page would let React redraw, and the button go, before its click.
   function pickKind(kind: PieceKind) {
+    girths.saveWaiting();
     const known = shopBody(now.current.record);
     const next = tapKind(now.current.view, kind, known);
     look(next, announcement(next, known, units));
+  }
+  /** Opens a shop, or closes the open one: what she saw when she tapped, as a number saved by the tap may have closed it. */
+  function pickShop(shop: BrandKey) {
+    girths.saveWaiting();
+    const { view: next, record: known } = now.current;
+    if ((next.open === shop) === (view.open === shop)) look(tapShop(next, shop, shopBody(known)), '');
+  }
+
+  /** The height page starts from the record as it is then. */
+  function openHeight() {
+    girths.saveWaiting();
+    onHeight();
   }
 
   const kindKnown = canSize(body)[view.kind];
@@ -104,11 +122,11 @@ export function YourSize({ record, units, onChange, onUnitsChange, lastKind, onK
   const trust = answered ? sizeTrust(view.kind, body, 'page') : null;
 
   return (
-    <main className="your-size">
+    <main ref={page} className="your-size">
       <p className="wordmark your-size__wordmark">choudo</p>
       <h1 className="your-size__headline">{headline(view, body)}</h1>
 
-      <GirthFields record={record} body={body} units={units} onSave={saveGirth} onUseCm={answered ? undefined : () => onUnitsChange('metric')} />
+      <GirthFields state={girths} body={body} />
 
       <div className="your-size__lead">
         {starting ? (
@@ -129,19 +147,25 @@ export function YourSize({ record, units, onChange, onUnitsChange, lastKind, onK
           <ShopRow
             key={shop}
             row={shopRow(shop, view, body, units)}
-            onToggle={() => look(tapShop(now.current.view, shop, shopBody(now.current.record)), '')}
+            kind={view.kind}
+            onToggle={() => pickShop(shop)}
+            // For the size she was asked, which is the one on show: a number saved by the tap may change the kind.
             onSize={(size, picked) => {
+              girths.saveWaiting();
               if (!picked) track('worn-size-added');
-              save(tapSize(now.current.record, now.current.view, shop, size));
+              save(tapSize(now.current.record, view, shop, size));
             }}
-            onFit={(fit: WornFit) => save(tapFit(now.current.record, now.current.view, shop, fit))}
+            onFit={(fit: WornFit) => {
+              girths.saveWaiting();
+              save(tapFit(now.current.record, view, shop, fit));
+            }}
           />
         ))}
       </div>
 
       {starting && (
         <div className="your-size__foot">
-          <button type="button" className="your-size__link" onClick={onHeight}>
+          <button type="button" className="your-size__link" onClick={openHeight}>
             Use height and weight
           </button>
           <span className="your-size__private">Stays on this device.</span>
@@ -154,19 +178,10 @@ export function YourSize({ record, units, onChange, onUnitsChange, lastKind, onK
             {trust.rest}
           </p>
           <div className="your-size__foot">
-            <button type="button" className="your-size__link" onClick={onHeight}>
+            <button type="button" className="your-size__link" onClick={openHeight}>
               Add height, weight or bra size
             </button>
-            <SegmentedControl
-              label="Units"
-              hideLabel
-              value={units}
-              options={[
-                { value: 'metric', label: 'cm, kg' },
-                { value: 'imperial', label: 'ft, lb' },
-              ]}
-              onChange={onUnitsChange}
-            />
+            <UnitSwitch units={units} onChange={girths.switchTo} />
           </div>
           {onAbout && (
             <button type="button" className="your-size__link" onClick={onAbout}>

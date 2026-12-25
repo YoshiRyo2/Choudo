@@ -11,10 +11,12 @@ import {
   type FormField,
 } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
 import type { BodyForm } from '@choudo/core/ui-logic/screens/bodyForm';
-import { recordToForm, switchKeepingWrong, withField } from '@choudo/core/ui-logic/screens/recordForm';
+import { inUnits, recordToForm, withField } from '@choudo/core/ui-logic/screens/recordForm';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 export type BodyFormState = ReturnType<typeof useBodyForm>;
+
+const NONE: ReadonlySet<FormField> = new Set();
 
 /**
  * What's wrong with what was typed. Only that: a saved number can read back just past its limit in
@@ -25,63 +27,81 @@ function errorsIn(form: BodyForm, typed: ReadonlySet<FormField>): FieldErrors {
   return Object.fromEntries([...typed].filter((field) => all[field]).map((field) => [field, all[field]]));
 }
 
+const withFields = (record: BodyRecord, form: BodyForm, fields: Iterable<FormField>): BodyRecord =>
+  [...fields].reduce((kept, field) => withField(kept, form, field), record);
+
 /**
- * The height page's and the men's form's fields: the text as typed, and the record it makes. Only
- * a field that's typed in changes the record, and only to a good number. `onDraft` hears each change
- * (an emptied field once it's left), and whether the height and weight are both there and right.
+ * The fields of a form about her body: the text as typed, and the record it makes. Only a field that's typed
+ * in changes the record, and only to a good number. `onDraft` hears each change (an emptied field once
+ * it's left), and whether the height and weight are both there and right.
  */
 export function useBodyForm(record: BodyRecord, units: UnitSystem, onDraft?: (draft: BodyRecord, whole: boolean) => void) {
   const [form, setForm] = useState(() => recordToForm(record, units));
-  const [draft, setDraft] = useState(record);
+  /** The record with every good number typed. A field emptied and not left yet still has its last one. */
+  const [good, setGood] = useState(record);
+  const [emptied, setEmptied] = useState(NONE);
   /** Fields typed in since the page opened or the unit changed. */
-  const [typed, setTyped] = useState<ReadonlySet<FormField>>(() => new Set());
+  const [typed, setTyped] = useState(NONE);
   // Fields whose error may show: each after it loses focus, all after a button that needs them right.
-  const [revealed, setRevealed] = useState<ReadonlySet<FormField>>(() => new Set());
-  /** The draft has a change `onDraft` hasn't heard. */
-  const pending = useRef(false);
+  const [revealed, setRevealed] = useState(NONE);
   const element = useRef<HTMLFormElement>(null);
   const errors = errorsIn(form, typed);
+  /** The record as the form has it now, emptied fields too. */
+  const draft = withFields(good, form, emptied);
 
-  function send(next: BodyRecord, from: BodyForm, wrong: FieldErrors) {
-    if (!pending.current) return;
-    pending.current = false;
+  function keep(next: BodyRecord, from: BodyForm, wrong: FieldErrors) {
+    if (next === good) return;
+    setGood(next);
     onDraft?.(next, (['height', 'weight'] as const).every((field) => valueOf(from, field) !== undefined && !wrong[field]));
   }
-  function apply(next: BodyForm, nowTyped: ReadonlySet<FormField>, fields: readonly FormField[], wait = false): FieldErrors {
-    const after = fields.reduce((kept, field) => withField(kept, next, field), draft);
-    const wrong = errorsIn(next, nowTyped);
-    setForm(next);
-    setTyped(nowTyped);
-    setDraft(after);
-    if (after !== draft) pending.current = true;
-    if (!wait) send(after, next, wrong);
-    return wrong;
-  }
-
   const focus = (field: FormField) => element.current!.querySelector<HTMLInputElement>(`[data-field='${field}']`)!.focus();
-  /** Passes on an emptied field that hasn't been left yet. */
-  const flush = () => send(draft, form, errors);
+  /** Counts the emptied fields, as nobody is in them any more. Returns the record they leave. */
+  function flush(): BodyRecord {
+    setEmptied(NONE);
+    keep(draft, form, errors);
+    return draft;
+  }
 
   return {
     form,
     draft,
+    typed,
     element,
     /** What's wrong, whether it shows yet or not. */
     errors,
     shown: shownErrors(errors, revealed),
-    edit(field: FormField, patch: Partial<BodyForm>, emptied = false) {
-      const wrong = apply({ ...form, ...patch }, new Set([...typed, field]), [field], emptied);
+    edit(field: FormField, patch: Partial<BodyForm>, isEmpty = false) {
+      const next = { ...form, ...patch };
+      const nowTyped = new Set([...typed, field]);
+      const wrong = errorsIn(next, nowTyped);
+      const others = [...emptied].filter((other) => other !== field);
+      setForm(next);
+      setTyped(nowTyped);
       setRevealed((r) => forgetIfFixed(r, field, wrong));
+      setEmptied(new Set(isEmpty ? [...others, field] : others));
+      if (!isEmpty) keep(withField(good, next, field), next, wrong);
     },
     leave(field: FormField) {
       setRevealed((r) => reveal(r, [field]));
       flush();
     },
     flush,
-    /** A number that was only wrong for the old unit counts now. `instead` is text to show in place of what was typed. */
-    switchTo(to: UnitSystem, instead?: Partial<BodyForm>) {
-      const wrong = ALL_FIELDS.filter((field) => errors[field]);
-      apply({ ...switchKeepingWrong(form, to, errors), ...instead }, new Set(wrong), wrong);
+    /**
+     * Reads the numbers again in the other unit. Those in `as` stay as typed, and count now if they're right there:
+     * by default the ones that are wrong in this unit. `instead` is text to show in place of what was typed.
+     * Returns the record as it is then, and what's still wrong.
+     */
+    switchTo(to: UnitSystem, as: readonly FormField[] = ALL_FIELDS.filter((field) => errors[field]), instead?: Partial<BodyForm>) {
+      const next = { ...inUnits(draft, form, to, as), ...instead };
+      const nowTyped = new Set(as);
+      const wrong = errorsIn(next, nowTyped);
+      const after = withFields(draft, next, as);
+      setForm(next);
+      setTyped(nowTyped);
+      setRevealed((r) => as.reduce((left, field) => forgetIfFixed(left, field, wrong), r));
+      setEmptied(NONE);
+      keep(after, next, wrong);
+      return { draft: after, wrong };
     },
     focus,
     /** True when nothing typed is wrong; else shows what is, and goes to the first. */

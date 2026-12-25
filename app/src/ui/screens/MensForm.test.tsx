@@ -137,6 +137,32 @@ describe('once saved', () => {
     expect(onSave).toHaveBeenLastCalledWith({ ...HIS, heightCm: feetInchesToCm(5, 0), overrides: { inseamCm: 81.28 } });
   });
 
+  it('cleared and typed again, a half-typed number never takes the saved one out', () => {
+    const { onSave } = open(withHers);
+    type('Chest, in', '4');
+    type('Chest, in', '');
+    type('Chest, in', '4');
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.blur(field('Chest, in'));
+    expect(onSave).not.toHaveBeenCalled();
+    // With another good number, the chest is still his.
+    type('Waist, in', '33');
+    expect(onSave).toHaveBeenLastCalledWith({ ...withHers, overrides: { ...HIS.overrides, waistCm: inToCm(33) } });
+    type('Chest, in', '');
+    fireEvent.blur(field('Chest, in'));
+    expect(onSave).toHaveBeenLastCalledWith({ ...withHers, overrides: { inseamCm: 81.28, waistCm: inToCm(33) } });
+  });
+
+  it('Save with a field just cleared, and still in it, says it’s saved', () => {
+    const { onSave } = open(withHers);
+    type('Chest, in', '');
+    fireEvent.submit(field('Chest, in').closest('form')!);
+    expect(onSave).toHaveBeenLastCalledWith({ ...withHers, overrides: { inseamCm: 81.28 } });
+    expect(screen.getByRole('status').textContent).toBe('Saved on this device.');
+    fireEvent.blur(field('Chest, in'));
+    expect(screen.getByRole('status').textContent).toBe('Saved on this device.');
+  });
+
   it.each(['', '1'])('waits while the weight is “%s”, then keeps it all', (weight) => {
     const { onSave } = open(HIS);
     type('Pounds', weight);

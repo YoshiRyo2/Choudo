@@ -124,6 +124,19 @@ test("a height error shows after the field loses focus, and hides once it's fixe
   expect(screen.queryByText(message)).toBeNull();
 });
 
+test('text that isn’t a number gets the range line, and the button waits for it', async () => {
+  const { onDone } = await renderScreen({ units: 'metric' });
+  await type('Height', '170');
+  await type('Weight', '65');
+  await type('Waist', '71.5.5');
+  await press('Start checking sizes');
+  expect(screen.getByText('Waist should be 50–180 cm.')).toBeTruthy();
+  expect(onDone).not.toHaveBeenCalled();
+  await type('Waist', '71.5');
+  await press('Start checking sizes');
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
 test('switching to cm, kg converts what was typed', async () => {
   await renderScreen({ units: 'metric' });
   await type('Height', '170');

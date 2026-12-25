@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BodyRecord, WornSize } from '../../domain/sizes';
 import { feetInchesToCm, inToCm, lbToKg } from '../../domain/units';
-import { recordToForm, switchKeepingWrong, withField } from './recordForm';
+import { recordToForm, inUnits, withField } from './recordForm';
 
 const HER: BodyRecord = { bodyType: 'womens' };
 const WORN: WornSize[] = [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }];
@@ -68,23 +68,31 @@ describe('withField', () => {
   });
 });
 
-describe('switchKeepingWrong', () => {
-  it('converts good numbers, and leaves as typed one that only makes sense in the other unit', () => {
-    const form = { ...recordToForm(HER, 'imperial'), heightFt: '165', weight: '143' };
-    expect(switchKeepingWrong(form, 'metric')).toMatchObject({ units: 'metric', heightCm: '165', weight: '64.9' });
+describe('inUnits', () => {
+  it('shows the record’s numbers in the new units, and leaves as typed one that only makes sense there', () => {
+    const record = { ...HER, weightKg: lbToKg(143) };
+    const form = { ...recordToForm(record, 'imperial'), heightFt: '165' };
+    expect(inUnits(record, form, 'metric', ['height'])).toMatchObject({ units: 'metric', heightCm: '165', weight: '64.9' });
   });
 
-  it('converts a number only rounding put out of range, when told it isn’t wrong', () => {
-    const form = recordToForm({ ...HER, overrides: { hipsCm: 180 } }, 'imperial');
+  it('a number only rounding put out of range reads back exactly', () => {
+    const record = { ...HER, overrides: { hipsCm: 180 } };
+    const form = recordToForm(record, 'imperial');
     expect(form.overrides.hips).toBe('70.9');
-    expect(switchKeepingWrong(form, 'metric', {}).overrides.hips).toBe('180.1');
+    expect(inUnits(record, form, 'metric', []).overrides.hips).toBe('180');
   });
 
   it('does the same for a measurement and a weight, and back to feet', () => {
     const metric = { ...recordToForm(HER, 'metric'), heightCm: '5', weight: '15' };
-    expect(switchKeepingWrong(metric, 'imperial')).toMatchObject({ heightFt: '5', heightIn: '', weight: '15' });
-    const form = recordToForm(HER, 'imperial');
-    const wide = { ...form, overrides: { ...form.overrides, chest: '101', waist: '33' } };
-    expect(switchKeepingWrong(wide, 'metric').overrides).toMatchObject({ chest: '101', waist: '83.8' });
+    expect(inUnits(HER, metric, 'imperial', ['height', 'weight'])).toMatchObject({ heightFt: '5', heightIn: '', weight: '15' });
+    const record = { ...HER, overrides: { waistCm: inToCm(33) } };
+    const form = recordToForm(record, 'imperial');
+    const wide = { ...form, overrides: { ...form.overrides, chest: '101' } };
+    expect(inUnits(record, wide, 'metric', ['chest']).overrides).toMatchObject({ chest: '101', waist: '83.8' });
+  });
+
+  it('a bra size has no units: it stays as typed', () => {
+    const form = { ...recordToForm(HER, 'imperial'), braSize: '34', braSystem: 'uk' as const };
+    expect(inUnits(HER, form, 'metric', [])).toMatchObject({ braSize: '34', braSystem: 'uk' });
   });
 });

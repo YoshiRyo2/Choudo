@@ -39,8 +39,9 @@ export function MensForm({ record, units, onSave, onUnitsChange, onWomens, extra
       return;
     }
     setAsked(false);
-    setKept(draft);
-    onSave(draft);
+    const next = state.flush();
+    setKept(next);
+    onSave(next);
   }
 
   return (

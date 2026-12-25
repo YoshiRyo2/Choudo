@@ -1,21 +1,20 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
 import { missingNeed, shopBody, tellSize, type BodyRecord, type Need } from '@choudo/core/domain/sizes';
-import { fieldErrors, forgetIfFixed, reveal, shownErrors, type FormField } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
-import type { BodyForm, OverrideField } from '@choudo/core/ui-logic/screens/bodyForm';
-import { recordToForm, withField } from '@choudo/core/ui-logic/screens/recordForm';
+import type { OverrideField } from '@choudo/core/ui-logic/screens/bodyForm';
+import { withField } from '@choudo/core/ui-logic/screens/recordForm';
 import { askMissing, type MissingAsk } from '@choudo/core/ui-logic/screens/yourSize';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
+import { errorId, LineField } from '../screens/yourSize/BodyFields';
 import { columns } from '../screens/yourSize/ShopRow';
+import { useBodyForm } from '../screens/yourSize/useBodyForm';
+import { useAfterPress, usePause, type AfterPress } from '../state/typing';
 import '../screens/YourSize.css';
 import './AskMissing.css';
 import { FieldError } from './NumberInput';
 
 const NAME = { chest: 'Chest', waist: 'Waist', hips: 'Hips' } as const;
-
-/** A number counts once she stops typing for this long. */
-const PAUSE_MS = 700;
 
 /** A question as it was asked: it stays so while she answers, though each answer changes what's missing. */
 interface Asked {
@@ -47,6 +46,8 @@ interface AskMissingProps {
  */
 export function AskMissing({ kind, need, from, record, units, onChange, children }: AskMissingProps) {
   const [held, setHeld] = useState<Asked | null>(null);
+  // Another kind of piece asks afresh, and so does this one when it comes back.
+  if (held && held.kind !== kind) setHeld(null);
   const holding = held?.kind === kind;
   const asked = holding ? held : need && { kind, need, ask: askMissing(kind, need, shopBody(record), from) };
   const question = useRef<HTMLDivElement>(null);
@@ -106,51 +107,6 @@ export function AskMissing({ kind, need, from, record, units, onChange, children
   );
 }
 
-export type AfterPress = (run: () => void) => void;
-
-/** After the finger is up, a tap's mouse events come within this; a press without them (a long one) is over then. */
-const TAP_MS = 500;
-
-/**
- * Runs something once the press under way is over, or at once without one: nothing may move or go from under her finger.
- * By touch the press starts with the finger down, but its mouse events, and so its click, only come once it's up.
- */
-export function useAfterPress(): AfterPress {
-  /** What waits for the press to end; null when nothing is pressed. */
-  const waiting = useRef<(() => void)[] | null>(null);
-  useEffect(() => {
-    let noClick: ReturnType<typeof setTimeout> | undefined;
-    const down = () => {
-      clearTimeout(noClick);
-      waiting.current ??= [];
-    };
-    const up = () => {
-      clearTimeout(noClick);
-      const runs = waiting.current ?? [];
-      waiting.current = null;
-      runs.forEach((run) => run());
-    };
-    const fingerUp = () => {
-      clearTimeout(noClick);
-      noClick = setTimeout(up, TAP_MS);
-    };
-    // A drag, a context menu or a scroll can end a press without a mouseup.
-    const starts = ['pointerdown', 'mousedown'] as const;
-    const ends = ['mouseup', 'dragend', 'contextmenu', 'pointercancel'] as const;
-    starts.forEach((start) => document.addEventListener(start, down, true));
-    document.addEventListener('pointerup', fingerUp, true);
-    ends.forEach((end) => document.addEventListener(end, up, true));
-    return () => {
-      clearTimeout(noClick);
-      starts.forEach((start) => document.removeEventListener(start, down, true));
-      document.removeEventListener('pointerup', fingerUp, true);
-      ends.forEach((end) => document.removeEventListener(end, up, true));
-    };
-  }, []);
-  const [afterPress] = useState<AfterPress>(() => (run: () => void) => (waiting.current ? void waiting.current.push(run) : run()));
-  return afterPress;
-}
-
 interface QuestionProps extends Pick<AskMissingProps, 'record' | 'units' | 'onChange'> {
   ref: Ref<HTMLDivElement>;
   asked: Asked;
@@ -162,58 +118,49 @@ interface QuestionProps extends Pick<AskMissingProps, 'record' | 'units' | 'onCh
 
 function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, afterPress }: QuestionProps) {
   const { heading, pick, fields } = asked.ask;
-  const [form, setForm] = useState(() => recordToForm(record, units));
-  const [revealed, setRevealed] = useState<ReadonlySet<FormField>>(() => new Set());
+  const state = useBodyForm(record, units);
+  const { form, errors, shown } = state;
   // One tap can both save a typed number (its field loses focus) and pick a size: each must see the other's change.
   const latest = useRef(record);
   latest.current = record;
   /** Typed and not saved yet. */
   const pending = useRef<OverrideField | null>(null);
-  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const inputs = useRef<Partial<Record<OverrideField, HTMLInputElement | null>>>({});
   const id = useId();
-  useEffect(() => () => clearTimeout(pause.current), []);
-
-  const shown = shownErrors(fieldErrors(form), revealed);
 
   function save(next: BodyRecord) {
     latest.current = next;
     onChange(next);
   }
   /**
-   * Saves the number typed in a field. An emptied field counts only when she has left it, and so does a wrong
+   * Saves the number typed last. An emptied field counts only when she has left it, and so does a wrong
    * number: what a pause saved was only the start of it, so that goes.
    */
-  function saveField(field: OverrideField, typed: BodyForm, left: boolean) {
-    const none = typed.overrides[field].trim() === '' || fieldErrors(typed)[field] !== undefined;
+  function settle(left: boolean) {
+    const field = pending.current;
+    if (!field) return;
+    const none = form.overrides[field] === '' || errors[field] !== undefined;
     if (none && !left) return;
     pending.current = null;
     const before = latest.current;
-    const next = withField(before, none ? { ...typed, overrides: { ...typed.overrides, [field]: '' } } : typed, field);
+    const next = withField(before, none ? { ...form, overrides: { ...form.overrides, [field]: '' } } : form, field);
     if (next.overrides?.[`${field}Cm`] === before.overrides?.[`${field}Cm`]) return;
     if (!none) track('measurement-typed');
     save(next);
   }
-  function type(field: OverrideField, typed: string) {
-    const next = { ...form, overrides: { ...form.overrides, [field]: typed.replace(/[^\d.,]/g, '') } };
-    setForm(next);
-    setRevealed((r) => forgetIfFixed(r, field, fieldErrors(next)));
-    pending.current = field;
-    clearTimeout(pause.current);
-    pause.current = setTimeout(() => afterPress(() => saveField(field, next, false)), PAUSE_MS);
-  }
+  const pause = usePause(() => settle(false), afterPress);
   function leave(field: OverrideField) {
-    setRevealed((r) => reveal(r, [field]));
+    state.leave(field);
     if (pending.current !== field) return;
-    clearTimeout(pause.current);
-    saveField(field, form, true);
+    pause.cancel();
+    settle(true);
   }
+  const now = useRef(leave);
+  now.current = leave;
 
-  function enter(field: OverrideField) {
+  function enter(field: OverrideField, question: HTMLElement) {
     leave(field);
-    const errors = fieldErrors(form);
     const wrong = errors[field] ? field : fields.find((f) => errors[f]);
-    if (wrong) inputs.current[wrong]!.focus();
+    if (wrong) question.querySelector<HTMLElement>(`[data-field='${wrong}']`)!.focus();
     else if (missingNeed(asked.kind, shopBody(latest.current)) !== asked.need) onAnswered();
   }
 
@@ -242,29 +189,29 @@ function Question({ ref, asked, record, units, onChange, onFocus, onAnswered, af
       )}
       <div className="girths">
         {fields.map((field) => (
-          <label key={field} className="girths__field">
-            {field === 'chest' && record.bodyType === 'womens' ? 'Bust' : NAME[field]}, {form.units === 'metric' ? 'cm' : 'in'}
-            <input
-              ref={(el) => void (inputs.current[field] = el)}
-              inputMode="decimal"
-              enterKeyHint="done"
-              autoComplete="off"
-              value={form.overrides[field]}
-              onChange={(e) => type(field, e.target.value)}
-              onBlur={() => {
-                clearTimeout(pause.current);
-                afterPress(() => leave(field));
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') enter(field);
-              }}
-              aria-invalid={shown[field] ? true : undefined}
-              aria-describedby={shown[field] ? `${id}-${field}` : undefined}
-            />
-          </label>
+          <LineField
+            key={field}
+            state={{
+              ...state,
+              edit(...typed) {
+                state.edit(...typed);
+                pending.current = field;
+                pause.restart();
+              },
+              leave() {
+                pause.cancel();
+                afterPress(() => now.current(field));
+              },
+            }}
+            field={field}
+            label={`${field === 'chest' && record.bodyType === 'womens' ? 'Bust' : NAME[field]}, ${form.units === 'metric' ? 'cm' : 'in'}`}
+            value={form.overrides[field]}
+            patch={(text) => ({ overrides: { ...form.overrides, [field]: text } })}
+            onEnter={(e) => enter(field, e.currentTarget.closest('[role=group]')!)}
+          />
         ))}
       </div>
-      {fields.map((field) => shown[field] && <FieldError key={field} id={`${id}-${field}`} message={shown[field]} />)}
+      {fields.map((field) => shown[field] && <FieldError key={field} id={errorId(field)} message={shown[field]} />)}
     </div>
   );
 }
