@@ -10,17 +10,17 @@ import { workOutOdds, type OddsQueueOptions } from './use-odds-queue';
  * Discover's next cards), a garment per tick after the render, into core's odds cache, so
  * swiping on to them is instant. Nothing is returned and nothing re-renders: the screen reads
  * the cache when it gets there. Drops what's queued when the list, body, preference or
- * `under` changes; does nothing while `active` is false.
+ * `under` changes; does nothing without a model or while `active` is false.
  */
 export function usePrefetchOdds(
-  model: BodyModel,
+  model: BodyModel | null,
   preference: PreferenceSpec,
   garments: readonly Garment[],
   { active = true, under }: OddsQueueOptions = {},
 ): void {
   const listKey = garments.map((g) => g.id).join('|');
   useEffect(() => {
-    if (!active) return;
+    if (!active || !model) return;
     return workOutOdds(model, preference, garments, under);
     // The list is compared by its ids, so a new array of the same garments doesn't restart it.
   }, [model, preference, under, listKey, active]);

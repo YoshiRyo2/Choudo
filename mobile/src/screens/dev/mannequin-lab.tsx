@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { estimateBody, INPUT_LIMITS } from '@choudo/core/domain/body';
 import { fitOutfit, type FitTone } from '@choudo/core/domain/fit';
 import { findGarment, garmentsByCategory, type GarmentCategory } from '@choudo/core/domain/garments';
+import { fullBody } from '@choudo/core/domain/sizes';
 import { HEAD_KINDS, HEAD_NAME, type HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import type { View as Side } from '@choudo/core/ui-logic/components/Mannequin/view';
 import { PREVIEW_BODY } from '@choudo/core/ui-logic/screens/bodyPreview';
@@ -12,7 +13,7 @@ import { Mannequin, type WornGarment } from '@/components/mannequin';
 import { MascotHeadContext } from '@/components/mannequin/head-context';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
-import { useBody } from '@/hooks/use-body';
+import { useRecord } from '@/hooks/use-record';
 import { colors, fonts, radius, spacing } from '@/theme';
 
 /**
@@ -44,8 +45,8 @@ function choose(picks: Picks, slot: GarmentCategory, id: string): Picks {
 }
 
 export function MannequinLab({ onDone }: { onDone?: () => void }) {
-  const [stored] = useBody();
-  const base = stored ?? PREVIEW_BODY.womens;
+  const [record] = useRecord();
+  const [base] = useState(() => fullBody(record) ?? PREVIEW_BODY.womens);
   const [heightCm, setHeightCm] = useState(base.heightCm);
   const [head, setHead] = useState<HeadKind>(useContext(MascotHeadContext));
   const [face, setFace] = useState<FitTone>('unknown');

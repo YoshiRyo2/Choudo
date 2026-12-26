@@ -28,7 +28,7 @@ async function show(
 ) {
   const props = { onOpen: jest.fn(), onUnlike: jest.fn(), onFolders: jest.fn(), onOpenDiscover: jest.fn() };
   await render(
-    <Liked model={model} shop={bustMShop} preference={preference} garments={garments} brandProducts={brandProducts} likedIds={likedIds} folderCount={() => 0} {...props} />,
+    <Liked askHeight={null} model={model} shop={bustMShop} preference={preference} garments={garments} brandProducts={brandProducts} likedIds={likedIds} folderCount={() => 0} {...props} />,
   );
   return props;
 }

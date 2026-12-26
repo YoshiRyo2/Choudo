@@ -9,6 +9,7 @@ import { inchesToCm } from '@choudo/core/domain/links';
 import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
+import { type } from '@/tests/typing';
 
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })) }));
 
@@ -108,8 +109,8 @@ describe('a link that doesn’t say whose piece it is', () => {
     await checkLink(UNISEX_JACKET);
     await fireEvent.press(womens());
     await fireEvent.press(card().getByRole('button', { name: 'Add your measurement' }));
-    await fireEvent.changeText(screen.getByLabelText('Full bust'), '39');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(screen).toHavePathname('/your-size');
+    await type('Bust, inches, estimated 34', '39');
     await act(async () => router.navigate('/check'));
     expect(womens().props.accessibilityState).toEqual({ selected: true });
     expect(card().getByText('By Alo Yoga’s chart, you’re an L')).toBeTruthy();

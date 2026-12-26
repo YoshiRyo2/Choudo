@@ -29,6 +29,8 @@ test('the worn garment is matched to the carousel by id, not by object: two copi
         <GarmentLookupContext.Provider value={{ find: (id) => (id === worn.id ? worn : GARMENTS.find((g) => g.id === id)), all: [worn, ...GARMENTS], fetched: [] }}>
           <FittingRoom
             body={BODY}
+            record={BODY}
+            onRecordChange={jest.fn()}
             model={estimateBody(BODY)}
             preference={preferenceSpec(null, null)}
             units="metric"

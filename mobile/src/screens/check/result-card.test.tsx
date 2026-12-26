@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { estimateBody, type BodyInput, type BodyModel } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
+import { bodyModel, type BodyRecord } from '@choudo/core/domain/sizes';
 import { parseProductLink, readyFetchedGarment, uniqloToSeedGarment, zaraToSeedGarment, type UniqloLink, type ZaraLink } from '@choudo/core/domain/links';
 import uniqloChart from '@choudo/core/domain/links/__fixtures__/uniqlo-size-charts-E424873-000.json';
 import uniqloProduct from '@choudo/core/domain/links/__fixtures__/uniqlo-details-E424873-000.json';
@@ -10,6 +12,9 @@ import zaraSearch from '@choudo/core/domain/links/__fixtures__/zara-search-04174
 import { fittingHeadline, yourSize } from '@choudo/core/ui-logic/fitText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
+
+import { KeypadHost } from '@/components/keypad';
+import { done, field, forgetField, type, wait } from '@/tests/typing';
 
 import { ResultCard, type ResultCardProps } from './result-card';
 
@@ -31,6 +36,8 @@ async function show(fetched: ReadyFetched, model: BodyModel = estimateBody(WOMEN
   const props: ResultCardProps = {
     fetched,
     model,
+    record: WOMENS,
+    onRecordChange: jest.fn(),
     preference,
     units: 'metric',
     hasFitReference: false,
@@ -113,4 +120,71 @@ test('the photo is at most 360 pt tall, so the sizes and the answer start on the
   const hero = StyleSheet.flatten(card().getByTestId('check-hero').props.style);
   expect(hero.height).toBeLessThanOrEqual(360);
   expect(hero.width).toBe((hero.height * 3) / 4);
+});
+
+describe('without a height', () => {
+  const onTryOn = jest.fn();
+  const onOpenProduct = jest.fn();
+  /** Sizes she wears, so a height is all that's missing. */
+  const NAMED: BodyRecord = {
+    bodyType: 'womens',
+    worn: [
+      { shop: 'edikted', kind: 'top', size: 'M', fit: 'right' },
+      { shop: 'edikted', kind: 'bottoms', size: 'M', fit: 'right' },
+    ],
+  };
+  function Kept() {
+    const [record, setRecord] = useState(NAMED);
+    return (
+      <KeypadHost>
+        <ResultCard
+          fetched={uniqlo}
+          model={bodyModel(record)}
+          record={record}
+          onRecordChange={setRecord}
+          preference={preference}
+          units="metric"
+          hasFitReference={false}
+          onTryOn={onTryOn}
+          onOpenProduct={onOpenProduct}
+          onEditBody={jest.fn()}
+          onColor={jest.fn()}
+        />
+      </KeypadHost>
+    );
+  }
+  beforeEach(() => {
+    jest.useFakeTimers();
+    forgetField();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  test('the photo, name, price and shop button, and the question where the sizes go', async () => {
+    await render(<Kept />);
+    expect(card().getByTestId('check-photo')).toBeTruthy();
+    expect(card().getByRole('header', { name: 'Crew Neck T-Shirt' })).toBeTruthy();
+    expect(card().getByText(/\$14\.90/)).toBeTruthy();
+    expect(card().getByRole('header', { name: 'How tall are you?' })).toBeTruthy();
+    expect(card().queryByLabelText('Sizes')).toBeNull();
+    expect(card().queryByRole('button', { name: 'Try it on' })).toBeNull();
+    expect(tag()).toBeUndefined();
+    await fireEvent.press(card().getByRole('button', { name: 'Open at Uniqlo' }));
+    expect(onOpenProduct).toHaveBeenCalledWith(uniqlo.product.productUrl);
+  });
+
+  test('her height brings the sizes, on the suggested one, and Try it on', async () => {
+    await render(<Kept />);
+    await type('Height, centimetres', '175');
+    await wait(700);
+    await wait(1);
+    // Still in the field: the question stays while she's in it.
+    expect(field('Height, centimetres')).toBeTruthy();
+    const model = bodyModel({ ...NAMED, heightCm: 175 })!;
+    const suggested = garmentOdds(model, uniqlo.garment, preference).recommended!;
+    expect(picked()).toBe(suggested);
+    await done();
+    expect(card().queryByText('How tall are you?')).toBeNull();
+    await fireEvent.press(card().getByRole('button', { name: 'Try it on' }));
+    expect(onTryOn).toHaveBeenCalledWith(uniqlo.garment, suggested);
+  });
 });

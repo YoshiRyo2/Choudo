@@ -1,62 +1,50 @@
-import { GARMENTS } from '@choudo/core/domain/garments';
-import { fitReferenceLine } from '@choudo/core/ui-logic/fitText';
-import type { BodyInput } from '@choudo/core/domain/body';
-import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import type { PieceKind } from '@choudo/core/domain/links';
+import { FIRST_VIEW } from '@choudo/core/ui-logic/screens/yourSize';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
 
-import { useBody } from '@/hooks/use-body';
-import { useFitReference } from '@/hooks/use-fit-reference';
-import { useTestMode } from '@/hooks/use-test-mode';
+import { useBodyExtras } from '@/hooks/use-body-extras';
+import { useRecord } from '@/hooks/use-record';
+import { useStarted } from '@/hooks/use-started';
 import { useUnits } from '@/hooks/use-units';
-import { BodyScreen } from '@/screens/body';
+import { YourSize, type YourSizeHandle } from '@/screens/your-size';
+import { MensForm } from '@/screens/your-size/mens-form';
 
-const findGarment = (id: string) => GARMENTS.find((g) => g.id === id);
-
-/**
- * The Your size tab: the body screen in editing mode. Save stores it and stays on the tab.
- * Native tabs stay mounted, so the form is keyed on what's stored: a body or units changed
- * elsewhere (the Fitting room's cm / in) remount it with the new values, and Save never writes
- * back older ones.
- */
+/** The Your size tab, where a first visit opens: her sizes shop by shop, or the men's form once that's saved. */
 export default function YourSizeRoute() {
-  const [body, setBody] = useBody();
+  const [record, setRecord] = useRecord();
   const [units, setUnits] = useUnits();
-  const fitRef = useFitReference();
-  const [testMode, setTestMode] = useTestMode();
-  // The stored values this screen last saved: "Saved" shows while they're still what's stored.
-  const [savedKey, setSavedKey] = useState<string | null>(null);
-  // The tabs only show once a body is stored (their layout's gate).
-  if (body === null) return null;
-  const storedKey = JSON.stringify([body, units]);
+  const extras = useBodyExtras();
+  const [firstVisit] = useState(!useStarted());
+  const [kind, setKind] = useState<PieceKind>(FIRST_VIEW.kind);
 
-  const save = (input: BodyInput, u: UnitSystem) => {
-    setBody(input);
-    setUnits(u);
-  };
+  // It stays there under the other tabs and screens, so leaving it is what counts a number still being typed.
+  const page = useRef<YourSizeHandle>(null);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        page.current?.saveWaiting();
+        Keyboard.dismiss();
+      },
+      [],
+    ),
+  );
 
+  if (record.bodyType === 'mens') {
+    return <MensForm saved record={record} units={units} onSave={setRecord} onUnitsChange={setUnits} onWomens={setRecord} extras={extras} />;
+  }
   return (
-    <BodyScreen
-      key={storedKey}
-      initial={body}
+    <YourSize
+      ref={page}
+      record={record}
       units={units}
-      saved={savedKey === storedKey}
-      onDone={(input, u) => {
-        save(input, u);
-        setSavedKey(JSON.stringify([input, u]));
-      }}
-      onAbout={() => router.push('/about')}
-      testMode={{ on: testMode, onChange: setTestMode }}
-      fitReference={{
-        line: fitReferenceLine(fitRef.anchor, fitRef.style, units, findGarment),
-        isSet: fitRef.anchor !== null || fitRef.style !== null,
-        onChange: (input, u) => {
-          // Keep what was typed on the form before leaving it.
-          if (input) save(input, u);
-          router.push('/fit-reference');
-        },
-        onRemove: fitRef.clear,
-      }}
+      onChange={setRecord}
+      onUnitsChange={setUnits}
+      lastKind={kind}
+      onKind={setKind}
+      onHeight={() => router.push('/height')}
+      onAbout={firstVisit ? undefined : extras.onAbout}
     />
   );
 }

@@ -103,7 +103,8 @@ Before it will open, each tester turns on Developer Mode once: Settings → Priv
 Developer Mode → On, then restart the iPhone and confirm. (iPhones ask for this for any app
 installed outside the App Store and TestFlight.)
 
-In the app: Edit body → "For fit testers" → Test mode on. Results go out with **Export CSV**
+In the app: Your size → **Add height, weight or bra size** → Test mode on (men: at the foot of Your size, once
+their form is saved). Results go out with **Export CSV**
 (the share sheet: AirDrop or mail them to yourself) and are pasted into `data/fit_tests.csv`.
 The CSV holds each tester's body measurements and answers: tell testers before they take
 part, and keep the file to the fit test.
@@ -119,8 +120,10 @@ doesn't.
 In App Store Connect → your app → the 1.0 version:
 
 1. **Name:** Choudo. **Subtitle:** a short line, for example "See how each size fits you".
-2. **Description** and **keywords:** what the app does in plain words (sizes compared with the
-   brand's size chart, zone by zone; your measurements stay on your phone).
+2. **Description** and **keywords:** what the app does in plain words. Start with the words the app
+   uses about itself: "Choudo shows your size at each shop before you buy. Type a measurement, or
+   tap a size you already wear, and it compares that with each shop's own size chart." Then: your
+   measurements stay on your phone.
 3. **Support URL:** `https://trychoudo.com/support.html`
 4. **Privacy policy URL:** `https://trychoudo.com/privacy.html`
 5. **App Privacy:** choose **Data Not Collected**. (True: nothing leaves the phone; see the
@@ -128,8 +131,8 @@ In App Store Connect → your app → the 1.0 version:
 6. **Age rating:** answer the questionnaire (no to everything applies).
 7. **Category:** Shopping (or Lifestyle).
 8. **Screenshots:** the 6.9-inch iPhone size is required. Take them on your iPhone from the
-   TestFlight build (side button + volume up): the Fitting room, Discover, a Fit details sheet
-   and the Closet make a good set.
+   TestFlight build (side button + volume up): Your size (with sizes in it), For you, Check a link
+   and the Fitting room, in that order.
 9. Pick the build from step 3 under **Build**, then **Add for Review** → **Submit for Review**.
 
 **Success:** the version's status reads "Waiting for Review". Review usually takes a day or

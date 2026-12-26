@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import type { BodyInput, BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, type Anchor, type GarmentFit, type GarmentOdds, type PreferenceSpec, type UnderLayer } from '@choudo/core/domain/fit';
 import type { CatalogueScope, Garment, GarmentCategory } from '@choudo/core/domain/garments';
+import { modelNeeds, type BodyRecord } from '@choudo/core/domain/sizes';
 import { catalogueToggle, emptyCategoryText } from '@choudo/core/ui-logic/catalogueText';
 import type { HeadKind } from '@choudo/core/ui-logic/components/Mannequin/heads';
 import type { View as Side } from '@choudo/core/ui-logic/components/Mannequin/view';
@@ -15,9 +16,11 @@ import { defaultSize, wearGarment } from '@choudo/core/ui-logic/state/outfit';
 import { stampKey } from '@choudo/core/ui-logic/state/stampSeen';
 import type { FitTestRecord, Outfit, UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
+import { AskHeight } from '@/components/ask-height';
 import { Button } from '@/components/button';
 import { FitAnswer } from '@/components/fit-answer';
 import { GarmentCarousel } from '@/components/garment-carousel';
+import { KeypadHost } from '@/components/keypad';
 import { Mannequin, type WornGarment } from '@/components/mannequin';
 import { Segmented } from '@/components/segmented';
 import { SizePicker } from '@/components/size-picker';
@@ -34,13 +37,17 @@ import { FitTestPanel } from '../fit-test';
 import { Stage } from './stage';
 
 export interface FittingRoomProps {
-  body: BodyInput;
-  model: BodyModel;
+  /** Her height and weight as she gave them, which a fit test records; null when the weight was worked back. */
+  body: BodyInput | null;
+  /** What the garments are fitted to; null until there's a height, asked for where the figure would be. */
+  model: BodyModel | null;
+  record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
   /** How the user likes tops to fit. */
   preference: PreferenceSpec;
   units: UnitSystem;
   onUnitsChange: (units: UnitSystem) => void;
-  /** The outfit on the mannequin, resolved (resolveOutfit). */
+  /** The outfit on the mannequin, resolved (resolveOutfit) once there's a model. */
   outfit: Outfit;
   onOutfitChange: (outfit: Outfit) => void;
   /** Show garments for the body type (plus unisex), or all of them; and what that shows. */
@@ -100,15 +107,87 @@ function oddsFor(model: BodyModel, garment: Garment, preference: PreferenceSpec,
 const tick = () => void Haptics.selectionAsync().catch(() => {});
 
 /**
- * The Fitting room (the web FittingRoom): what's on the mannequin, its plain fit answer,
- * sizes, and the browsing panel. The numbers live in the Fit details sheet.
+ * The Fitting room (the web FittingRoom): the way back and the units, with the room under them once
+ * there's a body to fit clothes to.
  */
-export function FittingRoom({
+export function FittingRoom({ model, ...props }: FittingRoomProps) {
+  const { record, onRecordChange, units, onUnitsChange, onBack, onEditBody } = props;
+  const [asking, setAsking] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const room = useRef<ViewInstance>(null);
+
+  return (
+    <KeypadHost scroll={scroll}>
+      <ScrollView
+        ref={scroll}
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets>
+        <View style={styles.back}>
+          {/* Spoken in full: the mannequin's Front / Back switch has a "Back" too. */}
+          <Button
+            variant="quiet"
+            size="sm"
+            title="Back"
+            accessibilityLabel="Back from the Fitting room"
+            onPress={onBack}
+            testID="fitting-room-back"
+          />
+        </View>
+        <View style={styles.bar}>
+          <Wordmark />
+          <Segmented
+            label="Units"
+            hideLabel
+            value={units}
+            options={[
+              { value: 'metric', label: 'cm' },
+              { value: 'imperial', label: 'in' },
+            ]}
+            onChange={onUnitsChange}
+            style={styles.units}
+          />
+          <View style={styles.edit}>
+            <Button variant="quiet" size="sm" title="Your size" onPress={onEditBody} />
+          </View>
+        </View>
+        <AskHeight
+          needs={modelNeeds(record)}
+          record={record}
+          units={units}
+          onChange={onRecordChange}
+          answer={room}
+          onAsking={setAsking}
+          style={styles.ask}
+        />
+        {model && (
+          <View ref={room}>
+            <Room model={model} asking={asking} {...props} />
+          </View>
+        )}
+      </ScrollView>
+    </KeypadHost>
+  );
+}
+
+type RoomProps = Omit<FittingRoomProps, 'model' | 'onUnitsChange' | 'onBack' | 'onEditBody'> & {
+  model: BodyModel;
+  /** Her height is still being asked for above. */
+  asking: boolean;
+};
+
+/** What's on the mannequin, its plain fit answer, sizes, and the browsing panel. The numbers live in the Fit details sheet. */
+function Room({
   body,
   model,
+  asking,
+  record,
+  onRecordChange,
   preference,
   units,
-  onUnitsChange,
   outfit,
   onOutfitChange: setSaved,
   catalogue,
@@ -118,14 +197,13 @@ export function FittingRoom({
   garments,
   head,
   onHeadChange,
-  onBack,
-  onEditBody,
   onDetails,
   onSaveOutfit,
   devTools,
   prefetch = true,
   testing,
-}: FittingRoomProps) {
+}: RoomProps) {
+  const { bodyType } = record;
   // Open on the dress when one is worn: the Top tab would have nothing on to show.
   const [browsing, setBrowsing] = useState<GarmentCategory>(() => (outfit.onepieceId ? 'onepiece' : 'top'));
   // Which side of the mannequin is shown; a drawing choice only, not stored.
@@ -192,7 +270,7 @@ export function FittingRoom({
   const inCategory = shown.filter((g) => g.category === tab);
   // By id, never by object: two copies of one garment (say, a fetched one readied twice) are the same garment.
   const carousel = active && !inCategory.some((g) => g.id === active.garment.id) ? [active.garment, ...inCategory] : inCategory;
-  const show = catalogueToggle(body.bodyType, catalogue);
+  const show = catalogueToggle(bodyType, catalogue);
 
   // The garments either side of the one on show (or the first, when none is worn), worked out
   // a tick at a time after this render, so swiping on to them is instant. A jacket's are worked
@@ -204,36 +282,7 @@ export function FittingRoom({
   const worn = (s: Worn | null): WornGarment | undefined => (s ? { garment: s.garment, sizeLabel: s.size, fit: s.fit } : undefined);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-      <View style={styles.back}>
-        {/* Spoken in full: the mannequin's Front / Back switch has a "Back" too. */}
-        <Button
-          variant="quiet"
-          size="sm"
-          title="Back"
-          accessibilityLabel="Back from the Fitting room"
-          onPress={onBack}
-          testID="fitting-room-back"
-        />
-      </View>
-      <View style={styles.bar}>
-        <Wordmark />
-        <Segmented
-          label="Units"
-          hideLabel
-          value={units}
-          options={[
-            { value: 'metric', label: 'cm' },
-            { value: 'imperial', label: 'in' },
-          ]}
-          onChange={onUnitsChange}
-          style={styles.units}
-        />
-        <View style={styles.edit}>
-          <Button variant="quiet" size="sm" title="Edit body" onPress={onEditBody} />
-        </View>
-      </View>
-
+    <>
       <View style={styles.garment}>
         <View style={styles.garmentName}>
           {active && (
@@ -341,14 +390,18 @@ export function FittingRoom({
           />
         ) : (
           <View style={styles.empty}>
-            <ThemedText tone="muted">{emptyCategoryText(body.bodyType, tab)}</ThemedText>
+            <ThemedText tone="muted">{emptyCategoryText(bodyType, tab)}</ThemedText>
             <Button variant="outline" size="sm" title="Show all" onPress={() => onCatalogueChange('all')} />
           </View>
         )}
 
         {tab === 'outer' && outer && <Button variant="outline" size="sm" title="Take off the jacket" onPress={takeOffJacket} />}
 
-        {DEV_TOOLS && testing && (
+        {DEV_TOOLS && testing && !asking && (
+          // A result keeps the tester's own height and weight, never a weight worked back.
+          <AskHeight needs={body ? null : 'height-and-weight'} record={record} units={units} onChange={onRecordChange} />
+        )}
+        {DEV_TOOLS && testing && body && (
           <FitTestPanel
             key={active ? `${active.garment.id}-${active.size}` : 'none'}
             garment={active ? active.garment : null}
@@ -357,7 +410,7 @@ export function FittingRoom({
             records={testing.records}
             onClear={testing.onClear}
             onExport={testing.onExport}
-            bodyType={body.bodyType}
+            bodyType={bodyType}
             onSave={(answers) => {
               if (!active) return;
               const prediction = predictionFor({
@@ -377,7 +430,7 @@ export function FittingRoom({
 
         {devTools}
       </View>
-    </ScrollView>
+    </>
   );
 }
 
@@ -388,6 +441,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 2, paddingHorizontal: spacing.md },
   units: { width: 96 },
   edit: { marginLeft: 'auto' },
+  ask: { paddingTop: 14, paddingHorizontal: spacing.md, paddingBottom: 24 },
   // Garment name and brand on the left, Front/Back on the right.
   garment: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 10, paddingHorizontal: spacing.md },
   garmentName: { flex: 1, minWidth: 0 },

@@ -1,9 +1,9 @@
 /**
- * The body form as the user types it (strings, in their units) and the
- * conversions to and from the domain's BodyInput (numbers, cm/kg).
+ * The body form as the user types it (strings, in their units), filled in from the
+ * domain's BodyInput (numbers, cm/kg). Reading it back is recordForm.ts's, a field at a time.
  */
 
-import { parseBraSize, type BodyInput, type BodyOverrides, type BodyType, type BraSystem } from '../../domain/body';
+import { parseBraSize, type BodyInput, type BodyType, type BraSystem } from '../../domain/body';
 import {
   cmToFeetInches,
   cmToIn,
@@ -44,13 +44,6 @@ export const EMPTY_FORM: BodyForm = {
   braSystem: 'us',
 };
 
-const OVERRIDE_KEY: Record<OverrideField, 'chestCm' | 'waistCm' | 'hipsCm' | 'inseamCm'> = {
-  chest: 'chestCm',
-  waist: 'waistCm',
-  hips: 'hipsCm',
-  inseam: 'inseamCm',
-};
-
 /** "" or junk -> undefined; accepts a comma as the decimal separator. */
 export function parseNumber(text: string): number | undefined {
   const cleaned = text.trim().replace(',', '.');
@@ -60,43 +53,8 @@ export function parseNumber(text: string): number | undefined {
 }
 
 /**
- * Form -> BodyInput, or null if height or weight is missing. (Range checks are
- * the domain's job: run validateBodyInput on the result.)
- */
-export function formToInput(form: BodyForm): BodyInput | null {
-  const metric = form.units === 'metric';
-  let heightCm: number | undefined;
-  if (metric) {
-    heightCm = parseNumber(form.heightCm);
-  } else {
-    const ft = parseNumber(form.heightFt);
-    const inch = parseNumber(form.heightIn) ?? 0;
-    heightCm = ft === undefined ? undefined : feetInchesToCm(ft, inch);
-  }
-  const weightRaw = parseNumber(form.weight);
-  if (heightCm === undefined || weightRaw === undefined) return null;
-
-  const overrides: BodyOverrides = {};
-  for (const field of OVERRIDE_FIELDS) {
-    const v = parseNumber(form.overrides[field]);
-    if (v !== undefined) overrides[OVERRIDE_KEY[field]] = metric ? v : inToCm(v);
-  }
-  if (form.bodyType === 'womens' && form.braSize.trim() !== '') {
-    const bra = parseBraSize(form.braSize, form.braSystem);
-    if (bra.ok) overrides.braSize = bra.value;
-  }
-
-  return {
-    heightCm,
-    weightKg: metric ? weightRaw : lbToKg(weightRaw),
-    bodyType: form.bodyType,
-    ...(Object.keys(overrides).length > 0 ? { overrides } : {}),
-  };
-}
-
-/**
  * What's wrong with the typed bra size, or undefined when it's blank, usable, or
- * ignored (a men's body). formToInput leaves out a bra size that has a problem.
+ * ignored (a men's body).
  */
 export function braSizeProblemText(form: BodyForm): string | undefined {
   if (form.bodyType !== 'womens' || form.braSize.trim() === '') return undefined;

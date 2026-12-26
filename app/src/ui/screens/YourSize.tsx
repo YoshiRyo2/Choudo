@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
-import { SHOP_ORDER, shopBody, type BodyRecord, type ShopBody, type WornFit } from '@choudo/core/domain/sizes';
+import { SHOP_ORDER, shopBody, type BodyRecord, type WornFit } from '@choudo/core/domain/sizes';
 import {
+  announcement,
   canSize,
   hasSizes,
   headline,
+  KIND_LABEL,
   measured,
   openingView,
   shopRow,
@@ -12,6 +14,7 @@ import {
   tapKind,
   tapShop,
   tapSize,
+  withGirth,
   type YourSizeView,
 } from '@choudo/core/ui-logic/screens/yourSize';
 import { sizeTrust } from '@choudo/core/ui-logic/sizeTrust';
@@ -38,27 +41,6 @@ interface YourSizeProps {
 }
 
 const KINDS: readonly PieceKind[] = ['top', 'bottoms', 'dress'];
-const KIND_LABEL: Record<PieceKind, string> = { top: 'Tops', bottoms: 'Bottoms', dress: 'Dresses' };
-
-/** The record with one measurement typed (cm), or emptied. */
-function withGirth(record: BodyRecord, key: GirthKey, cm: number | undefined): BodyRecord {
-  const { overrides, ...rest } = record;
-  const { [key]: _, ...others } = overrides ?? {};
-  const next = cm === undefined ? others : { ...others, [key]: cm };
-  return Object.keys(next).length > 0 ? { ...rest, overrides: next } : rest;
-}
-
-/** What a screen reader hears after a change: every shop's size at once, or what the kind on show still needs. */
-function announcement(view: YourSizeView, body: ShopBody, units: UnitSystem): string {
-  const can = canSize(body);
-  if (!can[view.kind]) return can.top || can.bottoms ? headline(view, body) : '';
-  if (view.open) return '';
-  const sizes = SHOP_ORDER.map((shop) => {
-    const { name, size, stops } = shopRow(shop, view, body, units);
-    return `${name} ${size ?? stops!.replace('Stops', 'stops')}`;
-  });
-  return `${KIND_LABEL[view.kind]}: ${sizes.join(', ')}.`;
-}
 
 /** Your size: her bust, waist and hips, and her size at every shop. Either fills in the other. Women's clothes only. */
 export function YourSize({ record, units, onChange, onUnitsChange, lastKind, onKind, onHeight, onAbout }: YourSizeProps) {

@@ -17,7 +17,7 @@ beforeEach(() => {
 test.each([
   ['/check', 'Check a link'],
   ['/closet', 'Saved'],
-  ['/your-size', 'Your size'],
+  ['/your-size', 'Your size, shop by shop.'],
 ] as const)('%s mounts with its title', async (href, title) => {
   await renderRouter(appDir, { initialUrl: href });
   expect(screen).toHavePathname(href);

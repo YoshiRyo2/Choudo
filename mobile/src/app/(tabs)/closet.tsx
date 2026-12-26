@@ -2,12 +2,14 @@ import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { useCloset } from '@/hooks/use-closet';
+import { useWayIn } from '@/hooks/use-started';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { useBrandProducts } from '@/links/brand-feed';
 import { Closet } from '@/screens/closet';
 import { confirmDelete } from '@/utils/confirm-delete';
 
 export default function ClosetRoute() {
+  const wayIn = useWayIn();
   const wardrobe = useWardrobe();
   const closet = useCloset();
   const brandProducts = useBrandProducts();
@@ -16,10 +18,13 @@ export default function ClosetRoute() {
   useFocusEffect(useCallback(() => setOpened(true), []));
   // Mounted for good once opened: the Liked tiles only work their odds out while it's on screen.
   const focused = useIsFocused();
-  if (!wardrobe || !opened) return null;
+  if (wayIn || !opened) return wayIn;
   return (
     <Closet
       model={wardrobe.model}
+      record={wardrobe.record}
+      onRecordChange={wardrobe.setRecord}
+      units={wardrobe.units}
       shop={wardrobe.shop}
       preference={wardrobe.preference}
       garments={wardrobe.garments}

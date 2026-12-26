@@ -6,6 +6,7 @@ import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import { Button } from '@/components/button';
 import { useCloset } from '@/hooks/use-closet';
 import { useLeaveIf } from '@/hooks/use-leave-if';
+import { useWayIn } from '@/hooks/use-started';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { FolderScreen } from '@/screens/folder';
 import { confirmDelete } from '@/utils/confirm-delete';
@@ -16,14 +17,16 @@ import { confirmDelete } from '@/utils/confirm-delete';
  * A folder that doesn't exist (deleted, here or elsewhere) goes back.
  */
 export default function FolderRoute() {
+  const wayIn = useWayIn();
   const { id } = useLocalSearchParams<{ id: string }>();
   const closet = useCloset();
   const wardrobe = useWardrobe();
   const [renaming, setRenaming] = useState(false);
   const folder = closet.folders.find((f) => f.id === id);
-  const leave = useLeaveIf(!folder || !wardrobe);
+  const leave = useLeaveIf(!folder);
+  if (wayIn) return wayIn;
   if (leave !== undefined) return leave;
-  const { model, preference, setOutfit } = wardrobe!;
+  const { model, preference, setOutfit } = wardrobe;
   const f = folder!;
 
   return (
@@ -45,7 +48,10 @@ export default function FolderRoute() {
       <FolderScreen
         folder={f}
         model={model}
-        garments={wardrobe!.garments}
+        record={wardrobe.record}
+        onRecordChange={wardrobe.setRecord}
+        units={wardrobe.units}
+        garments={wardrobe.garments}
         outfits={closet.outfits}
         renaming={renaming}
         onRename={(name) => {
@@ -55,7 +61,11 @@ export default function FolderRoute() {
         onCancelRename={() => setRenaming(false)}
         onRemove={(item) => closet.removeFromFolder(f.id, item)}
         onOpenGarment={(g) =>
-          router.push({ pathname: '/fit-details', params: { garmentId: g.id, size: defaultSize(model, g, preference), from: 'browse' } })
+          // No size to open on without a height: Fit details asks for it.
+          router.push({
+            pathname: '/fit-details',
+            params: { garmentId: g.id, ...(model && { size: defaultSize(model, g, preference) }), from: 'browse' },
+          })
         }
         onOpenOutfit={(outfit) => {
           setOutfit(outfit);

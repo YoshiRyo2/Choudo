@@ -15,9 +15,8 @@ export default function About() {
         About Choudo
       </ThemedText>
       <ThemedText>
-        Choudo shows how each size of a shirt or pair of pants would fit you before you buy. Enter your height and
-        weight, and it compares each size’s real measurements, from the brand’s size chart, with yours, zone by zone,
-        in centimetres.
+        Choudo shows your size at each shop before you buy. Type a measurement, or tap a size you already wear, and it
+        compares that with each shop’s own size chart.
       </ThemedText>
       <ThemedText style={styles.subheading} accessibilityRole="header">
         Your data stays on this device

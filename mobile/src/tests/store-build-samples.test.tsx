@@ -112,7 +112,7 @@ test('a folder counts and shows only what is not a sample', async () => {
 
 test('sharing an outfit that wears a sample closes the sheet', async () => {
   await renderRouter(appDir, { initialUrl: `/share-outfit?id=${chinos.id}` });
-  expect(screen).toHavePathname('/check');
+  expect(screen).toHavePathname('/your-size');
   expect(screen.queryByTestId('share-card')).toBeNull();
 });
 

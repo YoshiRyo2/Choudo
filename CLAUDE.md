@@ -39,7 +39,7 @@ well-named modules over clever ones.
   with `sourceUrl` and `checkedOn`; never guess a number), not the fit engine. A brand may have more than one chart
   (Princess Polly's US sizes and its letters; Oh Polly's numeric and alpha): its main chart (`key === brand`) carries
   its hosts, and pasted links are read by it, except that the website answers an Oh Polly link from the letters chart
-  and names her number size beside it (`bothSystems`; the phone gives the number alone); a catalogue product picks its chart by its size option and labels
+  and names her number size beside it (`bothSystems`, as the phone does); a catalogue product picks its chart by its size option and labels
   (`readBrandProduct`). `parseBodyChartLink` (kept apart from `parseProductLink`; both Check flows call it first, and
   `BodyChartCard` / the phone's `body-chart-card.tsx` show the answer, by the matched catalogue product's chart when
   `catalogueMatch` finds it by brand and handle),
@@ -77,8 +77,8 @@ well-named modules over clever ones.
   `zaraUrls` build (`domain/links/urls.ts`, `zaraUrls.ts`, both import nothing). Never add a route that
   takes a URL, forwards the visitor's headers, cookies or IP, or follows a redirect. It logs nothing.
 - **No face, no photo, no camera.** Body input = body type plus any of: chest (full bust) / waist / hips / inseam,
-  height, weight and, for a women's body, the sizes she wears at the body-chart shops and a bra size. On the website none
-  is required of a woman and a man gives height and weight; the phone's own form still needs both and takes no worn sizes.
+  height, weight and, for a women's body, the sizes she wears at the body-chart shops and a bra size. None
+  is required of a woman; a man gives height and weight.
   The follow-up form's link leaves the size out at a shop whose size she told us (`BodyChartCard`).
 - **No AR, body scanning, or photo avatars yet.** Keep the mannequin behind one component
   so a 3D/SMPL renderer can replace it later — but don't build it.
@@ -165,7 +165,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
   ui-logic/      the UI's pure helpers, kept at their app/src/ui sub-paths
     screens/     yourSize.ts (the website's Your size: which kind and shop are on show, what a tap or a number does, its headline and
                  rows; askMissing, hasSizes), recordForm.ts (a BodyRecord ↔ form text, one field at a time: withField; inUnits:
-                 other units read from the record, so no number drifts), bodyForm.ts, bodyText.ts (the phone's Your size wording; the
+                 other units read from the record, so no number drifts), bodyForm.ts, bodyText.ts (what the body fields are called; the
                  web takes its field labels), bodyFieldErrors.ts (per-field checks shown on blur), bodyPreview.ts (a typical body
                  until height + weight are valid; the phone's mannequin lab), anchorForm.ts
     components/  Mannequin/ (geometry.ts, topShape.ts, templates/pants.ts + skirt.ts + jacket.ts + dress.ts + leggings.ts,
@@ -251,9 +251,13 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  subsets from npm run fonts, OFL-*.txt; src/tests/font-coverage.test.ts checks every character the
                  copy draws is in them)
   src/app/       routes only (Expo Router): _layout.tsx (root Stack in a GestureHandlerRootView: runs
-                 migrations, loads the fonts from assets/fonts, holds the splash), (tabs)/ (NativeTabs: Check a link, For you (discover), Saved (closet), Your size
-                 (your-size: the body screen, editing); redirects to /body until a body is stored), index.tsx (`/` redirects to `/check`: the app opens there), body.tsx (Your size on the first run, then on to `/`; with a body stored it redirects to the tab), fit-reference.tsx
-                 (from Your size; `?first=1` is no longer linked: the first run skips it), about.tsx (form sheet),
+                 migrations, loads the fonts from assets/fonts, holds the splash), (tabs)/ (NativeTabs: For you (discover), Check a link, Saved (closet), Your size
+                 (your-size: YourSize, or the men's form once it's saved); the bar is hidden until there are sizes, then stays till
+                 the app is next opened (`useStarted`)), index.tsx (`/`: Your size before there are sizes, else For you when there are
+                 brand products, else Your size; never Check a link), height.tsx and mens.tsx (pushed over Your size), body.tsx (an old
+                 address: redirects to Your size), fit-reference.tsx (from the height page or the men's form), about.tsx (form sheet),
+                 Every other screen begins with `useWayIn()` (no sizes yet: Your size) and draws without a height, asking for it in
+                 place (`AskHeight`); only Save outfit and Share outfit close without a figure.
                  fit-details.tsx (form sheet `?garmentId=&size=&from=fitting|browse`: from the Fitting
                  room "Done" / "Wear M", a worn jacket fitted over the top under it; from browsing "Try M
                  in the fitting room"; an unknown id closes it), save-outfit.tsx (form sheet: saves the
@@ -271,7 +275,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  Back button (back, else home `/`); anything that means it goes to `/fitting-room`. (tabs)/discover.tsx is Discover: native tabs all
                  render at launch and stay mounted, so it draws nothing until first opened, then builds a
                  fresh feed when the tab regains focus with swipes changed elsewhere (useFocusEffect bumps
-                 `feedKey`), never while it's on screen or when a sheet over it closes; it reads body,
+                 `feedKey`), never while it's on screen or when a sheet over it closes; it reads the record,
                  preference, catalogue and closet only (not useWardrobe). Fit details opens `from=browse`.
                  (tabs)/closet.tsx is the Closet, also drawn only once first opened.
   src/storage/   kv.ts (expo-sqlite/kv-store as a StorageLike; runMigrations)
@@ -281,7 +285,11 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  (search then guide, from Zara directly; a 403 / 429 tries that request once through the fetch
                  service, FETCH_SERVICE as the website's; checkZaraLink as checkUniqloLink), request.ts,
                  use-link-check.ts (the Check tab's flow: parse, dispatch by brand, fetch, store, the hosts it can't read)
-  src/hooks/     use-persistent-state.ts (the web hook's twin on kv), use-body.ts, use-units.ts,
+  src/hooks/     use-persistent-state.ts (the web hook's twin on kv), use-record.ts (useRecord: everything she told us, a `BodyRecord`; screens
+                 read and write it whole), use-started.tsx (StartedProvider, useStarted, useWayIn), use-units.ts,
+                 typing.ts (when a typed number counts: usePause, 700 ms, and useHold, never under a finger), use-body-form.ts,
+                 use-typed-girths.ts (a form's text and the record it makes), use-fresh.ts (a form that stays open under other screens
+                 starts afresh when the record or units change there), use-body-extras.ts (fit reference, About, Test mode),
                  use-garments.ts (publicGarments with __DEV__ or Test mode on (DEV_TOOLS): Discover's catalogue; the
                  Fitting room's is the fetched garments first, then this, tagged "From your link"),
                  use-fetched.ts (the fetched list and unsupported hosts; GarmentLookupContext, provided by the root
@@ -293,7 +301,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  (Test mode's results, the fitTests key), use-head.ts
                  (the mascot head; _layout.tsx provides it through MascotHeadContext), use-closet.ts (the
                  web useCloset), use-outfit.ts, use-catalogue.ts, use-preference.ts (preferenceSpec, memoised),
-                 use-wardrobe.ts (body model, units, catalogue, what it shows and the resolved outfit, for the
+                 use-wardrobe.ts (the record, its body model or null without a height, units, catalogue, what it shows and the resolved outfit, for the
                  Fitting room and its sheets), use-odds-queue.ts (one garment's odds per setTimeout(0) tick
                  after the first render, cached ones at once: the Closet's tiles fill in rather than freeze),
                  use-leave-if.tsx (a sheet or screen whose item is gone goes back), use-prefetch-odds.ts
@@ -302,7 +310,9 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  (use-persistent-state) lets route tests start from storage alone.
   src/theme/     colors, type + fonts (Bodoni Moda display, Hanken Grotesk text; font-files.ts is the useFonts map), radius, spacing — from styles.css
   src/components/ themed-text, button (`disabled` = the web's aria-disabled: dimmed, still pressable),
-                 number-field (decimal pad, unit inside; `estimateNote` marks a blank estimate "est."; `variant="line"` is Your size's rule; also the bra-size text box), hang-tag (decorative), field-error,
+                 number-field (the fit reference's boxed number), line-field (a body number on a line, an estimate marked "est."),
+                 keypad (KeypadHost: the Next / Done bar over the number pad, on every screen that has a body field; `useKeypad`),
+                 size-pills, ask-missing and ask-height (the website's AskMissing and AskHeight), hang-tag, field-error,
                  segmented (@expo/ui's native segmented control, `hideLabel` keeps the label for VoiceOver
                  only; Jest gets its JS twin, jest.setup.ts), wordmark,
                  Fitting room parts, ports of the web components of the same names: garment-icon (bundled
@@ -333,7 +343,8 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  (DEV_TOOLS = __DEV__ or the preview variant: gates Test mode's switch and panel, never in
                  production; the mannequin lab stays __DEV__ only), export-fit-tests.ts (core's fitTestsCsv
                  to a cache file with expo-file-system, then the share sheet)
-  src/screens/   body/ (BodyScreen: the phone's own Your size form, height and weight needed, copy from core bodyText.ts; first run or the tab; estimate-list under the form),
+  src/screens/   your-size/ (index.tsx: YourSize, the shops and three numbers; height-page.tsx, mens-form.tsx, shop-row.tsx, girth-fields.tsx,
+                 body-fields.tsx, body-extras.tsx: the website's yourSize/ parts),
                  check/ (CheckScreen: field, inline loading, errors with Retry where it helps, recent checks,
                  Test mode's unsupported hosts; result-card.tsx: name, price, colour and cut in words;
                  Uniqlo's photo for the chosen colour, large and as it is ("Photo: Uniqlo"), beside Choudo's
@@ -507,7 +518,7 @@ or `app/`. The UI only calls their public functions.
 
 ## Body estimates (source of truth is `domain/body/`)
 - `bodyType: "womens" | "mens"` on the body input. A new visitor starts on women's
-  (`NEW_RECORD` in `App.tsx`; the phone's `EMPTY_FORM`) and in ft/lb (`DEFAULT_UNITS`); anything stored wins. v1 bodies were men's.
+  (`NEW_RECORD` in `App.tsx` and the phone's `use-record.ts`) and in ft/lb (`DEFAULT_UNITS`); anything stored wins. v1 bodies were men's.
 - Men's girths: power law from an ANSUR II-rounded reference body (unchanged since v1).
 - Women's bust, waist, hips and inseam: least-squares on height and weight over the ANSUR II
   female public data (1,986 women), each coefficient cited with R² and residual SD in
@@ -827,7 +838,7 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   the site only from a main tab: open and close screens through `useBackStack`, which never changes the URL.
   Garments from links come first in the Fitting room (tagged "From your link") and the Closet;
   the For you feed is the catalogue's, as on the phone.
-- **Your size (website; the phone keeps its own form).** Three numbers and six shops: a number typed or a size tapped (then
+- **Your size (website and phone).** Three numbers and six shops: a number typed or a size tapped (then
   just right / a bit tight / a bit loose) fills in the rest, estimates marked "est.". A kind it can't size asks for what's
   missing. Men get one form: its first Save makes the record men's, and from then on each good number is kept as it's typed
   (while height and weight are both there and right).
@@ -835,7 +846,7 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   left, and a number she didn't type is never rewritten. Feet with blank Inches aren't a height (`isHalfHeight`): only "See my
   sizes", Save, or Enter in the blank Inches makes them feet sharp, and a unit change converts nothing. What differs is when a
   good number is saved, and what a wrong one leaves: the height page and the saved men's form save as she types, Your size
-  and the questions on a pause or on leaving. Wrong, the last good number stays; but `AskMissing` (bust, waist, hips) then
+  and the questions on a pause or on leaving (on the phone, Done or Next on the bar over the pad counts as leaving). Wrong, the last good number stays; but `AskMissing` (bust, waist, hips) then
   has none, and `AskHeight` goes back to what there was before it asked.
 - For you's cards: `ui-logic/feedCard.ts` picks the hang tag's size (only one you can buy), one fit line and
   one confidence word. 24 show at a time. A garment's tag, here, on its item page and in Check a link, is `yourSize`

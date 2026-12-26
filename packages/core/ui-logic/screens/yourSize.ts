@@ -112,6 +112,15 @@ export function measured(view: YourSizeView, before: ShopBody, after: ShopBody):
   return canSize(after)[kind] ? closed(kind) : look(kind, view.open, after);
 }
 
+export const KIND_LABEL: Record<PieceKind, string> = { top: 'Tops', bottoms: 'Bottoms', dress: 'Dresses' };
+/** The record with one measurement typed (cm), or emptied. */
+export function withGirth(record: BodyRecord, key: 'chestCm' | 'waistCm' | 'hipsCm', cm: number | undefined): BodyRecord {
+  const { overrides, ...rest } = record;
+  const { [key]: _, ...others } = overrides ?? {};
+  const next = cm === undefined ? others : { ...others, [key]: cm };
+  return Object.keys(next).length > 0 ? { ...rest, overrides: next } : rest;
+}
+
 const NEEDS: Record<PieceKind, string> = { top: 'Tops need', bottoms: 'Bottoms need', dress: 'Dresses need' };
 const NEED_WORDS: Record<Need, string> = { bust: 'bust', 'waist-or-hips': 'waist or hips' };
 
@@ -125,6 +134,16 @@ export function headline(view: YourSizeView, body: ShopBody): string {
   const missing = open && ask === ASK_FOR[gap] ? `${ask} size` : NEED_WORDS[gap];
   return `${NEEDS[kind]} your ${missing} too.`;
 }
+
+/** How a size she wears fits her. */
+export const FITS: readonly { fit: WornFit; label: string }[] = [
+  { fit: 'right', label: 'Just right' },
+  { fit: 'tight', label: 'A bit tight' },
+  { fit: 'loose', label: 'A bit loose' },
+];
+
+/** Whole rows of sizes, each at least 44 px wide on a phone. */
+export const columns = (sizes: number): number => (sizes <= 5 ? 5 : sizes <= 8 ? 4 : 6);
 
 /** Princess Polly's labels start with it; its question says it once instead. */
 const US = 'US ';
@@ -244,6 +263,18 @@ export function shopRow(shop: BrandKey, view: YourSizeView, body: ShopBody, unit
   const fitLine = own ? (own.fit === 'right' ? 'fits just right' : `your ${own.size} is ${FIT_WORDS[own.fit]}`) : null;
   const tag = cell.kind === 'size' && cell.own && !row.dim;
   return { ...row, size, tag, stops, measures, fitLine, says: [name, size ?? stops, measures, fitLine].filter(Boolean).join(', ') };
+}
+
+/** What a screen reader hears after a change: every shop's size at once, or what the kind on show still needs. */
+export function announcement(view: YourSizeView, body: ShopBody, units: UnitSystem): string {
+  const can = canSize(body);
+  if (!can[view.kind]) return can.top || can.bottoms ? headline(view, body) : '';
+  if (view.open) return '';
+  const sizes = SHOP_ORDER.map((shop) => {
+    const { name, size, stops } = shopRow(shop, view, body, units);
+    return `${name} ${size ?? stops!.replace('Stops', 'stops')}`;
+  });
+  return `${KIND_LABEL[view.kind]}: ${sizes.join(', ')}.`;
 }
 
 /** Our estimate for one of her three numbers, or null: nothing to go on, or she typed it. */

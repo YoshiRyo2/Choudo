@@ -38,7 +38,8 @@ const MARGIN = spacing.md;
 export interface DeckProps {
   /** The feed, filtered as the grid is: the deck takes the pieces you haven't decided on yet. */
   items: readonly FeedItem[];
-  model: BodyModel;
+  /** Null until there's a height: garments show without a size. */
+  model: BodyModel | null;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -55,15 +56,15 @@ export interface DeckProps {
 interface Shown {
   item: FeedItem;
   card: FeedCard;
-  /** The size the card shows (and a save records). */
+  /** The size the card shows (and a save records): '' while there's none. */
   size: string;
 }
 
 const nameOf = (item: FeedItem) => ('chartKey' in item ? item.title : item.name);
 
-function showing(item: FeedItem, model: BodyModel, shop: ShopBody, preference: PreferenceSpec): Shown {
+function showing(item: FeedItem, model: BodyModel | null, shop: ShopBody, preference: PreferenceSpec): Shown {
   if ('chartKey' in item) return { item, card: brandFeedCard(item, shop), size: brandAnswer(item, shop).size };
-  return { item, card: garmentFeedCard(item, model, preference), size: suggestedFit(model, item, preference).fit.sizeLabel };
+  return { item, card: garmentFeedCard(item, model, preference), size: model ? suggestedFit(model, item, preference).fit.sizeLabel : '' };
 }
 
 /**

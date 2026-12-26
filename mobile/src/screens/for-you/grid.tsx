@@ -28,7 +28,8 @@ export const photoHeight = (columnWidth: number): number => Math.round(Math.min(
 
 export interface GridProps {
   items: readonly FeedItem[];
-  model: BodyModel;
+  /** Null until there's a height: garments show without a size. */
+  model: BodyModel | null;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -55,6 +56,7 @@ export function Grid({ items, model, shop, preference, closet, onOpenItem, activ
       const card = brandFeedCard(item, shop);
       return { card, size: brandAnswer(item, shop).size };
     }
+    if (!model) return { card: garmentFeedCard(item, null, preference), size: '' };
     const found = odds.get(item.id);
     return {
       card: found ? garmentFeedCard(item, model, preference) : null,
@@ -76,7 +78,7 @@ export function Grid({ items, model, shop, preference, closet, onOpenItem, activ
             saved={closet.liked.includes(item.id)}
             onOpen={() => onOpenItem(item)}
             // A garment saved before its odds arrive: work its size out now (one sampling, on the tap).
-            onSave={() => closet.toggle(item.id, size ?? defaultSize(model, item as Garment, preference))}
+            onSave={() => closet.toggle(item.id, size ?? defaultSize(model!, item as Garment, preference))}
           />
         );
       });

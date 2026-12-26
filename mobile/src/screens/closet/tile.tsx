@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { colors, fonts, radius, spacing } from '@/theme';
@@ -14,9 +14,13 @@ export function useTileWidth(): number {
 }
 
 /** The frame every Closet tile shares (Closet.css .tile): a white card with a line edge. */
-export function Tile({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Tile({ children, style, ref }: { children: ReactNode; style?: StyleProp<ViewStyle>; ref?: Ref<ViewInstance> }) {
   const width = useTileWidth();
-  return <View style={[styles.tile, { width }, style]}>{children}</View>;
+  return (
+    <View ref={ref} style={[styles.tile, { width }, style]}>
+      {children}
+    </View>
+  );
 }
 
 /** The row of small buttons at the foot of a tile. */

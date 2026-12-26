@@ -98,8 +98,8 @@ npm run fit:report  # how predictions compare with the fit test (data/fit_tests.
 
 ### The 10-person fit test
 
-Turn on Test mode at the foot of Your size (on the website, under `npm run dev`: enter a height and weight,
-then "Add height, weight or bra size"; the men's form has it once saved). In the fitting room, put the tester's
+Turn on Test mode (on the website, under `npm run dev`): on Your size, enter a height and weight, then
+"Add height, weight or bra size", and it's at the foot of that page. The men's form has it once saved. In the fitting room, put the tester's
 top on the mannequin, then record how it really fits (chest, length, the size they'd keep).
 Each result keeps the app's prediction and odds. "Download CSV" (on the phone, "Export CSV",
 in development and fit-test builds: see the release guide, step 5) gives rows to paste into

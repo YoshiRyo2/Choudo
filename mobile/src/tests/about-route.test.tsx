@@ -23,3 +23,13 @@ test('About says a pasted link’s product code is all that goes to Uniqlo or Za
   await renderRouter('./src/app', { initialUrl: '/about' });
   expect(screen.getByText(/\(Uniqlo or Zara\): only the\s+link’s product code is sent, never your measurements/)).toBeTruthy();
 });
+
+test('About says what Choudo does without asking for height and weight', async () => {
+  await renderRouter('./src/app', { initialUrl: '/about' });
+  expect(
+    screen.getByText(
+      'Choudo shows your size at each shop before you buy. Type a measurement, or tap a size you already wear, and it compares that with each shop’s own size chart.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/height and\s+weight/)).toBeNull();
+});

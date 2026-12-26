@@ -74,7 +74,7 @@ test('a jacket starts in the size suggested over the top; Take off the jacket cl
 
 test('a stale stored outfit (a garment we no longer have, a size that is gone) still opens', async () => {
   await open(MENS, { ...EMPTY_OUTFIT, topId: 'garment-that-does-not-exist', topSize: 'XXXXL', bottomId: 'fieldline-slim-chino', bottomSize: '99' });
-  expect(screen.getByRole('button', { name: 'Edit body' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Your size' })).toBeTruthy();
   expect(screen.getAllByRole('radio').length).toBeGreaterThan(0);
 });
 

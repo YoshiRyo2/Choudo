@@ -2,11 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 're
 import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
 import { missingNeed, shopBody, tellSize, type BodyRecord, type Need } from '@choudo/core/domain/sizes';
 import { withField } from '@choudo/core/ui-logic/screens/recordForm';
-import { askMissing, type MissingAsk } from '@choudo/core/ui-logic/screens/yourSize';
+import { askMissing, columns, type MissingAsk } from '@choudo/core/ui-logic/screens/yourSize';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import { track } from '../analytics';
 import { errorId, LineField } from '../screens/yourSize/BodyFields';
-import { columns } from '../screens/yourSize/ShopRow';
 import { useBodyForm } from '../screens/yourSize/useBodyForm';
 import { useTypedGirths, type GirthField } from '../screens/yourSize/useTypedGirths';
 import { useAfterPress, type AfterPress } from '../state/typing';

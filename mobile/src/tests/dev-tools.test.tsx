@@ -51,13 +51,12 @@ describe('a store build (production)', () => {
   test('no Test mode switch on Your size', async () => {
     await renderRouter(appDir, { initialUrl: '/your-size' });
     expect(screen.getByRole('button', { name: 'About Choudo' })).toBeTruthy();
-    expect(screen.queryByText('For fit testers')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
   test('no Test mode panel in the Fitting room, even with Test mode stored on', async () => {
     await renderRouter(appDir, { initialUrl: '/fitting-room' });
-    expect(screen.getByRole('button', { name: 'Edit body' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Your size' })).toBeTruthy();
     expect(screen.queryByText('Test mode')).toBeNull();
   });
 });
@@ -69,7 +68,6 @@ describe('development or a preview build', () => {
 
   test('the switch is on Your size', async () => {
     await renderRouter(appDir, { initialUrl: '/your-size' });
-    expect(screen.getByText('For fit testers')).toBeTruthy();
     expect(screen.getByRole('switch', { name: /^Test mode/ })).toBeTruthy();
   });
 
