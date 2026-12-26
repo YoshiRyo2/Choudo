@@ -237,8 +237,8 @@ export function Link({ title, onPress }: { title: string; onPress: () => void })
 const styles = StyleSheet.create({
   link: { alignSelf: 'flex-start' },
   pressed: { opacity: 0.6 },
-  // Level with the fields beside it.
-  cup: { gap: 9, paddingBottom: 9 },
+  // As tall as the fields beside it, so its label is level with theirs whatever the switch's height.
+  cup: { flexGrow: 1, gap: 9 },
   cupLabel: { fontFamily: fonts.textSemiBold, fontSize: 14, lineHeight: 19, color: colors.muted },
   row: { flexDirection: 'row', gap: 20 },
   cell: { flex: 1, minWidth: 0, justifyContent: 'flex-end' },
