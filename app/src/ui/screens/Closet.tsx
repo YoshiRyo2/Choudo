@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
-import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import { modelNeeds, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
 import { AboutSheet } from '../components/AboutSheet';
+import { AskHeight } from '../components/AskHeight';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { resolveOutfit } from '@choudo/core/ui-logic/state/outfit';
 import { foldersContaining } from '@choudo/core/ui-logic/state/closet';
-import type { FolderItem, Outfit } from '@choudo/core/ui-logic/state/stored';
+import type { FolderItem, Outfit, UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import type { Closet as ClosetState } from '../state/useCloset';
 import { FolderPicker } from './closet/FolderPicker';
 import { FoldersTab } from './closet/FoldersTab';
@@ -26,7 +28,13 @@ interface Filing {
 interface ClosetProps {
   section: ClosetTab;
   onSectionChange: (section: ClosetTab) => void;
-  body: BodyInput;
+  /** What the garments are fitted to; null until there's a height, asked for in each section that needs one. */
+  model: BodyModel | null;
+  record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
+  units: UnitSystem;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   /** Every garment the app may show (`publicGarments`): likes, folders and outfits that point elsewhere are skipped. */
   garments: readonly Garment[];
@@ -44,7 +52,11 @@ interface ClosetProps {
 export function Closet({
   section: tab,
   onSectionChange: setTab,
-  body,
+  model,
+  record,
+  onRecordChange,
+  units,
+  shop,
   preference,
   garments,
   brandProducts,
@@ -54,12 +66,12 @@ export function Closet({
   onWear,
   onOpenDiscover,
 }: ClosetProps) {
-  const model = useMemo(() => estimateBody(body), [body]);
-  const current = useMemo(() => resolveOutfit(outfit, model, preference, garments, garments), [outfit, model, preference, garments]);
+  const current = useMemo(() => model && resolveOutfit(outfit, model, preference, garments, garments), [outfit, model, preference, garments]);
   const [filing, setFiling] = useState<Filing | null>(null);
   const [about, setAbout] = useState(false);
   const folderCount = (kind: FolderItem['kind']) => (id: string) =>
     foldersContaining(closet.folders, { kind, id }).length;
+  const askHeight = <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} />;
 
   return (
     <main className="closet">
@@ -86,7 +98,9 @@ export function Closet({
 
       {tab === 'liked' && (
         <LikedTab
+          askHeight={askHeight}
           model={model}
+          shop={shop}
           preference={preference}
           garments={garments}
           brandProducts={brandProducts}
@@ -100,11 +114,12 @@ export function Closet({
       )}
       {tab === 'outfits' && (
         <OutfitsTab
+          askHeight={askHeight}
           model={model}
           garments={garments}
           outfits={closet.outfits}
           current={current}
-          onSave={(name) => closet.saveOutfit(current, name)}
+          onSave={closet.saveOutfit}
           onWear={onWear}
           onDelete={closet.deleteOutfit}
           folderCount={folderCount('outfit')}
@@ -113,6 +128,7 @@ export function Closet({
       )}
       {tab === 'folders' && (
         <FoldersTab
+          askHeight={askHeight}
           model={model}
           garments={garments}
           folders={closet.folders}

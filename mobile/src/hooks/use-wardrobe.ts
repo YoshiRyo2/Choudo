@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { estimateBody, type BodyInput, type BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { catalogueFor, type CatalogueScope, type Garment } from '@choudo/core/domain/garments';
+import { shopBody, type ShopBody } from '@choudo/core/domain/sizes';
 import { resolveOutfit } from '@choudo/core/ui-logic/state/outfit';
 import type { Outfit, UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
@@ -17,6 +18,8 @@ import { firstLook } from '@/utils/odds-log';
 export interface Wardrobe {
   body: BodyInput;
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   units: UnitSystem;
   setUnits: (units: UnitSystem) => void;
@@ -53,6 +56,7 @@ export function useWardrobe(): Wardrobe | null {
     [fetched, seed, fromLink],
   );
   const model = useMemo(() => (body ? estimateBody(body) : null), [body]);
+  const shop = useMemo(() => (body ? shopBody(body) : null), [body]);
   const bodyType = body?.bodyType;
   const shown = useMemo(() => (bodyType ? catalogueFor(garments, bodyType, catalogue) : []), [garments, bodyType, catalogue]);
   // Development: on a first launch this works out the default sizes (their odds) for the top and bottom.
@@ -60,6 +64,6 @@ export function useWardrobe(): Wardrobe | null {
     () => (model ? firstLook('outfit defaults', () => resolveOutfit(saved, model, preference, shown, garments)) : saved),
     [saved, model, preference, shown, garments],
   );
-  if (!body || !model) return null;
-  return { body, model, preference, units, setUnits, catalogue, setCatalogue, garments, shown, fromLink, outfit, setOutfit };
+  if (!body || !model || !shop) return null;
+  return { body, model, shop, preference, units, setUnits, catalogue, setCatalogue, garments, shown, fromLink, outfit, setOutfit };
 }

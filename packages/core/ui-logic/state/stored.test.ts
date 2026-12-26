@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAnchor,
+  isBodyRecord,
   isBoolean,
   isFitStyle,
   isFitTestList,
@@ -28,6 +29,36 @@ describe('stored data guards', () => {
     expect(isStoredBody({ heightCm: 165, weightKg: 60, bodyType: 'womens', overrides: { braSize: { ...bra, cup: 'Q' } } })).toBe(false);
   });
 
+  it('accepts a body record with any detail missing, and sizes it can’t read', () => {
+    expect(isBodyRecord(null)).toBe(true);
+    expect(isBodyRecord({ bodyType: 'womens' })).toBe(true);
+    expect(isBodyRecord({ bodyType: 'womens', heightCm: 165 })).toBe(true);
+    expect(isBodyRecord({ bodyType: 'womens', weightKg: 60 })).toBe(true);
+    expect(isBodyRecord({ bodyType: 'womens', overrides: { chestCm: 88 } })).toBe(true);
+    expect(isBodyRecord({ heightCm: 176, weightKg: 85, bodyType: 'mens' })).toBe(true);
+    expect(isBodyRecord({ bodyType: 'womens', worn: [null, 'M', { shop: 'gone' }] })).toBe(true);
+  });
+
+  it('rejects a body record with no body type, a number out of range or sizes that aren’t a list', () => {
+    expect(isBodyRecord('hello')).toBe(false);
+    expect(isBodyRecord({ heightCm: 165, weightKg: 60 })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', heightCm: 20 })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', heightCm: null })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', heightCm: 165, weightKg: 2 })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', weightKg: '60' })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', overrides: { hipsCm: 5 } })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', overrides: { braSize: { band: 34 } } })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', overrides: 'none' })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', worn: 'M' })).toBe(false);
+    expect(isBodyRecord({ bodyType: 'womens', worn: null })).toBe(false);
+  });
+
+  it('keeps a stored body a full one', () => {
+    expect(isStoredBody({ bodyType: 'womens' })).toBe(false);
+    expect(isStoredBody({ bodyType: 'womens', heightCm: 165 })).toBe(false);
+    expect(isStoredBody({ bodyType: 'womens', weightKg: 60 })).toBe(false);
+  });
+
   it('checks the catalogue scope', () => {
     expect(isCatalogueScope('matching')).toBe(true);
     expect(isCatalogueScope('all')).toBe(true);
@@ -46,6 +77,8 @@ describe('closet data guards', () => {
   it('checks swipes', () => {
     expect(isSwipeList([])).toBe(true);
     expect(isSwipeList([{ garmentId: 'a', sizeShown: 'M', liked: true, at: '2026-11-18T10:00:00Z' }])).toBe(true);
+    // Saved before we could size it.
+    expect(isSwipeList([{ garmentId: 'a', sizeShown: '', liked: true, at: '2026-11-18T10:00:00Z' }])).toBe(true);
     expect(isSwipeList([{ garmentId: 'a', sizeShown: 'M', liked: 'yes', at: 'x' }])).toBe(false);
     expect(isSwipeList({ garmentId: 'a' })).toBe(false);
   });

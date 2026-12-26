@@ -9,9 +9,8 @@ export function AboutSheet({ onClose }: { onClose: () => void }) {
     <Sheet title="About Choudo" onClose={onClose}>
       <div className="about">
         <p>
-          Choudo shows how each size of a shirt or pair of pants would fit you before you buy. Enter your height
-          and weight, and it compares each size’s real measurements, from the brand’s size chart, with yours, zone
-          by zone, in centimetres.
+          Choudo shows how each size of a shirt or pair of pants would fit you before you buy. Add a measurement, or
+          a size you wear at a shop you know, and it compares each size with yours.
         </p>
         <p>{CHECK_TEXT.betaLine}</p>
         <p>
@@ -28,9 +27,9 @@ export function AboutSheet({ onClose }: { onClose: () => void }) {
           what you check. Zara links work in the iPhone app for now.
         </p>
         <p>
-          The waitlist and the “how it fits” follow-up are Google Forms that open in a new tab. Nothing goes to
-          Google until you send the form; the follow-up comes filled in with only the product’s link and the size
-          Choudo suggested.
+          The waitlist and the “how it fits” follow-up are Google Forms that open in a new tab. Opening the
+          follow-up passes Google the product’s link and the size Choudo suggested; nothing else you’ve entered in
+          Choudo goes with it. At a shop whose size you told us, the size is left out.
         </p>
         <p>
           We count anonymous visits, and which screens are opened, with GoatCounter. When a link is from a shop

@@ -13,7 +13,7 @@ import { CheckScreen } from '@/screens/check';
 import { DEV_TOOLS } from '@/utils/dev-tools';
 
 /**
- * The Check tab, where the app opens ("What size should I buy?"). The tabs layout sends a
+ * The Check tab, where the app opens. The tabs layout sends a
  * first run to the Body screen, so a body is always stored here.
  */
 export default function CheckRoute() {
@@ -34,6 +34,7 @@ export default function CheckRoute() {
   return (
     <CheckScreen
       model={wardrobe.model}
+      shop={wardrobe.shop}
       preference={wardrobe.preference}
       units={wardrobe.units}
       hasFitReference={wardrobe.preference.source === 'anchor'}

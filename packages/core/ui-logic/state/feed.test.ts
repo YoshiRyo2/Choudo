@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { estimateBody } from '../../domain/body';
 import type { BrandProduct } from '../../domain/links';
+import { shopBody } from '../../domain/sizes';
 import { alsoFits, betterFits, brandProductsFor, buildFeed, catalogueMatch, mixFeed, likedIds, outOfSizeLast, recordSwipe, similarForLess, unlike } from './feed';
 import type { Swipe } from './stored';
 
@@ -100,11 +100,19 @@ describe('brand products in the feed', () => {
       { id: 'tee' },
       { id: 'edikted:2', sizesInStock: ['S', 'M'] },
       { id: 'princesspolly:1', sizesInStock: ['US 2'] },
+      { id: 'alo:1', sizesInStock: ['S'] },
       { id: 'passed-jeans' },
     ];
-    // '' is no size at all: the piece isn't made big enough.
-    const sizes: Record<string, string> = { 'edikted:1': 'M', 'edikted:2': 'M', 'princesspolly:1': '' };
-    expect(ids(outOfSizeLast<{ id: string }, { id: string; sizesInStock: string[] }>(feed, (p) => sizes[p.id]!))).toEqual(['tee', 'edikted:2', 'passed-jeans', 'edikted:1', 'princesspolly:1']);
+    // '' is no size at all: the piece isn't made big enough. null: we can't size it yet, so it keeps its place.
+    const sizes: Record<string, string | null> = { 'edikted:1': 'M', 'edikted:2': 'M', 'princesspolly:1': '', 'alo:1': null };
+    expect(ids(outOfSizeLast<{ id: string }, { id: string; sizesInStock: string[] }>(feed, (p) => sizes[p.id]!))).toEqual([
+      'tee',
+      'edikted:2',
+      'alo:1',
+      'passed-jeans',
+      'edikted:1',
+      'princesspolly:1',
+    ]);
   });
 });
 
@@ -125,7 +133,7 @@ const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => (
 });
 
 describe('alsoFits', () => {
-  const bustM = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } });
+  const bustM = shopBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } });
 
   it('other pieces of the same kind you can buy in your size, in order, three at most', () => {
     const candidates = [
@@ -150,7 +158,7 @@ describe('alsoFits', () => {
 describe('betterFits', () => {
   const dress = (n: number, more: Partial<BrandProduct> = {}) => product(n, { kind: 'dress', sizesInStock: ['S', 'M', 'L'], ...more });
   const body = (chestCm: number, waistCm: number, hipsCm: number) =>
-    estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm, waistCm, hipsCm } });
+    shopBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm, waistCm, hipsCm } });
   const allM = body(87, 71, 96);
   const pasted = { chartKey: 'edikted', handle: 'top-1', kind: 'dress' } as const;
   const ids = (candidates: BrandProduct[], model = allM) => betterFits(pasted, candidates, model).map((p) => p.id);
@@ -198,7 +206,7 @@ describe('catalogueMatch', () => {
 });
 
 describe('similarForLess', () => {
-  const bustM = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } });
+  const bustM = shopBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } });
   const usd = (amount: number) => ({ price: { amount, currency: 'USD' } });
   const item = product(1, usd(100));
   const ids = (candidates: BrandProduct[], from = item, model = bustM) => similarForLess(from, candidates, model).map((p) => p.id);
@@ -234,7 +242,45 @@ describe('similarForLess', () => {
   });
 
   it('nothing for a body no piece comes in', () => {
-    const bigger = estimateBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 140 } });
+    const bigger = shopBody({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 140 } });
     expect(ids([product(2, usd(50))], item, bigger)).toEqual([]);
+  });
+});
+
+describe('a kind we can’t size yet', () => {
+  /** A bust and nothing else: no dress or bottoms can be sized. */
+  const bustOnly = shopBody({ bodyType: 'womens', overrides: { chestCm: 87 } });
+  const priced = (n: number, amount: number, more: Partial<BrandProduct>) => product(n, { price: { amount, currency: 'USD' }, sizesInStock: ['XS', 'S', 'M', 'L', 'XL'], ...more });
+
+  it.each([
+    ['dress', { kind: 'dress', title: 'Lace Mini Dress' }],
+    ['bottoms', { kind: 'bottoms', title: 'Lace Skirt' }],
+  ] as const)('%s: never suggested as a fit', (_, more) => {
+    const [item, cheaper] = [priced(1, 100, more), priced(2, 50, more)];
+    expect(alsoFits(item, [cheaper], bustOnly)).toEqual([]);
+    expect(betterFits(item, [cheaper], bustOnly)).toEqual([]);
+    expect(similarForLess(item, [cheaper], bustOnly)).toEqual([]);
+    // The same pieces, once the hips are known.
+    const sized = shopBody({ bodyType: 'womens', overrides: { chestCm: 87, hipsCm: 96 } });
+    for (const pick of [alsoFits, betterFits, similarForLess]) expect(pick(item, [cheaper], sized)).toEqual([cheaper]);
+  });
+});
+
+describe('a size she called loose', () => {
+  const loose = (size: string) => shopBody({ bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size, fit: 'loose' }] });
+  const all = ['XS', 'S', 'M', 'L', 'XL'];
+  const priced = (n: number, amount: number, sizes = all) => product(n, { price: { amount, currency: 'USD' }, sizes, sizesInStock: sizes });
+
+  it.each([
+    ['the piece starts at it', loose('M'), ['M', 'L', 'XL']],
+    ['it’s the shop’s smallest', loose('XS'), all],
+  ])('%s: never suggested as a fit', (_, body, sizes) => {
+    const [item, cheaper] = [priced(1, 100, sizes), priced(2, 50, sizes)];
+    for (const pick of [alsoFits, betterFits, similarForLess]) expect(pick(item, [cheaper], body)).toEqual([]);
+  });
+
+  it('a piece that comes a size down still is', () => {
+    const [item, cheaper] = [priced(1, 100), priced(2, 50)];
+    for (const pick of [alsoFits, betterFits, similarForLess]) expect(pick(item, [cheaper], loose('M'))).toEqual([cheaper]);
   });
 });

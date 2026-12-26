@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { estimateBody } from '../domain/body';
-import { fitAllSizes, type GarmentFit, type ZoneFit } from '../domain/fit';
+import { fitAllSizes, fitGarment, type GarmentFit, type ZoneFit } from '../domain/fit';
 import { findGarment, type Garment } from '../domain/garments';
+import { bodyModel } from '../domain/sizes';
 import { reliability } from './reliability';
 import { reliabilityAction, reliabilityText } from './fitText';
 
@@ -101,6 +102,68 @@ describe('reliability', () => {
     // A sample row is rough: its numbers are invented.
     const sample = findGarment('fieldline-boxy-tee')!;
     expect(reliability(fitAllSizes(estimateBody({ heightCm: 176, weightKg: 80, bodyType: 'mens' }), sample)[0]!, sample, noRef).level).toBe('rough');
+  });
+});
+
+describe('a body without a weight', () => {
+  const pants = (...zones: ZoneFit[]) => reliability(fitOf(zones), jeans('charted'), noRef);
+  const waist = zone({ zone: 'waist', kind: 'girth', bodyBasis: 'height-and-worn' });
+  const hips = zone({ zone: 'hips', kind: 'girth', bodyBasis: 'worn' });
+
+  it('is fair on a girth from the sizes she wears', () => {
+    const worn = fitOf([zone({ zone: 'chest', kind: 'girth', bodyBasis: 'worn' }), zone({ zone: 'length', kind: 'length', bodyBasis: 'height' })]);
+    const r = reliability(worn, tee('charted'), noRef);
+    expect(r).toEqual({ level: 'fair', reason: 'estimated-body', zone: 'chest', basis: 'worn' });
+    expect(reliabilityText(r, 'womens')).toBe('Fair confidence: your bust is estimated from the sizes you wear.');
+  });
+
+  it('is rough on a needed girth that comes through the worked-out weight', () => {
+    const r = pants(waist, hips);
+    expect(r).toEqual({ level: 'rough', reason: 'worked-out-weight', zone: 'waist', basis: 'height-and-worn' });
+    expect(reliabilityText(r, 'womens')).toBe('Rough guess: your waist is estimated from your height and the sizes you wear.');
+    const taped = pants({ ...waist, bodyBasis: 'height-and-measurements' }, { ...hips, bodySource: 'entered' });
+    expect(reliabilityText(taped, 'womens')).toBe('Rough guess: your waist is estimated from your height and measurements.');
+    expect(reliabilityAction(r)).toBe('Add your measurement');
+  });
+
+  it('names that girth over an earlier one that is only fair', () => {
+    const shirt = fitOf([zone({ zone: 'chest', kind: 'girth', bodyBasis: 'worn' }), waist]);
+    expect(reliability(shirt, { ...tee('charted'), type: 'button-up' }, noRef)).toMatchObject({ level: 'rough', zone: 'waist' });
+  });
+
+  it('isn’t rough for an optional girth, one the chart can’t check, or a chest the anchor tee covers', () => {
+    expect(pants(hips, zone({ zone: 'thigh', kind: 'girth', bodyBasis: 'height-and-worn', optional: true }))).toMatchObject({ level: 'fair', zone: 'hips' });
+    const unchecked = zone({ zone: 'hips', kind: 'girth', label: 'unknown', diffCm: null, bodyBasis: 'height-and-measurements' });
+    const inseam = zone({ zone: 'inseam', kind: 'landing' });
+    expect(pants(zone({ zone: 'waist', kind: 'girth', bodySource: 'entered' }), unchecked, inseam).level).toBe('fair');
+    const chest = fitOf([zone({ zone: 'chest', kind: 'girth', bodyBasis: 'height-and-worn' })]);
+    expect(reliability(chest, tee('charted'), noRef).level).toBe('rough');
+    expect(reliability(chest, tee('charted'), { hasFitReference: true })).toEqual({ level: 'good', reason: 'fit-reference' });
+  });
+
+  it('is fair on a waist worked out only from numbers she typed, with nothing to add', () => {
+    const body = bodyModel({ bodyType: 'womens', heightCm: 165, overrides: { waistCm: 74, hipsCm: 98 } })!;
+    const jean = findGarment('corvo-slim-jean')!;
+    const real = { ...jean, grade: 'charted' as const, source: { placeholder: false } };
+    const r = reliability(fitGarment(body, jean, '32x30'), real, noRef);
+    expect(r).toEqual({ level: 'fair', reason: 'estimated-body', zone: 'waist', basis: 'measurements' });
+    expect(reliabilityText(r, 'womens')).toBe('Fair confidence: your waist is estimated from your measurements.');
+    expect(reliabilityAction(r)).toBeNull();
+    // Hips from a size she wears are the less sure number of the two.
+    expect(pants({ ...waist, bodyBasis: 'measurements' }, hips)).toMatchObject({ level: 'fair', zone: 'hips', basis: 'worn' });
+  });
+
+  it('says a bust came from her bra size', () => {
+    const body = bodyModel({
+      bodyType: 'womens',
+      heightCm: 165,
+      overrides: { braSize: { band: 34, cup: 'C', system: 'us' } },
+      worn: [{ shop: 'edikted', kind: 'bottoms', size: 'M', fit: 'right' }],
+    })!;
+    const g = findGarment('gildan-5000')!;
+    const r = reliability(fitGarment(body, g, 'M'), g, noRef);
+    expect(r).toMatchObject({ level: 'fair', zone: 'chest' });
+    expect(reliabilityText(r, 'womens')).toBe('Fair confidence: your bust is estimated from your bra size.');
   });
 });
 

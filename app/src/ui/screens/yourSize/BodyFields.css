@@ -1,0 +1,104 @@
+/* The height page and the men's form: Your size's column, headline and lines (YourSize.css). */
+
+.body-fields {
+  margin-top: 64px;
+}
+.your-size__lead + .body-fields {
+  margin-top: 0;
+}
+.body-fields .girths {
+  margin-top: 0;
+}
+.body-fields .girths + .girths {
+  margin-top: 28px;
+}
+
+/* The cup letters sit in a field's column: the label like the others', no line. */
+.body-fields .girths .segmented__label {
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: inherit;
+}
+.body-fields .girths .segmented__track {
+  gap: 0;
+  box-shadow: none;
+}
+
+/* One line, whatever it says, so nothing under it moves. */
+.body-fields__note {
+  min-height: 19px;
+  margin-top: 14px;
+}
+.body-fields__note p,
+.body-fields__hint {
+  margin: 0;
+  font-size: var(--step--1);
+}
+.body-fields__note p:not(.field-error),
+.body-fields__hint {
+  color: var(--muted);
+}
+.body-fields__hint {
+  margin-top: 14px;
+}
+.body-fields__hint + .body-fields__note {
+  margin-top: 4px;
+}
+
+.body-fields .body-fields__inseam {
+  margin-top: 16px;
+}
+
+.body-fields__submit {
+  width: 100%;
+  margin-top: 28px;
+}
+.body-fields__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-top: 16px;
+}
+/* The unit switch, as quiet as on Your size. */
+.body-fields .segmented__track {
+  box-shadow: none;
+}
+.body-fields .segmented__option {
+  border-bottom: 0;
+}
+/* On the left edge, in line with what's above. */
+.body-fields > .segmented .segmented__option,
+.body-fields .girths .segmented__option {
+  justify-items: start;
+}
+
+.body-extras {
+  margin-top: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.body-extras h2 {
+  font-family: var(--font-text);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.body-extras p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.body-extras__actions {
+  display: flex;
+  gap: 24px;
+}
+.body-extras__testers {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: var(--step--1);
+}

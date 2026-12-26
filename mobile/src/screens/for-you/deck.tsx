@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer } from '@choudo/core/ui-logic/brandText';
 import { brandFeedCard, garmentFeedCard, TRUST_WORD, type FeedCard } from '@choudo/core/ui-logic/feedCard';
 import { suggestedFit } from '@choudo/core/ui-logic/state/outfit';
@@ -38,6 +39,8 @@ export interface DeckProps {
   /** The feed, filtered as the grid is: the deck takes the pieces you haven't decided on yet. */
   items: readonly FeedItem[];
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   closet: Closet;
   onOpenItem: (item: FeedItem) => void;
@@ -58,8 +61,8 @@ interface Shown {
 
 const nameOf = (item: FeedItem) => ('chartKey' in item ? item.title : item.name);
 
-function showing(item: FeedItem, model: BodyModel, preference: PreferenceSpec): Shown {
-  if ('chartKey' in item) return { item, card: brandFeedCard(item, model), size: brandAnswer(item, model).size };
+function showing(item: FeedItem, model: BodyModel, shop: ShopBody, preference: PreferenceSpec): Shown {
+  if ('chartKey' in item) return { item, card: brandFeedCard(item, shop), size: brandAnswer(item, shop).size };
   return { item, card: garmentFeedCard(item, model, preference), size: suggestedFit(model, item, preference).fit.sizeLabel };
 }
 
@@ -68,7 +71,7 @@ function showing(item: FeedItem, model: BodyModel, preference: PreferenceSpec): 
  * it. A decided piece leaves the deck (it stays in the grid). Under Reduce Motion the card is swapped
  * at once and VoiceOver hears the next one.
  */
-export function Deck({ items, model, preference, closet, onOpenItem, end, active, room }: DeckProps) {
+export function Deck({ items, model, shop, preference, closet, onOpenItem, end, active, room }: DeckProps) {
   const reduceMotion = useReducedMotion();
   const { width } = useWindowDimensions();
   // 4:5 of the card's width, shorter when that would push Save and Pass off the screen (cropped, never stretched).
@@ -83,8 +86,8 @@ export function Deck({ items, model, preference, closet, onOpenItem, end, active
   // While a card flies off it stays on top; the one under it is already the next.
   const topItem = leaving?.item ?? undecided[0];
   const nextItem = leaving ? undecided[0] : undecided[1];
-  const top = useMemo(() => (topItem ? showing(topItem, model, preference) : null), [topItem, model, preference]);
-  const next = useMemo(() => (nextItem ? showing(nextItem, model, preference) : null), [nextItem, model, preference]);
+  const top = useMemo(() => (topItem ? showing(topItem, model, shop, preference) : null), [topItem, model, shop, preference]);
+  const next = useMemo(() => (nextItem ? showing(nextItem, model, shop, preference) : null), [nextItem, model, shop, preference]);
   // The next two garments' odds, a tick at a time after this render, so deciding on is instant.
   const upcoming = useMemo(
     () => undecided.slice(leaving ? 1 : 2, leaving ? 3 : 4).filter((item): item is Garment => !('chartKey' in item)),
@@ -164,7 +167,7 @@ export function Deck({ items, model, preference, closet, onOpenItem, end, active
 /** What a deck card shows: the photo (4:5) with your size on its tag, then brand and price, name, fit line, trust word. */
 function CardFace({ shown, photoHeight }: { shown: Shown; photoHeight: number }) {
   const { item, card } = shown;
-  const trust = TRUST_WORD[card.trust];
+  const trust = card.trust && TRUST_WORD[card.trust];
   return (
     <>
       <View style={[styles.photo, { height: photoHeight }]}>
@@ -182,7 +185,7 @@ function CardFace({ shown, photoHeight }: { shown: Shown; photoHeight: number })
           {card.name}
         </Text>
         <Text style={styles.line} numberOfLines={2}>
-          {card.line} <Text style={[styles.trust, { color: toneColor[trust.tone] }]}>{trust.word}</Text>
+          {card.line} {trust && <Text style={[styles.trust, { color: toneColor[trust.tone] }]}>{trust.word}</Text>}
         </Text>
       </View>
     </>

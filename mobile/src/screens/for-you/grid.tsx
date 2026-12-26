@@ -3,6 +3,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer } from '@choudo/core/ui-logic/brandText';
 import { brandFeedCard, garmentFeedCard } from '@choudo/core/ui-logic/feedCard';
 import { defaultSize, suggestedSize } from '@choudo/core/ui-logic/state/outfit';
@@ -28,6 +29,8 @@ export const photoHeight = (columnWidth: number): number => Math.round(Math.min(
 export interface GridProps {
   items: readonly FeedItem[];
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   closet: Closet;
   onOpenItem: (item: FeedItem) => void;
@@ -40,7 +43,7 @@ export interface GridProps {
  * a garment's size and fit line fill in as its odds are worked out (one a tick: a first sampling is
  * 60–180 ms on the phone). Not a list of its own: it sits in For you's one scroll view.
  */
-export function Grid({ items, model, preference, closet, onOpenItem, active }: GridProps) {
+export function Grid({ items, model, shop, preference, closet, onOpenItem, active }: GridProps) {
   const { width } = useWindowDimensions();
   const columnWidth = (width - 2 * GRID_EDGE - COLUMN_GAP) / 2;
   const height = photoHeight(columnWidth);
@@ -49,8 +52,8 @@ export function Grid({ items, model, preference, closet, onOpenItem, active }: G
 
   const cardFor = (item: FeedItem) => {
     if ('chartKey' in item) {
-      const card = brandFeedCard(item, model);
-      return { card, size: brandAnswer(item, model).size };
+      const card = brandFeedCard(item, shop);
+      return { card, size: brandAnswer(item, shop).size };
     }
     const found = odds.get(item.id);
     return {

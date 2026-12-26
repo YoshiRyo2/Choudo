@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { BodyModel, BodyType } from '@choudo/core/domain/body';
+import type { BodyType } from '@choudo/core/domain/body';
 import { bodyChartName, BODY_CHARTS, earnsCommission, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
-import { brandAnswer, brandChartAnswer, brandTrust, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
+import type { ShopBody } from '@choudo/core/domain/sizes';
+import { brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
 import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
-import { needsBetterFit, photoCredit, shopSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
+import { needsBetterFit, photoCredit, shopButtonSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
 import { betterFits, catalogueMatch } from '@choudo/core/ui-logic/state/feed';
 
 import { BrandPhoto } from '@/components/brand-photo';
@@ -19,7 +20,7 @@ import { BetterFits } from './better-fits';
 
 export interface BodyChartCardProps {
   link: BodyChartLink;
-  model: BodyModel;
+  shop: ShopBody;
   /** The brand products the link may be one of, and "These fit you better" picks from. */
   candidates: readonly BrandProduct[];
   onOpenItem: (item: BrandProduct) => void;
@@ -41,7 +42,7 @@ const PHOTO_MAX_HEIGHT = 360;
  * say asks first. Then, when your measurements land in more than one size, pieces that fit in one.
  * Give it a `key` per link.
  */
-export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProduct, onEditBody, testing }: BodyChartCardProps) {
+export function BodyChartCard({ link, shop, candidates, onOpenItem, onOpenProduct, onEditBody, testing }: BodyChartCardProps) {
   const chart = BODY_CHARTS[link.chart];
   const text = bodyChartText(chart);
   const match = catalogueMatch({ chartKey: link.chart, handle: link.handle }, candidates);
@@ -61,13 +62,12 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
   // Without stock to go by, nothing is marked sold out.
   const sizes = [...soldSizes(chart, link.handle).sizes];
   const piece = chartApplies && kind ? { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind } : null;
-  const answer = piece && brandAnswer(piece, model);
+  const answer = piece && brandAnswer(piece, shop);
   const yours = piece && answer && piece.sizes.includes(answer.size) ? answer.size : null;
-  const places = piece && brandChartAnswer(piece, model);
+  const places = piece && brandChartAnswer(piece, shop);
   // Too big for every size: the largest is the closest.
   const size = picked ?? yours ?? (places?.kind === 'too-big' ? places.largest : (match?.sizes ?? sizes)[0]!);
-  const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, model) : [];
-  const basis = piece && brandTrust(piece, model).basis;
+  const better = piece && places && needsBetterFit(places) ? betterFits(piece, candidates, shop) : [];
   const price = match && priceText(match.price);
   // Under the Women's / Men's question when it's asked: above it, an answer would push the chips down.
   const kindLine = chartApplies && kind && !picking && (
@@ -162,29 +162,26 @@ export function BodyChartCard({ link, model, candidates, onOpenItem, onOpenProdu
       )}
 
       {piece && answer && (
-        <>
-          <BrandFit
-            product={piece}
-            model={model}
-            yours={yours}
-            tagged={match !== null && yours !== null}
-            size={size}
-            onSelect={setPicked}
-            showTape={testing}
-            onEditBody={onEditBody}
-          />
-          {basis && <Text style={styles.basis}>{basis}</Text>}
-        </>
+        <BrandFit
+          product={piece}
+          shop={shop}
+          yours={yours}
+          tagged={match !== null && yours !== null}
+          size={size}
+          onSelect={setPicked}
+          showTape={testing}
+          onEditBody={onEditBody}
+        />
       )}
 
       {match ? (
-        <ShopButton product={match} size={yours === null ? undefined : shopSize(size, match.sizesInStock)} stretch />
+        <ShopButton product={match} size={yours === null ? undefined : shopButtonSize(size, match.sizesInStock)} stretch />
       ) : (
         <Button title={text.openAt} onPress={() => onOpenProduct(link.url)} stretch />
       )}
-      {match && earnsCommission(match) && <Text style={styles.basis}>{COMMISSION_LINE}</Text>}
+      {match && earnsCommission(match) && <Text style={styles.commission}>{COMMISSION_LINE}</Text>}
 
-      {kind && better.length > 0 && <BetterFits items={better} kind={kind} model={model} onOpenItem={onOpenItem} />}
+      {kind && better.length > 0 && <BetterFits items={better} kind={kind} shop={shop} onOpenItem={onOpenItem} />}
     </View>
   );
 }
@@ -233,6 +230,6 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: colors.ink },
   chipLabel: { fontFamily: fonts.textSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   chipLabelSelected: { color: colors.surface },
-  basis: { marginTop: -12, fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
+  commission: { marginTop: -12, fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
   pressed: { opacity: 0.7 },
 });

@@ -20,13 +20,16 @@ test('a removed key reads as null', () => {
   expect(kv.getItem('a')).toBeNull();
 });
 
-test('runMigrations moves a pre-rename body to the current key, once per launch', () => {
-  Storage.setItemSync('nimbus.body.v2', body);
+test('runMigrations moves an older body and pre-rename keys to the current ones, once per launch', () => {
+  Storage.setItemSync('choudo.body.v2', body);
+  Storage.setItemSync('nimbus.units.v1', '"metric"');
   runMigrations();
   expect(Storage.getItemSync(STORAGE_KEYS.body)).toBe(body);
-  expect(Storage.getItemSync('nimbus.body.v2')).toBeNull();
+  expect(Storage.getItemSync('choudo.body.v2')).toBeNull();
+  expect(Storage.getItemSync(STORAGE_KEYS.units)).toBe('"metric"');
+  expect(Storage.getItemSync('nimbus.units.v1')).toBeNull();
 
-  Storage.setItemSync('nimbus.body.v2', body);
+  Storage.setItemSync('choudo.body.v2', body);
   runMigrations();
-  expect(Storage.getItemSync('nimbus.body.v2')).toBe(body);
+  expect(Storage.getItemSync('choudo.body.v2')).toBe(body);
 });

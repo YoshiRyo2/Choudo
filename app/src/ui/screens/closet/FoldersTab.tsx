@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { Garment } from '@choudo/core/domain/garments';
 import { ConfirmButton } from '../../components/ConfirmButton';
@@ -10,7 +10,9 @@ import { outfitLine } from '@choudo/core/ui-logic/closetText';
 import { OutfitFigure } from './OutfitCard';
 
 interface FoldersTabProps {
-  model: BodyModel;
+  /** "How tall are you?", in place of the outfits' figures. */
+  askHeight: ReactNode;
+  model: BodyModel | null;
   /** Every garment the app may show: folder items that point elsewhere (a sample on the public site) are skipped. */
   garments: readonly Garment[];
   folders: Folder[];
@@ -58,6 +60,7 @@ export function FoldersTab(props: FoldersTabProps) {
 }
 
 function FolderView({
+  askHeight,
   model,
   garments,
   folder,
@@ -108,10 +111,11 @@ function FolderView({
         </div>
       )}
 
+      {items.some((item) => item.kind === 'outfit') && askHeight}
       {items.length === 0 ? (
         <p className="closet__note">Nothing here yet. Use “Add to folder” on a liked garment or a saved outfit.</p>
       ) : (
-        <ul className="tile-grid">
+        <ul className="tile-grid" data-answer tabIndex={-1}>
           {items.map((item) => {
             const remove = (
               <button type="button" className="button button--quiet button--small" onClick={() => onRemove(folder.id, item)}>
@@ -136,7 +140,7 @@ function FolderView({
             if (!o) return null;
             return (
               <li key={`o-${o.id}`} className="tile outfit-tile">
-                <OutfitFigure body={model.measurements} outfit={o} garments={garments} />
+                {model && <OutfitFigure body={model.measurements} outfit={o} garments={garments} />}
                 <h3 className="tile__name">{o.name}</h3>
                 <p className="tile__brand">{outfitLine(o, garments)}</p>
                 <div className="tile__actions">

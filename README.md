@@ -26,8 +26,10 @@ Anyone shopping for clothes online who wants to know how a size will fit before 
 ## v1 scope
 
 - Tops and bottoms (tees, long sleeves, polos, button-ups, jeans, chinos, joggers, trousers)
-- Body input: height, weight and "size me in women's / men's clothes", plus optional chest (full bust),
-  waist, hips, inseam and (women's) bra size to replace our estimates
+- Body input on the website: chest (full bust), waist and hips, or a size you already wear at one of six shops
+  (women's clothes); height, weight, inseam and (women's) bra size are optional. Men enter height and weight.
+- Body input on the iPhone app: height, weight and "size me in women's / men's clothes", plus optional chest
+  (full bust), waist, hips, inseam and (women's) bra size to replace our estimates
 - A 2D mannequin scaled to the body, wearing the chosen top and bottom
 - Fit per zone (chest, waist, hips, length, sleeve, inseam) with the difference in cm or inches
 - Guest mode only, with data stored on the device (the website counts anonymous visits with
@@ -96,7 +98,8 @@ npm run fit:report  # how predictions compare with the fit test (data/fit_tests.
 
 ### The 10-person fit test
 
-Turn on Test mode under Edit body → "For fit testers". In the fitting room, put the tester's
+Turn on Test mode at the foot of Your size (on the website, under `npm run dev`: enter a height and weight,
+then "Add height, weight or bra size"; the men's form has it once saved). In the fitting room, put the tester's
 top on the mannequin, then record how it really fits (chest, length, the size they'd keep).
 Each result keeps the app's prediction and odds. "Download CSV" (on the phone, "Export CSV",
 in development and fit-test builds: see the release guide, step 5) gives rows to paste into

@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
-import { estimateBody, type BodyInput } from '@choudo/core/domain/body';
+import type { BodyInput } from '@choudo/core/domain/body';
 import { inchesToCm, parseBodyChartLink, type BodyChartLink, type BrandProduct } from '@choudo/core/domain/links';
+import { shopBody } from '@choudo/core/domain/sizes';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 
-import { bustM, fakeProduct } from '@/tests/fixtures/brand-products';
+import { bustMShop, fakeProduct } from '@/tests/fixtures/brand-products';
 
 import { BodyChartCard, type BodyChartCardProps } from './body-chart-card';
 import Storage from 'expo-sqlite/kv-store';
@@ -50,7 +51,7 @@ const linkOf = (url: string) => parseBodyChartLink(url) as BodyChartLink;
 async function show(url: string, body: BodyInput = TYPED, more: Partial<BodyChartCardProps> = {}) {
   const props: BodyChartCardProps = {
     link: linkOf(url),
-    model: estimateBody(body),
+    shop: shopBody(body),
     candidates: [],
     testing: false,
     onOpenItem: jest.fn(),
@@ -83,7 +84,7 @@ describe('a piece in the catalogue', () => {
     await render(
       <BodyChartCard
         link={linkOf(top.url)}
-        model={bustM}
+        shop={bustMShop}
         candidates={[top]}
         testing={false}
         onOpenItem={jest.fn()}
@@ -101,7 +102,7 @@ describe('a piece in the catalogue', () => {
     await render(
       <BodyChartCard
         link={linkOf(top.url)}
-        model={bustM}
+        shop={bustMShop}
         candidates={[fakeProduct(2), top]}
         testing={false}
         onOpenItem={jest.fn()}
@@ -115,14 +116,14 @@ describe('a piece in the catalogue', () => {
     expect(card().getByText('$34.50')).toBeTruthy();
     expect(picked()).toBe('M');
     expect(tag()).toBe('M, your size');
-    expect(card().getByText(brandSizeLine(top, bustM, 'M'))).toBeTruthy();
+    expect(card().getByText(brandSizeLine(top, bustMShop, 'M'))).toBeTruthy();
 
     await fireEvent.press(card().getByRole('button', { name: 'Shop the M at Edikted' }));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(expect.stringContaining('https://edikted.com/products/lace-top-1'));
 
     await pick('L');
     expect(tag()).toBe('L, trying on');
-    expect(card().getByText(brandSizeLine(top, bustM, 'L'))).toBeTruthy();
+    expect(card().getByText(brandSizeLine(top, bustMShop, 'L'))).toBeTruthy();
     expect(card().getByRole('button', { name: 'Shop the L at Edikted' })).toBeTruthy();
   });
 
@@ -245,7 +246,7 @@ describe('men’s pieces and men’s bodies: every chart here is a women’s one
     expect(sizeRow()).toBeNull();
     await fireEvent.press(whose('Women’s'));
     expect(card().getByText(/^By Alo Yoga’s chart, you’re an? /)).toBeTruthy();
-    expect(card().getByText(/your bust is estimated from height and weight\./)).toBeTruthy();
+    expect(card().getByText(/, from your height and weight\.$/)).toBeTruthy();
     expect(card().queryByText(/women’s chart/)).toBeNull();
   });
 
@@ -344,7 +345,7 @@ describe('These fit you better', () => {
   });
 
   test('another kind: the size, its sentence and these all follow it, from your size for that kind', async () => {
-    const model = estimateBody(inches(30.8, 23.8, 33.8));
+    const shop = shopBody(inches(30.8, 23.8, 33.8));
     const pasted = dress(1);
     // Edikted: bust and waist below XS, hips in it. Princess Polly: all in US 0.
     await show(pasted.url, inches(30.8, 23.8, 33.8), { candidates: [pasted, polly(1), polly(2, { kind: 'top', title: 'Polly Top' })] });
@@ -355,7 +356,7 @@ describe('These fit you better', () => {
     await fireEvent.press(card().getByRole('button', { name: 'Not a dress?' }));
     await fireEvent.press(card().getByRole('button', { name: 'Top' }));
     expect(picked()).toBe('XS, sold out');
-    expect(card().getByText(brandSizeLine({ ...pasted, kind: 'top' }, model, 'XS'))).toBeTruthy();
+    expect(card().getByText(brandSizeLine({ ...pasted, kind: 'top' }, shop, 'XS'))).toBeTruthy();
     expect(card().getByText(/^Your bust is below their smallest size\./)).toBeTruthy();
     expect(tiles().map((t) => t.props.accessibilityLabel)).toEqual([expect.stringContaining('Polly Top')]);
     expect(within(better()!).getByText('Similar tops where your measurements land in one size')).toBeTruthy();

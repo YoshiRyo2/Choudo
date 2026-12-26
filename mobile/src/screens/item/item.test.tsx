@@ -4,11 +4,12 @@ import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment } from '@choudo/core/domain/garments';
 import { outboundUrl } from '@choudo/core/domain/links';
+import { shopBody } from '@choudo/core/domain/sizes';
 import { verdictLine } from '@choudo/core/ui-logic/fitText';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 
-import { bustBody, bustM, fakeProduct as product } from '@/tests/fixtures/brand-products';
+import { bustBody, bustM, bustMShop, fakeProduct as product } from '@/tests/fixtures/brand-products';
 
 import { ItemPage, type ItemPageProps } from './index';
 import Storage from 'expo-sqlite/kv-store';
@@ -19,12 +20,14 @@ jest.mock('expo-web-browser', () => ({ __esModule: true, openBrowserAsync: jest.
 const WebBrowser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
 
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
-const bust = (cm: number) => estimateBody(bustBody(cm));
+/** What the page takes for a body: the fit engine's model, and what a brand's chart goes by. */
+const bust = (cm: number) => ({ model: estimateBody(bustBody(cm)), shop: shopBody(bustBody(cm)) });
 
 async function show(more: Partial<ItemPageProps> = {}) {
   const props: ItemPageProps = {
     item: product(1),
     model: bustM,
+    shop: bustMShop,
     preference: preferenceSpec(null, null),
     units: 'metric',
     candidates: [],
@@ -90,12 +93,23 @@ describe('a brand product', () => {
     expect(screen.getByRole('header', { name: 'Lace Top 1' })).toBeTruthy();
     expect(picked()).toBe('M');
     expect(tag()).toBe('M, your size');
-    expect(screen.getByText(brandSizeLine(product(1), bustM, 'M'))).toBeTruthy();
-    expect(screen.getByText(/^Fair confidence/)).toBeTruthy();
+    expect(screen.getByText(brandSizeLine(product(1), bustMShop, 'M'))).toBeTruthy();
+    expect(screen.getByText('Fair confidence, from your measurements.')).toBeTruthy();
+    expect(screen.getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
     expect(screen.getByText('Photo: Edikted, shown unchanged')).toBeTruthy();
     expect(screen.getByText('$34.50')).toBeTruthy();
-    expect(screen.getByText('Your measurements never leave your phone.')).toBeTruthy();
+    expect(screen.getByText('Your measurements never leave your device.')).toBeTruthy();
     expect(shop('Shop the M at Edikted')).toBeTruthy();
+  });
+
+  test('a kind we can’t size yet: asks for what’s missing, with no size, sizes or suggestions; Shop still works', async () => {
+    const skirt = (n: number) => product(n, { kind: 'bottoms' });
+    await show({ item: skirt(1), shop: shopBody({ bodyType: 'womens', overrides: { chestCm: 87 } }), candidates: [skirt(2)] });
+    expect(screen.getByText('Add your waist or hips')).toBeTruthy();
+    expect(tag()).toBeUndefined();
+    expect(screen.queryByLabelText('Sizes')).toBeNull();
+    expect(screen.queryByText(/confidence|Rough guess|Based on|for you$|fits you/)).toBeNull();
+    expect(shop('Shop at Edikted')).toBeTruthy();
   });
 
   test('another size changes the tag, the sentence and the shop button', async () => {
@@ -114,7 +128,7 @@ describe('a brand product', () => {
   });
 
   test('bigger than it comes in: no tag, why no size is yours, opens on the largest', async () => {
-    await show({ model: bust(104) });
+    await show({ ...bust(104) });
     expect(tag()).toBeUndefined();
     expect(picked()).toBe('XL');
     expect(shop('Shop at Edikted')).toBeTruthy();

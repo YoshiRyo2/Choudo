@@ -34,7 +34,7 @@ export function FitAnswer({ garment, size, odds, fits, units, hasFitReference, b
   const trust = fit ? reliability(fit, garment, { hasFitReference }) : null;
   const action = trust ? reliabilityAction(trust) : null;
   return (
-    <div className="fit-answer" aria-live="polite">
+    <div className="fit-answer" aria-live="polite" data-answer tabIndex={-1}>
       <p className={`fit-answer__headline${odds.recommended ? '' : ' is-fallback'}`}>{answer.headline}</p>
       <p className="fit-answer__line">
         <span className={`fit-answer__dot tone-${answer.tone}`} aria-hidden="true" />

@@ -13,7 +13,7 @@ const cache = new Map<string, GarmentOdds>();
 
 function keyOf(body: BodyModel, garment: Garment, spec: PreferenceSpec, under?: UnderLayer): string {
   const layer = under ? [under.garment.id, under.sizeLabel] : null;
-  return JSON.stringify([garment.id, body.measurements, body.sources, body.bra ?? null, spec, layer]);
+  return JSON.stringify([garment.id, body.measurements, body.sources, body.bra ?? null, body.basis ?? null, spec, layer]);
 }
 
 /** Odds for a garment on the bare body, or over `under` (the Fitting room's jacket over its top). */

@@ -20,6 +20,7 @@ export default function ClosetRoute() {
   return (
     <Closet
       model={wardrobe.model}
+      shop={wardrobe.shop}
       preference={wardrobe.preference}
       garments={wardrobe.garments}
       brandProducts={brandProducts}

@@ -9,7 +9,7 @@ import { Button, type ButtonProps } from './button';
 
 export interface ShopButtonProps {
   product: BrandProduct;
-  /** The size to name: only one you can buy (itemText's shopSize). */
+  /** The size to name: only one you can buy (itemText's shopButtonSize). */
   size?: string;
   variant?: ButtonProps['variant'];
   buttonSize?: ButtonProps['size'];

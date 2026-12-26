@@ -9,18 +9,10 @@
   padding: 16px 20px 32px;
 }
 .check p { margin: 0; }
-.check__head {
-  display: grid;
-  gap: 24px;
-}
-.check h1 {
-  font-size: var(--type-headline);
-  letter-spacing: -0.5px;
-  text-wrap: balance;
-}
 
 .check__form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .check__form label {

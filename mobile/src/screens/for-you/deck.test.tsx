@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import { shopBody } from '@choudo/core/domain/sizes';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 
 import { useCatalogue } from '@/hooks/use-catalogue';
@@ -27,6 +28,7 @@ jest.mock('react-native-reanimated', () => {
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 83 } };
 const body = bustBody(87);
 const model = estimateBody(body);
+const shop = shopBody(body);
 const top = fakeProduct(1);
 const dress = fakeProduct(2, { title: 'Slip Dress 2', kind: 'dress' });
 const read = <T,>(key: string): T => JSON.parse(Storage.getItemSync(key)!) as T;
@@ -44,6 +46,7 @@ function Harness({ brandProducts, onOpenItem }: { brandProducts: readonly BrandP
       catalogue={catalogue}
       onCatalogueChange={setCatalogue}
       model={model}
+      shop={shop}
       body={body}
       preference={preferenceSpec(null, null)}
       units="imperial"

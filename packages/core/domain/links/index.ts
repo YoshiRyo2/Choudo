@@ -8,8 +8,8 @@ export { linkBrand, parseBodyChartLink, parseProductLink } from './parse';
 export type { BodyChartLink, BodyChartPage, BrandLinkReason, LinkBrand, ProductLink, UniqloLink, UnknownLink, ZaraLink } from './parse';
 export { BODY_CHART_KEYS, BODY_CHARTS, BODY_MEASURES, BRAND_KEYS, bodyChartForHost, chartSizesCm, chartsOf, inchesToCm, mainChart, soldSizes } from './bodyCharts';
 export type { BodyChart, BodyChartKey, BodyMeasure, BrandKey, ChartSizeCm, PrintedSize, PrintedValue, SizeRange } from './bodyCharts';
-export { bodyChartAnswer, bodyChartName, MEASURES_FOR, measureRanges, PIECE_KINDS, pieceKindOf, pieceSizingOf, pieceType } from './bodyChartFit';
-export type { BodyChartAnswer, ChartPlace, MeasurePlace, PieceKind } from './bodyChartFit';
+export { answerFromPlaces, bodyChartName, MEASURES_FOR, measureRanges, PIECE_KINDS, pieceKindOf, pieceSizingOf, pieceType, placeByCm } from './bodyChartFit';
+export type { BodyChartAnswer, ChartPlace, MeasurePlace, PieceKind, PlacedMeasure } from './bodyChartFit';
 export { BRAND_SKIPS, DROP_REASONS, earnsCommission, fromShopifyProduct, outboundUrl, productUrl, readBrandProduct, readShopifyProduct } from './brandProducts';
 export type { BrandProduct, DropReason } from './brandProducts';
 export {

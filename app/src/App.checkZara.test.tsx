@@ -62,7 +62,9 @@ function open() {
   store(STORAGE_KEYS.body, WOMENS);
   store(STORAGE_KEYS.units, 'metric');
   render(<App />);
-  // Opening on Check counts check-opened; the tests below look at what comes after.
+  // The site opens on Your size.
+  fireEvent.click(screen.getByRole('button', { name: 'Check a link' }));
+  // Opening Check counts check-opened; the tests below look at what comes after.
   vi.mocked(track).mockClear();
 }
 

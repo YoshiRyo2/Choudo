@@ -20,6 +20,11 @@
   padding: 0 16px 24px;
 }
 
+/* Apart from the tiles it asks for. */
+.closet__section .ask-height {
+  padding: 6px 0 14px;
+}
+
 .closet__note {
   margin: 0;
   font-size: var(--step--1);

@@ -6,6 +6,7 @@ import {
   bodyPlaceText,
   describeZone,
   ESTIMATED_MARK,
+  estimatesNote,
   formatDiff,
   formatLength,
   GRADE_EXPLAINED,
@@ -68,6 +69,7 @@ export function FitReadout({
 }: FitReadoutProps) {
   const template = templateOf(garment);
   const summary = summarize(fit, template);
+  const estimates = estimatesNote(fit);
   const verdict = verdictLine(odds, fit.sizeLabel, garment);
   // A close call already names its sizes: "Could go either way: 8 or 10", not "… in 8".
   const namedSize = headlineSize(verdict, fit.sizeLabel);
@@ -153,9 +155,9 @@ export function FitReadout({
       </View>
 
       {/* With an anchor tee, a top's chest estimate cancels out, so measuring wouldn't help. */}
-      {!hint && summary.usesEstimates && !(!objectiveOnly(garment) && preference.source === 'anchor') && (
+      {!hint && estimates && !(!objectiveOnly(garment) && preference.source === 'anchor') && (
         <ThemedText variant="small" tone="muted">
-          Some of your numbers are estimates from height and weight.{' '}
+          {estimates}{' '}
           <Text style={styles.link} accessibilityRole="link" onPress={onEditBody}>
             Add your own measurements
           </Text>{' '}

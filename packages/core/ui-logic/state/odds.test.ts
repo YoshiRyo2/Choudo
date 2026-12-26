@@ -14,6 +14,17 @@ describe('garmentOdds', () => {
     expect(garmentOdds(body, JACKET, spec, under)).toEqual(sampleFit(body, JACKET, spec, { under }));
     expect(garmentOdds(body, JACKET, spec, under)).not.toEqual(garmentOdds(body, JACKET, spec));
   });
+
+  it('keeps two bodies apart that differ only in where an estimate came from', () => {
+    const input = { heightCm: 163, weightKg: 58, bodyType: 'womens' } as const;
+    const fromHeight = estimateBody(input);
+    const fromSizes = estimateBody(input, { chestCm: fromHeight.measurements.chestCm });
+    const tee = findGarment('gildan-5000')!;
+    const spec = preferenceSpec(null, null);
+    expect(garmentOdds(fromHeight, tee, spec)).toEqual(sampleFit(fromHeight, tee, spec));
+    expect(garmentOdds(fromSizes, tee, spec)).toEqual(sampleFit(fromSizes, tee, spec));
+    expect(garmentOdds(fromSizes, tee, spec)).not.toEqual(garmentOdds(fromHeight, tee, spec));
+  });
 });
 
 describe('cachedOdds', () => {

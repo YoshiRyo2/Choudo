@@ -87,7 +87,7 @@ describe('migrateFitTestsV1', () => {
 });
 
 describe('migrateStorage', () => {
-  it('moves v1 to v2 and removes the old keys', () => {
+  it('moves v1 to the current keys and removes the old keys', () => {
     const s = memoryStorage({ [LEGACY_KEYS.bodyV1]: { ...v1Body, sizing: 'womens' }, [LEGACY_KEYS.fitTestsV1]: [record(v1Body)] });
     migrateStorage(s);
     expect(JSON.parse(s.data.get(STORAGE_KEYS.body)!)).toMatchObject({ bodyType: 'womens', heightCm: 178 });
@@ -96,12 +96,12 @@ describe('migrateStorage', () => {
     expect(s.data.has(LEGACY_KEYS.fitTestsV1)).toBe(false);
   });
 
-  it('never overwrites v2 data, and is safe to run twice', () => {
-    const v2 = { heightCm: 160, weightKg: 55, bodyType: 'womens' };
-    const s = memoryStorage({ [STORAGE_KEYS.body]: v2, [LEGACY_KEYS.bodyV1]: v1Body });
+  it('never overwrites current data, and is safe to run twice', () => {
+    const current = { heightCm: 160, weightKg: 55, bodyType: 'womens' };
+    const s = memoryStorage({ [STORAGE_KEYS.body]: current, [LEGACY_KEYS.bodyV1]: v1Body });
     migrateStorage(s);
     migrateStorage(s);
-    expect(JSON.parse(s.data.get(STORAGE_KEYS.body)!)).toEqual(v2);
+    expect(JSON.parse(s.data.get(STORAGE_KEYS.body)!)).toEqual(current);
     expect(s.data.has(LEGACY_KEYS.bodyV1)).toBe(false);
   });
 
@@ -121,44 +121,80 @@ describe('migrateStorage', () => {
   });
 });
 
+describe('body v2 -> v3 (any detail may be missing, plus sizes she wears)', () => {
+  const v2 = '{"heightCm":165.1,"weightKg":64.86,"bodyType":"womens","overrides":{"hipsCm":99}}';
+  const other = { heightCm: 182, weightKg: 80, bodyType: 'mens' };
+
+  it('moves a v2 body over exactly as stored, under either app name, and drops the old key', () => {
+    expect(STORAGE_KEYS.body).toBe('choudo.body.v3');
+    for (const key of ['choudo.body.v2', 'nimbus.body.v2']) {
+      const s = memoryStorage();
+      s.data.set(key, v2);
+      migrateStorage(s);
+      migrateStorage(s);
+      expect([...s.data]).toEqual([[STORAGE_KEYS.body, v2]]);
+    }
+  });
+
+  it('prefers v2 to its old-name copy, and both to v1', () => {
+    const s = memoryStorage({ [LEGACY_KEYS.bodyV1]: v1Body, 'nimbus.body.v2': other });
+    s.data.set('choudo.body.v2', v2);
+    migrateStorage(s);
+    expect([...s.data]).toEqual([[STORAGE_KEYS.body, v2]]);
+    const old = memoryStorage({ [LEGACY_KEYS.bodyV1]: v1Body, 'nimbus.body.v2': other });
+    migrateStorage(old);
+    expect([...old.data]).toEqual([[STORAGE_KEYS.body, JSON.stringify(other)]]);
+  });
+
+  it('never overwrites a v3 record', () => {
+    const v3 = { bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] };
+    const s = memoryStorage({ [STORAGE_KEYS.body]: v3, 'choudo.body.v2': other, 'nimbus.body.v2': other, [LEGACY_KEYS.bodyV1]: v1Body });
+    migrateStorage(s);
+    expect([...s.data]).toEqual([[STORAGE_KEYS.body, JSON.stringify(v3)]]);
+  });
+
+  it('drops an unusable v2 body', () => {
+    const s = memoryStorage({ 'choudo.body.v2': { heightCm: 20, weightKg: 60, bodyType: 'womens' } });
+    migrateStorage(s);
+    expect(s.data.size).toBe(0);
+  });
+});
+
 describe('migrateAppRename (Nimbus -> Choudo)', () => {
   const body = { heightCm: 170, weightKg: 65, bodyType: 'womens' };
-  const newer = { heightCm: 182, weightKg: 80, bodyType: 'mens' };
 
   it('names each old key after the new one', () => {
-    expect(oldNameOf(STORAGE_KEYS.body)).toBe('nimbus.body.v2');
+    expect(oldNameOf(STORAGE_KEYS.units)).toBe('nimbus.units.v1');
     expect(Object.values(STORAGE_KEYS).every((k) => k.startsWith('choudo.'))).toBe(true);
   });
 
   it('old data only: copies every key over, exactly as stored, and deletes the old keys', () => {
     const s = memoryStorage({
-      'nimbus.body.v2': body,
       'nimbus.units.v1': 'imperial',
       'nimbus.swipes.v1': [{ garmentId: 'gildan-5000', sizeShown: 'M', liked: true, at: '2026-11-18T10:00:00.000Z' }],
     });
     const rawSwipes = s.data.get('nimbus.swipes.v1');
     migrateAppRename(s);
-    expect(JSON.parse(s.data.get(STORAGE_KEYS.body)!)).toEqual(body);
     expect(JSON.parse(s.data.get(STORAGE_KEYS.units)!)).toBe('imperial');
     expect(s.data.get(STORAGE_KEYS.swipes)).toBe(rawSwipes);
     expect([...s.data.keys()].some((k) => k.startsWith('nimbus.'))).toBe(false);
   });
 
   it('new data only: leaves it alone', () => {
-    const s = memoryStorage({ [STORAGE_KEYS.body]: newer, [STORAGE_KEYS.testMode]: true });
+    const s = memoryStorage({ [STORAGE_KEYS.units]: 'metric', [STORAGE_KEYS.testMode]: true });
     const before = new Map(s.data);
     migrateAppRename(s);
     expect(s.data).toEqual(before);
   });
 
   it('both present: keeps the new data and deletes the old key', () => {
-    const s = memoryStorage({ 'nimbus.body.v2': body, [STORAGE_KEYS.body]: newer });
+    const s = memoryStorage({ 'nimbus.units.v1': 'imperial', [STORAGE_KEYS.units]: 'metric' });
     migrateAppRename(s);
-    expect(JSON.parse(s.data.get(STORAGE_KEYS.body)!)).toEqual(newer);
-    expect(s.data.has('nimbus.body.v2')).toBe(false);
+    expect(JSON.parse(s.data.get(STORAGE_KEYS.units)!)).toBe('metric');
+    expect(s.data.has('nimbus.units.v1')).toBe(false);
   });
 
-  it('runs inside migrateStorage, before v1 -> v2, so a renamed v2 body still beats a v1 one', () => {
+  it('runs inside migrateStorage, where a v2 body under the old name still beats a v1 one', () => {
     const s = memoryStorage({ 'nimbus.body.v2': body, [LEGACY_KEYS.bodyV1]: v1Body });
     migrateStorage(s);
     migrateStorage(s);

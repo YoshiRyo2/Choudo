@@ -38,8 +38,18 @@ const FIELD_NAME: Record<LimitKey, string> = {
   inseamCm: 'Inseam',
 };
 
+/** What's typed in a field, in one string per box. */
+function textsOf(form: BodyForm, field: Exclude<FormField, 'braSize'>): readonly string[] {
+  if (field === 'height') return form.units === 'metric' ? [form.heightCm] : [form.heightFt, form.heightIn];
+  return [field === 'weight' ? form.weight : form.overrides[field]];
+}
+
+/** Text that isn't a number: "34.5.5", ".". */
+const isJunk = (text: string): boolean => text.trim() !== '' && parseNumber(text) === undefined;
+
 /** A field's value in cm or kg, or undefined when it's blank (or not a number). */
-function valueOf(form: BodyForm, field: Exclude<FormField, 'braSize'>): number | undefined {
+export function valueOf(form: BodyForm, field: Exclude<FormField, 'braSize'>): number | undefined {
+  if (textsOf(form, field).some(isJunk)) return undefined;
   const metric = form.units === 'metric';
   if (field === 'height') {
     if (metric) return parseNumber(form.heightCm);
@@ -76,10 +86,9 @@ export function fieldErrors(form: BodyForm): FieldErrors {
   const out: FieldErrors = {};
   for (const field of Object.keys(LIMIT_OF) as (keyof typeof LIMIT_OF)[]) {
     const value = valueOf(form, field);
-    if (value === undefined) continue;
     const key = LIMIT_OF[field];
     const { min, max } = INPUT_LIMITS[key];
-    if (value < min || value > max) out[field] = rangeMessage(key, form.units, form.bodyType);
+    if (value === undefined ? textsOf(form, field).some(isJunk) : value < min || value > max) out[field] = rangeMessage(key, form.units, form.bodyType);
   }
   const bra = braSizeProblemText(form);
   if (bra) out.braSize = bra;

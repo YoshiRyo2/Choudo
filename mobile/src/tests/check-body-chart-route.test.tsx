@@ -60,7 +60,8 @@ test('a Princess Polly dress: the size by their chart, why, fair confidence, the
   expect(card().getByRole('button', { name: 'Not a dress?' })).toBeTruthy();
   expect(card().getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
   expect(card().getByText('Your bust, waist and hips are all in their US 4.')).toBeTruthy();
-  expect(card().getByText('Fair confidence: based on Princess Polly’s body chart, not this piece’s own measurements.')).toBeTruthy();
+  expect(card().getByText('Fair confidence, from your measurements.')).toBeTruthy();
+  expect(card().getByText('Based on Princess Polly’s body chart, not this piece’s own measurements.')).toBeTruthy();
   expect(picked()).toBe('US 4');
 
   // Not in the catalogue: no photo, no drawing, no Try it on.
@@ -89,7 +90,7 @@ test('an Edikted style code: asks what kind of piece; a rough guess from height 
   expect(card().getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
   // The estimated waist isn't used, so only the hips count toward the guess.
   expect(card().getByText(/Your waist is estimated, so it isn’t used\. Add your waist to count it\.$/)).toBeTruthy();
-  expect(card().getByText(/^Rough guess: your hips are estimated from height and weight\./)).toBeTruthy();
+  expect(card().getByText('Rough guess, from your height and weight.')).toBeTruthy();
   expect(card().getByText('Based on Edikted’s body chart, not this piece’s own measurements.')).toBeTruthy();
   expect(card().getByRole('button', { name: 'Not bottoms?' })).toBeTruthy();
   expect(fetchMock).not.toHaveBeenCalled();

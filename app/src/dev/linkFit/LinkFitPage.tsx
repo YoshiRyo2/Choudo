@@ -5,8 +5,9 @@ import { fitGarment } from '@choudo/core/domain/fit';
 import { templateOf } from '@choudo/core/domain/garments';
 import type { Garment, SeedGarment } from '@choudo/core/domain/garments/types';
 import { parseProductLink, readyFetchedGarment } from '@choudo/core/domain/links';
+import { fullBody } from '@choudo/core/domain/sizes';
 import { GRADE_BADGE, summarize } from '@choudo/core/ui-logic/fitText';
-import { isStoredBody, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
+import { isBodyRecord, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 import { Mannequin } from '../../ui/components/Mannequin/Mannequin';
 import type { Landmarks } from '../landmarks/suggest';
 import * as api from './api';
@@ -62,8 +63,9 @@ const DEFAULT_BODY: BodyInput = { heightCm: 165, weightKg: 60, bodyType: 'womens
 function storedBody(): BodyInput {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(STORAGE_KEYS.body) ?? 'null');
+    const body = isBodyRecord(v) ? fullBody(v) : null;
     // A pound-converted weight (68.0388555 kg) is shown to one decimal; what Ryo types is kept as typed.
-    return v && isStoredBody(v) ? { ...v, heightCm: oneDecimal(v.heightCm), weightKg: oneDecimal(v.weightKg) } : DEFAULT_BODY;
+    return body ? { ...body, heightCm: oneDecimal(body.heightCm), weightKg: oneDecimal(body.weightKg) } : DEFAULT_BODY;
   } catch {
     return DEFAULT_BODY;
   }

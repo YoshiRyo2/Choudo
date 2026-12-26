@@ -110,11 +110,29 @@ describe('estimateBody', () => {
     expect(() => estimateBody({ ...average, heightCm: 70 })).toThrow(RangeError);
     expect(() => estimateBody({ ...average, weightKg: Number.NaN })).toThrow(RangeError);
   });
+
+  it('throws without a height or a weight, rather than giving NaN sizes', () => {
+    for (const bodyType of ['womens', 'mens'] as const) {
+      expect(() => estimateBody({ bodyType, weightKg: 60 } as BodyInput)).toThrow(RangeError);
+      expect(() => estimateBody({ bodyType, heightCm: 165 } as BodyInput)).toThrow(RangeError);
+      expect(() => estimateBody({ bodyType, heightCm: Number.NaN, weightKg: 60 })).toThrow(RangeError);
+    }
+  });
+
+  it('a tape measure beats a girth from the sizes she wears', () => {
+    const model = estimateBody({ heightCm: 165, weightKg: 60, bodyType: 'womens', overrides: { hipsCm: 97 } }, { hipsCm: 101 });
+    expect(model.measurements.hipsCm).toBe(97);
+    expect(model).not.toHaveProperty('basis');
+  });
 });
 
 describe('validateBodyInput', () => {
   it('accepts a normal input', () => {
     expect(validateBodyInput(average)).toEqual([]);
+  });
+
+  it('reports a missing height and weight', () => {
+    expect(validateBodyInput({ bodyType: 'womens' } as BodyInput).map((e) => e.field)).toEqual(['heightCm', 'weightKg']);
   });
 
   it('catches a height typed in inches instead of cm', () => {

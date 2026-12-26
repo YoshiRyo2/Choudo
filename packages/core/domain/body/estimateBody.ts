@@ -28,13 +28,16 @@
  */
 
 import { braInches, braSizeProblem, bustFromBraCm } from './braSize';
-import type {
-  BodyInput,
-  BodyModel,
-  BodyOverrides,
-  BodyType,
-  LegKey,
-  MeasurementSource,
+import {
+  BODY_MEASUREMENT_KEYS,
+  type BodyInput,
+  type BodyModel,
+  type BodyOverrides,
+  type BodyType,
+  type EstimateBasis,
+  type LegKey,
+  type MeasurementKey,
+  type MeasurementSource,
 } from './types';
 
 interface ReferenceBody {
@@ -212,13 +215,13 @@ export interface ValidationError {
   message: string;
 }
 
-/** Returns every problem with the input (empty array = valid). */
+/** Returns every problem with the input (empty array = valid). A missing height or weight is one. */
 export function validateBodyInput(input: BodyInput): ValidationError[] {
   const errors: ValidationError[] = [];
   const check = (field: keyof typeof INPUT_LIMITS, value: number | undefined) => {
-    if (value === undefined) return;
+    if (value === undefined && field !== 'heightCm' && field !== 'weightKg') return;
     const { min, max } = INPUT_LIMITS[field];
-    if (!Number.isFinite(value) || value < min || value > max) {
+    if (value === undefined || !Number.isFinite(value) || value < min || value > max) {
       const name = field === 'chestCm' && input.bodyType === 'womens' ? 'Bust' : FIELD_NAMES[field];
       errors.push({ field, message: `${name} should be between ${min} and ${max}.` });
     }
@@ -295,14 +298,27 @@ function orderHeights(m: { inseamCm: number; kneeHeightCm: number; hipHeightCm: 
   m.ankleHeightCm = Math.min(m.ankleHeightCm, m.kneeHeightCm - g.ankleBelowKnee);
 }
 
+/** The estimates that go by height alone. A worked-back weight feeds every other one. */
+const HEIGHT_ONLY_KEYS: readonly MeasurementKey[] = ['shoulderWidthCm', 'armLengthCm', 'torsoLengthCm'];
+
+/** What domain/sizes worked out for the estimate to use. */
+interface EstimateFrom {
+  /** Bust and hips from the sizes she wears: still "estimated", and never over a measured one. */
+  chestCm?: number;
+  hipsCm?: number;
+  /** Set when the input's weight was worked back rather than given: from her sizes, or from a tape measure. */
+  weight?: 'worn' | 'measurements';
+}
+
 /**
  * Estimate a full set of body measurements. Throws a RangeError if the input is
  * implausible — call `validateBodyInput` first to show friendly messages.
  *
- * The bust (chestCm) comes from, best first: a measured bust, a bra size, height
- * and weight. A bra-size bust is still "estimated" (see BodyModel.bra).
+ * The bust (chestCm) comes from, best first: a measured bust, the sizes she wears
+ * (`from`), a bra size, height and weight. All but the first are "estimated" (see
+ * BodyModel.basis and BodyModel.bra).
  */
-export function estimateBody(input: BodyInput): BodyModel {
+export function estimateBody(input: BodyInput, from: EstimateFrom = {}): BodyModel {
   const errors = validateBodyInput(input);
   if (errors.length > 0) {
     throw new RangeError(errors.map((e) => e.message).join(' '));
@@ -313,8 +329,10 @@ export function estimateBody(input: BodyInput): BodyModel {
 
   const overrides: BodyOverrides = input.overrides ?? {};
   const bra = overrides.braSize;
-  const braSetsBust = bra !== undefined && overrides.chestCm === undefined;
+  const braSetsBust = bra !== undefined && overrides.chestCm === undefined && from.chestCm === undefined;
   if (braSetsBust) estimated.chestCm = bustFromBraCm(bra);
+  estimated.chestCm = from.chestCm ?? estimated.chestCm;
+  estimated.hipsCm = from.hipsCm ?? estimated.hipsCm;
 
   type TapeKey = 'chestCm' | 'waistCm' | 'hipsCm' | 'inseamCm';
   const pick = (key: TapeKey) => overrides[key] ?? estimated[key];
@@ -353,5 +371,19 @@ export function estimateBody(input: BodyInput): BodyModel {
   };
   orderHeights(model.measurements);
   if (bra !== undefined) model.bra = { ...braInches(bra), setsBust: braSetsBust };
+
+  const basis: NonNullable<BodyModel['basis']> = {};
+  if (from.weight) {
+    const throughWeight: EstimateBasis = from.weight === 'worn' ? 'height-and-worn' : 'height-and-measurements';
+    for (const key of BODY_MEASUREMENT_KEYS) {
+      if (model.sources[key] === 'entered') basis[key] = 'measurements';
+      else if (key === 'chestCm' && braSetsBust) basis[key] = 'bra';
+      else basis[key] = HEIGHT_ONLY_KEYS.includes(key) ? 'height' : throughWeight;
+    }
+  }
+  for (const key of ['chestCm', 'hipsCm'] as const) {
+    if (from[key] !== undefined && model.sources[key] === 'estimated') basis[key] = 'worn';
+  }
+  if (Object.keys(basis).length > 0) model.basis = basis;
   return model;
 }

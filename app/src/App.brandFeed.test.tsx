@@ -135,6 +135,43 @@ it('Saved says Choudo may earn a commission under a tagged Shop link, and only t
   }
 });
 
+it('a piece we can’t size yet still shops through its tagged link: the commission line, and nothing she told us in it', () => {
+  // She told Edikted’s own M and a bust; bottoms need more.
+  const her = { bodyType: 'womens', overrides: { chestCm: 88.4 }, worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] };
+  const jeans: BrandProduct = { ...product, id: 'edikted:3', handle: 'low-rise-jeans', title: 'Low Rise Jeans', url: 'https://edikted.com/products/low-rise-jeans', kind: 'bottoms' };
+  products.push(jeans);
+  localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(her));
+  localStorage.setItem(STORAGE_KEYS.swipes, JSON.stringify([{ ...liked, garmentId: jeans.id, sizeShown: '' }]));
+  // FAKE: made-up ids.
+  AFFILIATE_PROGRAMS.edikted = { network: 'awin', publisherId: '1', advertiserId: '2' };
+  const tagged = 'https://www.awin1.com/cread.php?awinmid=2&awinaffid=1&ued=https%3A%2F%2Fedikted.com%2Fproducts%2Flow-rise-jeans';
+  const check = (where: HTMLElement) => {
+    // No size to name, so the button names none.
+    expect(within(where).getByRole('link', { name: 'Shop at Edikted' }).getAttribute('href')).toBe(tagged);
+    expect(within(where).getAllByText(COMMISSION_LINE)).toHaveLength(1);
+  };
+  try {
+    render(<App />);
+    const tab = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+    tab(/Saved/);
+    const tile = screen.getByText('Low Rise Jeans').closest('li')!;
+    expect(tile.textContent).toContain('Add your waist or hips');
+    check(tile);
+    fireEvent.click(within(tile).getByRole('button', { name: /Add your waist or hips/ }));
+    expect(screen.getByRole('group', { name: /^What size bottoms/ })).toBeTruthy();
+    check(screen.getByRole('main'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    tab(/Check a link/);
+    fireEvent.change(screen.getByLabelText('Product link'), { target: { value: jeans.url } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check size' }));
+    expect(screen.getByRole('group', { name: /^What size bottoms/ })).toBeTruthy();
+    check(screen.getByTestId('body-chart-result'));
+  } finally {
+    AFFILIATE_PROGRAMS.edikted = null;
+  }
+});
+
 it('a liked product gone before it was ever copied is skipped, never deleted', () => {
   products.length = 0;
   open('Saved', WOMENS, { [STORAGE_KEYS.swipes]: [liked] });
@@ -379,7 +416,20 @@ it('Your size opened from an item page goes back to it', async () => {
   open('For you', { heightCm: 165, weightKg: 58, bodyType: 'womens' });
   fireEvent.click(screen.getByRole('button', { name: /Lace Top.*(Fair|Rough)/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Add your/ }));
-  expect(screen.getByRole('heading', { level: 1, name: 'Your size' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'Your size, shop by shop.' })).toBeTruthy();
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Your size');
   await browserBack();
   expect(screen.getByRole('heading', { level: 1, name: 'Lace Top' })).toBeTruthy();
+});
+
+it('a tab picked on a Your size opened from an item page is a main tab: Back leaves', async () => {
+  await arriveAtApp();
+  open('For you', { heightCm: 165, weightKg: 58, bodyType: 'womens' });
+  fireEvent.click(screen.getByRole('button', { name: /Lace Top.*(Fair|Rough)/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Add your/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Saved' }));
+  await historySettled();
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Saved');
+  await browserBack();
+  expect(hasLeftTheSite()).toBe(true);
 });

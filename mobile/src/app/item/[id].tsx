@@ -41,6 +41,7 @@ export default function ItemRoute() {
       key={item.id}
       item={item}
       model={wardrobe.model}
+      shop={wardrobe.shop}
       preference={wardrobe.preference}
       units={wardrobe.units}
       candidates={brandProductsFor(brandProducts, wardrobe.body.bodyType, wardrobe.catalogue)}

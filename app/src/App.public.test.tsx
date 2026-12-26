@@ -57,21 +57,20 @@ describe('the public site', () => {
     folders: localStorage.getItem(STORAGE_KEYS.folders),
   });
 
-  it('a first visit promises a size check, and goes to it', () => {
+  it('a first visit goes from the first look to her sizes, never to Check a link', () => {
     localStorage.clear();
     render(<App />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Know your size before you buy.');
-    expect(screen.getByText('Tell us your size once. Then paste a product link to see which size to buy.')).toBeTruthy();
     enterBody(165, 60);
-    fireEvent.click(screen.getByRole('button', { name: 'Start checking sizes' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What size should I buy?');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your size, shop by shop.');
+    expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Your size');
   });
 
-  it('opens on Check a link, with all four items in the bar', () => {
+  it('opens on Your size, with all four items in the bar', () => {
     render(<App />);
     const bar = within(screen.getByRole('navigation', { name: 'Sections' }));
     expect(bar.getAllByRole('button').map((b) => b.textContent)).toEqual(['For you', 'Check a link', 'Saved', 'Your size']);
-    expect(bar.getByRole('button', { current: 'page' }).textContent).toBe('Check a link');
+    expect(bar.getByRole('button', { current: 'page' }).textContent).toBe('Your size');
   });
 
   it('never shows a sample garment, and leaves what is stored alone', () => {

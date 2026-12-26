@@ -12,7 +12,8 @@ interface TabClick {
 
 /**
  * Every screen starts at its top, except a tab an item page was closed over: that one is as it
- * was, so it returns to where it was, on the tile that opened the item.
+ * was, so it returns to where it was, on the tile that opened the item. The keyboard and a screen
+ * reader follow: when the button that was used is gone, the new screen's title takes the focus.
  * `place` is what's on show, `itemOpen` whether it's an item page. Returns the tabs' onClickCapture.
  */
 export function useScreenScroll(place: readonly unknown[], itemOpen: boolean) {
@@ -22,6 +23,12 @@ export function useScreenScroll(place: readonly unknown[], itemOpen: boolean) {
   useEffect(() => {
     const from = lastClick.current;
     if (itemOpen || !from?.page.isConnected) {
+      // What she used went with its page: start from the new one's title (no ring, it isn't a control).
+      const title = document.querySelector<HTMLElement>('main h1');
+      if (from && title && document.activeElement === document.body) {
+        title.tabIndex = -1;
+        refocus(title, true);
+      }
       window.scrollTo(0, 0);
       return;
     }

@@ -4,7 +4,6 @@ import { estimateBody, validateBodyInput, type BodyInput, type BodyModel } from 
 import { cmToIn, round } from '@choudo/core/domain/units';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 import {
-  braSizeProblemText,
   EMPTY_FORM,
   formToInput,
   inputToForm,
@@ -91,7 +90,6 @@ export function BodyScreen({ initial, hasBrandFeed = false, units, onDone, saved
   const [revealed, setRevealed] = useState<ReadonlySet<FormField>>(() => new Set());
 
   const input = useMemo(() => formToInput(form), [form]);
-  const braProblem = braSizeProblemText(form);
   const errors = useMemo(() => fieldErrors(form), [form]);
   const shown = shownErrors(errors, revealed);
   const model: BodyModel | null = useMemo(
@@ -118,7 +116,7 @@ export function BodyScreen({ initial, hasBrandFeed = false, units, onDone, saved
   function submit() {
     setSubmitted(true);
     setRevealed((r) => reveal(r, ALL_FIELDS));
-    if (input && model && !braProblem) {
+    if (input && model && Object.keys(errors).length === 0) {
       onDone(input, form.units);
       if (initial) {
         setDirty(false);

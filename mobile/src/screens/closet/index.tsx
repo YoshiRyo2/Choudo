@@ -5,6 +5,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { foldersContaining } from '@choudo/core/ui-logic/state/closet';
 import type { FolderItem, Outfit } from '@choudo/core/ui-logic/state/stored';
 
@@ -21,6 +22,8 @@ type Section = 'liked' | 'folders' | 'outfits';
 
 export interface ClosetProps {
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   /** Every garment the app may show (useGarments): likes, folder items and outfits that point elsewhere are skipped. */
   garments: readonly Garment[];
@@ -45,7 +48,7 @@ export interface ClosetProps {
 
 /** Liked garments, folders of them, and saved outfits (the web Closet). */
 export function Closet(props: ClosetProps) {
-  const { model, preference, garments, closet, current } = props;
+  const { model, shop, preference, garments, closet, current } = props;
   const insets = useSafeAreaInsets();
   // Not stored: the Closet opens on Liked.
   const [section, setSection] = useState<Section>('liked');
@@ -77,6 +80,7 @@ export function Closet(props: ClosetProps) {
         {section === 'liked' && (
           <Liked
             model={model}
+            shop={shop}
             preference={preference}
             garments={garments}
             brandProducts={props.brandProducts}

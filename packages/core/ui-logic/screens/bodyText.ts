@@ -1,6 +1,6 @@
 /**
- * What the Your size screen says, shared by the website (BodyScreen.tsx) and the phone
- * (mobile/src/screens/body). Wording only: no React, no layout.
+ * What the phone's Your size form says (mobile/src/screens/body). The website's height page and
+ * men's form share its measurement names. Wording only: no React, no layout.
  */
 
 import type { BodyType } from '../../domain/body';

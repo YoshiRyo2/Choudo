@@ -4,6 +4,7 @@ import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
+import type { ShopBody } from '@choudo/core/domain/sizes';
 import { bodyChartText, brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText, type CheckReads } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
@@ -13,13 +14,15 @@ import { GarmentIcon } from '@/components/garment-icon';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
 import type { CheckState } from '@/links/use-link-check';
-import { colors, fonts, radius, spacing, type } from '@/theme';
+import { colors, fonts, radius, spacing } from '@/theme';
 
 import { BodyChartCard } from './body-chart-card';
 import { ResultCard } from './result-card';
 
 export interface CheckScreenProps {
   model: BodyModel;
+  /** What a brand's chart goes by. */
+  shop: ShopBody;
   preference: PreferenceSpec;
   units: UnitSystem;
   hasFitReference: boolean;
@@ -56,6 +59,7 @@ const READS: CheckReads = { zara: true, bodyCharts: true };
  */
 export function CheckScreen({
   model,
+  shop,
   preference,
   units,
   hasFitReference,
@@ -97,10 +101,10 @@ export function CheckScreen({
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
-      <Wordmark />
-      <Text style={styles.title} accessibilityRole="header">
-        {CHECK_TEXT.title}
-      </Text>
+      {/* The page's name for VoiceOver; the wordmark is what shows. */}
+      <View accessible accessibilityRole="header" accessibilityLabel={CHECK_TEXT.title}>
+        <Wordmark />
+      </View>
 
       <View style={styles.form}>
         <Text style={styles.label} nativeID="check-link-label">
@@ -170,7 +174,7 @@ export function CheckScreen({
         <BodyChartCard
           key={state.link.url}
           link={state.link}
-          model={model}
+          shop={shop}
           candidates={candidates}
           onOpenItem={onOpenItem}
           onOpenProduct={onOpenProduct}
@@ -219,7 +223,6 @@ export function CheckScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { gap: spacing.lg, paddingTop: spacing.md, paddingHorizontal: spacing.md, paddingBottom: 40 },
-  title: { ...type.headline, marginTop: -spacing.sm },
   form: { gap: 6 },
   label: { fontFamily: fonts.textSemiBold, fontSize: 13, lineHeight: 18, color: colors.ink },
   // An underline, not a box: the website's .check__field.

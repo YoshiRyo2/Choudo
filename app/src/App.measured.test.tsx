@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { enterBody } from './ui/test/body';
+import { arriveAtApp, browserForward, historySettled } from './ui/test/browserHistory';
 import { goToFittingRoom } from './ui/test/fittingRoom';
 import { measuredGarment } from '@choudo/core/ui-logic/state/measured';
 import { STORAGE_KEYS, type FitTestRecord, type StoredMeasured } from '@choudo/core/ui-logic/state/stored';
@@ -139,7 +140,8 @@ describe('a measured garment in Test mode', () => {
     expect(stored<StoredMeasured[]>(STORAGE_KEYS.measured).map((e) => e.garment.id)).toEqual(['measured-t01-2']);
   });
 
-  it('starts the next tester after a named confirmation, keeping garments and results', () => {
+  it('starts the next tester after a named confirmation, keeping garments and results', async () => {
+    await arriveAtApp();
     localStorage.setItem(STORAGE_KEYS.fitStyle, JSON.stringify('regular'));
     localStorage.setItem(STORAGE_KEYS.anchor, JSON.stringify({ kind: 'measured', chestFlatCm: 53, lengthCm: 74 }));
     openFittingRoom({ measured: [storedTee()] });
@@ -153,10 +155,18 @@ describe('a measured garment in Test mode', () => {
     expect(localStorage.getItem(STORAGE_KEYS.anchor)).toBeNull();
     expect(stored<unknown[]>(STORAGE_KEYS.measured)).toHaveLength(1);
     expect(stored<unknown[]>(STORAGE_KEYS.fitTests)).toHaveLength(1);
-    // The next tester enters their own body.
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Clothes from every brand, in your size.');
+    // The next tester starts from the first look.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Know your size before you buy.');
+    expect(screen.queryByRole('navigation')).toBeNull();
+    await historySettled();
+    // The last tester's Fitting room is gone for good.
+    await browserForward();
+    await historySettled();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Know your size before you buy.');
     enterBody(170, 70);
-    fireEvent.click(screen.getByRole('button', { name: 'Show me clothes that fit' }));
+    await historySettled();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your size, shop by shop.');
+    goToFittingRoom();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Fitting room');
   });
 

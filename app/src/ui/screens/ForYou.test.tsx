@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BodyInput } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import type { BrandProduct } from '@choudo/core/domain/links';
+import { bodyModel, shopBody, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
 import { track } from '../analytics';
 import { useCloset } from '../state/useCloset';
 import { ForYou } from './ForYou';
@@ -33,12 +34,15 @@ const product = (n: number, more: Partial<BrandProduct> = {}): BrandProduct => (
 });
 const body: BodyInput = { heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 88 } };
 
-function Feed({ products, onOpenCheck = () => {}, onOpenItem = () => {} }: { products: BrandProduct[]; onOpenCheck?: () => void; onOpenItem?: (item: unknown) => void }) {
+function Feed({ products, record = body, shop = shopBody(record), onOpenCheck = () => {}, onOpenItem = () => {} }: { products: BrandProduct[]; record?: BodyRecord; shop?: ShopBody; onOpenCheck?: () => void; onOpenItem?: (item: unknown) => void }) {
   return (
     <ForYou
       catalogue="matching"
       onCatalogueChange={() => {}}
-      body={body}
+      model={bodyModel(record)}
+      record={record}
+      onRecordChange={() => {}}
+      shop={shop}
       preference={preferenceSpec(null, null)}
       units="metric"
       garments={[]}
@@ -57,6 +61,28 @@ const cards = () => within(screen.getByRole('list', { name: 'Clothes' })).getAll
 it('a card shows your size on the hang tag, one fit line and the confidence word', () => {
   render(<Feed products={[product(1)]} />);
   expect(cards()[0]!.textContent).toBe('M for youEdikted $34.50Lace Top 1By Edikted’s chart, you’re an MFair.');
+});
+
+it('a kind we can’t size yet: asks for what’s missing in its usual place, with no tag or confidence word', () => {
+  const soldOut = product(3, { sizesInStock: ['S'], publishedAt: '2026-11-30T18:00:00.000Z' });
+  const skirt = product(2, { kind: 'bottoms', title: 'Lace Skirt 2', publishedAt: '2026-11-29T18:00:00.000Z' });
+  render(<Feed products={[product(1), skirt, soldOut]} shop={shopBody({ bodyType: 'womens', overrides: { chestCm: 88 } })} />);
+  expect(cards().map((c) => c.textContent)).toEqual([
+    'Edikted $34.50Lace Skirt 2Add your waist or hips',
+    'M for youEdikted $34.50Lace Top 1By Edikted’s chart, you’re an MFair.',
+    'Edikted $34.50Lace Top 3M was sold out when we last checked.Fair.',
+  ]);
+});
+
+it('her height and weight, told here: the feed is made again, with what she can’t get in her size last', () => {
+  const skirt = product(2, { kind: 'bottoms', title: 'Lace Skirt 2', sizesInStock: ['XS'], publishedAt: '2026-11-29T18:00:00.000Z' });
+  const bra: BodyRecord = { bodyType: 'womens', overrides: { braSize: { band: 34, cup: 'C', system: 'us' } } };
+  const names = () => cards().map((c) => c.querySelector('.feed-card__name')!.textContent);
+  const feed = (record: BodyRecord) => <Feed products={[skirt, product(1, { sizesInStock: ['S', 'M', 'L'] })]} record={record} shop={shopBody(record)} />;
+  const { rerender } = render(feed(bra));
+  expect(names()).toEqual(['Lace Skirt 2', 'Lace Top 1']);
+  rerender(feed({ ...bra, heightCm: 165, weightKg: 62 }));
+  expect(names()).toEqual(['Lace Top 1', 'Lace Skirt 2']);
 });
 
 it('saving keeps the card where it is, and saving again takes it back', () => {

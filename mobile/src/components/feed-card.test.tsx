@@ -1,16 +1,17 @@
 import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment } from '@choudo/core/domain/garments';
+import { shopBody } from '@choudo/core/domain/sizes';
 import { brandFeedCard, garmentFeedCard } from '@choudo/core/ui-logic/feedCard';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { bustM, fakeProduct } from '@/tests/fixtures/brand-products';
+import { bustMShop, fakeProduct } from '@/tests/fixtures/brand-products';
 import { colors } from '@/theme';
 
-import { FeedCard } from './feed-card';
+import { FeedCard, feedCardValue } from './feed-card';
 
 const product = fakeProduct(1);
-const card = brandFeedCard(product, bustM);
+const card = brandFeedCard(product, bustMShop);
 
 async function show(more: Partial<Parameters<typeof FeedCard>[0]> = {}) {
   const onOpen = jest.fn();
@@ -49,6 +50,17 @@ test('tapping the card opens it; the heart saves it', async () => {
 test('the heart says whether it is saved', async () => {
   await show({ saved: true });
   expect(screen.getByRole('button', { name: 'Save Edikted Lace Top 1' }).props.accessibilityState).toMatchObject({ selected: true });
+});
+
+test('a kind we can’t size yet: asks for what’s missing, with no tag or confidence word', async () => {
+  const skirt = fakeProduct(2, { kind: 'bottoms' });
+  const asking = brandFeedCard(skirt, shopBody({ bodyType: 'womens', overrides: { chestCm: 87 } }));
+  await show({ item: skirt, card: asking });
+  expect(screen.getByText('Add your waist or hips')).toBeTruthy();
+  expect(screen.queryByText(/^(Good|Fair|Rough guess)\.$/)).toBeNull();
+  expect(screen.queryByTestId('feed-card-pending')).toBeNull();
+  expect(screen.queryByLabelText(/for you$/)).toBeNull();
+  expect(feedCardValue(asking)).toBe('$34.50 Add your waist or hips');
 });
 
 test('a catalogue garment: its drawing or photo, no price', async () => {

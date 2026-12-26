@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opening</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..900&amp;family=Hanken+Grotesk:wght@400..800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2a2140}a:hover{color:#6b5f73}
+button,input{font:inherit;color:inherit}
+input::placeholder{color:#6b5f73;opacity:1;font-weight:500}
+:focus-visible{outline:2px solid #2a2140;outline-offset:2px}
+@keyframes choudo-fill{from{opacity:0;transform:translateY(5px)}}
+.choudo-fill{animation:choudo-fill 180ms ease-out}
+@media (prefers-reduced-motion:reduce){.choudo-fill{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #fdfaf9; color: #2a2140; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 16px; font-weight: 500; line-height: 1.45">
+<main ref="{{ scroller }}" style="position: relative; height: 100%; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; padding: 24px 24px 32px">
+
+<p style="margin: 0; font-family: 'Bodoni Moda', Didot, serif; font-size: 26px; font-weight: 600; line-height: 1; letter-spacing: -0.5px">choudo</p>
+
+<h1 style="min-height: 76px; margin: 36px 0 0; font-family: 'Bodoni Moda', Didot, serif; font-size: 35px; font-weight: 500; line-height: 38px; text-wrap: balance">{{ headline }}</h1>
+
+<sc-if value="{{ listing }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Your measurements" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 20px">
+<sc-for list="{{ tapes }}" as="field" hint-placeholder-count="3">
+<label style="display: block; color: #6b5f73; font-size: 14px; font-weight: 600">{{ field.label }}<input inputmode="{{ field.keys }}" autocomplete="off" value="{{ field.value }}" placeholder="{{ field.est }}" onChange="{{ field.set }}" style="display: block; width: 100%; min-width: 0; box-sizing: border-box; margin-top: 4px; padding: 5px 0; border: 0; border-bottom: 1.5px solid #8b8292; border-radius: 0; background: transparent; color: #2a2140; font-family: 'Bodoni Moda', Didot, serif; font-size: 26px; font-weight: 600; line-height: 34px"></label>
+</sc-for>
+</div>
+</sc-if>
+
+<div style="display: flex; align-items: center; min-height: 44px; margin: 12px 0 8px">
+<sc-if value="{{ starting }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; color: #6b5f73">Or tap a shop you already buy from.</p>
+</sc-if>
+<sc-if value="{{ switching }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Kind of clothes" style="display: flex; gap: 14px">
+<sc-for list="{{ kinds }}" as="kind" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{ kind.on }}" onClick="{{ kind.pick }}" style="min-width: 44px; min-height: 44px; padding: 0 10px 0 0; border: 0; background: none; color: {{ kind.ink }}; font-weight: 600; text-align: left; cursor: pointer"><span style="padding-bottom: 5px; border-bottom: 2px solid {{ kind.edge }}">{{ kind.label }}</span></button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{ listing }}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{ rows }}" as="row" hint-placeholder-count="6">
+<section style="border-top: 1px solid #ece3e4">
+<button type="button" aria-expanded="{{ row.open }}" aria-label="{{ row.says }}" onClick="{{ row.toggle }}" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 60px; padding: 0; border: 0; background: none; color: {{ row.ink }}; text-align: left; cursor: pointer">
+<span style="display: grid; gap: 2px"><span style="font-size: 18px; font-weight: 600; line-height: 1.2">{{ row.name }}</span><sc-if value="{{ row.under }}" hint-placeholder-val="{{ false }}"><span style="color: #6b5f73; font-size: 13px; line-height: 1.3">{{ row.spec }}<sc-if value="{{ row.fits }}" hint-placeholder-val="{{ false }}"><span style="text-decoration: underline; text-underline-offset: 3px">{{ row.fits }}</span></sc-if></span></sc-if></span>
+<sc-if value="{{ row.size }}" hint-placeholder-val="{{ false }}"><span class="choudo-fill" style="font-family: 'Bodoni Moda', Didot, serif; font-size: 25px; font-weight: 600; line-height: 1; white-space: nowrap">{{ row.size }}</span></sc-if>
+<sc-if value="{{ row.told }}" hint-placeholder-val="{{ false }}"><span style="display: grid; justify-items: center; gap: 3px; min-width: 28px; margin-right: -8px; padding: 5px 8px 7px; border-radius: 3px 3px 4px 4px; background: #ffb59e; font-family: 'Bodoni Moda', Didot, serif; font-size: 23px; font-weight: 600; line-height: 1; white-space: nowrap; transform: rotate(-3deg)"><span style="width: 4px; height: 4px; border-radius: 50%; background: #fdfaf9"></span>{{ row.told }}</span></sc-if>
+<sc-if value="{{ row.system }}" hint-placeholder-val="{{ false }}"><span style="color: #6b5f73; font-size: 15px">{{ row.system }}</span></sc-if>
+<sc-if value="{{ row.stops }}" hint-placeholder-val="{{ false }}"><span class="choudo-fill" style="color: #6b5f73; font-size: 15px; white-space: nowrap">{{ row.stops }}</span></sc-if>
+</button>
+<sc-if value="{{ row.open }}" hint-placeholder-val="{{ false }}">
+<div class="choudo-fill" style="padding: 4px 0 18px">
+<div role="group" aria-label="{{ headline }}" style="display: grid; grid-template-columns: repeat({{ row.columns }}, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ row.sizes }}" as="size" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{ size.on }}" onClick="{{ size.pick }}" style="min-height: 48px; padding: 0; border: 1px solid {{ size.edge }}; border-radius: 999px; background: {{ size.fill }}; color: {{ size.ink }}; font-size: 17px; font-weight: 700; cursor: pointer">{{ size.label }}</button>
+</sc-for>
+</div>
+<sc-if value="{{ row.picked }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="How does it fit?" style="display: flex; gap: 24px; margin-top: 8px">
+<sc-for list="{{ row.feels }}" as="fit" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{ fit.on }}" onClick="{{ fit.pick }}" style="min-height: 44px; padding: 0; border: 0; background: none; color: {{ fit.ink }}; font-size: 15px; font-weight: 600; cursor: pointer"><span style="padding-bottom: 4px; border-bottom: 2px solid {{ fit.edge }}">{{ fit.label }}</span></button>
+</sc-for>
+</div>
+</sc-if>
+
+</div>
+</sc-if>
+</section>
+</sc-for>
+<div style="border-top: 1px solid #ece3e4"></div>
+</sc-if>
+
+<sc-if value="{{ starting }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px"><button type="button" onClick="{{ measure }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: #6b5f73; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer">Use height and weight</button><span style="color: #6b5f73; font-size: 13px">Stays on this device.</span></div>
+</sc-if>
+
+<sc-if value="{{ measuring }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Height and weight" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{ fields }}" as="field" hint-placeholder-count="3">
+<label style="display: block; color: #6b5f73; font-size: 14px; font-weight: 600">{{ field.label }}<input inputmode="{{ field.keys }}" autocomplete="off" value="{{ field.value }}" placeholder="{{ field.est }}" onChange="{{ field.set }}" style="display: block; width: 100%; min-width: 0; box-sizing: border-box; margin-top: 4px; padding: 5px 0; border: 0; border-bottom: 1.5px solid #8b8292; border-radius: 0; background: transparent; color: #2a2140; font-family: 'Bodoni Moda', Didot, serif; font-size: 26px; font-weight: 600; line-height: 34px"></label>
+</sc-for>
+</div>
+<sc-if value="{{ more }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 24px">
+<sc-for list="{{ extras }}" as="field" hint-placeholder-count="3">
+<label style="display: block; color: #6b5f73; font-size: 14px; font-weight: 600">{{ field.label }}<input inputmode="{{ field.keys }}" autocomplete="off" value="{{ field.value }}" placeholder="{{ field.est }}" onChange="{{ field.set }}" style="display: block; width: 100%; min-width: 0; box-sizing: border-box; margin-top: 4px; padding: 5px 0; border: 0; border-bottom: 1.5px solid #8b8292; border-radius: 0; background: transparent; color: #2a2140; font-family: 'Bodoni Moda', Didot, serif; font-size: 26px; font-weight: 600; line-height: 34px"></label>
+</sc-for>
+</div>
+</sc-if>
+<p style="margin: 14px 0 0; color: #6b5f73; font-size: 13px">Stays on this device.</p>
+<sc-if value="{{ anyBody }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="choudo-fill" onClick="{{ close }}" style="display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; min-height: 54px; padding: 0 22px; border: 0; border-radius: 6px; background: #2a2140; color: #ffffff; font-weight: 700; cursor: pointer; margin-top: 28px">See my sizes</button>
+</sc-if>
+<div style="display: flex; justify-content: space-between; margin-top: 16px">
+<button type="button" onClick="{{ back }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: #6b5f73; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer; min-width: 44px">Back</button>
+<a href="Mens.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: #6b5f73; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer">Shop men’s clothes</a>
+</div>
+</sc-if>
+
+<sc-if value="{{ answered }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 16px 0 4px; color: #6b5f73; font-size: 14px"><strong style="font-weight: 700">{{ trustLead }}</strong>{{ trustWhy }}</p>
+<button type="button" onClick="{{ measure }}" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: #6b5f73; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer">Add height, weight or bra size</button>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["start","shop open","filling","sizes","height","measurements","short chart"],"default":"start"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  // Each size: label, bust from and to, hips from and to (cm), then 1 when the shop sells it, then waist from and to. Last, bust, waist and hips as the shop prints them, in inches. From the app's own charts.
+  shops = [
+    { id: 'edikted', name: 'Edikted', sizes: [['XS',80,82.6,83.8,87.6,1,61,63.5,'31.5–32.5','24–25','33–34.5'],['S',82.6,86.4,88.9,92.7,1,63.5,68.6,'32.5–34','25–27','35–36.5'],['M',86.4,90.2,94,97.8,1,69.9,74.9,'34–35.5','27.5–29.5','37–38.5'],['L',90.2,96.5,99.1,102.9,1,76.2,81.3,'35.5–38','30–32','39–40.5'],['XL',96.5,100.3,104.1,109.2,1,81.3,86.4,'38–39.5','32–34','41–43'],['XXL',101.6,106.7,110.5,115.6,0,87.6,92.7,'40–42','34.5–36.5','43.5–45.5']] },
+    { id: 'princesspolly', name: 'Princess Polly', us: 'US ', points: true, sizes: [['0',77.4,80,85.15,87.65,1,59.75,62.25,'31','24','34'],['2',80,83.85,87.65,91.45,1,62.25,66.05,'32','25','35'],['4',83.85,88.9,91.45,96.55,1,66.05,71.15,'34','27','37'],['6',88.9,93.95,96.55,101.6,1,71.15,76.2,'36','29','39'],['8',93.95,99.05,101.6,106.65,1,76.2,81.25,'38','31','41'],['10',99.05,104.15,106.65,111.75,1,81.25,87,'40','33','43'],['12',104.15,112.4,111.75,121.9,1,87,95.25,'42','35.5','45'],['14',112.4,121.3,121.9,132.7,1,95.25,103.5,'46.5','39.5','51'],['16',121.3,128.3,132.7,139.05,1,103.5,110.5,'49','42','53.5'],['18',128.3,135.9,139.05,146.05,1,110.5,118.1,'52','45','56'],['20',135.9,143.5,146.05,153.75,1,118.1,125.7,'55','48','59']] },
+    { id: 'alo', name: 'Alo Yoga', sizes: [['XXS',76.2,81.3,83.8,86.4,1,59.7,62.2,'30–32','23.5–24.5','33–34'],['XS',81.3,86.4,87.6,91.4,1,63.5,67.3,'32–34','25–26.5','34.5–36'],['S',86.4,91.4,92.7,96.5,1,68.6,72.4,'34–36','27–28.5','36.5–38'],['M',91.4,96.5,97.8,101.6,1,73.7,77.5,'36–38','29–30.5','38.5–40'],['L',96.5,101.6,102.9,108,1,78.7,85.1,'38–40','31–33.5','40.5–42.5'],['XL',101.6,108,109.2,115.6,1,86.4,92.7,'40–42.5','34–36.5','43–45.5'],['2XL',108,115.6,116.8,124.5,1,94,101.6,'42.5–45.5','37–40','46–49']] },
+    { id: 'whitefox', name: 'White Fox', sizes: [['3XS',72.5,75.5,82.5,85.5,1,57,59.5,'28.5–29.5','22.5–23.5','32.5–33.5'],['XXS',76,78.5,86,88.5,1,60,62.5,'30–31','23.5–24.5','34–35'],['XS',79,83.5,89,93.5,1,63,67.5,'31–33','25–26.5','35–37'],['S',84,88.5,94,98.5,1,68,72.5,'33–35','27–28.5','37–39'],['M',89,93.5,99,103.5,1,73,77.5,'35–37','28.5–30.5','39–40.5'],['L',94,98.5,104,108.5,1,78,82.5,'37–39','30.5–32.5','41–42.5'],['XL',99,103.5,109,113.5,1,83,87.5,'39–40.5','32.5–34.5','43–44.5'],['XXL',104,109,114,119,0,88,93,'41–43','34.5–36.5','45–47']] },
+    { id: 'ohpolly', name: 'Oh Polly', sizes: [['XXS',76,80,84,88,1,56,60,'30–31.5','22–23.5','33–34.5'],['XS',80,84,88,92,1,60,64,'31.5–33','23.5–25','34.5–36'],['S',86,90,94,98,1,66,70,'34.5','27','38'],['M',92,96,100,104,1,72,76,'36–38','28.5–30','39.5–41'],['L',98,102,106,110,1,78,82,'39.5','31.5','42.5'],['XL',104,110,112,117,1,84,92,'41–43.5','33–36','44–46'],['XXL',113,119,120,126,1,95,101,'45.5','38.5','48.5']] },
+    { id: 'meshki', name: 'Meshki', sizes: [['XXS',81,83,91,93,1,61,63,'32–32.5','24–25','36–36.5'],['XS',83.5,85.5,93.5,95.5,1,63.5,65.5,'33–33.5','25–26','37–37.5'],['S',86,88,96,98,1,66,68,'34–34.5','26–27','38–38.5'],['M',91,93,101,103,1,71,73,'36–36.5','28–28.5','40–40.5'],['L',96,98,106,108,1,76,78,'38–38.5','30–30.5','41.5–42.5'],['XL',101,103,111,113,1,81,83,'40–40.5','32–32.5','43.5–44.5'],['XXL',108,110,118,120,1,88,90,'42.5–43.5','34.5–35.5','46.5–47'],['3XL',115,117,125,127,1,95,97,'45.5–46','37.5–38','49–50']] },
+  ];
+  blank = { open: null, told: {}, dresses: {}, ft: '', inch: '', lb: '', bustIn: '', waistIn: '', hipsIn: '', bra: '', view: 'top', ask: null, more: false };
+  presets = {
+    start: {},
+    'shop open': { open: 'edikted' },
+    filling: { open: 'edikted', told: { edikted: { top: ['M', 0] } } },
+    sizes: { told: { edikted: { top: ['M', 0], bottom: ['L', 0] } } },
+    height: { open: 'height', ft: '5', inch: '5', lb: '143' },
+    measurements: { bustIn: '34.5', waistIn: '28', hipsIn: '39.5', view: 'dress' },
+    'short chart': { told: { princesspolly: { top: ['12', 0], bottom: ['14', 0] } } },
+  };
+  state = { now: null };
+
+  now() { return this.state.now ?? { ...this.blank, ...this.presets[this.props.start ?? 'start'] }; }
+  go(change) { this.setState({ now: { ...this.now(), ...change } }); }
+  componentDidMount() { this.reveal(); }
+  componentDidUpdate(props, state) { const was = (state.now ?? {}).open ?? null, is = this.now().open; if (props.start !== this.props.start || was !== is) this.reveal(); }
+  /** On a short phone, an open shop low on the list scrolls up just enough to show its sizes. */
+  reveal() {
+    const box = this.scrollEl, row = box?.querySelector('[aria-expanded="true"]')?.parentElement;
+    if (box) box.scrollTop = row ? Math.max(0, row.offsetTop + row.offsetHeight - box.clientHeight) : 0;
+  }
+
+  /** The size a measurement needs: between two sizes counts as the larger, past the chart is its length. */
+  place(shop, from, cm) {
+    const z = shop.sizes, slack = 0.1;
+    if (cm < z[0][from] - slack) return 0;
+    let at = -1;
+    z.forEach((s, i) => { if (cm >= s[from] - slack && cm <= s[from + 1] + slack) at = i; });
+    if (at >= 0) return at;
+    const next = z.findIndex((s) => s[from] > cm);
+    return next < 0 ? z.length : next;
+  }
+  /** The number a size is printed with, or the middle of its range, half a size up when it's tight and down when it's loose. */
+  middle(shop, from, i, fit) {
+    const z = shop.sizes, c = (j) => (shop.points ? Number(z[j][{ 1: 8, 3: 10, 6: 9 }[from]]) * 2.54 : (z[j][from] + z[j][from + 1]) / 2), up = Math.min(z.length - 1, i + 1), down = Math.max(0, i - 1);
+    return c(i) + (fit * (c(up) - c(down))) / (up - down) / 2;
+  }
+  body(s) {
+    const bust = [], hips = [], waist = [];
+    for (const shop of this.shops) {
+      const t = s.told[shop.id] ?? {}, index = (label) => shop.sizes.findIndex((z) => z[0] === label);
+      const top = t.top ?? t.dress, bottom = t.bottom ?? t.dress;
+      if (top) bust.push([this.middle(shop, 1, index(top[0]), top[1]), shop.name, t.top ? 'size' : 'dress']);
+      if (bottom) { hips.push([this.middle(shop, 3, index(bottom[0]), bottom[1]), shop.name, t.bottom ? 'size' : 'dress']); waist.push(this.middle(shop, 6, index(bottom[0]), bottom[1])); }
+    }
+    const cm = (Number(s.ft) * 12 + Number(s.inch || 0)) * 2.54, kg = Number(s.lb) * 0.45359237;
+    const measured = cm >= 120 && cm <= 230 && kg >= 30 && kg <= 250, mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const tape = (key, lo, hi) => { const v = Number(s[key]) * 2.54; return v >= lo && v <= hi ? v : undefined; };
+    const cup = s.bra.toUpperCase().match(/^(\d\d)\s*(AA|A|B|C|DDD|DD|D|F|G)$/), bra = cup ? (Number(cup[1]) + { AA: 0, A: 1, B: 2, C: 3, D: 4, DD: 5, DDD: 6, F: 6, G: 7 }[cup[2]]) * 2.54 : undefined;
+    // A tape measure beats a size she wears, which beats a bra size, which beats height and weight.
+    const part = (typed, worn, bra, guess) => {
+      if (typed !== undefined) return { cm: typed, from: 'tape' };
+      if (worn.length) { const at = mean(worn.map((w) => w[0])), order = [...worn].sort((a, b) => a[0] - b[0]), ends = [order[0], order[order.length - 1]]; return { cm: measured ? 0.8 * at + 0.2 * guess : at, from: worn.some((w) => w[2] === 'size') ? 'size' : 'dress', apart: ends[1][0] - ends[0][0] > 10 ? ends.map((w) => w[1]) : undefined }; }
+      return bra !== undefined ? { cm: bra, from: 'bra' } : measured ? { cm: guess, from: 'height' } : {};
+    };
+    const parts = { bust: part(tape('bustIn', 60, 180), bust, bra, 99.03 - 0.3292 * cm + 0.7269 * kg), hips: part(tape('hipsIn', 60, 180), hips, undefined, 84.69 - 0.1784 * cm + 0.6861 * kg) };
+    // A waist decides only when it's typed. From a size she wears it's shown, never counted.
+    const typed = { bustIn: tape('bustIn', 60, 180), waistIn: tape('waistIn', 50, 180), hipsIn: tape('hipsIn', 60, 180) };
+    return { typed, measured, parts, bust: parts.bust.cm, hips: parts.hips.cm, waist: tape('waistIn', 50, 180), waistShown: waist.length ? mean(waist) : undefined };
+  }
+  /** What to buy at a shop: at one she told us about, her own size (one up when tight, one down when loose). */
+  sizesAt(shop, s, body) {
+    const t = s.told[shop.id] ?? {}, last = shop.sizes.filter((z) => z[5]).length - 1;
+    const own = (kind) => (t[kind] ? shop.sizes.findIndex((z) => z[0] === t[kind][0]) + t[kind][1] : undefined);
+    const by = (from, cm) => (cm === undefined ? undefined : this.place(shop, from, cm));
+    const top = own('top') ?? by(1, body.bust), sit = [by(3, body.hips), by(6, body.waist)].filter((i) => i !== undefined), bottom = own('bottom') ?? (sit.length ? Math.max(...sit) : undefined);
+    const dress = own('dress') ?? (top === undefined || bottom === undefined ? undefined : Math.max(top, bottom));
+    return [['top', top], ['bottom', bottom], ['dress', dress]].map(([kind, i]) => {
+      if (i === undefined) return { kind, blank: true };
+      if (i > last) return { kind, stops: shop.sizes[last][0] };
+      const label = (shop.us ?? '') + shop.sizes[Math.max(0, i)][0];
+      return t[kind] ? { kind, told: label, type: label.length > 3 ? '17px' : '21px' } : { kind, size: label };
+    });
+  }
+
+  /** How sure we are about one kind of clothes, and what it rests on. The first line that applies. */
+  trust(s, view, body) {
+    const wears = this.shops.filter((shop) => (s.told[shop.id] ?? {})[view]).length, { bust, hips } = body.parts;
+    const used = [view !== 'bottom' && bust, view !== 'top' && hips].filter((p) => p && p.from), from = (what) => used.some((p) => p.from === what), apart = used.find((p) => p.apart)?.apart;
+    const FAIR = 'Fair confidence', ROUGH = 'Rough guess';
+    if (from('height')) return [ROUGH, ', from your height and weight.'];
+    if (view !== 'dress' && from('dress')) return [ROUGH, ', from your dress size.'];
+    if (apart) return [ROUGH, `. Your sizes at ${apart[0]} and ${apart[1]} don’t match.`];
+    if (from('tape') || (view !== 'top' && body.waist) || (view === 'dress' && from('bra'))) return [FAIR, ', from your measurements.'];
+    if (from('bra')) return [FAIR, ', from your bra size.'];
+    if (wears > 1) return [FAIR, `, from ${wears} shops you wear.`];
+    return [FAIR, view === 'dress' && !wears ? ', from your tops and bottoms.' : ''];
+  }
+  /** Which kinds we can size. */
+  known(body) { const top = body.bust !== undefined, bottom = body.hips !== undefined || body.waist !== undefined; return { top, bottom, dress: top && bottom }; }
+  /** The kind to show: the one she's on, or one we can size. */
+  settle(known, view) { return known[view] || !(known.top || known.bottom) ? view : known.top ? 'top' : 'bottom'; }
+
+  renderVals() {
+    const s = this.now(), body = this.body(s), { view } = s, INK = '#2a2140', MUTED = '#6b5f73', LINE = '#ece3e4';
+    const KINDS = [['top', 'Tops', 'top'], ['bottom', 'Bottoms', 'bottoms'], ['dress', 'Dresses', 'dress']], FITS = [['Just right', 0], ['A bit tight', 1], ['A bit loose', -1]];
+    const word = (kind) => KINDS.find(([k]) => k === kind)[2];
+    const told = this.shops.filter((shop) => Object.values(s.told[shop.id] ?? {}).some(Boolean));
+    const shopOpen = this.shops.find((shop) => shop.id === s.open), measuring = s.open === 'height', known = this.known(body), some = known.top || known.bottom;
+    const starting = s.open === null && !some, answered = s.open === null && known[view], ask = s.ask ?? view;
+    const missing = (kind) => ['top', 'bottom'].find((k) => (kind === k || kind === 'dress') && !known[k]);
+    // Switching to a kind we can't work out yet asks for what's missing: a size at a shop she named, else a measurement.
+    const look = (kind) => { const gap = some && missing(kind); this.go({ view: kind, ask: gap || null, open: shopOpen ? s.open : gap && told.length ? told[0].id : null }); };
+    const NEED = { top: 'bust', bottom: 'waist or hips' }, gap = some && !known[view] ? missing(view) : undefined;
+    const rows = this.shops.map((shop) => {
+      const t = s.told[shop.id] ?? {}, open = shop === shopOpen, cell = this.sizesAt(shop, s, body).find((c) => c.kind === view), show = open || !known[view] ? {} : cell;
+      const sizes = shop.sizes.filter((z) => z[5]), mine = t[ask], us = shop.us ?? '';
+      const tell = (value, next) => this.go({ told: { ...s.told, [shop.id]: { ...t, [ask]: value } }, ...next });
+      // Her own row shows the size she wears; the fit underneath says how we read it.
+      const fit = t[view] && FITS.find(([, f]) => f === t[view][1])[0].toLowerCase();
+      const stops = show.stops ? `Stops at ${us + show.stops}` : '';
+      // What that size measures, as the shop prints it: only the parts this kind goes by.
+      const z = shop.sizes.find((x) => us + x[0] === (show.size ?? show.told) || x[0] === show.stops), parts = { top: [['Bust', 8]], bottom: [['Waist', 9], ['hips', 10]], dress: [['Bust', 8], ['waist', 9], ['hips', 10]] }[view];
+      const spec = z ? parts.map(([name, i]) => `${name} ${show.stops ? 'to ' + z[i].split('–').pop() : z[i]}`).join(', ') : '';
+      const fits = answered && fit ? (t[view][1] ? `your ${us + t[view][0]} is ${fit}` : 'fits just right') : '';
+      return {
+        name: shop.name, open, ink: shopOpen && !open ? MUTED : INK, size: show.size ?? (answered ? undefined : show.told), told: answered && show.told, stops,
+        system: open ? `Your ${ask === 'top' ? 'top' : word(ask)} size${us ? ', US' : ''}` : '',
+        under: Boolean(spec), spec: spec + (fits ? ', ' : ''), fits,
+        says: [shop.name, show.size ?? show.told ?? stops, spec, fits].filter(Boolean).join(', '),
+        toggle: () => this.go(open ? { open: null, ask: null, view: this.settle(known, view) } : { open: shop.id }),
+        columns: sizes.length <= 5 ? 5 : sizes.length <= 8 ? 4 : 6, picked: Boolean(mine), fresh: !told.length,
+        // Picking a size closes the row and fills the page. Tapping the picked size takes it back.
+        sizes: sizes.map(([label]) => { const on = mine?.[0] === label; return { label, on, edge: on ? INK : LINE, fill: on ? INK : '#ffffff', ink: on ? '#ffffff' : INK, pick: () => (on ? tell(undefined, {}) : tell([label, 0], { open: null, ask: null })) }; }),
+        feels: FITS.map(([label, f]) => { const on = mine?.[1] === f; return { label, on, edge: on ? INK : 'transparent', ink: on ? INK : MUTED, pick: () => tell([mine[0], f], { open: null, ask: null }) }; }),
+      };
+    });
+    const [trustLead, trustWhy] = this.trust(s, view, body), half = (cm) => (cm === undefined ? '' : String(Math.round((cm / 2.54) * 2) / 2));
+    const field = (label, key, est = '', unit = '') => ({ label: label + (est && !s[key] ? ' est.' : '') + unit, value: s[key], est: s[key] ? '' : est, keys: key === 'bra' ? 'text' : 'decimal', set: (e) => { const next = { ...s, [key]: key === 'bra' ? e.target.value : e.target.value.replace(/[^0-9.]/g, '') }; if (measuring) return this.go(next); const done = this.body(next).typed[key]; this.go({ ...next, open: null, ask: null, view: done ? this.settle(this.known(this.body(next)), view) : view }); } });
+    return {
+      scroller: (el) => { this.scrollEl = el; }, starting, answered, measuring, listing: !measuring, rows, anyBody: some, more: s.more,
+      headline: measuring ? (s.more ? 'Add height, weight or bra size.' : 'Use your height and weight.')
+        : shopOpen && s.ask && view === 'dress' ? `Dresses need your ${word(ask)} size too.`
+        : gap ? `${view === 'dress' ? 'Dresses need' : view === 'top' ? 'Tops need' : 'Bottoms need'} your ${NEED[gap]}${view === 'dress' ? ' too' : ''}.`
+        : some ? 'Your size, shop by shop.' : 'Know your size before you buy.',
+      switching: !measuring && (some || Boolean(shopOpen)),
+      kinds: KINDS.map(([kind, label]) => ({ label, on: view === kind, edge: view === kind ? INK : 'transparent', ink: view === kind ? INK : MUTED, pick: () => look(kind) })),
+      measure: () => this.go({ open: 'height', ask: null, more: some }), close: () => this.go({ open: null, ask: null, view: this.settle(known, view) }), back: () => this.go({ open: null, ask: null, view: this.settle(known, view) }),
+      tapes: [field('Bust', 'bustIn', half(body.parts.bust.cm), ', in'), field('Waist', 'waistIn', half(body.waistShown), ', in'), field('Hips', 'hipsIn', half(body.parts.hips.cm), ', in')],
+      fields: [field('Feet', 'ft'), field('Inches', 'inch'), field('Pounds', 'lb')], extras: [field('Bra size', 'bra')],
+      trustLead, trustWhy,
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ import { middleSize } from '@choudo/core/ui-logic/state/outfit';
 import { AFFILIATE_PROGRAMS, type BrandProduct } from '@choudo/core/domain/links';
 import { brandAnswer, COMMISSION_LINE } from '@choudo/core/ui-logic/brandText';
 
-import { bustM, fakeProduct } from '@/tests/fixtures/brand-products';
+import { bustM, bustMShop, fakeProduct } from '@/tests/fixtures/brand-products';
 
 import { Liked } from './liked';
 
@@ -28,7 +28,7 @@ async function show(
 ) {
   const props = { onOpen: jest.fn(), onUnlike: jest.fn(), onFolders: jest.fn(), onOpenDiscover: jest.fn() };
   await render(
-    <Liked model={model} preference={preference} garments={garments} brandProducts={brandProducts} likedIds={likedIds} folderCount={() => 0} {...props} />,
+    <Liked model={model} shop={bustMShop} preference={preference} garments={garments} brandProducts={brandProducts} likedIds={likedIds} folderCount={() => 0} {...props} />,
   );
   return props;
 }
@@ -122,7 +122,7 @@ describe('liked brand products', () => {
     const { onOpen } = await womens([lace.id, top.id]);
     expect(tiles()).toEqual(['Edikted Lace Top 1', `${top.brand} ${top.name}`]);
     expect(screen.getAllByLabelText('Edikted Lace Top 1').some((el) => el.props.contentFit === 'cover')).toBe(true);
-    expect(screen.getByText(brandAnswer(lace, bustM).headline)).toBeTruthy();
+    expect(screen.getByText(brandAnswer(lace, bustMShop).headline)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Shop at Edikted' })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Add to folder' })).toHaveLength(1);
     await fireEvent.press(screen.getByTestId(`garment-tile-${lace.id}`));

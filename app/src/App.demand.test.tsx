@@ -29,7 +29,7 @@ vi.mock('./links/service', async (original) => {
     },
   };
 });
-// As on the public site today: no brand products, so it opens on Check.
+// As on the public site today: no brand products.
 vi.mock('./links/brandFeed', () => ({ BRAND_PRODUCTS: [] }));
 vi.mock('./ui/analytics', async (original) => ({ ...(await original<typeof import('./ui/analytics')>()), track: vi.fn() }));
 
@@ -48,7 +48,9 @@ const reply = (body: unknown) => Promise.resolve({ ok: true, status: 200, text: 
 function open() {
   localStorage.setItem(STORAGE_KEYS.body, JSON.stringify(WOMENS));
   render(<App />);
-  // Opening on Check counts check-opened; the tests below look at what comes after.
+  // The site opens on Your size.
+  fireEvent.click(screen.getByRole('button', { name: 'Check a link' }));
+  // Opening Check counts check-opened; the tests below look at what comes after.
   vi.mocked(track).mockClear();
 }
 
@@ -80,7 +82,7 @@ afterEach(() => {
 describe('the Check tab', () => {
   it('shows the Beta tag in its header', () => {
     open();
-    const header = screen.getByRole('heading', { level: 1, name: 'What size should I buy?' }).closest('header')!;
+    const header = screen.getByRole('heading', { level: 1, name: 'Check a link' }).closest('header')!;
     expect(within(header as HTMLElement).getByTestId('beta-tag').textContent).toBe('Beta');
   });
 
