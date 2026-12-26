@@ -9,7 +9,7 @@ import { SaveOutfit } from '@/screens/save-outfit';
 export default function SaveOutfitRoute() {
   const wardrobe = useWardrobe();
   const closet = useCloset();
-  if (!wardrobe) return <Redirect href="/" />;
+  if (!wardrobe.model || !wardrobe.body) return <Redirect href="/" />;
   return (
     <SaveOutfit
       placeholder={nextOutfitName(closet.outfits)}

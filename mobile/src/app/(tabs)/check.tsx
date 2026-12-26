@@ -30,10 +30,11 @@ export default function CheckRoute() {
   const checked = link.state.kind === 'result' ? link.state.fetched.garment.id : null;
   const stored = checked ? fetched.find((f) => f.garment.id === checked) : undefined;
   const state = stored ? { kind: 'result' as const, fetched: stored } : link.state;
-  if (!wardrobe) return null;
+  const { model } = wardrobe;
+  if (!model || !wardrobe.body) return null;
   return (
     <CheckScreen
-      model={wardrobe.model}
+      model={model}
       shop={wardrobe.shop}
       preference={wardrobe.preference}
       units={wardrobe.units}
@@ -54,7 +55,7 @@ export default function CheckRoute() {
         const entry = findFetched(list, garmentId);
         if (entry) setList(replaceFetched(list, withColor(entry, code)));
       }}
-      candidates={brandProductsFor(brandProducts, wardrobe.body.bodyType, wardrobe.catalogue)}
+      candidates={brandProductsFor(brandProducts, wardrobe.record.bodyType, wardrobe.catalogue)}
       onOpenItem={(product) => router.push({ pathname: '/item/[id]', params: { id: product.id } })}
       testing={testing}
       unsupportedHosts={DEV_TOOLS && testMode ? hosts : undefined}

@@ -30,11 +30,12 @@ export default function FittingRoomRoute() {
   const [fitTests, setFitTests] = useFitTests();
   const { anchor } = useFitReference();
   // No body yet (a cold start into it): the gate in the tabs sends a first run to Your size.
-  if (!wardrobe) return <Redirect href="/" />;
+  const { body, model } = wardrobe;
+  if (!body || !model) return <Redirect href="/" />;
   return (
     <FittingRoom
-      body={wardrobe.body}
-      model={wardrobe.model}
+      body={body}
+      model={model}
       preference={wardrobe.preference}
       units={wardrobe.units}
       onUnitsChange={wardrobe.setUnits}

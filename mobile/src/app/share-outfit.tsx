@@ -18,8 +18,8 @@ export default function ShareOutfitRoute() {
   const wardrobe = useWardrobe();
   const head = useContext(MascotHeadContext);
   const stored = closet.outfits.find((o) => o.id === id);
-  const outfit = stored && wardrobe && showsOutfit(stored, wardrobe.garments) ? stored : undefined;
-  const leave = useLeaveIf(!outfit || !wardrobe);
+  const outfit = stored && showsOutfit(stored, wardrobe.garments) ? stored : undefined;
+  const leave = useLeaveIf(!outfit || !wardrobe.model || !wardrobe.body);
   if (leave !== undefined) return leave;
-  return <ShareOutfit outfit={outfit!} body={wardrobe!.model.measurements} head={head} garments={wardrobe!.garments} />;
+  return <ShareOutfit outfit={outfit!} body={wardrobe.model!.measurements} head={head} garments={wardrobe.garments} />;
 }

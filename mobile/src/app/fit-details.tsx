@@ -28,14 +28,14 @@ export default function FitDetailsRoute() {
   const garment = params.garmentId ? findGarment(params.garmentId) : undefined;
   // What a worn jacket goes over, kept the same object while that garment and size stay
   // (as the web Fitting room's memo): the sheet memoises its sampling hint on it.
-  const outfit = wardrobe?.outfit;
-  const underId = outfit ? (outfit.topId ?? outfit.onepieceId) : null;
-  const underSize = outfit ? (outfit.topId ? outfit.topSize : outfit.onepieceSize) : null;
+  const { model, outfit } = wardrobe;
+  const underId = outfit.topId ?? outfit.onepieceId;
+  const underSize = outfit.topId ? outfit.topSize : outfit.onepieceSize;
   const worn = useMemo<UnderLayer | undefined>(() => {
     const g = underId ? findGarment(underId) : undefined;
     return g && underSize ? { garment: g, sizeLabel: underSize } : undefined;
   }, [underId, underSize, findGarment]);
-  const missing = !wardrobe || !garment;
+  const missing = !model || !wardrobe.body || !garment;
   // A garment we don't have (a stale link): close at once. The screen's own navigation, as
   // the imperative router isn't bound until after the first render.
   const navigation = useNavigation();
@@ -45,7 +45,7 @@ export default function FitDetailsRoute() {
   }, [missing, canGoBack, navigation]);
   if (missing) return canGoBack ? null : <Redirect href="/" />;
 
-  const { model, preference, units, setOutfit } = wardrobe;
+  const { preference, units, setOutfit } = wardrobe;
   const fromFitting = params.from !== 'browse';
   const size = garment.sizes.some((s) => s.label === params.size) ? params.size! : garment.sizes[0]!.label;
   // As the web Fitting room's activeUnder: the jacket on the mannequin is fitted over what's under it.

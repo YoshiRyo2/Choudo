@@ -21,9 +21,10 @@ export default function FolderRoute() {
   const wardrobe = useWardrobe();
   const [renaming, setRenaming] = useState(false);
   const folder = closet.folders.find((f) => f.id === id);
-  const leave = useLeaveIf(!folder || !wardrobe);
+  const leave = useLeaveIf(!folder || !wardrobe.model || !wardrobe.body);
   if (leave !== undefined) return leave;
-  const { model, preference, setOutfit } = wardrobe!;
+  const { preference, setOutfit } = wardrobe;
+  const model = wardrobe.model!;
   const f = folder!;
 
   return (
@@ -45,7 +46,7 @@ export default function FolderRoute() {
       <FolderScreen
         folder={f}
         model={model}
-        garments={wardrobe!.garments}
+        garments={wardrobe.garments}
         outfits={closet.outfits}
         renaming={renaming}
         onRename={(name) => {
