@@ -95,8 +95,7 @@ export function LineField({ label, spoken, value, onChangeText, onFocus, onLeave
 }
 
 const styles = StyleSheet.create({
-  // The lines stay level when one label takes two lines.
-  field: { flex: 1, minWidth: 0, justifyContent: 'flex-end' },
+  field: { minWidth: 0 },
   label: { fontFamily: fonts.textSemiBold, fontSize: 14, lineHeight: 19, color: colors.muted },
   // As tall whatever the line's weight, so nothing under it moves.
   line: { marginTop: 4, paddingBottom: 1.5, borderBottomWidth: 1.5, borderBottomColor: colors.fieldEdge },
