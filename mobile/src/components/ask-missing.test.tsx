@@ -97,6 +97,17 @@ test('a pause saves the number and the answer comes under the question, which go
   expect([heading(), answer() !== null]).toEqual([null, true]);
 });
 
+test('back to a field to correct it: the question stays, though the phone leaves one before it enters the other', async () => {
+  await open();
+  await type(WAIST!, '28');
+  await wait(700);
+  await fireEvent(field(WAIST!), 'blur');
+  await wait(30);
+  await fireEvent(field(HIPS!), 'focus');
+  await wait(1000);
+  expect(heading()).toBe(EDIKTED);
+});
+
 test('waist, then hips: both count, and the question stays till she’s out of it', async () => {
   await open();
   await type(WAIST!, '28');

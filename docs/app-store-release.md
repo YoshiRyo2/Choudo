@@ -103,7 +103,8 @@ Before it will open, each tester turns on Developer Mode once: Settings → Priv
 Developer Mode → On, then restart the iPhone and confirm. (iPhones ask for this for any app
 installed outside the App Store and TestFlight.)
 
-In the app: Edit body → "For fit testers" → Test mode on. Results go out with **Export CSV**
+In the app: Your size → **Add height, weight or bra size** → Test mode on (men: at the foot of Your size, once
+their form is saved). Results go out with **Export CSV**
 (the share sheet: AirDrop or mail them to yourself) and are pasted into `data/fit_tests.csv`.
 The CSV holds each tester's body measurements and answers: tell testers before they take
 part, and keep the file to the fit test.

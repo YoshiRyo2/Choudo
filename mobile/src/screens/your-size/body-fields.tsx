@@ -33,8 +33,8 @@ interface HeightAndWeightProps {
   onFocus?: (id: FieldId) => void;
   /** She left a box, by which one: Feet and Inches are one field. */
   onLeave?: (id: FieldId) => void;
-  /** Done on the bar, in this box. Blank Inches are feet sharp by then. */
-  onDone?: (id: FieldId) => void;
+  /** Done on the bar, in this box. Blank Inches are feet sharp by then. True when it goes on to another box. */
+  onDone?: (id: FieldId) => boolean | void;
 }
 
 export function HeightAndWeight({ state, heightOnly, autoFocus, next, onFocus, onLeave, onDone }: HeightAndWeightProps) {
@@ -52,7 +52,7 @@ export function HeightAndWeight({ state, heightOnly, autoFocus, next, onFocus, o
     onLeave: () => (onLeave ? onLeave(id) : state.leave(field)),
     onDone: () => {
       if (id === 'inches') inchesDone();
-      onDone?.(id);
+      return onDone?.(id);
     },
   });
   const typed = (patch: Partial<typeof form>, field: 'height' | 'weight') => (text: string) => state.edit(field, patch, text.trim() === '');

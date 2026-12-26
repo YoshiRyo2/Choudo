@@ -13,7 +13,7 @@ import { colors, fonts } from '@/theme';
 import { readFrom } from '@/utils/voice-over';
 
 import { FieldError } from './field-error';
-import { useKeypad } from './keypad';
+import { HANDOVER_MS, useKeypad } from './keypad';
 import { LineField } from './line-field';
 import { SizePills } from './size-pills';
 
@@ -188,7 +188,7 @@ function Question({ heading, asked, record, units, onChange, onFocus, onLeft, on
               onLeave={() => {
                 if (inField.current === field) inField.current = null;
                 girths.leave(field);
-                setTimeout(() => whenUp(() => now.current()));
+                setTimeout(() => whenUp(() => now.current()), HANDOVER_MS);
               }}
               onDone={() => doneIn(field)}
             />

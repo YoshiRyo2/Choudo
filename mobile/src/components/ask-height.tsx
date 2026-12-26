@@ -11,7 +11,7 @@ import { FieldsNote, HeightAndWeight } from '@/screens/your-size/body-fields';
 import { colors, fonts } from '@/theme';
 import { readFrom } from '@/utils/voice-over';
 
-import { useKeypad } from './keypad';
+import { HANDOVER_MS, useKeypad } from './keypad';
 
 type Needs = NonNullable<ReturnType<typeof modelNeeds>>;
 type Values = Pick<BodyRecord, 'heightCm' | 'weightKg'>;
@@ -185,14 +185,21 @@ function Question({ needs, record, units, style, onSave, onFocus, onLeft, onAnsw
           onLeave={(id) => {
             pause.cancel();
             if (inBox.current === id) inBox.current = null;
-            setTimeout(() =>
-              whenUp(() => {
-                now.current.leave(id === 'weight' ? 'weight' : 'height');
-                now.current.left();
-              }),
+            setTimeout(
+              () =>
+                whenUp(() => {
+                  now.current.leave(id === 'weight' ? 'weight' : 'height');
+                  now.current.left();
+                }),
+              HANDOVER_MS,
             );
           }}
-          onDone={() => {
+          onDone={(id) => {
+            // 5 ft and what? The Inches are still to say.
+            if (id === 'feet' && isHalf() && !errors.height) {
+              state.focus('inches');
+              return true;
+            }
             if (!whole()) return;
             settle(state.finished);
             onAnswered();

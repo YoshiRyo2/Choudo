@@ -5,7 +5,8 @@ import { colors, fonts } from '@/theme';
 interface ChoicesProps<T extends string> {
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  /** `says` is for VoiceOver, where the word alone doesn't say what it answers: iOS never reads `label`. */
+  options: readonly { value: T; label: string; says?: string }[];
   onChange: (value: T) => void;
   small?: boolean;
 }
@@ -20,6 +21,7 @@ export function Choices<T extends string>({ label, value, options, onChange, sma
           <Pressable
             key={option.value}
             accessibilityRole="button"
+            accessibilityLabel={option.says}
             accessibilityState={{ selected: chosen }}
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [styles.target, pressed && styles.pressed]}>

@@ -13,7 +13,7 @@ import { Choices } from './choice';
 
 /** What's new on the page fades in, and is simply there with Reduce Motion on. */
 const FILL = FadeIn.duration(180);
-const FIT_CHOICES = FITS.map(({ fit, label }) => ({ value: fit, label }));
+const FIT_CHOICES = FITS.map(({ fit, label }) => ({ value: fit, label, says: `Fits ${label.toLowerCase()}` }));
 
 interface ShopRowProps {
   row: ShopRowText;
@@ -45,7 +45,7 @@ export function ShopRow({ row, kind, compact, onToggle, onSize, onFit, onOpened 
         ref={toggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: row.open }}
-        accessibilityLabel={row.says}
+        accessibilityLabel={row.question ? `${row.says}, ${row.question}` : row.says}
         onPress={onToggle}
         style={({ pressed }) => [styles.toggle, compact && styles.compact, pressed && styles.pressed]}>
         <View style={styles.names}>

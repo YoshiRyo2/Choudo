@@ -71,6 +71,28 @@ test('leaving one field for another keeps the bar', async () => {
   expect(button('Next: hips')).toBeTruthy();
 });
 
+test('on to a field with letters: the old bar doesn’t come back as the keyboard closes', async () => {
+  const pounds: KeypadStep = { done: () => {} };
+  await open();
+  await act(() => keypad.show(pounds));
+  await up();
+  await act(() => keypad.hide(pounds));
+  await wait(50);
+  expect(screen.queryByText('Done')).toBeNull();
+  await down();
+  expect(screen.queryByText('Done', { includeHiddenElements: true })).toBeNull();
+});
+
+test('Done that goes on to another field leaves the pad up', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+  await open();
+  await act(() => keypad.show({ done: () => true }));
+  await up();
+  await fireEvent.press(button('Done')!);
+  expect(dismiss).not.toHaveBeenCalled();
+  dismiss.mockRestore();
+});
+
 describe('LineField', () => {
   function Field(props: Partial<React.ComponentProps<typeof LineField>>) {
     const [value, setValue] = useState('');

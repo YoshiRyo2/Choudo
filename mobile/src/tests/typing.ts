@@ -1,6 +1,8 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { DeviceEventEmitter } from 'react-native';
 
+import { HANDOVER_MS } from '@/components/keypad';
+
 /** What a phone does as she types, for tests on fake timers: fields are entered, left and typed in, with the number pad up. */
 
 const pad = (screenY: number, height: number) => ({ duration: 250, endCoordinates: { screenX: 0, screenY, width: 393, height } });
@@ -15,7 +17,7 @@ export async function leave() {
   const from = inField;
   inField = null;
   if (from && screen.queryByLabelText(from)) await fireEvent(field(from), 'blur');
-  await wait(0);
+  await wait(HANDOVER_MS);
 }
 export async function enter(name: string) {
   if (inField === name) return;
@@ -25,7 +27,8 @@ export async function enter(name: string) {
   if (from && screen.queryByLabelText(from)) await fireEvent(field(from), 'blur');
   await fireEvent(field(name), 'focus');
   await act(() => void DeviceEventEmitter.emit('keyboardWillShow', pad(561, 291)));
-  await wait(0);
+  // Nobody types sooner than this.
+  await wait(HANDOVER_MS);
 }
 export async function type(name: string, value: string) {
   await enter(name);

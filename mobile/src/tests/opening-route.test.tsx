@@ -178,7 +178,7 @@ describe('Your size stays there under the other screens', () => {
     await open('/your-size');
     expect(text('Bust, inches')).toBe('34.6');
     await press(/^Edikted, /);
-    expect(button('A bit tight')).toBeTruthy();
+    expect(button('Fits a bit tight')).toBeTruthy();
     await act(() => router.push('/fitting-room'));
     await press('cm');
     await type('Height, centimetres', '165');
@@ -188,7 +188,7 @@ describe('Your size stays there under the other screens', () => {
     await act(() => router.back());
     expect(screen).toHavePathname('/your-size');
     expect(text('Bust, centimetres')).toBe('88');
-    expect(button('A bit tight')).toBeNull();
+    expect(button('Fits a bit tight')).toBeNull();
     await wait(1000);
     expect(stored()).toEqual(answered);
   });

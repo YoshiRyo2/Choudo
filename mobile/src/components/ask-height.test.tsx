@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, Text, View, type ViewInstance } from 'react-native';
+import { AccessibilityInfo, Keyboard, Pressable, Text, View, type ViewInstance } from 'react-native';
 import { modelNeeds, tellSize, type BodyRecord, type WornSize } from '@choudo/core/domain/sizes';
 import { feetInchesToCm, lbToKg } from '@choudo/core/domain/units';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
@@ -162,6 +162,18 @@ describe('leaving', () => {
     expect(question()).toBeNull();
   });
 
+  test('back to a field to correct it: the question stays, though the phone leaves one before it enters the other', async () => {
+    await show();
+    await type(FEET, '5');
+    await type(INCHES, '5');
+    await wait(700);
+    await fireEvent(field(INCHES), 'blur');
+    await wait(30);
+    await fireEvent(field(FEET), 'focus');
+    await wait(1000);
+    expect(question()).toBeTruthy();
+  });
+
   test('nothing moves until the finger is up', async () => {
     await show(HER, 'metric');
     await type(CM, '165');
@@ -228,7 +240,20 @@ describe('Done', () => {
     expect(question()).toBeNull();
   });
 
-  test('in Feet isn’t: she hasn’t said the inches', async () => {
+  test('in Feet goes on to the Inches she hasn’t said', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+    await show();
+    await type(FEET, '5');
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(dismiss).not.toHaveBeenCalled();
+    await type(INCHES, '5');
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(current.heightCm).toBe(FIVE_FIVE);
+    dismiss.mockRestore();
+  });
+
+  test('in Feet isn’t a height: she hasn’t said the inches', async () => {
     await show();
     await type(FEET, '5');
     await done();

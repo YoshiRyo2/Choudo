@@ -227,6 +227,8 @@ describe('a size she wears', () => {
     await open();
     await tap(row('Edikted'));
     expect([title(), isOpen('Edikted'), announce.mock.calls.length]).toEqual([FIRST, true, 0]);
+    // VoiceOver hears whose sizes, and which.
+    expect(row('Edikted').props.accessibilityLabel).toBe('Edikted, Your top size');
     expect(screen.queryByText('Use height and weight')).toBeNull();
     expect(screen.getByText('Your top size')).toBeTruthy();
     await tap(button('M'));
@@ -246,8 +248,8 @@ describe('a size she wears', () => {
   test('her own row opens again to say how it fits, or to take it back', async () => {
     await open({ ...NEW, worn: [ED_TOP] });
     await tap(row('Edikted'));
-    expect([chosen('M'), chosen('Just right')]).toEqual([true, true]);
-    await tap(button('A bit tight'));
+    expect([chosen('M'), chosen('Fits just right')]).toEqual([true, true]);
+    await tap(button('Fits a bit tight'));
     expect(current.worn).toEqual([{ ...ED_TOP, fit: 'tight' }]);
     expect(row('Edikted').props.accessibilityLabel).toBe('Edikted, L, Bust 35.5–38, your M is a bit tight');
     await tap(row('Edikted'));

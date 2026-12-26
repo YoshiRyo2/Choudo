@@ -21,8 +21,8 @@ export interface LineFieldProps {
   error?: string;
   /** The field after it, for the bar over the pad. */
   next?: KeypadStep['next'];
-  /** Before Done puts the pad away. */
-  onDone?: () => void;
+  /** Before Done puts the pad away. True when it goes on to another field instead. */
+  onDone?: () => boolean | void;
   /** Letters too, with the keyboard's own Done: a bra size. */
   text?: boolean;
   autoFocus?: boolean;

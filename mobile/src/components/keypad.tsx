@@ -10,8 +10,8 @@ import { scrollOn } from '@/utils/scroll-on';
 export interface KeypadStep {
   /** The next field, by its name: "Next: waist". */
   next?: { name: string; go: () => void };
-  /** Before the pad goes. */
-  done: () => void;
+  /** Before the pad goes. True when she's sent on to another field, so it stays. */
+  done: () => boolean | void;
 }
 
 interface Keypad {
@@ -32,7 +32,7 @@ const CLEAR = 16;
 /** The keyboard's own curve. */
 const PAD_CURVE = Easing.bezier(0.38, 0.7, 0.125, 1);
 /** Going to the next field, one is left just before (or after) the other is entered. */
-const HANDOVER_MS = 50;
+export const HANDOVER_MS = 50;
 
 /**
  * Around a screen with numbers to type. The number pad has no return key, so a thin bar rides on top of it:
@@ -114,9 +114,9 @@ export function KeypadHost({ children, scroll }: { children: ReactNode; scroll?:
     [whenUp],
   );
 
-  // Closing, the field is already left: what the bar said stays on it till it's gone.
+  // Closing, the field is already left: what the bar said stays on it till it's gone. A field with no bar has none to keep.
   const last = useRef<KeypadStep | null>(null);
-  if (step) last.current = step;
+  if (step || pad === 'up') last.current = step;
   const shown = pad === 'closing' ? last.current : pad === 'up' ? step : null;
 
   return (
@@ -143,8 +143,7 @@ export function KeypadHost({ children, scroll }: { children: ReactNode; scroll?:
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                shown.done();
-                Keyboard.dismiss();
+                if (!shown.done()) Keyboard.dismiss();
               }}
               style={styles.button}>
               <Text style={styles.done}>Done</Text>
