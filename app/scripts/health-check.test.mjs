@@ -33,11 +33,11 @@ const zaraGuide = core.zaraUrls.sizeGuide(
 /** FAKE: a store's list in Shopify's /products.json shape, for brands with no recorded fixture. */
 const fakeStore = () =>
   JSON.stringify({
-    products: ['lace-top', 'ribbed-tank-top', 'satin-mini-dress'].map((handle, i) => ({
+    products: ['w2791r-lace-top', 'w2792r-ribbed-tank-top', 'w2793r-satin-mini-dress'].map((handle, i) => ({
       id: i + 1,
       title: 'Piece',
       handle,
-      // Alo keeps only its women's types (core's BRAND_SKIPS).
+      // Alo keeps only its women's types (core's BRAND_SKIPS) and style codes (pieceSizingOf).
       product_type: 'Women: Tops',
       published_at: '2026-11-01T00:00:00Z',
       options: [{ name: 'Size' }],

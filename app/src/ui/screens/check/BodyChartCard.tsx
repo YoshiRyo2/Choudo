@@ -38,7 +38,7 @@ export function BodyChartCard({ link, told, onTell, model, candidates, onOpenIte
   const chart = BODY_CHARTS[link.chart];
   const text = bodyChartText(chart);
   const match = catalogueMatch({ chartKey: link.chart, handle: link.handle }, candidates);
-  // The link first: Alo lists some men's pieces for women too, and those are in the catalogue.
+  // The link first: Alo lists some men's pieces for women too. The catalogue keeps only women's (readBrandProduct).
   const said = pieceSizingOf(link) ?? (match ? chart.sizing : null);
   const sizing = said ?? told;
   const chartApplies = sizing === chart.sizing;

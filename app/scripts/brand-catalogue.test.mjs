@@ -33,6 +33,8 @@ const raw = (id, { size = 'M', available = true, handle = 'lace-top', day = 1, o
 });
 const picked = (...ids) => pickProducts('edikted', ids.map((id) => raw(id)), readBrandProduct);
 const pickedFrom = (brand, rows) => pickProducts(brand, rows, readBrandProduct);
+/** Alo's: listed for women, its handle starting with a women's style code. */
+const rawAlo = (id) => raw(id, { handle: 'w2791r-lace-top', type: 'Women:Tops:Tanks' });
 const empty = { fetchedOn: null, brands: {}, products: [] };
 
 /** A fake store: one answer per request, in order. */
@@ -95,7 +97,7 @@ describe('pickProducts', () => {
   });
 
   it('counts skipped products too', () => {
-    const { dropped } = pickedFrom('alo', [raw(1, { type: 'Men:Tops' }), raw(2, { type: 'Women:Tops:Tanks' })]);
+    const { dropped } = pickedFrom('alo', [raw(1, { type: 'Men:Tops' }), rawAlo(2)]);
     expect(dropped.skipped).toBe(1);
   });
 
@@ -165,7 +167,7 @@ describe('buildCatalogue', () => {
   });
 
   it('a brand that fails keeps its previous products while another is replaced', () => {
-    const alo = pickedFrom('alo', [raw(1, { type: 'Women:Tops:Tanks' })]);
+    const alo = pickedFrom('alo', [rawAlo(1)]);
     const oh = (id) => pickedFrom('ohpolly', [raw(id, { handle: 'x-mini-dress', option: 'US Size', size: '4' })]);
     const first = build(empty, { alo, ohpolly: oh(1) }, '2026-12-03');
     const again = build(first, { alo: { failed: 'HTTP 429' }, ohpolly: oh(2) }, '2026-12-10');
@@ -177,7 +179,7 @@ describe('buildCatalogue', () => {
     const results = () => ({
       princesspolly: pickedFrom('princesspolly', [raw(1, { size: 'US 4' }), raw(2, { size: 'S/M' })]),
       edikted: picked(3),
-      alo: pickedFrom('alo', [raw(4, { type: 'Women:Tops:Tanks' })]),
+      alo: pickedFrom('alo', [rawAlo(4)]),
       ohpolly: pickedFrom('ohpolly', [raw(5, { handle: 'x-mini-dress', size: 'S' })]),
       whitefox: pickedFrom('whitefox', [raw(6, { size: '3XS' })]),
     });

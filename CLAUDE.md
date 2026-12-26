@@ -60,8 +60,9 @@ well-named modules over clever ones.
   (`app/scripts/brand-catalogue.mjs`, one store per brand: run by hand on a developer's machine and committed, or
   weekly by `.github/workflows/catalogue-sync.yml`, which opens a PR and never commits to main; never by the site,
   the phone or `worker/`; a store that refuses keeps its previous products). `readBrandProduct` drops whatever
-  the brand's charts can't size: labels no chart has, one size, sold out, accessories, and what `BRAND_SKIPS`
-  names (men's, unisex, swim, intimates, cup-sized: `skipped`).
+  the brand's charts can't size: labels no chart has, one size, sold out, accessories, and (`skipped`) clothes whose
+  handle `pieceSizingOf` doesn't call women's (Alo's `m…-womens` and `u…`) and what `BRAND_SKIPS` names (men's, unisex,
+  swim, intimates, cup-sized). A core test checks that no such handle is in the committed file.
   **`BRAND_FEED_ON_WEB`** (`app/src/links/service.ts`, off until affiliate approval) gates the public site: `npm run dev`
   shows them; the public build leaves them out entirely until `BRAND_FEED_ON_WEB`. `dist:check` fails if products ship while it's off. `outboundUrl(product)` is
   the only place an outgoing product link is built (affiliate links go there). Brand photos are shown as they are
