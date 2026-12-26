@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { BodyType } from '@choudo/core/domain/body';
 import { bodyChartName, BODY_CHARTS, earnsCommission, PIECE_KINDS, pieceKindOf, pieceSizingOf, soldSizes, type BodyChartLink, type BrandProduct, type PieceKind } from '@choudo/core/domain/links';
-import type { ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
+import { pageChart, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
+import { bothSystems, brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { BODY_WORD } from '@choudo/core/ui-logic/catalogueText';
 import { BODY_CHART_TEXT, bodyChartRefusal, bodyChartText, notKindText, PIECE_KIND_LABEL } from '@choudo/core/ui-logic/checkText';
 import { needsBetterFit, photoCredit, shopButtonSize, sizeTagNote } from '@choudo/core/ui-logic/itemText';
 import { betterFits, catalogueMatch } from '@choudo/core/ui-logic/state/feed';
+import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
+import { AskMissing } from '@/components/ask-missing';
 import { BrandPhoto } from '@/components/brand-photo';
 import { Button } from '@/components/button';
 import { HangTag } from '@/components/hang-tag';
@@ -20,7 +22,11 @@ import { BetterFits } from './better-fits';
 
 export interface BodyChartCardProps {
   link: BodyChartLink;
+  record: BodyRecord;
   shop: ShopBody;
+  units: UnitSystem;
+  /** She answered what was missing. */
+  onRecordChange: (record: BodyRecord) => void;
   /** The brand products the link may be one of, and "These fit you better" picks from. */
   candidates: readonly BrandProduct[];
   onOpenItem: (item: BrandProduct) => void;
@@ -42,8 +48,9 @@ const PHOTO_MAX_HEIGHT = 360;
  * say asks first. Then, when your measurements land in more than one size, pieces that fit in one.
  * Give it a `key` per link.
  */
-export function BodyChartCard({ link, shop, candidates, onOpenItem, onOpenProduct, onEditBody, testing }: BodyChartCardProps) {
-  const chart = BODY_CHARTS[link.chart];
+export function BodyChartCard({ link, record, shop, units, onRecordChange, candidates, onOpenItem, onOpenProduct, onEditBody, testing }: BodyChartCardProps) {
+  // Oh Polly's letters: they're what the page asks for, so her own size there counts.
+  const chart = pageChart(BODY_CHARTS[link.chart].brand);
   const text = bodyChartText(chart);
   const match = catalogueMatch({ chartKey: link.chart, handle: link.handle }, candidates);
   // The link first: Alo lists some men's pieces for women too. The catalogue keeps only women's (readBrandProduct).
@@ -61,7 +68,7 @@ export function BodyChartCard({ link, shop, candidates, onOpenItem, onOpenProduc
 
   // Without stock to go by, nothing is marked sold out.
   const sizes = [...soldSizes(chart, link.handle).sizes];
-  const piece = chartApplies && kind ? { ...(match ?? { chartKey: link.chart, handle: link.handle, sizes, sizesInStock: sizes }), kind } : null;
+  const piece = chartApplies && kind ? { ...(match ?? { chartKey: chart.key, handle: link.handle, sizes, sizesInStock: sizes }), kind } : null;
   const answer = piece && brandAnswer(piece, shop);
   const yours = piece && answer && piece.sizes.includes(answer.size) ? answer.size : null;
   const places = piece && brandChartAnswer(piece, shop);
@@ -162,16 +169,20 @@ export function BodyChartCard({ link, shop, candidates, onOpenItem, onOpenProduc
       )}
 
       {piece && answer && (
-        <BrandFit
-          product={piece}
-          shop={shop}
-          yours={yours}
-          tagged={match !== null && yours !== null}
-          size={size}
-          onSelect={setPicked}
-          showTape={testing}
-          onEditBody={onEditBody}
-        />
+        <AskMissing kind={piece.kind} need={answer.need} from={chart.brand} record={record} units={units} onChange={onRecordChange}>
+          <BrandFit
+            product={piece}
+            shop={shop}
+            yours={yours}
+            tagged={match !== null && yours !== null}
+            headline={match ? null : bothSystems(chart.brand, link.handle, piece.kind, shop)}
+            size={size}
+            onSelect={setPicked}
+            showTape={testing}
+            onEditBody={onEditBody}
+            where="check"
+          />
+        </AskMissing>
       )}
 
       {match ? (

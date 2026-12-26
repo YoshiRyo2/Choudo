@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
+import { modelNeeds, type BodyRecord } from '@choudo/core/domain/sizes';
 import { brandText, CHECK_TEXT, colourLabel, garmentShopText, productBrand } from '@choudo/core/ui-logic/checkText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { sizeTagNote } from '@choudo/core/ui-logic/itemText';
@@ -11,6 +12,7 @@ import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { middleSize } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
+import { AskHeight } from '@/components/ask-height';
 import { Button } from '@/components/button';
 import { FitAnswer } from '@/components/fit-answer';
 import { GarmentIcon } from '@/components/garment-icon';
@@ -20,7 +22,10 @@ import { colors, fonts, radius, spacing } from '@/theme';
 
 export interface ResultCardProps {
   fetched: ReadyFetched;
-  model: BodyModel;
+  /** Null until there's a height, which is asked for where the sizes go. */
+  model: BodyModel | null;
+  record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
   preference: PreferenceSpec;
   units: UnitSystem;
   hasFitReference: boolean;
@@ -40,12 +45,13 @@ const PHOTO_MAX_HEIGHT = 360;
  * to it, its sizes, how the picked one fits (the fit engine's answer), its colours, and where to buy it
  * or try it on. Give it a `key` per garment so a new product starts on its own suggested size.
  */
-export function ResultCard({ fetched, model, preference, units, hasFitReference, onTryOn, onOpenProduct, onEditBody, onColor }: ResultCardProps) {
+export function ResultCard({ fetched, model, record, onRecordChange, preference, units, hasFitReference, onTryOn, onOpenProduct, onEditBody, onColor }: ResultCardProps) {
   const { garment, product } = fetched;
-  const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
-  const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
-  const [size, setSize] = useState(() => odds.recommended ?? middleSize(garment));
-  const yours = yourSize(odds);
+  const odds = useMemo(() => model && garmentOdds(model, garment, preference), [model, garment, preference]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const size = picked ?? odds?.recommended ?? middleSize(garment);
+  const yours = odds && yourSize(odds);
+  const sizes = useRef<ViewInstance>(null);
   const colorName = product.colorName ? colourLabel(product.colorName) : null;
   const credit = brandText(productBrand(garment)).photoCredit;
   const { width } = useWindowDimensions();
@@ -66,14 +72,18 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
         <Text style={styles.meta}>{[product.priceText, colorName, product.cutText].filter(Boolean).join(' · ')}</Text>
       </View>
 
-      <SizeTabs sizes={fits.map((f) => f.sizeLabel)} selected={size} soldOut={[]} onSelect={setSize} />
-
-      <FitAnswer
-        garment={garment}
-        size={size}
-        odds={odds}
-        details={{ fits, units, hasFitReference, bustFromBra: model.bra?.setsBust === true, onEditBody }}
-      />
+      <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} answer={sizes} />
+      {model && odds && (
+        <View ref={sizes} style={styles.sizes}>
+          <SizeTabs sizes={garment.sizes.map((s) => s.label)} selected={size} soldOut={[]} onSelect={setPicked} />
+          <FitAnswer
+            garment={garment}
+            size={size}
+            odds={odds}
+            details={{ fits: fitAllSizes(model, garment), units, hasFitReference, bustFromBra: model.bra?.setsBust === true, onEditBody }}
+          />
+        </View>
+      )}
 
       {product.colors && product.colors.length > 1 && (
         <View style={styles.colours}>
@@ -108,7 +118,7 @@ export function ResultCard({ fetched, model, preference, units, hasFitReference,
 
       <View style={styles.actions}>
         <Button title={garmentShopText(garment.brand, yours === null ? undefined : size)} onPress={() => onOpenProduct(product.productUrl)} stretch />
-        <Button variant="outline" title={CHECK_TEXT.tryOn} onPress={() => onTryOn(garment, size)} stretch />
+        {model && <Button variant="outline" title={CHECK_TEXT.tryOn} onPress={() => onTryOn(garment, size)} stretch />}
       </View>
     </View>
   );
@@ -168,6 +178,7 @@ const styles = StyleSheet.create({
   brand: { fontFamily: fonts.text, fontSize: 14, lineHeight: 20, color: colors.muted },
   name: { marginTop: 4, fontFamily: fonts.display, fontSize: 26, lineHeight: 31, color: colors.ink },
   meta: { marginTop: 2, fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
+  sizes: { gap: 20 },
   colours: { gap: 4 },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: -6 },
   // 44 pt targets around 32 pt colours; the ring (2 pt ink) marks the stored one.

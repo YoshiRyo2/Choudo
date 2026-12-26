@@ -23,6 +23,8 @@ async function show(state: CheckState = { kind: 'idle' }, more: Partial<CheckScr
   const props: CheckScreenProps = {
     model: estimateBody({ heightCm: 163, weightKg: 56, bodyType: 'womens' }),
     shop: shopBody({ heightCm: 163, weightKg: 56, bodyType: 'womens' }),
+    record: { heightCm: 163, weightKg: 56, bodyType: 'womens' },
+    onRecordChange: jest.fn(),
     preference: preferenceSpec(null, null),
     units: 'metric',
     hasFitReference: false,

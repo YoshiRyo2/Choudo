@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment } from '@choudo/core/domain/garments';
 import { outboundUrl } from '@choudo/core/domain/links';
-import { shopBody } from '@choudo/core/domain/sizes';
+import { bodyModel, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import { verdictLine } from '@choudo/core/ui-logic/fitText';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 
+import { done, forgetField, type, wait } from '@/tests/typing';
 import { bustBody, bustM, bustMShop, fakeProduct as product } from '@/tests/fixtures/brand-products';
 
 import { ItemPage, type ItemPageProps } from './index';
@@ -27,6 +29,8 @@ async function show(more: Partial<ItemPageProps> = {}) {
   const props: ItemPageProps = {
     item: product(1),
     model: bustM,
+    record: bustBody(87),
+    onRecordChange: jest.fn(),
     shop: bustMShop,
     preference: preferenceSpec(null, null),
     units: 'metric',
@@ -55,6 +59,34 @@ const picked = () => sizes().getAllByRole('button').find((b) => b.props.accessib
 const pick = (size: string) => fireEvent.press(sizes().getByRole('button', { name: size }));
 const shop = (name: string) => screen.getByRole('button', { name });
 
+
+/** Keeps what the page saves, as the route does. */
+function Kept({ item, start, ...more }: { item: ItemPageProps['item']; start: BodyRecord } & Partial<ItemPageProps>) {
+  const [record, setRecord] = useState(start);
+  return (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ItemPage
+        item={item}
+        model={bodyModel(record)}
+        record={record}
+        onRecordChange={setRecord}
+        shop={shopBody(record)}
+        preference={preferenceSpec(null, null)}
+        units="metric"
+        candidates={[]}
+        saved={false}
+        onToggleSave={jest.fn()}
+        onBack={jest.fn()}
+        onOpen={jest.fn()}
+        onTryOn={jest.fn()}
+        onEditBody={jest.fn()}
+        showOdds={false}
+        showTape={false}
+        {...more}
+      />
+    </SafeAreaProvider>
+  );
+}
 
 /** "How did it fit?" is kept per launch and in storage: each test starts from neither. */
 beforeEach(() => {
@@ -104,12 +136,23 @@ describe('a brand product', () => {
 
   test('a kind we can’t size yet: asks for what’s missing, with no size, sizes or suggestions; Shop still works', async () => {
     const skirt = (n: number) => product(n, { kind: 'bottoms' });
-    await show({ item: skirt(1), shop: shopBody({ bodyType: 'womens', overrides: { chestCm: 87 } }), candidates: [skirt(2)] });
-    expect(screen.getByText('Add your waist or hips')).toBeTruthy();
+    const record: BodyRecord = { bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] };
+    const { onToggleSave } = await show({ item: skirt(1), record, shop: shopBody(record), candidates: [skirt(2)] });
+    expect(screen.getByRole('header', { name: 'What size bottoms do you wear at Edikted?' })).toBeTruthy();
     expect(tag()).toBeUndefined();
     expect(screen.queryByLabelText('Sizes')).toBeNull();
     expect(screen.queryByText(/confidence|Rough guess|Based on|for you$|fits you/)).toBeNull();
     expect(shop('Shop at Edikted')).toBeTruthy();
+    // Saved without a size: there's none of hers yet.
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Edikted Lace Top 1' }));
+    expect(onToggleSave).toHaveBeenCalledWith('');
+  });
+
+  test('answered, her size shows on the same page', async () => {
+    await render(<Kept item={product(1, { kind: 'bottoms' })} start={{ bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] }} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'L' }));
+    expect(picked()).toBe('L');
+    expect(tag()).toBe('L, your size');
   });
 
   test('another size changes the tag, the sentence and the shop button', async () => {
@@ -204,5 +247,45 @@ describe('a catalogue garment', () => {
     expect(headline('3XL')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Try 3XL in the fitting room' }));
     expect(onTryOn).toHaveBeenCalledWith(garment, '3XL');
+  });
+
+  describe('without a height', () => {
+    const NAMED: BodyRecord = {
+      bodyType: 'womens',
+      worn: [
+        { shop: 'edikted', kind: 'top', size: 'L', fit: 'right' },
+        { shop: 'edikted', kind: 'bottoms', size: 'L', fit: 'right' },
+      ],
+    };
+    beforeEach(() => {
+      jest.useFakeTimers();
+      forgetField();
+    });
+    afterEach(() => jest.useRealTimers());
+
+    test('its drawing, name and the question; saved without a size', async () => {
+      const onToggleSave = jest.fn();
+      await render(<Kept item={garment} start={NAMED} onToggleSave={onToggleSave} />);
+      expect(screen.getByRole('header', { name: garment.name })).toBeTruthy();
+      expect(screen.getByRole('header', { name: 'How tall are you?' })).toBeTruthy();
+      expect(screen.queryByLabelText('Sizes')).toBeNull();
+      expect(screen.queryByRole('button', { name: /in the fitting room$/ })).toBeNull();
+      expect(tag()).toBeUndefined();
+      await fireEvent.press(screen.getByRole('button', { name: `Save ${garment.brand} ${garment.name}` }));
+      expect(onToggleSave).toHaveBeenCalledWith('');
+    });
+
+    test('her height brings the sizes, on the suggested one', async () => {
+      await render(<Kept item={garment} start={NAMED} />);
+      await type('Height, centimetres', '175');
+      await wait(700);
+      await wait(1);
+      const suggested = garmentOdds(bodyModel({ ...NAMED, heightCm: 175 })!, garment, preferenceSpec(null, null)).recommended!;
+      expect(suggested).not.toBe(garment.sizes[0]!.label);
+      expect(picked()).toBe(suggested);
+      await done();
+      expect(screen.queryByText('How tall are you?')).toBeNull();
+      expect(screen.getByRole('button', { name: `Try ${suggested} in the fitting room` })).toBeTruthy();
+    });
   });
 });

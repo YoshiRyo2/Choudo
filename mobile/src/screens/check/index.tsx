@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
-import type { ShopBody } from '@choudo/core/domain/sizes';
+import type { BodyRecord, ShopBody } from '@choudo/core/domain/sizes';
 import { bodyChartText, brandText, canRetry, CHECK_TEXT, checkErrorText, checkFieldText, type CheckReads } from '@choudo/core/ui-logic/checkText';
 import type { ReadyFetched } from '@choudo/core/ui-logic/state/fetched';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { Button } from '@/components/button';
 import { GarmentIcon } from '@/components/garment-icon';
+import { KeypadHost } from '@/components/keypad';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
 import type { CheckState } from '@/links/use-link-check';
@@ -20,7 +21,11 @@ import { BodyChartCard } from './body-chart-card';
 import { ResultCard } from './result-card';
 
 export interface CheckScreenProps {
-  model: BodyModel;
+  /** What the fit engine goes by, or null without a height: a Uniqlo or Zara result asks for it. */
+  model: BodyModel | null;
+  /** What she told us, and saving an answer given here. */
+  record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -59,6 +64,8 @@ const READS: CheckReads = { zara: true, bodyCharts: true };
  */
 export function CheckScreen({
   model,
+  record,
+  onRecordChange,
   shop,
   preference,
   units,
@@ -79,6 +86,7 @@ export function CheckScreen({
 }: CheckScreenProps) {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
   const loading = state.kind === 'loading';
   const submit = () => {
     Keyboard.dismiss();
@@ -95,128 +103,137 @@ export function CheckScreen({
   }, [state, errorMessage]);
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets>
-      {/* The page's name for VoiceOver; the wordmark is what shows. */}
-      <View accessible accessibilityRole="header" accessibilityLabel={CHECK_TEXT.title}>
-        <Wordmark />
-      </View>
-
-      <View style={styles.form}>
-        <Text style={styles.label} nativeID="check-link-label">
-          {CHECK_TEXT.fieldLabel}
-        </Text>
-        <View style={[styles.field, focused && styles.fieldFocused]}>
-          <TextInput
-            accessibilityLabel={CHECK_TEXT.fieldLabel}
-            accessibilityLabelledBy="check-link-label"
-            accessibilityHint={fieldText.scope}
-            placeholder={fieldText.field}
-            placeholderTextColor={colors.placeholder}
-            value={text}
-            onChangeText={setText}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="off"
-            keyboardType="url"
-            textContentType="URL"
-            returnKeyType="go"
-            submitBehavior="blurAndSubmit"
-            onSubmitEditing={submit}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            style={styles.input}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: loading }}
-            onPress={submit}
-            style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
-            <Text style={[styles.submitText, loading && styles.submitBusy]}>{CHECK_TEXT.submit}</Text>
-          </Pressable>
+    <KeypadHost scroll={scroll}>
+      <ScrollView
+        ref={scroll}
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets>
+        {/* The page's name for VoiceOver; the wordmark is what shows. */}
+        <View accessible accessibilityRole="header" accessibilityLabel={CHECK_TEXT.title}>
+          <Wordmark />
         </View>
-        <Text style={styles.scope}>{fieldText.scope}</Text>
-      </View>
 
-      {state.kind === 'loading' && (
-        <ThemedText accessibilityLiveRegion="polite" testID="check-loading">
-          {brandText(state.brand).loading}
-        </ThemedText>
-      )}
-
-      {errorMessage !== null && (
-        <View style={styles.error} accessibilityLiveRegion="polite" testID="check-error">
-          <ThemedText accessibilityRole="alert">{errorMessage}</ThemedText>
-          {state.kind === 'error' && canRetry(state.error) && <Button size="sm" variant="outline" title={CHECK_TEXT.retry} onPress={onRetry} />}
-        </View>
-      )}
-
-      {state.kind === 'result' && (
-        <ResultCard
-          key={state.fetched.garment.id}
-          fetched={state.fetched}
-          model={model}
-          preference={preference}
-          units={units}
-          hasFitReference={hasFitReference}
-          onTryOn={onTryOn}
-          onOpenProduct={onOpenProduct}
-          onEditBody={onEditBody}
-          onColor={(code) => onColor(state.fetched.garment.id, code)}
-        />
-      )}
-
-      {state.kind === 'body-chart' && (
-        <BodyChartCard
-          key={state.link.url}
-          link={state.link}
-          shop={shop}
-          candidates={candidates}
-          onOpenItem={onOpenItem}
-          onOpenProduct={onOpenProduct}
-          onEditBody={onEditBody}
-          testing={testing}
-        />
-      )}
-
-      {others.length > 0 && (
-        <View testID="check-recent">
-          <Text style={styles.heading} accessibilityRole="header">
-            {CHECK_TEXT.recent}
+        <View style={styles.form}>
+          <Text style={styles.label} nativeID="check-link-label">
+            {CHECK_TEXT.fieldLabel}
           </Text>
-          {others.map((r, i) => (
+          <View style={[styles.field, focused && styles.fieldFocused]}>
+            <TextInput
+              accessibilityLabel={CHECK_TEXT.fieldLabel}
+              accessibilityLabelledBy="check-link-label"
+              accessibilityHint={fieldText.scope}
+              placeholder={fieldText.field}
+              placeholderTextColor={colors.placeholder}
+              value={text}
+              onChangeText={setText}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              keyboardType="url"
+              textContentType="URL"
+              returnKeyType="go"
+              submitBehavior="blurAndSubmit"
+              onSubmitEditing={submit}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              style={styles.input}
+            />
             <Pressable
-              key={r.garment.id}
               accessibilityRole="button"
-              accessibilityLabel={`${r.garment.brand} ${r.garment.name}`}
-              onPress={() => onOpenRecent(r.garment.id)}
-              style={({ pressed }) => [styles.row, i > 0 && styles.rowRule, pressed && styles.pressed]}>
-              <View style={styles.rowIcon}>
-                <GarmentIcon garment={r.garment} />
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.rowName} numberOfLines={2}>
-                  {r.garment.name}
-                </Text>
-                <Text style={styles.rowMeta} numberOfLines={1}>
-                  {r.product.priceText ? `${r.garment.brand} · ${r.product.priceText}` : r.garment.brand}
-                </Text>
-              </View>
+              accessibilityState={{ disabled: loading }}
+              onPress={submit}
+              style={({ pressed }) => [styles.submit, pressed && styles.pressed]}>
+              <Text style={[styles.submitText, loading && styles.submitBusy]}>{CHECK_TEXT.submit}</Text>
             </Pressable>
-          ))}
+          </View>
+          <Text style={styles.scope}>{fieldText.scope}</Text>
         </View>
-      )}
 
-      {unsupportedHosts && unsupportedHosts.length > 0 && (
-        <ThemedText variant="small" tone="muted" testID="unsupported-hosts">
-          {CHECK_TEXT.unsupportedHosts}: {unsupportedHosts.join(', ')}
-        </ThemedText>
-      )}
-    </ScrollView>
+        {state.kind === 'loading' && (
+          <ThemedText accessibilityLiveRegion="polite" testID="check-loading">
+            {brandText(state.brand).loading}
+          </ThemedText>
+        )}
+
+        {errorMessage !== null && (
+          <View style={styles.error} accessibilityLiveRegion="polite" testID="check-error">
+            <ThemedText accessibilityRole="alert">{errorMessage}</ThemedText>
+            {state.kind === 'error' && canRetry(state.error) && <Button size="sm" variant="outline" title={CHECK_TEXT.retry} onPress={onRetry} />}
+          </View>
+        )}
+
+        {state.kind === 'result' && (
+          <ResultCard
+            key={state.fetched.garment.id}
+            fetched={state.fetched}
+            model={model}
+            record={record}
+            onRecordChange={onRecordChange}
+            preference={preference}
+            units={units}
+            hasFitReference={hasFitReference}
+            onTryOn={onTryOn}
+            onOpenProduct={onOpenProduct}
+            onEditBody={onEditBody}
+            onColor={(code) => onColor(state.fetched.garment.id, code)}
+          />
+        )}
+
+        {state.kind === 'body-chart' && (
+          <BodyChartCard
+            key={state.link.url}
+            link={state.link}
+            record={record}
+            shop={shop}
+            units={units}
+            onRecordChange={onRecordChange}
+            candidates={candidates}
+            onOpenItem={onOpenItem}
+            onOpenProduct={onOpenProduct}
+            onEditBody={onEditBody}
+            testing={testing}
+          />
+        )}
+
+        {others.length > 0 && (
+          <View testID="check-recent">
+            <Text style={styles.heading} accessibilityRole="header">
+              {CHECK_TEXT.recent}
+            </Text>
+            {others.map((r, i) => (
+              <Pressable
+                key={r.garment.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${r.garment.brand} ${r.garment.name}`}
+                onPress={() => onOpenRecent(r.garment.id)}
+                style={({ pressed }) => [styles.row, i > 0 && styles.rowRule, pressed && styles.pressed]}>
+                <View style={styles.rowIcon}>
+                  <GarmentIcon garment={r.garment} />
+                </View>
+                <View style={styles.rowText}>
+                  <Text style={styles.rowName} numberOfLines={2}>
+                    {r.garment.name}
+                  </Text>
+                  <Text style={styles.rowMeta} numberOfLines={1}>
+                    {r.product.priceText ? `${r.garment.brand} · ${r.product.priceText}` : r.garment.brand}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {unsupportedHosts && unsupportedHosts.length > 0 && (
+          <ThemedText variant="small" tone="muted" testID="unsupported-hosts">
+            {CHECK_TEXT.unsupportedHosts}: {unsupportedHosts.join(', ')}
+          </ThemedText>
+        )}
+      </ScrollView>
+    </KeypadHost>
   );
 }
 

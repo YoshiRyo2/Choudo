@@ -26,8 +26,7 @@ export default function ItemRoute() {
   const brandProducts = useBrandProducts();
   const testing = useTesting();
   const item = id ? (brandProducts.find((p) => p.id === id) ?? wardrobe.garments.find((g) => g.id === id)) : undefined;
-  const { model } = wardrobe;
-  const missing = !model || !wardrobe.body || !item;
+  const missing = !item;
   // A piece we don't have (gone from the catalogue, or a brand product a store build doesn't show):
   // leave at once. The screen's own navigation, as the imperative router isn't bound until after the first render.
   const navigation = useNavigation();
@@ -41,7 +40,9 @@ export default function ItemRoute() {
     <ItemPage
       key={item.id}
       item={item}
-      model={model}
+      model={wardrobe.model}
+      record={wardrobe.record}
+      onRecordChange={wardrobe.setRecord}
       shop={wardrobe.shop}
       preference={wardrobe.preference}
       units={wardrobe.units}

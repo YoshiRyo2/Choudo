@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import type { BodyInput } from '@choudo/core/domain/body';
 import { inchesToCm, parseBodyChartLink, type BodyChartLink, type BrandProduct } from '@choudo/core/domain/links';
-import { shopBody } from '@choudo/core/domain/sizes';
+import { shopBody, type BodyRecord, type WornSize } from '@choudo/core/domain/sizes';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 
-import { bustMShop, fakeProduct } from '@/tests/fixtures/brand-products';
+import { bustBody, bustMShop, fakeProduct } from '@/tests/fixtures/brand-products';
 
 import { BodyChartCard, type BodyChartCardProps } from './body-chart-card';
 import Storage from 'expo-sqlite/kv-store';
@@ -51,7 +52,10 @@ const linkOf = (url: string) => parseBodyChartLink(url) as BodyChartLink;
 async function show(url: string, body: BodyInput = TYPED, more: Partial<BodyChartCardProps> = {}) {
   const props: BodyChartCardProps = {
     link: linkOf(url),
+    record: body,
     shop: shopBody(body),
+    units: 'imperial',
+    onRecordChange: jest.fn(),
     candidates: [],
     testing: false,
     onOpenItem: jest.fn(),
@@ -84,7 +88,10 @@ describe('a piece in the catalogue', () => {
     await render(
       <BodyChartCard
         link={linkOf(top.url)}
+        record={bustBody(87)}
         shop={bustMShop}
+        units="imperial"
+        onRecordChange={jest.fn()}
         candidates={[top]}
         testing={false}
         onOpenItem={jest.fn()}
@@ -102,7 +109,10 @@ describe('a piece in the catalogue', () => {
     await render(
       <BodyChartCard
         link={linkOf(top.url)}
+        record={bustBody(87)}
         shop={bustMShop}
+        units="imperial"
+        onRecordChange={jest.fn()}
         candidates={[fakeProduct(2), top]}
         testing={false}
         onOpenItem={jest.fn()}
@@ -375,6 +385,57 @@ test('“Not a dress?” changes the kind, and the answer uses only what that ki
   expect(card().getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
   expect(picked()).toBe('US 4');
   expect(card().getByRole('button', { name: 'Not a top?' })).toBeTruthy();
+});
+
+describe('a piece she can’t be sized for yet', () => {
+  const ED_TOP: WornSize = { shop: 'edikted', kind: 'top', size: 'M', fit: 'right' };
+  const NAMED: BodyRecord = { bodyType: 'womens', worn: [ED_TOP] };
+
+  /** Keeps what the card saves, as the Check tab does. */
+  function Kept({ url, start }: { url: string; start: BodyRecord }) {
+    const [record, setRecord] = useState(start);
+    return (
+      <BodyChartCard
+        link={linkOf(url)}
+        record={record}
+        shop={shopBody(record)}
+        units="imperial"
+        onRecordChange={setRecord}
+        candidates={[]}
+        testing={false}
+        onOpenItem={jest.fn()}
+        onOpenProduct={jest.fn()}
+        onEditBody={jest.fn()}
+      />
+    );
+  }
+
+  test('a dress with only a top given: the question in the answer’s place, then the answer on the same card', async () => {
+    await render(<Kept url={OLD_DRESS} start={NAMED} />);
+    expect(card().getByRole('header', { name: 'What size bottoms do you wear at Edikted?' })).toBeTruthy();
+    expect(card().getByRole('button', { name: 'Open at Edikted' })).toBeTruthy();
+    expect(card().queryByLabelText('Sizes')).toBeNull();
+    expect(tag()).toBeUndefined();
+    expect(card().queryByText(/confidence|Rough guess|Based on/)).toBeNull();
+
+    await fireEvent.press(card().getByRole('button', { name: 'M' }));
+    expect(card().queryByText('What size bottoms do you wear at Edikted?')).toBeNull();
+    expect(picked()).toBe('M');
+    expect(card().getByText(/confidence|Rough guess/)).toBeTruthy();
+  });
+
+  test('her own size at that shop is said to be hers', async () => {
+    await render(<Kept url="https://edikted.com/products/old-lace-top" start={NAMED} />);
+    expect(picked()).toBe('M');
+    expect(card().getByText(brandSizeLine({ chartKey: 'edikted', handle: 'old-lace-top', kind: 'top', sizes: ['M'], sizesInStock: ['M'] }, shopBody(NAMED), 'M', 'check'))).toBeTruthy();
+    expect(card().queryByText(/^By Edikted’s chart, you’re/)).toBeNull();
+  });
+
+  test('Oh Polly, which sells in letters and in numbers: both', async () => {
+    await render(<Kept url="https://us.ohpolly.com/products/old-lace-top" start={NAMED} />);
+    expect(card().getByText('You’re an S, or a 4 if it’s sold in numbers.')).toBeTruthy();
+    expect(picked()).toBe('S');
+  });
 });
 
 const TAPE = 'Where your bust, waist and hips fall on Princess Polly’s sizes';

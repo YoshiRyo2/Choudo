@@ -18,17 +18,19 @@ export interface BrandFitProps {
   yours: string | null;
   /** Your size is pinned to a photo, so it isn't said again: whenever there's a size of yours, unless there's no photo. */
   tagged?: boolean;
+  /** In place of the chart's headline: a shop with two kinds of sizes (`bothSystems`). */
+  headline?: string | null;
   size: string;
   onSelect: (size: string) => void;
   showTape: boolean;
   onEditBody: () => void;
+  /** Says her own size in Check's words, or the item page's. */
+  where: 'check' | 'item';
 }
 
 /** A brand's piece, size by size (the website's BrandFit): its tabs, how the picked one fits by the brand's chart, how far to trust that, and whose chart it is. */
-export function BrandFit({ product, shop, yours, tagged = yours !== null, size, onSelect, showTape, onEditBody }: BrandFitProps) {
+export function BrandFit({ product, shop, yours, tagged = yours !== null, headline, size, onSelect, showTape, onEditBody, where }: BrandFitProps) {
   const answer = brandAnswer(product, shop);
-  // Without a tag on a photo, the answer comes first; without a size of yours, why not.
-  const first = [...(tagged ? [] : [answer.headline]), ...(yours === null ? answer.notes : [])];
   // The sentence already says when one is sold out.
   const notes = size === yours ? answer.notes.filter((n) => n !== soldOutNote(size)) : [];
   const places = brandChartAnswer(product, shop);
@@ -36,8 +38,14 @@ export function BrandFit({ product, shop, yours, tagged = yours !== null, size, 
   // Nothing to say size by size until we know enough: just what to add.
   if (places.kind === 'missing' || !trust) return <Text style={styles.text}>{answer.headline}</Text>;
 
+  // Her own size there isn't the chart's doing: the sentence says whose it is.
+  const isOwn = places.kind === 'size' && places.own !== undefined;
+  const lead = headline ?? (isOwn ? null : answer.headline);
+  // Without a tag on a photo, the answer comes first; without a size of yours, why not.
+  const first = [...(tagged || !lead ? [] : [lead]), ...(yours === null ? answer.notes : [])];
+
   return (
-    <>
+    <View style={styles.fit}>
       {first.length > 0 && (
         <View style={styles.block}>
           {first.map((line, i) => (
@@ -58,7 +66,7 @@ export function BrandFit({ product, shop, yours, tagged = yours !== null, size, 
         />
       )}
       <View style={styles.block} accessibilityLiveRegion="polite">
-        <Text style={styles.sentence}>{brandSizeLine(product, shop, size)}</Text>
+        <Text style={styles.sentence}>{brandSizeLine(product, shop, size, where)}</Text>
         {notes.map((note) => (
           <Text key={note} style={styles.text}>
             {note}
@@ -77,11 +85,12 @@ export function BrandFit({ product, shop, yours, tagged = yours !== null, size, 
         )}
         <Text style={styles.trustText}>{trust.basis}</Text>
       </View>
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fit: { gap: 20 },
   block: { gap: 8 },
   text: { fontFamily: fonts.text, fontSize: 16, lineHeight: 23, color: colors.ink },
   bold: { fontFamily: fonts.textBold },

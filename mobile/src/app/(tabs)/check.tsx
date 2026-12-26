@@ -12,10 +12,7 @@ import { useLinkCheck } from '@/links/use-link-check';
 import { CheckScreen } from '@/screens/check';
 import { DEV_TOOLS } from '@/utils/dev-tools';
 
-/**
- * The Check tab, where the app opens. The tabs layout sends a
- * first run to the Body screen, so a body is always stored here.
- */
+/** The Check tab. A piece it can't size yet asks for what it needs. */
 export default function CheckRoute() {
   const wardrobe = useWardrobe();
   const link = useLinkCheck();
@@ -30,11 +27,11 @@ export default function CheckRoute() {
   const checked = link.state.kind === 'result' ? link.state.fetched.garment.id : null;
   const stored = checked ? fetched.find((f) => f.garment.id === checked) : undefined;
   const state = stored ? { kind: 'result' as const, fetched: stored } : link.state;
-  const { model } = wardrobe;
-  if (!model || !wardrobe.body) return null;
   return (
     <CheckScreen
-      model={model}
+      model={wardrobe.model}
+      record={wardrobe.record}
+      onRecordChange={wardrobe.setRecord}
       shop={wardrobe.shop}
       preference={wardrobe.preference}
       units={wardrobe.units}

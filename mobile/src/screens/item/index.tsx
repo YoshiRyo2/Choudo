@@ -1,12 +1,12 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, earnsCommission, type BrandProduct } from '@choudo/core/domain/links';
-import type { ShopBody } from '@choudo/core/domain/sizes';
+import { modelNeeds, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
 import { brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
 import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopButtonSize, sizeTagNote, tryInFittingRoom } from '@choudo/core/ui-logic/itemText';
@@ -15,6 +15,8 @@ import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
+import { AskHeight } from '@/components/ask-height';
+import { AskMissing } from '@/components/ask-missing';
 import { BrandPhoto } from '@/components/brand-photo';
 import { Button } from '@/components/button';
 import { FitFeedback } from '@/components/fit-feedback';
@@ -22,6 +24,7 @@ import { FitReadout } from '@/components/fit-readout';
 import { GarmentIcon } from '@/components/garment-icon';
 import { HangTag } from '@/components/hang-tag';
 import { HeartIcon } from '@/components/heart-icon';
+import { KeypadHost } from '@/components/keypad';
 import { ShopButton } from '@/components/shop-button';
 import { SizeTabs } from '@/components/size-tabs';
 import { ThemedText } from '@/components/themed-text';
@@ -31,7 +34,11 @@ import { BrandFit } from './brand-fit';
 
 export interface ItemPageProps {
   item: Garment | BrandProduct;
-  model: BodyModel;
+  /** What a garment is fitted to; null until there's a height, which its page asks for. */
+  model: BodyModel | null;
+  record: BodyRecord;
+  /** She answered what the piece needs. */
+  onRecordChange: (record: BodyRecord) => void;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -61,14 +68,15 @@ export function ItemPage({ item, ...props }: ItemPageProps) {
 type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
-function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
-  const suggested = brandAnswer(product, shop).size;
+function BrandItem({ product, record, onRecordChange, units, shop, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
+  const { size: suggested, need } = brandAnswer(product, shop);
   // Your size, when it's one the piece is made in.
   const yours = product.sizes.includes(suggested) ? suggested : null;
   const places = brandChartAnswer(product, shop);
+  const [picked, setPicked] = useState<string | null>(null);
   // Too big for every size: the largest is the closest.
-  const [size, setSize] = useState(yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!)));
-  const brand = BODY_CHARTS[product.chartKey].name;
+  const size = picked ?? yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!));
+  const { name: brand, brand: from } = BODY_CHARTS[product.chartKey];
   const others = alsoFits(product, candidates, shop);
 
   return (
@@ -84,9 +92,11 @@ function BrandItem({ product, shop, candidates, saved, onToggleSave, onBack, onO
       }
       tag={yours !== null ? <HangTag size={size} note={sizeTagNote(size, yours)} scale="item" style={styles.tag} /> : null}
       saved={saved}
-      onToggleSave={() => onToggleSave(size)}
+      onToggleSave={() => onToggleSave(need ? '' : size)}
       onBack={onBack}>
-      <BrandFit product={product} shop={shop} yours={yours} size={size} onSelect={setSize} showTape={showTape} onEditBody={onEditBody} />
+      <AskMissing kind={product.kind} need={need} from={from} record={record} units={units} onChange={onRecordChange}>
+        <BrandFit product={product} shop={shop} yours={yours} size={size} onSelect={setPicked} showTape={showTape} onEditBody={onEditBody} where="item" />
+      </AskMissing>
       <View style={styles.shop}>
         <ShopButton product={product} size={yours === null ? undefined : shopButtonSize(size, product.sizesInStock)} stretch />
         <ThemedText variant="small" tone="muted">
@@ -135,15 +145,13 @@ function AlsoFits({ others, shop, onOpen }: { others: readonly BrandProduct[]; s
   );
 }
 
-/** A catalogue garment, sized by the fit engine. */
-function GarmentItem({ garment, model, preference, units, saved, onToggleSave, onBack, onTryOn, onEditBody, showOdds }: ItemProps & { garment: Garment }) {
+/** A catalogue garment, sized by the fit engine once there's a height. */
+function GarmentItem({ garment, model, record, onRecordChange, preference, units, saved, onToggleSave, onBack, onTryOn, onEditBody, showOdds }: ItemProps & { garment: Garment }) {
   const insets = useSafeAreaInsets();
-  const [size, setSize] = useState(() => defaultSize(model, garment, preference));
-  const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
-  const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
-  const hint = useMemo(() => measurementHint(model, garment, preference, { current: odds.recommended }), [model, garment, preference, odds]);
-  const yours = yourSize(odds);
-  const fit = fits.find((f) => f.sizeLabel === size) ?? fits[0]!;
+  const [picked, setPicked] = useState<string | null>(null);
+  const size = model && (picked ?? defaultSize(model, garment, preference));
+  const yours = model && yourSize(garmentOdds(model, garment, preference));
+  const answer = useRef<ViewInstance>(null);
 
   return (
     <ItemFrame
@@ -155,25 +163,61 @@ function GarmentItem({ garment, model, preference, units, saved, onToggleSave, o
           <GarmentIcon garment={garment} />
         </View>
       }
-      tag={yours !== null ? <HangTag size={size} note={sizeTagNote(size, yours)} scale="item" style={styles.tag} /> : null}
+      tag={size && yours ? <HangTag size={size} note={sizeTagNote(size, yours)} scale="item" style={styles.tag} /> : null}
       saved={saved}
-      onToggleSave={() => onToggleSave(size)}
+      onToggleSave={() => onToggleSave(size ?? '')}
       onBack={onBack}
       garmentPanel
       footer={
         // A garment's fit is long: the main action stays in reach while it scrolls.
-        <View style={[styles.footer, { paddingBottom: 14 + insets.bottom }]}>
-          <Button title={tryInFittingRoom(fit.sizeLabel)} onPress={() => onTryOn(garment, fit.sizeLabel)} stretch />
-        </View>
+        size && (
+          <View style={[styles.footer, { paddingBottom: 14 + insets.bottom }]}>
+            <Button title={tryInFittingRoom(size)} onPress={() => onTryOn(garment, size)} stretch />
+          </View>
+        )
       }>
-      <SizeTabs sizes={fits.map((f) => f.sizeLabel)} selected={fit.sizeLabel} soldOut={[]} onSelect={setSize} />
-      <FitReadout garment={garment} fit={fit} units={units} odds={odds} preference={preference} hint={hint} showOdds={showOdds} onEditBody={onEditBody} />
+      <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} answer={answer} />
+      {model && size && (
+        <View ref={answer} style={styles.sizes}>
+          <GarmentSizes garment={garment} model={model} preference={preference} units={units} size={size} onSelect={setPicked} onEditBody={onEditBody} showOdds={showOdds} />
+        </View>
+      )}
+    </ItemFrame>
+  );
+}
+
+type GarmentSizesProps = Pick<ItemProps, 'preference' | 'units' | 'onEditBody' | 'showOdds'> & {
+  garment: Garment;
+  model: BodyModel;
+  size: string;
+  onSelect: (size: string) => void;
+};
+
+/** A garment's sizes, and the whole fit of the picked one. */
+function GarmentSizes({ garment, model, preference, units, size, onSelect, onEditBody, showOdds }: GarmentSizesProps) {
+  const fits = useMemo(() => fitAllSizes(model, garment), [model, garment]);
+  const odds = useMemo(() => garmentOdds(model, garment, preference), [model, garment, preference]);
+  const hint = useMemo(() => measurementHint(model, garment, preference, { current: odds.recommended }), [model, garment, preference, odds]);
+
+  return (
+    <>
+      <SizeTabs sizes={fits.map((f) => f.sizeLabel)} selected={size} soldOut={[]} onSelect={onSelect} />
+      <FitReadout
+        garment={garment}
+        fit={fits.find((f) => f.sizeLabel === size)!}
+        units={units}
+        odds={odds}
+        preference={preference}
+        hint={hint}
+        showOdds={showOdds}
+        onEditBody={onEditBody}
+      />
       {showOdds && (
         <ThemedText variant="small" tone="muted">
           {`Chances come from ${odds.samples} tries with your measurements, the garment’s and your taste each nudged within how sure we are of them.`}
         </ThemedText>
       )}
-    </ItemFrame>
+    </>
   );
 }
 
@@ -197,9 +241,16 @@ interface ItemFrameProps {
 /** What every item page shares: the photo with Back and Save on it, then the piece's name over its sizes. */
 function ItemFrame({ brand, name, price, photo, tag, saved, onToggleSave, onBack, garmentPanel = false, footer, children }: ItemFrameProps) {
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ScrollViewInstance>(null);
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingBottom: footer ? spacing.lg : spacing.xl + insets.bottom }}>
+    <KeypadHost scroll={scroll}>
+      <ScrollView
+        ref={scroll}
+        style={styles.screen}
+        contentContainerStyle={{ paddingBottom: footer ? spacing.lg : spacing.xl + insets.bottom }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets>
         <View style={[styles.photo, garmentPanel && styles.panel, { height: PHOTO_HEIGHT + insets.top }]}>
           {photo}
           <RoundIcon label="Back" onPress={onBack} style={[styles.back, { top: insets.top + 8 }]}>
@@ -226,7 +277,7 @@ function ItemFrame({ brand, name, price, photo, tag, saved, onToggleSave, onBack
         </View>
       </ScrollView>
       {footer}
-    </View>
+    </KeypadHost>
   );
 }
 
@@ -271,6 +322,7 @@ const styles = StyleSheet.create({
   brand: { fontFamily: fonts.text, fontSize: 14, lineHeight: 20, color: colors.muted },
   num: { fontVariant: ['tabular-nums'] },
   name: { marginTop: 4, fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.ink },
+  sizes: { gap: 20 },
   shop: { gap: 10 },
   also: { gap: 12, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.line },
   alsoTitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
