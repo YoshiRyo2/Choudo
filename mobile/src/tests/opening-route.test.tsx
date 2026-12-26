@@ -133,6 +133,41 @@ describe('no sizes yet', () => {
   });
 });
 
+describe('a link opened while the app is running', () => {
+  test.each(['/', '/body', '/check', '/item/gildan-5000', '/folder/x', '/fitting-room', '/fit-details?garmentId=gildan-5000', '/fit-reference'])(
+    'no sizes, %s: the first look she was on, with what she typed, and nothing under it',
+    async (url) => {
+      await open('/');
+      await enter('Bust, centimetres');
+      await act(() => fireEvent.changeText(field('Bust, centimetres'), '8'));
+      await act(() => router.navigate(url as '/'));
+      expect(screen).toHavePathname('/your-size');
+      expect(rootRoutes()).toEqual(['(tabs)']);
+      expect(title(FIRST)).toBeTruthy();
+      expect(text('Bust, centimetres')).toBe('8');
+    },
+  );
+
+  test('no sizes, with the height page open: back to the first look', async () => {
+    await open('/');
+    await press('Use height and weight');
+    await act(() => router.navigate('/fitting-room'));
+    expect(screen).toHavePathname('/your-size');
+    expect(rootRoutes()).toEqual(['(tabs)']);
+  });
+
+  test.each([
+    ['/', '/discover'],
+    ['/body', '/your-size'],
+  ])('with sizes, %s: %s, in the tabs already there', async (url, page) => {
+    store(HERS);
+    await open('/closet');
+    await act(() => router.navigate(url as '/'));
+    expect(screen).toHavePathname(page);
+    expect(rootRoutes()).toEqual(['(tabs)']);
+  });
+});
+
 describe('with sizes, `/` opens', () => {
   test.each([
     ['women’s', HERS],

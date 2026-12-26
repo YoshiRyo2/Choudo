@@ -21,7 +21,7 @@ export interface FitReferenceScreenProps {
   onDone: (anchor: Anchor | null, style: FitStyle | null) => void;
   /** Leave without changing anything. */
   onSkip: () => void;
-  /** "Skip for now" the first time, "Cancel" from Edit body. */
+  /** The button that leaves without changing anything. */
   skipLabel: string;
 }
 

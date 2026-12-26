@@ -19,7 +19,7 @@ export interface FitAnswerDetails {
   hasFitReference: boolean;
   /** The bust came from a bra size, not from height and weight. */
   bustFromBra?: boolean;
-  /** "Add your measurement" opens Edit body. */
+  /** "Add your measurement" opens Your size. */
   onEditBody: () => void;
 }
 

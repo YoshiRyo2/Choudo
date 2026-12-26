@@ -95,7 +95,7 @@ export function ResultCard({ fetched, model, record, onRecordChange, preference,
                 <Pressable
                   key={c.code}
                   accessibilityRole="radio"
-                  accessibilityLabel={colourLabel(c.name)}
+                  accessibilityLabel={`${CHECK_TEXT.colour}: ${colourLabel(c.name)}`}
                   accessibilityState={{ selected, checked: selected }}
                   testID={`colour-${c.code}`}
                   onPress={() => onColor(c.code)}

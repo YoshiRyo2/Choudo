@@ -432,7 +432,7 @@ export const FIT_STYLE_TEXT: Record<FitStyle, { label: string; hint: string }> =
   oversized: { label: 'Oversized', hint: 'Big and boxy, on purpose' },
 };
 
-/** One line on the fit reference, for Edit body. */
+/** One line on the fit reference, for the foot of the height page and the men's form. */
 export function fitReferenceLine(
   anchor: Anchor | null,
   style: FitStyle | null,
@@ -808,7 +808,7 @@ export function reliabilityText(r: Reliability, bodyType: BodyType = 'mens', opt
 }
 
 /**
- * The action after a line about an estimated body number, which opens Edit body; null otherwise,
+ * The action after a line about an estimated body number, which opens Your size; null otherwise,
  * and when that number is already worked out from what she measured.
  */
 export function reliabilityAction(r: Reliability): string | null {

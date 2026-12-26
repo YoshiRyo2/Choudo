@@ -1,7 +1,7 @@
 /**
  * The saved record as a form's text, and typed text back into the record one field at a time, so
  * a field nobody touched keeps its exact number. For the forms where any detail may be missing
- * (the website's height page and men's form). Pure.
+ * (the height page and the men's form, on the website and the phone). Pure.
  */
 
 import { parseBraSize, type BodyOverrides } from '../../domain/body';

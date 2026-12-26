@@ -1,6 +1,7 @@
-import { Redirect } from 'expo-router';
 import { createContext, use, useState, type ReactElement, type ReactNode } from 'react';
 import { hasSizes } from '@choudo/core/ui-logic/screens/yourSize';
+
+import { ToTab } from '@/components/to-tab';
 
 import { useRecord } from './use-record';
 
@@ -19,5 +20,5 @@ export const useStarted = (): boolean => use(StartedContext);
 
 /** What a screen draws instead of itself before there are sizes: the way to Your size. Null once there are. */
 export function useWayIn(): ReactElement | null {
-  return useStarted() ? null : <Redirect href="/your-size" />;
+  return useStarted() ? null : <ToTab href="/your-size" />;
 }

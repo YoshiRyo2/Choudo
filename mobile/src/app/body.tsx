@@ -1,6 +1,6 @@
-import { Redirect } from 'expo-router';
+import { ToTab } from '@/components/to-tab';
 
 /** The address of the form the app used to open on. */
 export default function BodyRoute() {
-  return <Redirect href="/your-size" />;
+  return <ToTab href="/your-size" />;
 }
