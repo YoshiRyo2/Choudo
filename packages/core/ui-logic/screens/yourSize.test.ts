@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { inchesToCm, PIECE_KINDS, type BodyMeasure, type BrandKey, type PieceKind } from '../../domain/links';
 import { missingNeed, SHOP_ORDER, shopBody, type BodyRecord, type WornFit, type WornSize } from '../../domain/sizes';
 import {
+  announcement,
   askMissing,
   canSize,
+  columns,
   FIRST_VIEW,
   girthField,
   hasSizes,
@@ -447,5 +449,20 @@ describe('her three numbers', () => {
     const typed: BodyRecord = { ...wearing(ED_TOP), ...inches({ bust: 34 }) };
     expect(girthField('bust', shopBody(typed), 'imperial').estimate).toBeNull();
     expect(girthField('bust', shopBody({ ...typed, overrides: {} }), 'imperial').estimate).toBe('35');
+  });
+});
+
+describe('what the website and the phone both say', () => {
+  const at = (kind: PieceKind, more: Partial<YourSizeView> = {}): YourSizeView => ({ kind, open: null, ask: null, ...more });
+
+  it('sizes sit in whole rows', () => {
+    expect([5, 8, 11].map(columns)).toEqual([5, 4, 6]);
+  });
+
+  it('after a change: every shop’s size, or what the kind on show still needs', () => {
+    expect(announcement(at('top'), NOTHING, 'imperial')).toBe('');
+    expect(announcement(at('top'), BUST, 'imperial')).toBe('Tops: Edikted M, Princess Polly US 4, Alo Yoga S, White Fox S, Oh Polly S, Meshki S.');
+    expect(announcement(at('dress'), BUST, 'imperial')).toBe('Dresses need your waist or hips too.');
+    expect(announcement(at('top', { open: 'alo' }), BUST, 'imperial')).toBe('');
   });
 });

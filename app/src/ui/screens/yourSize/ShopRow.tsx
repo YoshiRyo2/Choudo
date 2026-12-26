@@ -1,17 +1,8 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import type { PieceKind } from '@choudo/core/domain/links';
 import type { WornFit } from '@choudo/core/domain/sizes';
-import type { ShopRowText } from '@choudo/core/ui-logic/screens/yourSize';
+import { columns, FITS, type ShopRowText } from '@choudo/core/ui-logic/screens/yourSize';
 import { clickedByPointer, refocus } from '../../focus';
-
-const FITS: readonly { fit: WornFit; label: string }[] = [
-  { fit: 'right', label: 'Just right' },
-  { fit: 'tight', label: 'A bit tight' },
-  { fit: 'loose', label: 'A bit loose' },
-];
-
-/** Whole rows of sizes, each at least 44 px wide on a phone. */
-export const columns = (sizes: number): number => (sizes <= 5 ? 5 : sizes <= 8 ? 4 : 6);
 
 interface ShopRowProps {
   row: ShopRowText;

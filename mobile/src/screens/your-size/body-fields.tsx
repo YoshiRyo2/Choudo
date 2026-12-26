@@ -1,5 +1,5 @@
 import { Children, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ALL_FIELDS } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
 import type { OverrideField } from '@choudo/core/ui-logic/screens/bodyForm';
 import { overrideLabel } from '@choudo/core/ui-logic/screens/bodyText';
@@ -11,11 +11,8 @@ import type { KeypadStep } from '@/components/keypad';
 import { LineField } from '@/components/line-field';
 import { Segmented } from '@/components/segmented';
 import type { BodyFormState, FieldId } from '@/hooks/use-body-form';
+import { useStacked } from '@/hooks/use-stacked';
 import { colors, fonts } from '@/theme';
-
-/** From this text size on, a third of a phone is too narrow for a number and its label. */
-const STACKED_FROM = 1.6;
-export const useStacked = () => useWindowDimensions().fontScale >= STACKED_FROM;
 
 /** Fields side by side, their lines level; one under the other with large text. */
 export function FieldRow({ children, label }: { children: ReactNode; label?: string }) {
