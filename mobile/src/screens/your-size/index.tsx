@@ -3,7 +3,6 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObj
 import {
   AccessibilityInfo,
   Keyboard,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -36,10 +35,11 @@ import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { KeypadHost } from '@/components/keypad';
 import { Wordmark } from '@/components/wordmark';
+import { useFresh } from '@/hooks/use-fresh';
 import { colors, fonts } from '@/theme';
 import { scrollOn } from '@/utils/scroll-on';
 
-import { quiet, UnitSwitch } from './body-fields';
+import { Link, pageScroll, quiet, UnitSwitch } from './body-fields';
 import { Choices } from './choice';
 import { GirthFields } from './girth-fields';
 import { Headline } from './headline';
@@ -77,10 +77,7 @@ export interface YourSizeProps {
  * (the website's YourSize). The tab stays there while she's on another, so what's told or switched there starts it afresh.
  */
 export function YourSize({ record, units, onChange, onUnitsChange, ...rest }: YourSizeProps) {
-  const [known, setKnown] = useState({ round: 0, record: JSON.stringify(record), units });
-  if (known.record !== JSON.stringify(record) || known.units !== units) {
-    setKnown({ round: known.round + 1, record: JSON.stringify(record), units });
-  }
+  const fresh = useFresh(record, units);
   // One tap can both save a typed number and pick a size: each must see the other's change.
   const latest = useRef(record);
   latest.current = record;
@@ -88,27 +85,20 @@ export function YourSize({ record, units, onChange, onUnitsChange, ...rest }: Yo
 
   return (
     <KeypadHost scroll={scroll}>
-      <ScrollView
-        ref={scroll}
-        style={styles.screen}
-        contentContainerStyle={styles.content}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets>
+      <ScrollView ref={scroll} {...pageScroll}>
         <Page
-          key={known.round}
+          key={fresh.key}
           record={record}
           latest={latest}
           scroll={scroll}
           units={units}
           onChange={(next) => {
             latest.current = next;
-            setKnown((k) => ({ ...k, record: JSON.stringify(next) }));
+            fresh.mine({ record: next });
             onChange(next);
           }}
           onUnitsChange={(next) => {
-            setKnown((k) => ({ ...k, units: next }));
+            fresh.mine({ units: next });
             onUnitsChange(next);
           }}
           {...rest}
@@ -260,17 +250,7 @@ function Page({ ref, record, latest, scroll, units, onChange, onUnitsChange, las
   );
 }
 
-export function Link({ title, onPress }: { title: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [quiet.target, styles.link, pressed && styles.pressed]}>
-      <Text style={quiet.link}>{title}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
   title: { marginTop: 28 },
   titleCompact: { marginTop: 8 },
   fields: { marginTop: 20 },
@@ -284,6 +264,4 @@ const styles = StyleSheet.create({
   trust: { marginTop: 16, marginBottom: 4, fontFamily: fonts.text, fontSize: 14, lineHeight: 20, color: colors.muted },
   confidence: { fontFamily: fonts.textBold },
   more: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16 },
-  link: { alignSelf: 'flex-start' },
-  pressed: { opacity: 0.6 },
 });

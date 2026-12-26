@@ -14,7 +14,7 @@ export function Headline({ children }: { children: string }) {
       // No word alone on the second line: "Your size, / shop by shop."
       lineBreakStrategyIOS="push-out"
       style={[styles.headline, { minHeight: LINE * 2 * fontScale }]}>
-      {children.replace('Your size, ', 'Your size,\n')}
+      {children.replace(/^(Your size|Add height), /, '$1,\n')}
     </Text>
   );
 }

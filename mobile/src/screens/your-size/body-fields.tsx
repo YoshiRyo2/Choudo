@@ -1,5 +1,5 @@
 import { Children, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ALL_FIELDS } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
 import type { OverrideField } from '@choudo/core/ui-logic/screens/bodyForm';
 import { overrideLabel } from '@choudo/core/ui-logic/screens/bodyText';
@@ -135,7 +135,6 @@ export function Measurement({ state, field, next }: MeasurementProps) {
   );
 }
 
-/** Two cells of a FieldRow: the size, and whose cup letters it's in. */
 export function BraSize({ state }: { state: BodyFormState }) {
   const { form, shown } = state;
   return (
@@ -152,19 +151,29 @@ export function BraSize({ state }: { state: BodyFormState }) {
   );
 }
 
+/** Whose cup letters her bra size is in: they part after D. */
 export function CupLetters({ state }: { state: BodyFormState }) {
   return (
-    <Segmented
-      label="Cup letters"
-      value={state.form.braSystem}
-      options={[
-        { value: 'us', label: 'US' },
-        { value: 'uk', label: 'UK' },
-      ]}
-      onChange={(braSystem) => state.edit('braSize', { braSystem }, state.form.braSize.trim() === '')}
-    />
+    <View style={styles.cup}>
+      <Text style={styles.cupLabel} accessibilityElementsHidden importantForAccessibility="no">
+        Cup letters
+      </Text>
+      <Segmented
+        label="Cup letters"
+        hideLabel
+        value={state.form.braSystem}
+        options={[
+          { value: 'us', label: 'US' },
+          { value: 'uk', label: 'UK' },
+        ]}
+        onChange={(braSystem) => state.edit('braSize', { braSystem }, state.form.braSize.trim() === '')}
+      />
+    </View>
   );
 }
+
+/** What the inseam is: her trousers' own, the usual guess, is a different number. */
+export const INSEAM_HINT = 'Inseam is from crotch to floor, no shoes.';
 
 /** One line under the fields: what's wrong, or else what's given. */
 export function FieldsNote({ state, problem, children }: { state: BodyFormState; problem?: string; children: ReactNode }) {
@@ -196,6 +205,20 @@ export function UnitSwitch({ units, onChange }: { units: UnitSystem; onChange: (
   );
 }
 
+const page = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 32 },
+});
+/** How Your size and its two pages scroll: a tap works with the pad up, and a drag puts it away. */
+export const pageScroll = {
+  style: page.screen,
+  contentContainerStyle: page.content,
+  contentInsetAdjustmentBehavior: 'automatic',
+  keyboardShouldPersistTaps: 'handled',
+  keyboardDismissMode: 'on-drag',
+  automaticallyAdjustKeyboardInsets: true,
+} as const;
+
 /** Quiet lines and links on Your size and its two pages. */
 export const quiet = StyleSheet.create({
   note: { fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },
@@ -203,7 +226,20 @@ export const quiet = StyleSheet.create({
   target: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
 });
 
+export function Link({ title, onPress }: { title: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [quiet.target, styles.link, pressed && styles.pressed]}>
+      <Text style={quiet.link}>{title}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  link: { alignSelf: 'flex-start' },
+  pressed: { opacity: 0.6 },
+  // Level with the fields beside it.
+  cup: { gap: 9, paddingBottom: 9 },
+  cupLabel: { fontFamily: fonts.textSemiBold, fontSize: 14, lineHeight: 19, color: colors.muted },
   row: { flexDirection: 'row', gap: 20 },
   cell: { flex: 1, minWidth: 0, justifyContent: 'flex-end' },
   stack: { gap: 16 },
