@@ -14,6 +14,7 @@ import {
   tapKind,
   tapShop,
   tapSize,
+  withGirth,
   type YourSizeView,
 } from '@choudo/core/ui-logic/screens/yourSize';
 import { sizeTrust } from '@choudo/core/ui-logic/sizeTrust';
@@ -40,14 +41,6 @@ interface YourSizeProps {
 }
 
 const KINDS: readonly PieceKind[] = ['top', 'bottoms', 'dress'];
-
-/** The record with one measurement typed (cm), or emptied. */
-function withGirth(record: BodyRecord, key: GirthKey, cm: number | undefined): BodyRecord {
-  const { overrides, ...rest } = record;
-  const { [key]: _, ...others } = overrides ?? {};
-  const next = cm === undefined ? others : { ...others, [key]: cm };
-  return Object.keys(next).length > 0 ? { ...rest, overrides: next } : rest;
-}
 
 /** Your size: her bust, waist and hips, and her size at every shop. Either fills in the other. Women's clothes only. */
 export function YourSize({ record, units, onChange, onUnitsChange, lastKind, onKind, onHeight, onAbout }: YourSizeProps) {

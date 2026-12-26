@@ -17,6 +17,7 @@ import {
   tapKind,
   tapShop,
   tapSize,
+  withGirth,
   type YourSizeView,
 } from './yourSize';
 
@@ -457,6 +458,14 @@ describe('what the website and the phone both say', () => {
 
   it('sizes sit in whole rows', () => {
     expect([5, 8, 11].map(columns)).toEqual([5, 4, 6]);
+  });
+
+  it('one measurement typed or emptied leaves the rest as it is', () => {
+    const bra = { band: 34, cup: 'C', system: 'us' } as const;
+    const her = womens({ heightCm: 165, overrides: { braSize: bra, waistCm: 71 } });
+    expect(withGirth(her, 'chestCm', 88)).toEqual({ ...her, overrides: { braSize: bra, waistCm: 71, chestCm: 88 } });
+    expect(withGirth(her, 'waistCm', undefined)).toEqual({ ...her, overrides: { braSize: bra } });
+    expect(withGirth(womens({ overrides: { waistCm: 71 } }), 'waistCm', undefined)).toEqual(womens());
   });
 
   it('after a change: every shop’s size, or what the kind on show still needs', () => {

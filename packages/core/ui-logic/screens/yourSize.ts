@@ -113,6 +113,14 @@ export function measured(view: YourSizeView, before: ShopBody, after: ShopBody):
 }
 
 export const KIND_LABEL: Record<PieceKind, string> = { top: 'Tops', bottoms: 'Bottoms', dress: 'Dresses' };
+/** The record with one measurement typed (cm), or emptied. */
+export function withGirth(record: BodyRecord, key: 'chestCm' | 'waistCm' | 'hipsCm', cm: number | undefined): BodyRecord {
+  const { overrides, ...rest } = record;
+  const { [key]: _, ...others } = overrides ?? {};
+  const next = cm === undefined ? others : { ...others, [key]: cm };
+  return Object.keys(next).length > 0 ? { ...rest, overrides: next } : rest;
+}
+
 const NEEDS: Record<PieceKind, string> = { top: 'Tops need', bottoms: 'Bottoms need', dress: 'Dresses need' };
 const NEED_WORDS: Record<Need, string> = { bust: 'bust', 'waist-or-hips': 'waist or hips' };
 

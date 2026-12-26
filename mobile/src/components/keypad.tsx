@@ -4,6 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 
 import { useHold, type WhenUp } from '@/hooks/typing';
 import { colors, fonts } from '@/theme';
+import { scrollOn } from '@/utils/scroll-on';
 
 /** What the bar over the number pad does for the field she's in. */
 export interface KeypadStep {
@@ -57,10 +58,7 @@ export function KeypadHost({ children, scroll }: { children: ReactNode; scroll?:
     const top = padTop.current - BAR - CLEAR;
     TextInput.State?.currentlyFocusedInput()?.measureInWindow((_x, y, _width, h) => {
       const covered = y + h - top;
-      if (covered <= 0) return;
-      view.getNativeScrollRef()?.measureInWindow((_left, frame) =>
-        view.getInnerViewRef()?.measureInWindow((_innerLeft, content) => view.scrollTo({ y: frame - content + covered, animated: !reduceMotion })),
-      );
+      if (covered > 0) scrollOn(view, covered, !reduceMotion);
     });
   }
 

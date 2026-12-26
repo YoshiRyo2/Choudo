@@ -3,7 +3,7 @@ import { Keyboard, StyleSheet, Text, View, type TextInstance, type ViewInstance 
 import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
 import { missingNeed, shopBody, tellSize, type BodyRecord, type Need } from '@choudo/core/domain/sizes';
 import { withField } from '@choudo/core/ui-logic/screens/recordForm';
-import { askMissing, type MissingAsk } from '@choudo/core/ui-logic/screens/yourSize';
+import { askMissing, withGirth, type MissingAsk } from '@choudo/core/ui-logic/screens/yourSize';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { useBodyForm } from '@/hooks/use-body-form';
@@ -136,8 +136,7 @@ function Question({ heading, asked, record, units, onChange, onFocus, onLeft, on
     // What was wrong in the old unit stays as typed, and counts now if it's right in the new one.
     const { draft, wrong } = state.switchTo(units);
     for (const field of fields) {
-      const cm = draft.overrides?.[`${field}Cm`];
-      if (errors[field] && !wrong[field]) save({ ...latest.current, overrides: { ...latest.current.overrides, [`${field}Cm`]: cm } });
+      if (errors[field] && !wrong[field]) save(withGirth(latest.current, `${field}Cm`, draft.overrides?.[`${field}Cm`]));
     }
     if (inField.current) Keyboard.dismiss();
     inField.current = null;
