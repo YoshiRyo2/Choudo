@@ -1,6 +1,6 @@
 # Choudo's opening on the iPhone
 
-Date: 26 Dec 2026. Status: waiting for Ryo's approval. Nothing is built.
+Date: 26 Dec 2026. Status: approved by Ryo, 26 Dec 2026. Nothing is built yet.
 
 This is step 5 of the website's design (`2026-12-24-opening-design.md`, "the opening" below), which is on `main`. That
 document still sets the words, the sizes shown, how sure they are and the saving rules. This one says only what the phone
