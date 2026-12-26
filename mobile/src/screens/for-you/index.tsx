@@ -1,20 +1,22 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import type { BodyInput, BodyModel, BodyType } from '@choudo/core/domain/body';
+import type { BodyModel, BodyType } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { catalogueFor, type CatalogueScope, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import type { ShopBody } from '@choudo/core/domain/sizes';
+import { modelNeeds, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
 import { sizeToFind } from '@choudo/core/ui-logic/brandText';
 import { catalogueToggle, endOfMatchingFeedText } from '@choudo/core/ui-logic/catalogueText';
-import { sizedForText } from '@choudo/core/ui-logic/feedCard';
+import { sizedFromText } from '@choudo/core/ui-logic/feedCard';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
 import { brandProductsFor, buildFeed, categoryOf, mixFeed, outOfSizeLast } from '@choudo/core/ui-logic/state/feed';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
+import { AskHeight } from '@/components/ask-height';
 import { Button } from '@/components/button';
+import { KeypadHost } from '@/components/keypad';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
@@ -29,10 +31,13 @@ export interface ForYouProps {
   /** Show garments for the body type's sizing (plus unisex), or all of them. */
   catalogue: CatalogueScope;
   onCatalogueChange: (scope: CatalogueScope) => void;
-  model: BodyModel;
+  /** What the garments are fitted to; null until there's a height, which is asked for over them. */
+  model: BodyModel | null;
   /** What a brand's chart goes by. */
   shop: ShopBody;
-  body: BodyInput;
+  /** Everything she gave, for the line that says what the sizes rest on. */
+  record: BodyRecord;
+  onRecordChange: (record: BodyRecord) => void;
   preference: PreferenceSpec;
   units: UnitSystem;
   closet: Closet;
@@ -98,7 +103,8 @@ export function ForYou({
   onCatalogueChange,
   model,
   shop,
-  body,
+  record,
+  onRecordChange,
   preference,
   units,
   closet,
@@ -112,11 +118,14 @@ export function ForYou({
   active = true,
 }: ForYouProps) {
   const insets = useSafeAreaInsets();
+  const { bodyType } = record;
+  const scroll = useRef<ScrollViewInstance>(null);
+  const pieces = useRef<ViewInstance>(null);
   const build = (): Feed => ({
     key: feedKey,
     catalogue,
-    bodyType: body.bodyType,
-    items: buildForYouFeed(garments, brandProducts, body.bodyType, catalogue, closet, shop),
+    bodyType,
+    items: buildForYouFeed(garments, brandProducts, bodyType, catalogue, closet, shop),
   });
   // Fixed until the route asks for a new one or the scope changes, so saving never reshuffles it.
   const [feed, setFeed] = useState(build);
@@ -128,7 +137,7 @@ export function ForYou({
   const swiping = view === 'swipe';
   const [filter, setFilter] = useState<Filter>('all');
   const [count, setCount] = useState(PAGE);
-  if (feed.key !== feedKey || feed.catalogue !== catalogue || feed.bodyType !== body.bodyType) {
+  if (feed.key !== feedKey || feed.catalogue !== catalogue || feed.bodyType !== bodyType) {
     setFeed(build());
     setCount(PAGE);
   }
@@ -138,74 +147,85 @@ export function ForYou({
   const matching = current === 'all' ? feed.items : feed.items.filter((item) => categoryOf(item) === current);
   const shown = matching.slice(0, count);
   const likedCount = shownLikes(closet.liked, [...garments, ...brandProducts]).length;
-  const scope = catalogueToggle(body.bodyType, catalogue);
+  const scope = catalogueToggle(bodyType, catalogue);
   const end = (
-    <EndOfFeed bodyType={body.bodyType} catalogue={catalogue} likedCount={likedCount} onShowAll={() => onCatalogueChange('all')} onOpenSaved={onOpenSaved} />
+    <EndOfFeed bodyType={bodyType} catalogue={catalogue} likedCount={likedCount} onShowAll={() => onCatalogueChange('all')} onOpenSaved={onOpenSaved} />
   );
 
   return (
-    <ScrollView
-      testID="for-you-scroll"
-      onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
-      style={styles.screen}
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }}>
-      <View testID="for-you-head" style={styles.head} onLayout={(e) => setHeadHeight(e.nativeEvent.layout.height)}>
-        <View style={styles.bar}>
-          {/* The page's name for VoiceOver; the wordmark is what shows. */}
-          <View accessible accessibilityRole="header" accessibilityLabel="For you">
-            <Wordmark />
-          </View>
-          <Pressable accessibilityRole="button" onPress={onOpenYourSize} style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
-            <Text style={styles.sizedFor}>{sizedForText(body, units)}</Text>
-            <Icon d="M4 20h4L19 9l-4-4L4 16z" size={14} color={colors.muted} />
-          </Pressable>
-        </View>
-        {/* In Swipe the header stays compact, so the card and its buttons fit on one screen. */}
-        {!swiping && (
-          <Pressable accessibilityRole="button" onPress={onOpenCheck} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-            <Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" size={18} color={colors.ink} />
-            <Text style={styles.linkText}>Paste a link you found on TikTok or IG</Text>
-          </Pressable>
-        )}
-        <Segmented label="View" hideLabel value={view} options={VIEWS} onChange={setView} style={styles.view} />
-        <Segmented
-          label="Filter"
-          hideLabel
-          value={current}
-          options={[...filters]}
-          onChange={(next) => {
-            setFilter(next);
-            setCount(PAGE);
-          }}
-        />
-        {!swiping && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={scope.accessibleName}
-            onPress={() => onCatalogueChange(scope.next)}
-            style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
-            <Text style={styles.scope}>
-              Show: <Text style={styles.scopeValue}>{scope.label}</Text>
-            </Text>
-          </Pressable>
-        )}
-      </View>
-
-      {swiping ? (
-        <Deck items={matching} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} end={end} active={active} room={room} />
-      ) : (
-        <>
-          <Grid items={shown} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
-          {shown.length < matching.length ? (
-            <View style={styles.more}>
-              <Button title="Show more" variant="outline" onPress={() => setCount(count + PAGE)} />
+    <KeypadHost scroll={scroll}>
+      <ScrollView
+        ref={scroll}
+        testID="for-you-scroll"
+        onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
+        style={styles.screen}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }}>
+        <View testID="for-you-head" style={styles.head} onLayout={(e) => setHeadHeight(e.nativeEvent.layout.height)}>
+          <View style={styles.bar}>
+            {/* The page's name for VoiceOver; the wordmark is what shows. */}
+            <View accessible accessibilityRole="header" accessibilityLabel="For you">
+              <Wordmark />
             </View>
-          ) : (
-            current === 'all' && end
+            <Pressable accessibilityRole="button" onPress={onOpenYourSize} style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
+              <Text style={styles.sizedFor}>{sizedFromText(shop, record, units)}</Text>
+              <Icon d="M4 20h4L19 9l-4-4L4 16z" size={14} color={colors.muted} />
+            </Pressable>
+          </View>
+          {/* In Swipe the header stays compact, so the card and its buttons fit on one screen. */}
+          {!swiping && (
+            <Pressable accessibilityRole="button" onPress={onOpenCheck} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+              <Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" size={18} color={colors.ink} />
+              <Text style={styles.linkText}>Paste a link you found on TikTok or IG</Text>
+            </Pressable>
           )}
-        </>
-      )}
-    </ScrollView>
+          <Segmented label="View" hideLabel value={view} options={VIEWS} onChange={setView} style={styles.view} />
+          <Segmented
+            label="Filter"
+            hideLabel
+            value={current}
+            options={[...filters]}
+            onChange={(next) => {
+              setFilter(next);
+              setCount(PAGE);
+            }}
+          />
+          {!swiping && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={scope.accessibleName}
+              onPress={() => onCatalogueChange(scope.next)}
+              style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
+              <Text style={styles.scope}>
+                Show: <Text style={styles.scopeValue}>{scope.label}</Text>
+              </Text>
+            </Pressable>
+          )}
+        </View>
+
+        {feed.items.some((item) => !('chartKey' in item)) && (
+          <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} answer={pieces} style={styles.ask} />
+        )}
+        <View ref={pieces}>
+          {swiping ? (
+            <Deck items={matching} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} end={end} active={active} room={room} />
+          ) : (
+            <>
+              <Grid items={shown} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
+              {shown.length < matching.length ? (
+                <View style={styles.more}>
+                  <Button title="Show more" variant="outline" onPress={() => setCount(count + PAGE)} />
+                </View>
+              ) : (
+                current === 'all' && end
+              )}
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </KeypadHost>
   );
 }
 
@@ -272,6 +292,7 @@ const styles = StyleSheet.create({
   scope: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: colors.muted },
   scopeValue: { color: colors.ink, textDecorationLine: 'underline' },
   pressed: { opacity: 0.7 },
+  ask: { paddingTop: 8, paddingBottom: 20, paddingHorizontal: GRID_EDGE + 8 },
   more: { alignItems: 'center', marginTop: spacing.lg },
   view: { marginBottom: 6 },
   end: { alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },

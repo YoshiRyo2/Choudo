@@ -58,9 +58,9 @@ test('a store build (flag off, no Test mode): For you holds the catalogue garmen
   expect(screen.queryByRole('button', { name: /^(Edikted|Princess Polly) / })).toBeNull();
 });
 
-test('"Sized for …" opens Your size; the link row opens Check a link', async () => {
+test('"Sized from …" opens Your size; the link row opens Check a link', async () => {
   await open();
-  await press(/^Sized for /);
+  await press(/^Sized from /);
   expect(screen).toHavePathname('/your-size');
   await act(() => router.navigate('/discover'));
   await press('Paste a link you found on TikTok or IG');

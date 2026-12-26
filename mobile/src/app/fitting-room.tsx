@@ -1,4 +1,4 @@
-import { Redirect, router, useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useContext } from 'react';
 
 import { Button } from '@/components/button';
@@ -29,13 +29,12 @@ export default function FittingRoomRoute() {
   const [testMode] = useTestMode();
   const [fitTests, setFitTests] = useFitTests();
   const { anchor } = useFitReference();
-  // No body yet (a cold start into it): the gate in the tabs sends a first run to Your size.
-  const { body, model } = wardrobe;
-  if (!body || !model) return <Redirect href="/" />;
   return (
     <FittingRoom
-      body={body}
-      model={model}
+      body={wardrobe.body}
+      model={wardrobe.model}
+      record={wardrobe.record}
+      onRecordChange={wardrobe.setRecord}
       preference={wardrobe.preference}
       units={wardrobe.units}
       onUnitsChange={wardrobe.setUnits}

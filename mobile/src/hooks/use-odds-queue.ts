@@ -5,7 +5,7 @@ import type { Garment } from '@choudo/core/domain/garments';
 import { cachedOdds, garmentOdds } from '@choudo/core/ui-logic/state/odds';
 
 interface Found {
-  model: BodyModel;
+  model: BodyModel | null;
   preference: PreferenceSpec;
   under: UnderLayer | undefined;
   odds: Map<string, GarmentOdds>;
@@ -54,10 +54,10 @@ export function workOutOdds(
  * phone): the Closet's tiles. Odds already in the cache show straight away. (To work odds out
  * ahead without showing them, use usePrefetchOdds: it never re-renders.)
  * Starts over (dropping what was queued) when the list, the body, the preference or `under`
- * changes. While `active` is false it works nothing out, so it never slows another tab down.
+ * changes. Without a model, or while `active` is false, it works nothing out, so it never slows another tab down.
  */
 export function useOddsQueue(
-  model: BodyModel,
+  model: BodyModel | null,
   preference: PreferenceSpec,
   garments: readonly Garment[],
   { active = true, under }: OddsQueueOptions = {},
@@ -68,7 +68,7 @@ export function useOddsQueue(
 
   useEffect(() => {
     setFound((f) => (same(f) ? f : { model, preference, under, odds: new Map() }));
-    if (!active) return;
+    if (!active || !model) return;
     return workOutOdds(model, preference, garments, under, (garment, odds) =>
       setFound((f) => (same(f) ? { ...f, odds: new Map(f.odds).set(garment.id, odds) } : f)),
     );
@@ -78,6 +78,7 @@ export function useOddsQueue(
   return useMemo(() => {
     const current = same(found) ? found.odds : undefined;
     const out = new Map<string, GarmentOdds>();
+    if (!model) return out;
     for (const g of garments) {
       const odds = current?.get(g.id) ?? cachedOdds(model, g, preference, under);
       if (odds) out.set(g.id, odds);

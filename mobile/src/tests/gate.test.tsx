@@ -30,7 +30,7 @@ test('the Fitting room opens on its own, with a Back button home', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 175, weightKg: 70, bodyType: 'mens' }));
   await renderRouter(appDir, { initialUrl: '/fitting-room' });
   expect(screen).toHavePathname('/fitting-room');
-  expect(screen.getByRole('button', { name: 'Edit body' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Your size' })).toBeTruthy();
   expect(within(screen.getByTestId('stage')).getByLabelText(/^Mannequin, 175 cm tall/)).toBeTruthy();
   // A cold start straight into it: nothing to go back to, so Back goes home (For you in development).
   await fireEvent.press(backButton());
@@ -43,10 +43,10 @@ test('a corrupt stored body is treated as none', async () => {
   expect(screen).toHavePathname('/body');
 });
 
-test('Edit body in the Fitting room opens Your size', async () => {
+test('Your size in the Fitting room opens Your size', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 175, weightKg: 70, bodyType: 'mens' }));
   await renderRouter(appDir, { initialUrl: '/fitting-room' });
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit body' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Your size' }));
   expect(screen).toHavePathname('/your-size');
 });
 

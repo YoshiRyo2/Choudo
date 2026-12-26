@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
@@ -28,7 +28,11 @@ import { Heart, Tile, TILE_GAP, TileActions, tileText, useTileWidth } from './ti
 type Filter = 'all' | GarmentCategory;
 
 export interface LikedProps {
-  model: BodyModel;
+  /** "How tall are you?", while the garments wait for it. */
+  askHeight: ReactNode;
+  /** The first piece it fills in. */
+  answer?: RefObject<ViewInstance | null>;
+  model: BodyModel | null;
   /** What a brand's chart goes by. */
   shop: ShopBody;
   preference: PreferenceSpec;
@@ -66,6 +70,8 @@ const FILTER_WORD: Record<Filter, string> = { all: 'garments', top: 'tops', bott
  * Every tile opens its item page.
  */
 export function Liked({
+  askHeight,
+  answer,
   model,
   shop,
   preference,
@@ -114,14 +120,20 @@ export function Liked({
       numColumns={2}
       contentContainerStyle={styles.list}
       columnWrapperStyle={styles.row}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
       ListHeaderComponent={
-        <Segmented
-          label="Show"
-          hideLabel
-          value={filter}
-          options={filters.map((f) => (f.value === 'all' ? { value: f.value, label: `All ${liked.length}` } : f))}
-          onChange={setFilter}
-        />
+        <View style={styles.header}>
+          {liked.some((g) => !('chartKey' in g)) && askHeight}
+          <Segmented
+            label="Show"
+            hideLabel
+            value={filter}
+            options={filters.map((f) => (f.value === 'all' ? { value: f.value, label: `All ${liked.length}` } : f))}
+            onChange={setFilter}
+          />
+        </View>
       }
       ListEmptyComponent={
         <ThemedText variant="small" tone="muted">
@@ -136,7 +148,7 @@ export function Liked({
         const size = pick?.size ?? null;
         const verdict = o && size ? verdictLine(o, size, g) : null;
         return (
-          <Tile>
+          <Tile ref={g.id === shownGarments[0]?.id ? answer : undefined}>
             <Pressable
               testID={`garment-tile-${g.id}`}
               accessibilityRole="button"
@@ -155,11 +167,13 @@ export function Liked({
                   <Text style={[tileText.verdict, { color: toneColor[verdict.tone] }]}>{verdict.headline}</Text>
                 </>
               ) : (
-                // Bars the height of the two lines, so nothing jumps when they arrive.
-                <View testID="tile-skeleton" style={styles.skeleton}>
-                  <View style={[styles.bar, { width: '70%' }]} />
-                  <View style={[styles.bar, { width: '55%' }]} />
-                </View>
+                model && (
+                  // Bars the height of the two lines, so nothing jumps when they arrive.
+                  <View testID="tile-skeleton" style={styles.skeleton}>
+                    <View style={[styles.bar, { width: '70%' }]} />
+                    <View style={[styles.bar, { width: '55%' }]} />
+                  </View>
+                )
               )}
               <GarmentBadge garment={g} />
             </Pressable>
@@ -224,6 +238,7 @@ function BrandTile({ product, shop, onOpen, onUnlike }: { product: BrandProduct;
 const styles = StyleSheet.create({
   photo: { marginBottom: 6, borderRadius: radius.s },
   list: { gap: TILE_GAP, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  header: { gap: 20 },
   row: { gap: TILE_GAP, alignItems: 'flex-start' },
   main: { alignItems: 'flex-start', gap: 2 },
   icon: { marginBottom: 6 },

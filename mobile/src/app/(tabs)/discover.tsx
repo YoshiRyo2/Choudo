@@ -1,13 +1,12 @@
-import { estimateBody } from '@choudo/core/domain/body';
-import { shopBody } from '@choudo/core/domain/sizes';
+import { bodyModel, shopBody } from '@choudo/core/domain/sizes';
 import { router, useFocusEffect, useIsFocused, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useBody } from '@/hooks/use-body';
 import { useCatalogue } from '@/hooks/use-catalogue';
 import { useCloset } from '@/hooks/use-closet';
 import { useGarments } from '@/hooks/use-garments';
 import { usePreference } from '@/hooks/use-preference';
+import { useRecord } from '@/hooks/use-record';
 import { useUnits } from '@/hooks/use-units';
 import { useBrandProducts } from '@/links/brand-feed';
 import { ForYou } from '@/screens/for-you';
@@ -15,9 +14,9 @@ import { ForYou } from '@/screens/for-you';
 /** For you: the brand products (where shown) and the catalogue's garments, each with your size on it. */
 export default function ForYouRoute() {
   // Only what For you reads (not useWardrobe: picks in the Fitting room don't concern it).
-  const [body] = useBody();
-  const model = useMemo(() => (body ? estimateBody(body) : null), [body]);
-  const shop = useMemo(() => (body ? shopBody(body) : null), [body]);
+  const [record, setRecord] = useRecord();
+  const model = useMemo(() => bodyModel(record), [record]);
+  const shop = useMemo(() => shopBody(record), [record]);
   const preference = usePreference();
   const [units] = useUnits();
   const [catalogue, setCatalogue] = useCatalogue();
@@ -61,14 +60,15 @@ export default function ForYouRoute() {
 
   // Stays mounted once opened: garments' odds are only worked out while it's on screen.
   const focused = useIsFocused();
-  if (!body || !model || !shop || feedKey === 0) return null;
+  if (feedKey === 0) return null;
   return (
     <ForYou
       catalogue={catalogue}
       onCatalogueChange={setCatalogue}
       model={model}
       shop={shop}
-      body={body}
+      record={record}
+      onRecordChange={setRecord}
       preference={preference}
       units={units}
       closet={closet}

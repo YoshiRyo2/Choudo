@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Keyboard, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { Keyboard, StyleSheet, Text, View, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import type { BodyRecord, modelNeeds } from '@choudo/core/domain/sizes';
 import { valueOf, type FormField } from '@choudo/core/ui-logic/screens/bodyFieldErrors';
 import { isHalfHeight } from '@choudo/core/ui-logic/screens/recordForm';
@@ -26,6 +26,8 @@ export interface AskHeightProps {
   answer?: RefObject<ViewInstance | null>;
   /** Hears whether the question is on show. */
   onAsking?: (asking: boolean) => void;
+  /** Room around it, only while it's on show. */
+  style?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -33,7 +35,7 @@ export interface AskHeightProps {
  * pauses, and what waits for it shows at once. The question stays while she's in it, and goes when she leaves it or
  * presses Done, unless a number in it is wrong. Its screen has a KeypadHost.
  */
-export function AskHeight({ needs, record, units, onChange, answer, onAsking }: AskHeightProps) {
+export function AskHeight({ needs, record, units, onChange, answer, onAsking, style }: AskHeightProps) {
   const { heightCm, weightKg } = record;
   /** What was asked for when she began: typing changes what's needed. */
   const [held, setHeld] = useState<Needs | null>(null);
@@ -65,6 +67,7 @@ export function AskHeight({ needs, record, units, onChange, answer, onAsking }: 
         needs={asked}
         record={record}
         units={units}
+        style={style}
         onSave={save}
         onFocus={() => setHeld(asked)}
         onLeft={() => setHeld(null)}
@@ -81,6 +84,7 @@ interface QuestionProps {
   needs: Needs;
   record: BodyRecord;
   units: UnitSystem;
+  style?: StyleProp<ViewStyle>;
   /** The numbers that changed; undefined takes one out. */
   onSave: (changed: Values) => void;
   onFocus: () => void;
@@ -89,7 +93,7 @@ interface QuestionProps {
   onAnswered: () => void;
 }
 
-function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered }: QuestionProps) {
+function Question({ needs, record, units, style, onSave, onFocus, onLeft, onAnswered }: QuestionProps) {
   const { whenUp } = useKeypad();
   const state = useBodyForm(record, units);
   const { form, errors, draft } = state;
@@ -158,7 +162,7 @@ function Question({ needs, record, units, onSave, onFocus, onLeft, onAnswered }:
   }
 
   return (
-    <View>
+    <View style={style}>
       <Text style={styles.heading} accessibilityRole="header">
         How tall are you?
       </Text>

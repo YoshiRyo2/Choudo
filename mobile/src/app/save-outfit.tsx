@@ -1,15 +1,17 @@
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { nextOutfitName } from '@choudo/core/ui-logic/state/closet';
 
 import { useCloset } from '@/hooks/use-closet';
+import { useLeaveIf } from '@/hooks/use-leave-if';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { SaveOutfit } from '@/screens/save-outfit';
 
-/** Save outfit, a form sheet over the Fitting room: what's on the mannequin, under a name. */
+/** Save outfit, a form sheet over the Fitting room: what's on the mannequin, under a name. Without a figure it closes. */
 export default function SaveOutfitRoute() {
   const wardrobe = useWardrobe();
   const closet = useCloset();
-  if (!wardrobe.model || !wardrobe.body) return <Redirect href="/" />;
+  const leave = useLeaveIf(!wardrobe.model);
+  if (leave !== undefined) return leave;
   return (
     <SaveOutfit
       placeholder={nextOutfitName(closet.outfits)}

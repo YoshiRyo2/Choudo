@@ -16,11 +16,13 @@ export default function ClosetRoute() {
   useFocusEffect(useCallback(() => setOpened(true), []));
   // Mounted for good once opened: the Liked tiles only work their odds out while it's on screen.
   const focused = useIsFocused();
-  const { model } = wardrobe;
-  if (!model || !wardrobe.body || !opened) return null;
+  if (!opened) return null;
   return (
     <Closet
-      model={model}
+      model={wardrobe.model}
+      record={wardrobe.record}
+      onRecordChange={wardrobe.setRecord}
+      units={wardrobe.units}
       shop={wardrobe.shop}
       preference={wardrobe.preference}
       garments={wardrobe.garments}

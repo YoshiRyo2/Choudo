@@ -57,7 +57,7 @@ describe('a store build (production)', () => {
 
   test('no Test mode panel in the Fitting room, even with Test mode stored on', async () => {
     await renderRouter(appDir, { initialUrl: '/fitting-room' });
-    expect(screen.getByRole('button', { name: 'Edit body' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Your size' })).toBeTruthy();
     expect(screen.queryByText('Test mode')).toBeNull();
   });
 });

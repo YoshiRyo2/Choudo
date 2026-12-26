@@ -21,10 +21,9 @@ export default function FolderRoute() {
   const wardrobe = useWardrobe();
   const [renaming, setRenaming] = useState(false);
   const folder = closet.folders.find((f) => f.id === id);
-  const leave = useLeaveIf(!folder || !wardrobe.model || !wardrobe.body);
+  const leave = useLeaveIf(!folder);
   if (leave !== undefined) return leave;
-  const { preference, setOutfit } = wardrobe;
-  const model = wardrobe.model!;
+  const { model, preference, setOutfit } = wardrobe;
   const f = folder!;
 
   return (
@@ -46,6 +45,9 @@ export default function FolderRoute() {
       <FolderScreen
         folder={f}
         model={model}
+        record={wardrobe.record}
+        onRecordChange={wardrobe.setRecord}
+        units={wardrobe.units}
         garments={wardrobe.garments}
         outfits={closet.outfits}
         renaming={renaming}
@@ -56,7 +58,11 @@ export default function FolderRoute() {
         onCancelRename={() => setRenaming(false)}
         onRemove={(item) => closet.removeFromFolder(f.id, item)}
         onOpenGarment={(g) =>
-          router.push({ pathname: '/fit-details', params: { garmentId: g.id, size: defaultSize(model, g, preference), from: 'browse' } })
+          // No size to open on without a height: Fit details asks for it.
+          router.push({
+            pathname: '/fit-details',
+            params: { garmentId: g.id, ...(model && { size: defaultSize(model, g, preference) }), from: 'browse' },
+          })
         }
         onOpenOutfit={(outfit) => {
           setOutfit(outfit);

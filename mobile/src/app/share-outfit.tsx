@@ -10,7 +10,7 @@ import { ShareOutfit } from '@/screens/share-outfit';
 
 /**
  * Share a saved outfit as an image, a form sheet: `?id=`. An outfit that's gone, or one the
- * Closet doesn't show (it wears a sample in a store build), closes it.
+ * Closet doesn't show (it wears a sample in a store build), closes it. So does having no body to draw.
  */
 export default function ShareOutfitRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -19,7 +19,7 @@ export default function ShareOutfitRoute() {
   const head = useContext(MascotHeadContext);
   const stored = closet.outfits.find((o) => o.id === id);
   const outfit = stored && showsOutfit(stored, wardrobe.garments) ? stored : undefined;
-  const leave = useLeaveIf(!outfit || !wardrobe.model || !wardrobe.body);
+  const leave = useLeaveIf(!outfit || !wardrobe.model);
   if (leave !== undefined) return leave;
   return <ShareOutfit outfit={outfit!} body={wardrobe.model!.measurements} head={head} garments={wardrobe.garments} />;
 }

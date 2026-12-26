@@ -4,10 +4,10 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { GestureHandlerRootView, State, type LegacyTapGesture as TapGesture } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import type { BrandProduct } from '@choudo/core/domain/links';
-import { shopBody } from '@choudo/core/domain/sizes';
+import { GARMENTS, type Garment } from '@choudo/core/domain/garments';
+import { bodyModel, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 
 import { useCatalogue } from '@/hooks/use-catalogue';
@@ -27,8 +27,6 @@ jest.mock('react-native-reanimated', () => {
 
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 83 } };
 const body = bustBody(87);
-const model = estimateBody(body);
-const shop = shopBody(body);
 const top = fakeProduct(1);
 const dress = fakeProduct(2, { title: 'Slip Dress 2', kind: 'dress' });
 const read = <T,>(key: string): T => JSON.parse(Storage.getItemSync(key)!) as T;
@@ -38,20 +36,27 @@ const flyOff = () => act(() => jest.advanceTimersByTime(220));
 const deck = () => within(screen.getByTestId('for-you-deck'));
 const topCard = () => screen.queryByTestId('deck-top');
 
-function Harness({ brandProducts, onOpenItem }: { brandProducts: readonly BrandProduct[]; onOpenItem: ForYouProps['onOpenItem'] }) {
+interface HarnessProps {
+  brandProducts: readonly BrandProduct[];
+  onOpenItem: ForYouProps['onOpenItem'];
+  record?: BodyRecord;
+  garments?: readonly Garment[];
+}
+function Harness({ brandProducts, onOpenItem, record = body, garments = [] }: HarnessProps) {
   const closet = useCloset();
   const [catalogue, setCatalogue] = useCatalogue();
   return (
     <ForYou
       catalogue={catalogue}
       onCatalogueChange={setCatalogue}
-      model={model}
-      shop={shop}
-      body={body}
+      model={bodyModel(record)}
+      shop={shopBody(record)}
+      record={record}
+      onRecordChange={jest.fn()}
       preference={preferenceSpec(null, null)}
       units="imperial"
       closet={closet}
-      garments={[]}
+      garments={garments}
       brandProducts={brandProducts}
       feedKey={1}
       onOpenItem={onOpenItem}
@@ -62,12 +67,12 @@ function Harness({ brandProducts, onOpenItem }: { brandProducts: readonly BrandP
   );
 }
 
-async function show(brandProducts: readonly BrandProduct[] = [top, dress]) {
+async function show(brandProducts: readonly BrandProduct[] = [top, dress], record: BodyRecord = body, garments: readonly Garment[] = []) {
   const onOpenItem = jest.fn();
   const element = (
     <SafeAreaProvider initialMetrics={METRICS}>
       <GestureHandlerRootView>
-        <Harness brandProducts={brandProducts} onOpenItem={onOpenItem} />
+        <Harness brandProducts={brandProducts} onOpenItem={onOpenItem} record={record} garments={garments} />
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
@@ -222,4 +227,17 @@ describe('the deck fits on one screen, Save and Pass in reach', () => {
     const visible = 667 - SE.insets.top - TAB_BAR_HEIGHT - head;
     expect(flat(screen.getByTestId('deck-stack').props.style).height + DECK_ACTIONS_HEIGHT).toBeLessThanOrEqual(visible);
   });
+});
+
+test('without a height: the question sits between the header and the card, which keeps its height', async () => {
+  const named: BodyRecord = { bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] };
+  const tee = GARMENTS.find((g) => g.id === 'gildan-5000')!;
+  await show([], named, [tee]);
+  await swipeView();
+  expect(screen.getAllByRole('header', { name: 'How tall are you?' })).toHaveLength(1);
+  expect(within(screen.getByTestId('for-you-head')).queryByRole('header', { name: 'How tall are you?' })).toBeNull();
+  expect(topCard()!.props.accessibilityLabel).toBe(`${tee.brand} ${tee.name}`);
+  expect(deck().queryByLabelText(/, for you$/)).toBeNull();
+  await press('Save');
+  expect(read<Swipe[]>(STORAGE_KEYS.swipes)).toEqual([expect.objectContaining({ garmentId: tee.id, sizeShown: '', liked: true })]);
 });

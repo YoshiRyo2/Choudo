@@ -23,11 +23,11 @@ const rootRoutes = () => {
   return root.routes.map((r) => r.name);
 };
 
-test('Edit body in the Fitting room goes back to the one tab bar, on Your size', async () => {
+test('Your size in the Fitting room goes back to the one tab bar, on Your size', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
   await renderRouter(appDir, { initialUrl: '/check' });
   await act(() => router.push('/fitting-room'));
-  await press('Edit body');
+  await press('Your size');
   expect(screen).toHavePathname('/your-size');
   expect(rootRoutes()).toEqual(['(tabs)']);
   expect(screen.getByRole('header', { name: 'Your size' })).toBeTruthy();

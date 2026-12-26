@@ -16,7 +16,7 @@ const realOnly = publicGarments(GARMENTS, { includeSamples: false });
 
 async function show(outfits: SavedOutfit[], garments: readonly Garment[] = GARMENTS, now: Outfit = current) {
   const props = { onSave: jest.fn(), onOpen: jest.fn(), onShare: jest.fn(), onDelete: jest.fn(), onFolders: jest.fn() };
-  await render(<Outfits model={model} garments={garments} outfits={outfits} current={now} folderCount={() => 0} {...props} />);
+  await render(<Outfits askHeight={null} model={model} garments={garments} outfits={outfits} current={now} folderCount={() => 0} {...props} />);
   return props;
 }
 
