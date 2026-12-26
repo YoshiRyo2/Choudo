@@ -95,9 +95,9 @@ test('opens on the Check tab with the field, the button and what it works with',
   expect(screen.queryByTestId('check-result')).toBeNull();
 });
 
-test('a first run (no body) gets the same Body step as the rest of the app', async () => {
+test('a first run starts on Your size, as the rest of the app', async () => {
   await renderRouter(appDir, { initialUrl: '/check' });
-  expect(screen).toHavePathname('/body');
+  expect(screen).toHavePathname('/your-size');
 });
 
 test('a Uniqlo link: reading shows inline, then the product, the answer, the why-line and the confidence line', async () => {

@@ -4,6 +4,7 @@ import type { UnderLayer } from '@choudo/core/domain/fit';
 import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 
 import { useFindGarment } from '@/hooks/use-fetched';
+import { useWayIn } from '@/hooks/use-started';
 import { useTestMode } from '@/hooks/use-test-mode';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { DEV_TOOLS } from '@/utils/dev-tools';
@@ -21,6 +22,7 @@ function close() {
  * browsing (Discover, the Closet) it puts the garment on and goes to the Fitting room.
  */
 export default function FitDetailsRoute() {
+  const wayIn = useWayIn();
   const params = useLocalSearchParams<{ garmentId?: string; size?: string; from?: string }>();
   const wardrobe = useWardrobe();
   const [testMode] = useTestMode();
@@ -43,6 +45,7 @@ export default function FitDetailsRoute() {
   useEffect(() => {
     if (missing && canGoBack) navigation.goBack();
   }, [missing, canGoBack, navigation]);
+  if (wayIn) return wayIn;
   if (missing) return canGoBack ? null : <Redirect href="/" />;
 
   const { preference, units, setOutfit } = wardrobe;

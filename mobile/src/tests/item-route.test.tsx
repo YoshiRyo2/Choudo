@@ -116,10 +116,10 @@ test('an id it can’t find goes back without crashing; on a cold start, home', 
   expect(screen).toHavePathname('/discover');
 });
 
-test('a store build: a brand product’s page isn’t there (home is Check a link)', async () => {
+test('a store build: a brand product’s page isn’t there (home is Your size)', async () => {
   g.__DEV__ = false;
   await open('/item/edikted%3A11261568417959');
-  expect(screen).toHavePathname('/check');
+  expect(screen).toHavePathname('/your-size');
 });
 
 test('Shop, then "How did it fit?": the answer is kept on the phone and shows again on the next visit', async () => {

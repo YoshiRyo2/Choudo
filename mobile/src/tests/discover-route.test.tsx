@@ -86,7 +86,8 @@ test('unsaving in Saved brings the piece back when For you is opened again', asy
   await act(() => closet.result.current.unlike(product.id));
   await act(() => router.navigate('/discover'));
   // A fresh feed: unsaved, it's back (as a pass, so after the pieces not seen yet).
-  await press('Tops');
+  // Your size, drawn under it, has a Tops of its own.
+  await act(() => fireEvent.press(within(screen.getByTestId('for-you-scroll')).getByRole('button', { name: 'Tops' })));
   while (screen.queryByRole('button', { name: 'Show more' })) await press('Show more');
   expect(screen.getByRole('button', { name: `Edikted ${product.title}` })).toBeTruthy();
 });

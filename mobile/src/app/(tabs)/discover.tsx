@@ -7,12 +7,14 @@ import { useCloset } from '@/hooks/use-closet';
 import { useGarments } from '@/hooks/use-garments';
 import { usePreference } from '@/hooks/use-preference';
 import { useRecord } from '@/hooks/use-record';
+import { useWayIn } from '@/hooks/use-started';
 import { useUnits } from '@/hooks/use-units';
 import { useBrandProducts } from '@/links/brand-feed';
 import { ForYou } from '@/screens/for-you';
 
 /** For you: the brand products (where shown) and the catalogue's garments, each with your size on it. */
 export default function ForYouRoute() {
+  const wayIn = useWayIn();
   // Only what For you reads (not useWardrobe: picks in the Fitting room don't concern it).
   const [record, setRecord] = useRecord();
   const model = useMemo(() => bodyModel(record), [record]);
@@ -60,7 +62,7 @@ export default function ForYouRoute() {
 
   // Stays mounted once opened: garments' odds are only worked out while it's on screen.
   const focused = useIsFocused();
-  if (feedKey === 0) return null;
+  if (wayIn || feedKey === 0) return wayIn;
   return (
     <ForYou
       catalogue={catalogue}

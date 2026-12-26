@@ -26,16 +26,6 @@ export interface NumberFieldProps {
   /** A text answer (the bra size) uses the same box with its own keyboard. */
   keyboardType?: TextInputProps['keyboardType'];
   autoCapitalize?: TextInputProps['autoCapitalize'];
-  /**
-   * The placeholder is our estimate: while the box is blank it's marked "est." and this note is read
-   * with the field (the web NumberInput's estimateNote).
-   */
-  estimateNote?: string;
-  /**
-   * `box` (default): a bordered box. `line`: a line to write on, as the website's Your size — a Bodoni
-   * number over one 1.5 pt rule, our estimate in muted Hanken.
-   */
-  variant?: 'box' | 'line';
 }
 
 /** A number box with its unit printed inside, like a gauge. Decimal pad by default; a comma is fine. */
@@ -54,14 +44,10 @@ export function NumberField({
   testID,
   keyboardType = 'decimal-pad',
   autoCapitalize = 'none',
-  estimateNote,
-  variant = 'box',
 }: NumberFieldProps) {
   const [focused, setFocused] = useState(false);
-  const isEstimate = Boolean(estimateNote && placeholder && value === '');
-  const line = variant === 'line';
-  // iOS has no aria-describedby: the error, else the hint and our estimate, go in the hint.
-  const spokenHint = invalid && error ? error : [hint, isEstimate ? estimateNote : undefined].filter(Boolean).join('. ') || undefined;
+  // iOS has no aria-describedby: the error, else the hint, goes in the hint.
+  const spokenHint = invalid && error ? error : hint;
   return (
     <View style={styles.field}>
       {showLabel && (
@@ -76,15 +62,10 @@ export function NumberField({
       )}
       <View
         testID={testID && `${testID}-box`}
-        style={[
-          styles.box,
-          line && styles.lineBox,
-          focused && styles.focused,
-          invalid && (line ? styles.lineInvalid : styles.invalid),
-        ]}>
+        style={[styles.box, focused && styles.focused, invalid && styles.invalid]}>
         <TextInput
           testID={testID}
-          style={[styles.input, line && (value === '' ? styles.lineEstimate : styles.lineValue)]}
+          style={styles.input}
           value={value}
           onChangeText={onChangeText}
           onFocus={() => setFocused(true)}
@@ -93,7 +74,7 @@ export function NumberField({
             onBlur?.();
           }}
           placeholder={placeholder}
-          placeholderTextColor={line ? colors.muted : colors.placeholder}
+          placeholderTextColor={colors.placeholder}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
           autoComplete="off"
@@ -102,11 +83,6 @@ export function NumberField({
           accessibilityLabel={label}
           accessibilityHint={spokenHint}
         />
-        {isEstimate && (
-          <Text style={styles.est} accessibilityElementsHidden importantForAccessibility="no">
-            est.
-          </Text>
-        )}
         {unit && (
           <Text style={styles.unit} accessibilityElementsHidden importantForAccessibility="no">
             {unit}
@@ -142,12 +118,5 @@ const styles = StyleSheet.create({
     fontSize: 22,
     color: colors.ink,
   },
-  // The website's Your size fields: a line to write on.
-  lineBox: { maxWidth: undefined, paddingHorizontal: 0, backgroundColor: 'transparent', borderTopWidth: 0, borderLeftWidth: 0, borderRightWidth: 0, borderBottomWidth: 1.5, borderRadius: 0 },
-  lineInvalid: { borderColor: colors.fitBad, borderBottomWidth: 3 },
-  // Your own numbers are Bodoni; our estimate (the placeholder, same font as the value in React Native) is Hanken.
-  lineValue: { fontFamily: fonts.displaySemiBold },
-  lineEstimate: { fontFamily: fonts.text, fontSize: 20 },
-  est: { ...type.small, fontSize: 12, color: colors.muted, marginLeft: spacing.xs },
   unit: { ...type.body, color: colors.muted, marginLeft: spacing.xs },
 });

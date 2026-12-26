@@ -5,6 +5,7 @@ import { findFetched, RECENT_CHECKS, replaceFetched, withColor } from '@choudo/c
 import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 
 import { useFetchedList, useReadyFetched, useUnsupportedHosts } from '@/hooks/use-fetched';
+import { useWayIn } from '@/hooks/use-started';
 import { useTesting, useTestMode } from '@/hooks/use-test-mode';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { useBrandProducts } from '@/links/brand-feed';
@@ -14,6 +15,7 @@ import { DEV_TOOLS } from '@/utils/dev-tools';
 
 /** The Check tab. A piece it can't size yet asks for what it needs. */
 export default function CheckRoute() {
+  const wayIn = useWayIn();
   const wardrobe = useWardrobe();
   const link = useLinkCheck();
   const fetched = useReadyFetched();
@@ -22,6 +24,7 @@ export default function CheckRoute() {
   const [testMode] = useTestMode();
   const testing = useTesting();
   const brandProducts = useBrandProducts();
+  if (wayIn) return wayIn;
   // The result as the rest of the app has it (the context's one ready list), once it's stored;
   // the check's own copy only until then.
   const checked = link.state.kind === 'result' ? link.state.fetched.garment.id : null;

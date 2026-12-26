@@ -6,6 +6,7 @@ import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import { Button } from '@/components/button';
 import { useCloset } from '@/hooks/use-closet';
 import { useLeaveIf } from '@/hooks/use-leave-if';
+import { useWayIn } from '@/hooks/use-started';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { FolderScreen } from '@/screens/folder';
 import { confirmDelete } from '@/utils/confirm-delete';
@@ -16,12 +17,14 @@ import { confirmDelete } from '@/utils/confirm-delete';
  * A folder that doesn't exist (deleted, here or elsewhere) goes back.
  */
 export default function FolderRoute() {
+  const wayIn = useWayIn();
   const { id } = useLocalSearchParams<{ id: string }>();
   const closet = useCloset();
   const wardrobe = useWardrobe();
   const [renaming, setRenaming] = useState(false);
   const folder = closet.folders.find((f) => f.id === id);
   const leave = useLeaveIf(!folder);
+  if (wayIn) return wayIn;
   if (leave !== undefined) return leave;
   const { model, preference, setOutfit } = wardrobe;
   const f = folder!;

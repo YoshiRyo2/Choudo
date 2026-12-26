@@ -15,11 +15,6 @@ beforeEach(() => {
   Storage.clearSync();
 });
 
-test('first launch, nothing stored: lands on Body, not the tabs', async () => {
-  await renderRouter(appDir, { initialUrl: '/' });
-  expect(screen).toHavePathname('/body');
-});
-
 test('a stored body opens the tabs: For you in development (it has brand products)', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 175, weightKg: 70, bodyType: 'mens' }));
   await renderRouter(appDir, { initialUrl: '/' });
@@ -37,28 +32,9 @@ test('the Fitting room opens on its own, with a Back button home', async () => {
   expect(screen).toHavePathname('/discover');
 });
 
-test('a corrupt stored body is treated as none', async () => {
-  Storage.setItemSync(STORAGE_KEYS.body, '{"heightCm": "tall"');
-  await renderRouter(appDir, { initialUrl: '/' });
-  expect(screen).toHavePathname('/body');
-});
-
 test('Your size in the Fitting room opens Your size', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 175, weightKg: 70, bodyType: 'mens' }));
   await renderRouter(appDir, { initialUrl: '/fitting-room' });
   await fireEvent.press(screen.getByRole('button', { name: 'Your size' }));
   expect(screen).toHavePathname('/your-size');
-});
-
-// Last: it saves through the hooks, and what they save lasts the rest of this file.
-test('first run end to end (development): Your size, then straight to For you', async () => {
-  await renderRouter(appDir, { initialUrl: '/' });
-  expect(screen).toHavePathname('/body');
-  await fireEvent.press(screen.getByText('cm, kg'));
-  await fireEvent.changeText(screen.getByLabelText('Height'), '170');
-  await fireEvent.changeText(screen.getByLabelText('Weight'), '65');
-  await fireEvent.press(screen.getByRole('button', { name: 'Show me clothes that fit' }));
-  expect(screen).toHavePathname('/discover');
-  expect(JSON.parse(Storage.getItemSync(STORAGE_KEYS.body)!)).toMatchObject({ heightCm: 170, weightKg: 65 });
-  expect(Storage.getItemSync(STORAGE_KEYS.anchor)).toBeNull();
 });

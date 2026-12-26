@@ -6,6 +6,7 @@ import { MascotHeadContext } from '@/components/mannequin/head-context';
 import { useFitReference } from '@/hooks/use-fit-reference';
 import { useFitTests } from '@/hooks/use-fit-tests';
 import { useHead } from '@/hooks/use-head';
+import { useWayIn } from '@/hooks/use-started';
 import { useTestMode } from '@/hooks/use-test-mode';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { FittingRoom } from '@/screens/fitting-room';
@@ -20,6 +21,7 @@ function back() {
 
 /** The Fitting room, pushed over the tabs from Try it on, a saved outfit or Fit details. */
 export default function FittingRoomRoute() {
+  const wayIn = useWayIn();
   const wardrobe = useWardrobe();
   const [, setHead] = useHead();
   // The root layout provides the stored head, so the whole app draws the same one.
@@ -29,6 +31,7 @@ export default function FittingRoomRoute() {
   const [testMode] = useTestMode();
   const [fitTests, setFitTests] = useFitTests();
   const { anchor } = useFitReference();
+  if (wayIn) return wayIn;
   return (
     <FittingRoom
       body={wardrobe.body}

@@ -28,16 +28,3 @@ test('item scale: a 34 pt size, leaning right', async () => {
   expect(flat(screen.getByText('M'))).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 34 });
   expect(flat(screen.getByLabelText('M, trying on')).transform).toEqual([{ rotate: '4deg' }]);
 });
-
-test('decorative: hidden from VoiceOver (the screen says it in words)', async () => {
-  await render(<HangTag size="?" note="your size" decorative testID="tag" />);
-  expect(screen.queryByLabelText('?, your size')).toBeNull();
-  expect(screen.getByTestId('tag', { includeHiddenElements: true })).toBeTruthy();
-});
-
-test('intro scale (Your size’s first run): semibold, a 12 pt note, no lean of its own', async () => {
-  await render(<HangTag size="?" note="your size" scale="intro" />);
-  expect(flat(screen.getByText('?'))).toMatchObject({ fontFamily: fonts.displaySemiBold, fontSize: 20 });
-  expect(flat(screen.getByText('your size'))).toMatchObject({ fontFamily: fonts.textSemiBold, fontSize: 12 });
-  expect(flat(screen.getByLabelText('?, your size')).transform).toBeUndefined();
-});

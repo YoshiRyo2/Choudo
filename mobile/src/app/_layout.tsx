@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { MascotHeadContext } from '@/components/mannequin/head-context';
 import { GarmentLookupContext, useGarmentLookup } from '@/hooks/use-fetched';
 import { useHead } from '@/hooks/use-head';
+import { StartedProvider } from '@/hooks/use-started';
 import { runMigrations } from '@/storage/kv';
 import { colors } from '@/theme';
 import { FONT_FILES } from '@/theme/font-files';
@@ -15,6 +16,16 @@ import { FONT_FILES } from '@/theme/font-files';
 // Before anything reads storage: move data saved under older keys to the current ones.
 runMigrations();
 SplashScreen.preventAutoHideAsync();
+
+/** The iPhone's own bar with only the way back in it: the page's headline is its title. */
+const OVER_YOUR_SIZE = {
+  headerShown: true,
+  title: '',
+  headerBackTitle: 'Your size',
+  headerTintColor: colors.ink,
+  headerStyle: { backgroundColor: colors.bg },
+  headerShadowVisible: false,
+};
 
 export default function RootLayout() {
   const [head] = useHead();
@@ -35,6 +46,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <MascotHeadContext.Provider value={head}>
         <GarmentLookupContext.Provider value={garments}>
+        <StartedProvider>
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
@@ -44,6 +56,8 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="fitting-room" />
           <Stack.Screen name="body" />
+          <Stack.Screen name="height" options={OVER_YOUR_SIZE} />
+          <Stack.Screen name="mens" options={OVER_YOUR_SIZE} />
           <Stack.Screen name="fit-reference" />
           {/* A piece's page, full screen over the tabs (its own Back button on the photo). */}
           <Stack.Screen name="item/[id]" />
@@ -97,6 +111,7 @@ export default function RootLayout() {
             }}
           />
         </Stack>
+        </StartedProvider>
         </GarmentLookupContext.Provider>
       </MascotHeadContext.Provider>
     </GestureHandlerRootView>

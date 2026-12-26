@@ -4,6 +4,7 @@ import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
 import { wearGarment } from '@choudo/core/ui-logic/state/outfit';
 
 import { useCloset } from '@/hooks/use-closet';
+import { useWayIn } from '@/hooks/use-started';
 import { useTesting } from '@/hooks/use-test-mode';
 import { useWardrobe } from '@/hooks/use-wardrobe';
 import { useBrandProducts } from '@/links/brand-feed';
@@ -20,6 +21,7 @@ function back() {
  * "Also fits you" replaces it, so Back always returns to the screen that opened the first one.
  */
 export default function ItemRoute() {
+  const wayIn = useWayIn();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const wardrobe = useWardrobe();
   const closet = useCloset();
@@ -34,6 +36,7 @@ export default function ItemRoute() {
   useEffect(() => {
     if (missing && canGoBack) navigation.goBack();
   }, [missing, canGoBack, navigation]);
+  if (wayIn) return wayIn;
   if (missing) return canGoBack ? null : <Redirect href="/" />;
 
   return (
