@@ -75,7 +75,7 @@ export function forgetSize(record: BodyRecord, shop: BrandKey, kind: PieceKind):
 
 /**
  * The body the fit engine needs, or null without both a height and a weight. Nothing is added
- * and the key order stays (the phone's Your size compares it as JSON with what it saved).
+ * and the key order stays.
  */
 export function fullBody(record: BodyRecord | null): BodyInput | null {
   if (!record || record.heightCm === undefined || record.weightKg === undefined) return null;

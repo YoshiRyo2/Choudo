@@ -55,8 +55,8 @@ async function show(more: Partial<ItemPageProps> = {}) {
 
 const tag = () => screen.queryByLabelText(/, (your size|trying on)$/)?.props.accessibilityLabel;
 const sizes = () => within(screen.getByLabelText('Sizes'));
-const picked = () => sizes().getAllByRole('button').find((b) => b.props.accessibilityState?.selected)!.props.accessibilityLabel;
-const pick = (size: string) => fireEvent.press(sizes().getByRole('button', { name: size }));
+const picked = () => sizes().getAllByRole('button').find((b) => b.props.accessibilityState?.selected)!.props.accessibilityLabel.replace(/^Size /, '');
+const pick = (size: string) => fireEvent.press(sizes().getByRole('button', { name: `Size ${size}` }));
 const shop = (name: string) => screen.getByRole('button', { name });
 
 

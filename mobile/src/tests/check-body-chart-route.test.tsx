@@ -43,7 +43,7 @@ async function checkLink(text: string) {
 
 const card = () => within(screen.getByTestId('body-chart-result'));
 const tabs = () => within(card().getByLabelText('Sizes')).getAllByRole('button');
-const picked = () => tabs().find((t) => t.props.accessibilityState?.selected)!.props.accessibilityLabel;
+const picked = () => tabs().find((t) => t.props.accessibilityState?.selected)!.props.accessibilityLabel.replace(/^Size /, '');
 
 beforeEach(() => {
   Storage.clearSync();
@@ -87,7 +87,7 @@ test('an Edikted style code: asks what kind of piece; a rough guess from height 
   expect(card().getByText('What kind of piece is it?')).toBeTruthy();
   expect(card().queryByLabelText('Sizes')).toBeNull();
 
-  await fireEvent.press(card().getByRole('button', { name: 'Bottoms' }));
+  await fireEvent.press(card().getByRole('button', { name: 'Kind: Bottoms' }));
   expect(card().getByText(/^By Edikted’s chart, you’re an? /)).toBeTruthy();
   // The estimated waist isn't used, so only the hips count toward the guess.
   expect(card().getByText(/Your waist is estimated, so it isn’t used\. Add your waist to count it\.$/)).toBeTruthy();
@@ -102,7 +102,7 @@ test('an Edikted style code: asks what kind of piece; a rough guess from height 
 
 describe('a link that doesn’t say whose piece it is', () => {
   const UNISEX_JACKET = 'https://www.aloyoga.com/products/u4061p-alpine-hooded-jacket-espresso-heather';
-  const womens = () => card().getByRole('button', { name: 'Women’s' });
+  const womens = () => card().getByRole('button', { name: 'Women’s piece' });
 
   test('the answer lasts through “Add your measurement”, and the new number counts at once', async () => {
     await open(ESTIMATED);

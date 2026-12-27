@@ -123,6 +123,7 @@ export function BodyChartCard({ link, record, shop, units, onRecordChange, candi
               <Pressable
                 key={s}
                 accessibilityRole="button"
+                accessibilityLabel={`${BODY_WORD[s]} piece`}
                 accessibilityState={{ selected: s === told }}
                 onPress={() => tell(s)}
                 style={({ pressed }) => [styles.chip, s === told && styles.chipSelected, pressed && styles.pressed]}>
@@ -152,6 +153,7 @@ export function BodyChartCard({ link, record, shop, units, onRecordChange, candi
                 <Pressable
                   key={k}
                   accessibilityRole="button"
+                  accessibilityLabel={`Kind: ${PIECE_KIND_LABEL[k]}`}
                   accessibilityState={{ selected }}
                   testID={`kind-${k}`}
                   onPress={() => {

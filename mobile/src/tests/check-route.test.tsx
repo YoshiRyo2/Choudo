@@ -77,7 +77,7 @@ async function checkLink(text: string) {
 }
 
 const result = () => within(screen.getByTestId('check-result'));
-const sizeTab = (size: string) => within(result().getByLabelText('Sizes')).getByRole('button', { name: size });
+const sizeTab = (size: string) => within(result().getByLabelText('Sizes')).getByRole('button', { name: `Size ${size}` });
 const errorText = () => within(screen.getByTestId('check-error'));
 
 beforeEach(() => {
@@ -296,15 +296,15 @@ describe('the real look: photo and colour', () => {
     expect(r.getByText('Colour: Black')).toBeTruthy();
     expect(r.queryByTestId('other-sleeve')).toBeNull();
     // One chip per colour the product comes in, named for VoiceOver; the link's is selected.
-    const chips = r.getAllByRole('radio', { name: /^(White|Black|Red|Brown|Green|Navy|Purple)$/ });
+    const chips = r.getAllByRole('radio', { name: /^Colour: (White|Black|Red|Brown|Green|Navy|Purple)$/ });
     expect(chips).toHaveLength(7);
-    expect(r.getByRole('radio', { name: 'Black' }).props.accessibilityState).toMatchObject({ selected: true });
+    expect(r.getByRole('radio', { name: 'Colour: Black' }).props.accessibilityState).toMatchObject({ selected: true });
   });
 
   test('a colour chip switches the photo, and is stored with the product', async () => {
     await open();
     await checkLink('https://www.uniqlo.com/us/en/products/E424873-000/09');
-    await fireEvent.press(result().getByRole('radio', { name: 'White' }));
+    await fireEvent.press(result().getByRole('radio', { name: 'Colour: White' }));
     expect(result().getByTestId('check-photo').props.source).toEqual({ uri: 'https://image.uniqlo.com/UQ/ST3/us/imagesgoods/424873/item/usgoods_00_424873_3x4.jpg' });
     const stored = read<StoredFetched[]>(STORAGE_KEYS.fetched)[0]!;
     expect(stored.product).toMatchObject({ colorCode: '00', colorName: 'WHITE', garment: { color: colorHex('WHITE') } });
@@ -313,7 +313,7 @@ describe('the real look: photo and colour', () => {
   test('"Try it on" wears the chosen colour in the Fitting room', async () => {
     await open();
     await checkLink('https://www.uniqlo.com/us/en/products/E424873-000/09');
-    await fireEvent.press(result().getByRole('radio', { name: 'Navy' }));
+    await fireEvent.press(result().getByRole('radio', { name: 'Colour: Navy' }));
     await fireEvent.press(result().getByRole('button', { name: 'Try it on' }));
     expect(screen).toHavePathname('/fitting-room');
     expect(read<Outfit>(STORAGE_KEYS.outfit)).toMatchObject({ topId: 'uniqlo-E424873-000', topSize: odds.recommended });

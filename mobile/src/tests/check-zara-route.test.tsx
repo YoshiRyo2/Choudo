@@ -103,14 +103,14 @@ test('a Zara link: reading Zara’s chart, then the product, the answer, the why
   expect(r.getByTestId('fit-answer-trust')).toHaveTextContent(reliabilityText(reliability(fit, tee, { hasFitReference: false }), fit.bodyType), {
     exact: false,
   });
-  expect(r.getAllByRole('radio', { name: /^(Navy Blue|Green|Ecru|Black)$/ })).toHaveLength(4);
+  expect(r.getAllByRole('radio', { name: /^Colour: (Navy Blue|Green|Ecru|Black)$/ })).toHaveLength(4);
   expect(read<StoredFetched[]>(STORAGE_KEYS.fetched).map((e) => e.product.garment.id)).toEqual(['zara-04174639']);
 });
 
 test('a colour chip switches the photo, and is stored with the product', async () => {
   await open();
   await checkLink(NAVY_URL);
-  await fireEvent.press(result().getByRole('radio', { name: 'Black' }));
+  await fireEvent.press(result().getByRole('radio', { name: 'Colour: Black' }));
   expect(result().getByTestId('check-photo').props.source).toEqual({ uri: BLACK_PHOTO });
   expect(read<StoredFetched[]>(STORAGE_KEYS.fetched)[0]!.product).toMatchObject({ colorCode: '800', colorName: 'Black', garment: { color: '#121315' } });
 });

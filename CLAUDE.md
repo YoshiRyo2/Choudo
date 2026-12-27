@@ -258,6 +258,8 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, light, bundle id 
                  address: redirects to Your size), fit-reference.tsx (from the height page or the men's form), about.tsx (form sheet),
                  Every other screen begins with `useWayIn()` (no sizes yet: Your size) and draws without a height, asking for it in
                  place (`AskHeight`); only Save outfit and Share outfit close without a figure.
+                 A screen that sends her to a tab draws `<ToTab>`, never `<Redirect>`: that stacks a second set of tabs
+                 when a link opens while the app is running.
                  fit-details.tsx (form sheet `?garmentId=&size=&from=fitting|browse`: from the Fitting
                  room "Done" / "Wear M", a worn jacket fitted over the top under it; from browsing "Try M
                  in the fitting room"; an unknown id closes it), save-outfit.tsx (form sheet: saves the

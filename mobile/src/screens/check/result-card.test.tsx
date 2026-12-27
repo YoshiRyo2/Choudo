@@ -52,8 +52,8 @@ async function show(fetched: ReadyFetched, model: BodyModel = estimateBody(WOMEN
 
 const card = () => within(screen.getByTestId('check-result'));
 const tabs = () => within(card().getByLabelText('Sizes')).getAllByRole('button');
-const picked = () => tabs().find((t) => t.props.accessibilityState?.selected)!.props.accessibilityLabel;
-const pick = (size: string) => fireEvent.press(within(card().getByLabelText('Sizes')).getByRole('button', { name: size }));
+const picked = () => tabs().find((t) => t.props.accessibilityState?.selected)!.props.accessibilityLabel.replace(/^Size /, '');
+const pick = (size: string) => fireEvent.press(within(card().getByLabelText('Sizes')).getByRole('button', { name: `Size ${size}` }));
 const tag = () => card().queryByLabelText(/, (your size|trying on)$/)?.props.accessibilityLabel;
 
 describe.each([
@@ -73,7 +73,7 @@ describe.each([
     expect(card().getByTestId('check-photo').props.resizeMode).toBe('contain');
     expect(card().getByText(`Photo: ${brand}`)).toBeTruthy();
     expect(tag()).toBe(`${rec}, your size`);
-    expect(tabs().map((t) => t.props.accessibilityLabel)).toEqual(fetched.garment.sizes.map((s) => s.label));
+    expect(tabs().map((t) => t.props.accessibilityLabel.replace(/^Size /, ''))).toEqual(fetched.garment.sizes.map((s) => s.label));
     expect(picked()).toBe(rec);
     expect(card().getByText(fittingHeadline(odds, rec, fetched.garment).headline)).toBeTruthy();
     expect(screen.queryByText('On you')).toBeNull();
@@ -109,9 +109,9 @@ test('no size of yours: no tag, the tabs still work, and the link reads Open at 
 
 test('a colour swatch stores the product in that colour', async () => {
   const props = await show(uniqlo);
-  const black = card().getByRole('radio', { name: 'Black' });
+  const black = card().getByRole('radio', { name: 'Colour: Black' });
   expect(black.props.accessibilityState).toMatchObject({ selected: true });
-  await fireEvent.press(card().getByRole('radio', { name: 'White' }));
+  await fireEvent.press(card().getByRole('radio', { name: 'Colour: White' }));
   expect(props.onColor).toHaveBeenCalledWith('00');
 });
 

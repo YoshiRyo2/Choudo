@@ -10,7 +10,10 @@ export interface SizeTabsProps {
   onSelect: (size: string) => void;
 }
 
-/** A piece's sizes as text tabs (the website's SizeTabs): a long row wraps, so every size shows. */
+/**
+ * A piece's sizes as text tabs (the website's SizeTabs): a long row wraps, so every size shows.
+ * Each says "Size" itself: iOS never reads the row's own label.
+ */
 export function SizeTabs({ sizes, selected, soldOut, onSelect }: SizeTabsProps) {
   return (
     <View style={styles.row} accessibilityLabel="Sizes" accessibilityRole="tablist">
@@ -21,7 +24,7 @@ export function SizeTabs({ sizes, selected, soldOut, onSelect }: SizeTabsProps) 
           <Pressable
             key={size}
             accessibilityRole="button"
-            accessibilityLabel={gone ? `${size}, sold out` : size}
+            accessibilityLabel={gone ? `Size ${size}, sold out` : `Size ${size}`}
             accessibilityState={{ selected: on }}
             onPress={() => onSelect(size)}
             style={[styles.tab, on && styles.on]}>

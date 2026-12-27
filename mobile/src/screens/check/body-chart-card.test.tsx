@@ -69,8 +69,8 @@ async function show(url: string, body: BodyInput = TYPED, more: Partial<BodyChar
 
 const card = () => within(screen.getByTestId('body-chart-result'));
 const tabs = () => within(card().getByLabelText('Sizes')).getAllByRole('button');
-const picked = () => tabs().find((t) => t.props.accessibilityState?.selected)!.props.accessibilityLabel;
-const pick = (size: string) => fireEvent.press(within(card().getByLabelText('Sizes')).getByRole('button', { name: size }));
+const picked = () => tabs().find((t) => t.props.accessibilityState?.selected)!.props.accessibilityLabel.replace(/^Size /, '');
+const pick = (size: string) => fireEvent.press(within(card().getByLabelText('Sizes')).getByRole('button', { name: `Size ${size}` }));
 const tag = () => card().queryByLabelText(/, (your size|trying on)$/)?.props.accessibilityLabel;
 const better = () => screen.queryByTestId('better-fits');
 const tiles = () => within(better()!).getAllByRole('button');
@@ -150,7 +150,7 @@ describe('a piece that isn’t in the catalogue', () => {
     const props = await show(OLD_DRESS, SPLIT, { candidates: [polly(1)] });
     expect(card().queryByText(/^Photo:/)).toBeNull();
     expect(tag()).toBeUndefined();
-    expect(tabs().map((t) => t.props.accessibilityLabel)).toEqual(['XS', 'S', 'M', 'L', 'XL']);
+    expect(tabs().map((t) => t.props.accessibilityLabel.replace(/^Size /, ''))).toEqual(['XS', 'S', 'M', 'L', 'XL']);
     expect(picked()).toBe('L');
     await fireEvent.press(card().getByRole('button', { name: 'Open at Edikted' }));
     expect(props.onOpenProduct).toHaveBeenCalledWith(OLD_DRESS);
@@ -160,7 +160,7 @@ describe('a piece that isn’t in the catalogue', () => {
 
   test('the sizes a Princess Polly dress is sold in, opening on yours', async () => {
     await show(PP_DRESS);
-    expect(tabs().map((t) => t.props.accessibilityLabel)).toEqual(['US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12']);
+    expect(tabs().map((t) => t.props.accessibilityLabel.replace(/^Size /, ''))).toEqual(['US 0', 'US 2', 'US 4', 'US 6', 'US 8', 'US 10', 'US 12']);
     expect(picked()).toBe('US 4');
   });
 
@@ -230,31 +230,31 @@ describe('men’s pieces and men’s bodies: every chart here is a women’s one
     expect(card().queryByText(WHY_NOT)).toBeNull();
     expect(card().queryByRole('button', { name: 'Not a top?' })).toBeNull();
 
-    await fireEvent.press(whose('Women’s'));
-    expect(whose('Women’s').props.accessibilityState).toEqual({ selected: true });
+    await fireEvent.press(whose('Women’s piece'));
+    expect(whose('Women’s piece').props.accessibilityState).toEqual({ selected: true });
     expect(card().getByText('By Alo Yoga’s women’s chart, you’re an L')).toBeTruthy();
     expect(card().getByRole('button', { name: 'Not a top?' })).toBeTruthy();
 
-    await fireEvent.press(whose('Men’s'));
-    expect(whose('Women’s').props.accessibilityState).toEqual({ selected: false });
+    await fireEvent.press(whose('Men’s piece'));
+    expect(whose('Women’s piece').props.accessibilityState).toEqual({ selected: false });
     expectNoSize();
 
-    await fireEvent.press(whose('Women’s'));
+    await fireEvent.press(whose('Women’s piece'));
     expect(picked()).toBe('L');
     expect(card().queryByText(WHY_NOT)).toBeNull();
   });
 
   test('what an answer adds comes after the chips, so they stay where they were tapped', async () => {
     await show(UNISEX_JACKET, MENS_BODY);
-    await fireEvent.press(whose('Women’s'));
+    await fireEvent.press(whose('Women’s piece'));
     const names = card().getAllByRole('button').map((b) => b.props.accessibilityLabel ?? within(b).getByText(/./).props.children);
-    expect(names.slice(0, 4)).toEqual(['Women’s', 'Men’s', 'Not a top?', 'XXS']);
+    expect(names.slice(0, 4)).toEqual(['Women’s piece', 'Men’s piece', 'Not a top?', 'Size XXS']);
   });
 
   test('asks a women’s body too, then sizes it as always', async () => {
     await show(UNISEX_JACKET, WOMENS_BODY);
     expect(sizeRow()).toBeNull();
-    await fireEvent.press(whose('Women’s'));
+    await fireEvent.press(whose('Women’s piece'));
     expect(card().getByText(/^By Alo Yoga’s chart, you’re an? /)).toBeTruthy();
     expect(card().getByText(/, from your height and weight\.$/)).toBeTruthy();
     expect(card().queryByText(/women’s chart/)).toBeNull();
@@ -263,9 +263,9 @@ describe('men’s pieces and men’s bodies: every chart here is a women’s one
   test('asks whose it is before what kind it is, one question at a time', async () => {
     await show('https://www.aloyoga.com/products/u3031rg-accolade-crew-neck-pullover-vintage-pink', MENS_BODY);
     expect(card().queryByText('What kind of piece is it?')).toBeNull();
-    await fireEvent.press(whose('Women’s'));
+    await fireEvent.press(whose('Women’s piece'));
     expect(card().getByText('What kind of piece is it?')).toBeTruthy();
-    await fireEvent.press(whose('Men’s'));
+    await fireEvent.press(whose('Men’s piece'));
     expectNoSize();
     expect(card().queryByText('What kind of piece is it?')).toBeNull();
   });
@@ -273,16 +273,16 @@ describe('men’s pieces and men’s bodies: every chart here is a women’s one
   test('a tap on Men’s is read out; a tap on Women’s leaves the size to be found', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockClear();
     await show(UNISEX_JACKET, MENS_BODY);
-    await fireEvent.press(whose('Women’s'));
+    await fireEvent.press(whose('Women’s piece'));
     expect(announce).not.toHaveBeenCalled();
-    await fireEvent.press(whose('Men’s'));
+    await fireEvent.press(whose('Men’s piece'));
     // After VoiceOver has read the chip it just pressed.
     expect(announce.mock.calls).toEqual([[`${TITLE} ${WHY_NOT}`, { queue: true }]]);
   });
 
   test('the same piece pasted again from a men’s collection: the link beats the tap', async () => {
     const props = await show(UNISEX_JACKET, MENS_BODY);
-    await fireEvent.press(whose('Women’s'));
+    await fireEvent.press(whose('Women’s piece'));
     const again = linkOf('https://www.aloyoga.com/collections/mens-jackets/products/u4061p-alpine-hooded-jacket-espresso-heather');
     await screen.rerender(<BodyChartCard {...props} link={again} />);
     expectNoSize();
@@ -364,7 +364,7 @@ describe('These fit you better', () => {
     await pick('L');
 
     await fireEvent.press(card().getByRole('button', { name: 'Not a dress?' }));
-    await fireEvent.press(card().getByRole('button', { name: 'Top' }));
+    await fireEvent.press(card().getByRole('button', { name: 'Kind: Top' }));
     expect(picked()).toBe('XS, sold out');
     expect(card().getByText(brandSizeLine({ ...pasted, kind: 'top' }, shop, 'XS'))).toBeTruthy();
     expect(card().getByText(/^Your bust is below their smallest size\./)).toBeTruthy();
@@ -381,7 +381,7 @@ test('“Not a dress?” changes the kind, and the answer uses only what that ki
 
   await fireEvent.press(card().getByRole('button', { name: 'Not a dress?' }));
   expect(card().getByText('What kind of piece is it?')).toBeTruthy();
-  await fireEvent.press(card().getByRole('button', { name: 'Top' }));
+  await fireEvent.press(card().getByRole('button', { name: 'Kind: Top' }));
   expect(card().getByText('By Princess Polly’s chart, you’re a US 4')).toBeTruthy();
   expect(picked()).toBe('US 4');
   expect(card().getByRole('button', { name: 'Not a top?' })).toBeTruthy();
