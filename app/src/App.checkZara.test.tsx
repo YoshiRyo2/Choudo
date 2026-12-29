@@ -210,11 +210,11 @@ describe('errors', () => {
     expect(errorText()).toBe('Paste a product link from zara.com.');
   });
 
-  it('blocked or offline: the message with Retry', async () => {
+  it('blocked: Zara isn’t answering, not her connection, with Retry', async () => {
     answerWith({ search: () => reply('<html>Access Denied</html>', 403) });
     open();
     await checkLink(NAVY_URL);
-    expect(errorText()).toContain('Couldn’t reach Zara. Check your connection and try again.');
+    expect(errorText()).toContain('Zara isn’t answering Choudo right now. Try again in a moment.');
     answerWith();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await act(async () => {

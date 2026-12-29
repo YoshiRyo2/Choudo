@@ -99,7 +99,7 @@ describe('checkZaraLink', () => {
     expect(await at({ search: () => reply(noMatch) })).toEqual({ kind: 'error', error: 'not-found' });
     expect(await at({ guide: () => reply(missingGuide, 404) })).toEqual({ kind: 'error', error: 'no-sizes' });
     expect(await at({ search: () => reply('{"status":"ERROR"}') })).toEqual({ kind: 'error', error: 'bad-response' });
-    expect(await at({ search: () => reply('denied', 429) })).toEqual({ kind: 'error', error: 'network' });
+    expect(await at({ search: () => reply('denied', 429) })).toEqual({ kind: 'error', error: 'blocked' });
   });
 
   it('offline: shows an old stored copy', async () => {

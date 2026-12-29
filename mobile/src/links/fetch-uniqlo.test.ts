@@ -132,8 +132,13 @@ describe('checkUniqloLink', () => {
     const offline = mockFetch({ chart: () => Promise.reject(new TypeError('offline')), product: () => Promise.reject(new TypeError('offline')) });
     expect(await checkUniqloLink(link, { cached, fetchImpl: offline, now: NOW })).toEqual({ kind: 'ok', entry: cached, fromCache: true });
     expect(await checkUniqloLink(link, { fetchImpl: offline, now: NOW })).toEqual({ kind: 'error', error: 'network' });
-    // Blocked reads the same to the user.
-    expect(await checkUniqloLink(link, { fetchImpl: mockFetch({ product: () => reply('', 503) }), now: NOW })).toEqual({ kind: 'error', error: 'network' });
+  });
+
+  test('blocked: shows an old stored copy, or says blocked, not network', async () => {
+    const cached: StoredFetched = { ...(await fresh()), fetchedAt: '2026-10-01T00:00:00.000Z' };
+    const busy = mockFetch({ product: () => reply('', 503) });
+    expect(await checkUniqloLink(link, { cached, fetchImpl: busy, now: NOW })).toEqual({ kind: 'ok', entry: cached, fromCache: true });
+    expect(await checkUniqloLink(link, { fetchImpl: busy, now: NOW })).toEqual({ kind: 'error', error: 'blocked' });
   });
 
   test('passes on what the converter says', async () => {

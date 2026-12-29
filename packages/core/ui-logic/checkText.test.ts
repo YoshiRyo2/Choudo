@@ -102,6 +102,12 @@ describe('check error wording', () => {
   it('offers Retry only where trying again can help', () => {
     expect(all.filter(canRetry)).toEqual(['network', 'bad-response']);
   });
+
+  it("says the brand isn't answering when it turned Choudo away, never blaming her connection, and offers Retry", () => {
+    expect(checkErrorText('blocked', 'uniqlo')).toBe('Uniqlo isn’t answering Choudo right now. Try again in a moment.');
+    expect(checkErrorText('blocked', 'zara')).toBe('Zara isn’t answering Choudo right now. Try again in a moment.');
+    expect(canRetry('blocked')).toBe(true);
+  });
 });
 
 describe('the website without Zara (zara: false)', () => {

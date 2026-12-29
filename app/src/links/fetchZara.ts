@@ -77,7 +77,7 @@ export async function checkZaraLink(link: ZaraLink, { cached, now = new Date(), 
   if (cached && isFresh(cached, now)) return { kind: 'ok', entry: cached, fromCache: true };
   const fetched = await fetchZara(link, fetchOptions);
   if (fetched.kind === 'network' || fetched.kind === 'blocked') {
-    return cached ? { kind: 'ok', entry: cached, fromCache: true } : { kind: 'error', error: 'network' };
+    return cached ? { kind: 'ok', entry: cached, fromCache: true } : { kind: 'error', error: fetched.kind };
   }
   if (fetched.kind === 'not-found') return { kind: 'error', error: 'not-found' };
   if (fetched.kind === 'no-sizes') return { kind: 'error', error: 'no-sizes' };
