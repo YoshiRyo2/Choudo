@@ -28,8 +28,11 @@ export const ZARA_TEST_SEO_ID = '04174639';
 export const FETCH_SERVICE = 'https://choudo-fetch.ryodyoshida.workers.dev';
 /** The Shopify stores the brand feed reads: the catalogue sync's own list, so a new brand is checked too. */
 export const HEALTH_BRANDS = SYNC_BRANDS;
-/** Of a store's first page, at least this many products must read, or its reader is called broken. */
-export const MIN_READ_SHARE = 0.1;
+/**
+ * Of a store's first page, accessories aside, at least this share must be understood (read, or said to be sold out),
+ * or its reader is called broken. Not the share on sale: a page can be nearly all sold out (Edikted, Dec 2026).
+ */
+export const MIN_UNDERSTOOD_SHARE = 0.1;
 const TURNED_AWAY = new Set([403, 429]);
 const USER_AGENT = 'Choudo health check (Choudo.app@gmail.com)';
 
@@ -107,11 +110,16 @@ export async function checkStore(brand, { get, core }) {
   const products = safeJson(answer.body)?.products;
   if (!Array.isArray(products)) return broken(name, 'the store answered 200 but not with a product list');
   if (products.length === 0) return broken(name, 'the store answered with no products');
-  const read = products.filter((raw) => 'product' in core.readBrandProduct(brand, raw)).length;
-  if (read < Math.ceil(products.length * MIN_READ_SHARE)) {
-    return broken(name, `only ${read} of ${products.length} products read: the store's answer may have changed shape`);
+  const count = { read: 0, soldOut: 0, notClothes: 0, unclear: 0 };
+  for (const raw of products) count[core.productReading(brand, raw)] += 1;
+  // Accessories are known by a word alone, so they say nothing about the sizes and stock still reading.
+  const judged = products.length - count.notClothes;
+  const understood = count.read + count.soldOut;
+  if (understood < Math.ceil(judged * MIN_UNDERSTOOD_SHARE)) {
+    return broken(name, `only ${understood} of ${judged} products understood, accessories aside: the store's answer may have changed shape`);
   }
-  return ok(name, `${read} of ${products.length} products read`);
+  const rest = [[count.soldOut, 'sold out'], [count.notClothes, 'not clothes'], [count.unclear, 'left out for another reason']];
+  return ok(name, [`${count.read} of ${products.length} products read`, ...rest.flatMap(([n, what]) => (n > 0 ? [`${n} ${what}`] : []))].join(', '));
 }
 
 /** Every check, one after another (one request a second to each store). */

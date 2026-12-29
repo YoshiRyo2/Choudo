@@ -145,7 +145,7 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  "regular" because the engine aims an oversized design at more room, a size up on the
                  same chart; cutFromName: the name's sleeve / neckline, any brand), names.ts (titleCase),
                  brandProducts.ts (BrandProduct, readBrandProduct (a brand's charts in turn) / readShopifyProduct (one chart) /
-                 fromShopifyProduct, BRAND_SKIPS, outboundUrl),
+                 fromShopifyProduct, productReading (did the reader understand it: the health check's), BRAND_SKIPS, outboundUrl),
                  zaraUrls.ts (zaraUrls.search / sizeGuide, store 11719, ZARA_SEO_ID, ZARA_PRODUCT_ID; imports
                  nothing), zara.ts (Zara: the link's 8-digit number isn't the guide's id, so zaraProduct reads the
                  fuzzy search's results whose seoProductId matches (none = isMissingZara), each colour with Zara's
@@ -393,7 +393,7 @@ app/public/privacy.html, support.html  static pages the App Store listing links 
 .github/workflows/catalogue-sync.yml  Sundays (or by hand): npm run catalogue:sync; when the brand catalogue changed,
                npm run check, then force-pushes catalogue/weekly and opens (or updates) a PR into main with the report
 .github/workflows/health-check.yml  daily (or by hand): npm run health:check; fails when a reader breaks (Uniqlo, Zara, the fetch
-               service, each brand store), warns when a brand turns the runner away
+               service, each brand store: sold-out pieces count as read), warns when a brand turns the runner away
 .github/workflows/deploy-worker.yml  deploys worker/ to Cloudflare when worker/ or core's domain/links/ changes on
                main (or by hand); skipped with a notice until the CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
                secrets exist; smoke test: waits up to 3 min (every 15 s) while Cloudflare's HTML

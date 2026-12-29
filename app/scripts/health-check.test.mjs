@@ -123,8 +123,45 @@ describe('health check', () => {
     expect((await checkStore('edikted', io({ [url]: reply('{"products":[]}') }))).status).toBe('broken');
     const reshaped = { products: Array.from({ length: 20 }, (_, i) => ({ id: i, title: 'Top' })) };
     const result = await checkStore('edikted', io({ [url]: reply(JSON.stringify(reshaped)) }));
-    expect([result.status, result.detail]).toEqual(['broken', expect.stringMatching(/^only 0 of 20 products read/)]);
+    expect([result.status, result.detail]).toEqual(['broken', expect.stringMatching(/^only 0 of 20 products understood/)]);
     expect((await checkStore('edikted', io({ [url]: reply('', 429) }))).status).toBe('blocked');
+  });
+
+  describe('a store’s page that is mostly sold out (Edikted, 26 Dec 2026: 14 of 250 to offer)', () => {
+    const url = `${core.mainChart('edikted').store}/products.json?limit=250&page=1`;
+    const [top, skort, ...accessories] = JSON.parse(fixture('shopify-edikted.json')).products;
+    const soldOut = (piece) => ({ ...piece, variants: piece.variants.map((v) => ({ ...v, available: false })) });
+    // Recorded pieces repeated: 14 on sale, 198 sold out, 38 accessories (13 of them arm cuffs, a word the reader doesn't know).
+    const page = [
+      ...Array(14).fill(top),
+      ...Array(198).fill(soldOut(skort)),
+      ...Array.from({ length: 38 }, (_, i) => accessories[i % accessories.length]),
+    ];
+    const check = (products) => checkStore('edikted', io({ [url]: reply(JSON.stringify({ products })) }));
+    const eachVariant = (change) => page.map((p) => ({ ...p, variants: p.variants.map(change) }));
+
+    it('is ok, and says why so few are on sale', async () => {
+      const result = await check(page);
+      expect([result.status, result.detail]).toEqual(['ok', '14 of 250 products read, 198 sold out, 25 not clothes, 13 left out for another reason']);
+    });
+
+    it('is ok with nothing but sold-out pieces and accessories', async () => {
+      expect((await check(page.slice(14))).status).toBe('ok');
+      expect((await check(Array(38).fill(accessories[1]))).status).toBe('ok');
+    });
+
+    it.each([
+      ['stock no longer said', eachVariant(({ available: _, ...v }) => v)],
+      ['stock said another way', eachVariant((v) => ({ ...v, available: v.available ? 'in_stock' : 'sold_out' }))],
+      ['the size option renamed', page.map((p) => ({ ...p, options: p.options.map((o) => ({ ...o, name: `${o.name} (US)` })) }))],
+      ['other size labels', eachVariant((v) => ({ ...v, option2: `EU ${v.option2}` }))],
+      ['variants moved', page.map(({ variants, ...p }) => ({ ...p, items: variants }))],
+      ['names moved', page.map(({ title, product_type, ...p }) => ({ ...p, title: 'Piece', name: title, category: product_type }))],
+      ['photos moved', page.map(({ images, ...p }) => ({ ...p, media: images }))],
+    ])('is still broken when its shape changes: %s', async (_what, products) => {
+      const result = await check(products);
+      expect([result.status, result.detail]).toEqual(['broken', expect.stringMatching(/^only 0 of \d+ products understood.*may have changed shape$/)]);
+    });
   });
 
   it('fails the run only when something is broken', async () => {

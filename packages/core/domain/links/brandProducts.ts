@@ -84,12 +84,16 @@ function isAccessory(name: string): boolean {
   return last !== undefined && !pieceKindOf({ handle: name.slice(last.index + last[0].length).replace(/mini|midi|maxi/g, '') });
 }
 
+/** Whether a product's type, handle or title says it's an accessory. */
+const namesAccessory = (handle: string, productType: string, title: string): boolean =>
+  productType.match(ACCESSORY) !== null || isAccessory(handle) || isAccessory(title);
+
 /**
  * The kind of clothes a product is, or null: pieceKindOf on the handle, the store's product type, then
  * the title (Edikted's handles are style codes), without accessories named like clothes.
  */
 function clothesKind(handle: string, productType: string, title: string): PieceKind | null {
-  if (productType.match(ACCESSORY) || isAccessory(handle) || isAccessory(title)) return null;
+  if (namesAccessory(handle, productType, title)) return null;
   return pieceKindOf({ handle, collection: productType }) ?? pieceKindOf({ handle: title });
 }
 
@@ -181,6 +185,22 @@ export function readBrandProduct(brand: BrandKey, raw: unknown): Read {
     if (FURTHEST.indexOf(read.dropped) > FURTHEST.indexOf(furthest)) furthest = read.dropped;
   }
   return { dropped: furthest };
+}
+
+/**
+ * How well the reader understood a product, for the health check (app/scripts/health-check.mjs): `read`; `soldOut`,
+ * when every variant says so (a store that stopped saying drops as soldOut too); `notClothes`, when an accessory's word
+ * says so; else `unclear`, which a store changing its answer's shape would give.
+ */
+export type ProductReading = 'read' | 'soldOut' | 'notClothes' | 'unclear';
+
+export function productReading(brand: BrandKey, raw: unknown): ProductReading {
+  const read = readBrandProduct(brand, raw);
+  if ('product' in read) return 'read';
+  if (!isRow(raw)) return 'unclear';
+  if (read.dropped === 'soldOut' && rows(raw.variants).every((v) => v.available === false)) return 'soldOut';
+  if (read.dropped === 'noKind' && namesAccessory(text(raw.handle), text(raw.product_type).toLowerCase(), text(raw.title).toLowerCase())) return 'notClothes';
+  return 'unclear';
 }
 
 /** A product as a card needs it, or null when it's left out. */
