@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- The whole tag on transparent, for the splash, Android's layers and the link preview,
+       where choudo.svg's cropped tag would look cut off. The hole is see-through.
+       Everything sits inside the central 80% circle. -->
+  <defs>
+    <mask id="hole" maskUnits="userSpaceOnUse" x="-600" y="-700" width="1200" height="1400">
+      <rect x="-600" y="-700" width="1200" height="1400" fill="#fff"/>
+      <circle cy="-255" r="40" fill="#000"/>
+    </mask>
+  </defs>
+  <g transform="scale(0.09765625) translate(504 566) rotate(-12)">
+    <path id="tag" fill="#ffb59e" stroke="#ffb59e" stroke-width="86.4" stroke-linejoin="round" mask="url(#hole)" d="M-110.4 -281.8H110.4L196.8 -195.4V281.8H-196.8V-195.4Z"/>
+    <path id="letter" transform="translate(0 60) scale(0.3854 -0.3854) translate(-537.5 -460)" fill="#ff4326" stroke="#ff4326" stroke-width="10" stroke-linejoin="round" d="M397 -20Q223 -20 132 58Q40 136 40 275Q40 395 92 513Q144 631 236 728Q327 824 447 882Q567 940 703 940Q800 940 875 906Q950 873 992 816Q1035 759 1035 690Q1035 607 979 552Q923 496 842 496Q767 496 710 537Q653 578 653 660Q653 739 707 787Q761 835 837 835Q878 835 924 818Q969 800 1001 768Q1033 735 1033 690H1000Q1000 748 965 792Q930 837 879 862Q828 887 779 887Q705 887 644 832Q583 776 536 686Q490 597 458 494Q427 392 410 296Q394 200 394 133Q394 80 420 58Q445 36 485 36Q555 36 627 72Q699 108 764 164Q828 221 875 283L909 259Q855 194 784 130Q713 65 618 22Q523 -20 397 -20Z"/>
+    <path id="string" d="M0 -255C-10 -405 16 -369 55 -445" fill="none" stroke="#ff4326" stroke-width="24" stroke-linecap="round"/>
+  </g>
+</svg>

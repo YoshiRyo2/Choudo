@@ -84,7 +84,7 @@ question: the app uses no encryption of its own, which the config already says).
 2. Install the **TestFlight** app from the App Store on your iPhone.
 3. Open the invitation email (or TestFlight itself) and install Choudo.
 
-**Success:** Choudo is on your home screen with its own icon (the dress form on peach) and
+**Success:** Choudo is on your home screen with its own icon (the peach hang tag on plum) and
 opens on the peach splash.
 
 ## 5. Builds for the 10-person fit test
