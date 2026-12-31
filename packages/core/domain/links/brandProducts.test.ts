@@ -4,7 +4,7 @@ import princessPolly from './__fixtures__/shopify-princesspolly.json';
 import { pieceSizingOf } from './bodyChartFit';
 import { BODY_CHARTS, type BodyChartKey } from './bodyCharts';
 import generated from './brandProducts.generated.json';
-import { DROP_REASONS, fromShopifyProduct, outboundUrl, readBrandProduct, readShopifyProduct } from './brandProducts';
+import { DROP_REASONS, fromShopifyProduct, outboundUrl, productReading, readBrandProduct, readShopifyProduct } from './brandProducts';
 
 const PP = BODY_CHARTS.princesspolly;
 const ED = BODY_CHARTS.edikted;
@@ -289,6 +289,52 @@ describe('readBrandProduct: each brand’s products, read with the chart their s
   it('Edikted reads as before, under its own key', () => {
     expect(read('edikted', edikted.products[0])).toMatchObject({ chartKey: 'edikted', sizes: ['XS', 'S', 'M', 'L', 'XL'] });
     expect(DROP_REASONS).toEqual(['noKind', 'skipped', 'noSize', 'labelMismatch', 'soldOut', 'unreadable']);
+  });
+});
+
+describe('productReading: whether the reader understood a product, for the health check', () => {
+  const [top] = edikted.products;
+  const reading = (more: Record<string, unknown>) => productReading('edikted', { ...top, ...more });
+  const soldOut = top!.variants.map((v) => ({ ...v, available: false }));
+
+  it('a product the feed can offer is read', () => {
+    expect(reading({})).toBe('read');
+  });
+
+  it('a piece whose every variant says it’s unavailable is sold out', () => {
+    expect(reading({ variants: soldOut })).toBe('soldOut');
+  });
+
+  it.each([
+    ['gone', undefined],
+    ['text', 'true'],
+  ])('a piece whose stock is %s is unclear, though the feed drops it as sold out', (_what, available) => {
+    const variants = top!.variants.map((v) => ({ ...v, available }));
+    expect(readBrandProduct('edikted', { ...top, variants })).toEqual({ dropped: 'soldOut' });
+    expect(reading({ variants })).toBe('unclear');
+  });
+
+  it('an accessory’s word, in its type, handle or title, says it isn’t clothes', () => {
+    const [, , armCuff, bracelet, belt] = edikted.products;
+    expect([bracelet, belt].map((p) => productReading('edikted', p))).toEqual(['notClothes', 'notClothes']);
+    // Not on our list of words: dropped all the same, but not recognised.
+    expect(productReading('edikted', armCuff)).toBe('unclear');
+    expect(reading({ product_type: 'Unpublished', title: 'Rhinestone Linked Rings' })).toBe('notClothes');
+  });
+
+  it('a name no word of ours is in is unclear, not "not clothes"', () => {
+    expect(reading({ product_type: '', title: 'Piece 7' })).toBe('unclear');
+  });
+
+  it('a renamed size option, unknown sizes or a missing field is unclear', () => {
+    expect(reading({ options: [{ name: 'Color' }, { name: 'Fit' }] })).toBe('unclear');
+    expect(reading({ variants: soldOut.map((v) => ({ ...v, option2: '38' })) })).toBe('unclear');
+    expect(reading({ images: undefined })).toBe('unclear');
+    expect(productReading('edikted', null)).toBe('unclear');
+  });
+
+  it('a skipped piece is unclear: a changed type would skip everything too', () => {
+    expect(productReading('alo', { ...top, product_type: 'Tops' })).toBe('unclear');
   });
 });
 
