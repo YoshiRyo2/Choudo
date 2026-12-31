@@ -12,11 +12,13 @@ import { StartedProvider } from '@/hooks/use-started';
 // "<route>: <label> (<SF Symbol>)", in order.
 jest.mock('expo-router/native-tabs', () => {
   const { Text: T, View: V } = jest.requireActual('react-native');
-  const Trigger = ({ name, children }: { name: string; children: ReactNode }) => (
-    <V testID="trigger" accessibilityLabel={name}>
-      {children}
-    </V>
-  );
+  // A hidden trigger isn't in the bar.
+  const Trigger = ({ name, hidden, children }: { name: string; hidden?: boolean; children: ReactNode }) =>
+    hidden ? null : (
+      <V testID="trigger" accessibilityLabel={name}>
+        {children}
+      </V>
+    );
   Trigger.Icon = ({ sf }: { sf: string }) => <T testID="icon">{sf}</T>;
   Trigger.Label = ({ children }: { children: ReactNode }) => <T testID="label">{children}</T>;
   const NativeTabs = ({ hidden, children }: { hidden?: boolean; children: ReactNode }) => (
@@ -28,7 +30,22 @@ jest.mock('expo-router/native-tabs', () => {
   return { NativeTabs };
 });
 
+let mockDevTools = false;
+jest.mock('@/utils/dev-tools', () => ({
+  get DEV_TOOLS() {
+    return mockDevTools;
+  },
+}));
+const g = globalThis as { __DEV__?: boolean };
+const wasDev = g.__DEV__;
+const labels = () => screen.getAllByTestId('label').map((l) => l.props.children);
+
+afterEach(() => {
+  g.__DEV__ = wasDev;
+});
+
 beforeEach(() => {
+  mockDevTools = false;
   Storage.clearSync();
   forgetThisLaunch();
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 175, weightKg: 70, bodyType: 'mens' }));
@@ -52,4 +69,18 @@ test('before there are sizes: the same four, with the bar hidden', async () => {
   await render(<TabsLayout />, { wrapper: StartedProvider });
   expect(screen.getByLabelText('hidden')).toBeTruthy();
   expect(screen.getAllByTestId('trigger')).toHaveLength(4);
+});
+
+test('a store build with no brand photos to show: no For you', async () => {
+  g.__DEV__ = false;
+  await render(<TabsLayout />, { wrapper: StartedProvider });
+  expect(labels()).toEqual(['Check a link', 'Saved', 'Your size']);
+});
+
+test('Test mode in a fit-test build brings For you back', async () => {
+  g.__DEV__ = false;
+  mockDevTools = true;
+  Storage.setItemSync(STORAGE_KEYS.testMode, JSON.stringify(true));
+  await render(<TabsLayout />, { wrapper: StartedProvider });
+  expect(labels()).toEqual(['For you', 'Check a link', 'Saved', 'Your size']);
 });

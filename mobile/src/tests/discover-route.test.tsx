@@ -1,7 +1,8 @@
 import Storage from 'expo-sqlite/kv-store';
 import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
-import { catalogueFor, GARMENTS, publicGarments } from '@choudo/core/domain/garments';
+import { catalogueFor, GARMENTS } from '@choudo/core/domain/garments';
+import type { BodyRecord } from '@choudo/core/domain/sizes';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 
 import { useCloset } from '@/hooks/use-closet';
@@ -19,7 +20,6 @@ jest.mock('@/utils/dev-tools', () => ({
 
 const appDir = './src/app';
 const BODY = bustBody(87);
-const matching = catalogueFor(GARMENTS, 'womens', 'matching');
 const at = '2026-11-01T00:00:00.000Z';
 const read = <T,>(key: string): T => JSON.parse(Storage.getItemSync(key)!) as T;
 const press = (name: string | RegExp) => act(() => fireEvent.press(screen.getByRole('button', { name })));
@@ -27,8 +27,8 @@ const grid = () => within(screen.getByTestId('for-you-grid'));
 const g = globalThis as { __DEV__?: boolean };
 const wasDev = g.__DEV__;
 
-async function open(swipes: Swipe[] = []) {
-  Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
+async function open(swipes: Swipe[] = [], body: BodyRecord = BODY) {
+  Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(body));
   if (swipes.length) Storage.setItemSync(STORAGE_KEYS.swipes, JSON.stringify(swipes));
   await renderRouter(appDir, { initialUrl: '/discover' });
 }
@@ -50,12 +50,56 @@ test('in development: brand products and garments, the brand cards with your siz
   expect(grid().getAllByLabelText(/, for you$/).length).toBeGreaterThan(0);
 });
 
-test('a store build (flag off, no Test mode): For you holds the catalogue garments and no brand product', async () => {
-  g.__DEV__ = false;
-  await open();
-  expect(grid().getByRole('button', { name: `${matching[0]!.brand} ${matching[0]!.name}` })).toBeTruthy();
-  expect(grid().queryByText(/Edikted|Princess Polly/)).toBeNull();
-  expect(screen.queryByRole('button', { name: /^(Edikted|Princess Polly) / })).toBeNull();
+describe('a store build (flag off, no Test mode) has no For you: a link to it lands on Your size', () => {
+  beforeEach(() => {
+    g.__DEV__ = false;
+  });
+
+  test('from a cold start', async () => {
+    await open();
+    expect(screen).toHavePathname('/your-size');
+    expect(screen.queryByTestId('for-you-grid')).toBeNull();
+  });
+
+  test('from another tab', async () => {
+    Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
+    await renderRouter(appDir, { initialUrl: '/closet' });
+    await act(() => router.navigate('/discover'));
+    expect(screen).toHavePathname('/your-size');
+  });
+
+  test('from a screen over the tabs', async () => {
+    Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
+    await renderRouter(appDir, { initialUrl: '/fitting-room' });
+    await act(() => router.navigate('/discover'));
+    expect(screen).toHavePathname('/your-size');
+  });
+
+  test('before there are sizes', async () => {
+    await renderRouter(appDir, { initialUrl: '/discover' });
+    expect(screen).toHavePathname('/your-size');
+  });
+
+  test('switching Test mode on in a fit-test build brings it back, and leaves her where she was', async () => {
+    mockDevTools = true;
+    Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
+    Storage.setItemSync(STORAGE_KEYS.myShops, JSON.stringify(['edikted']));
+    await renderRouter(appDir, { initialUrl: '/your-size' });
+    await press('Add height, weight or bra size');
+    await act(() => fireEvent(screen.getByRole('switch', { name: /^Test mode/ }), 'valueChange', true));
+    await act(() => router.back());
+    expect(screen).toHavePathname('/your-size');
+    await act(() => router.navigate('/discover'));
+    expect(screen).toHavePathname('/discover');
+  });
+
+  test('with Test mode on in a fit-test build, it opens', async () => {
+    mockDevTools = true;
+    Storage.setItemSync(STORAGE_KEYS.testMode, JSON.stringify(true));
+    await open();
+    expect(screen).toHavePathname('/discover');
+    expect(screen.getByTestId('for-you-grid')).toBeTruthy();
+  });
 });
 
 test('"Sized from …" opens Your size; the link row opens Check a link', async () => {
@@ -93,16 +137,21 @@ test('unsaving in Saved brings the piece back when For you is opened again', asy
 });
 
 test('Show all garments at the end of the feed stores the scope and starts a new feed', async () => {
-  g.__DEV__ = false;
-  const shown = publicGarments(GARMENTS, { includeSamples: false });
-  const yours = catalogueFor(shown, 'womens', 'matching');
-  await open(yours.map((m) => ({ garmentId: m.id, sizeShown: 'M', liked: true, at })));
+  // A men's body: the brands' products, all women's, only join the feed with All.
+  const yours = catalogueFor(GARMENTS, 'mens', 'matching');
+  await open(yours.map((m) => ({ garmentId: m.id, sizeShown: 'M', liked: true, at })), { heightCm: 175, weightKg: 70, bodyType: 'mens' });
   expect(screen.getByRole('header', { name: 'No more garments' })).toBeTruthy();
   await press('Show all garments');
   expect(read(STORAGE_KEYS.catalogue)).toBe('all');
-  const rest = catalogueFor(shown, 'womens', 'all').filter((m) => !yours.includes(m));
-  expect(grid().getByRole('button', { name: `${rest[0]!.brand} ${rest[0]!.name}` })).toBeTruthy();
-  while (screen.queryByRole('button', { name: 'Show more' })) await press('Show more');
+  const rest = catalogueFor(GARMENTS, 'mens', 'all').filter((m) => !yours.includes(m));
+  const added = () => grid().queryByRole('button', { name: `${rest[0]!.brand} ${rest[0]!.name}` });
+  while (!added() && screen.queryByRole('button', { name: 'Show more' })) await press('Show more');
+  expect(added()).toBeTruthy();
+});
+
+test('at the end of everything, “See your N saved” opens Saved', async () => {
+  const yours = catalogueFor(GARMENTS, 'mens', 'matching');
+  await open(yours.map((m) => ({ garmentId: m.id, sizeShown: 'M', liked: true, at })), { heightCm: 175, weightKg: 70, bodyType: 'mens' });
   await press(`See your ${yours.length} saved`);
   expect(screen).toHavePathname('/closet');
 });

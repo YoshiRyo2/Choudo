@@ -80,6 +80,25 @@ test('Browse For you goes to Discover', async () => {
   expect(screen).toHavePathname('/discover');
 });
 
+describe('a store build, with no For you', () => {
+  const g = globalThis as { __DEV__?: boolean };
+  const wasDev = g.__DEV__;
+  beforeEach(() => {
+    g.__DEV__ = false;
+  });
+  afterEach(() => {
+    g.__DEV__ = wasDev;
+  });
+
+  test('an empty Saved offers Check a link instead, and never mentions For you', async () => {
+    await renderRouter(appDir, { initialUrl: '/closet' });
+    expect(screen.getByText('Nothing liked yet')).toBeTruthy();
+    expect(screen.queryByText(/For you/)).toBeNull();
+    await pressInCloset('Check a link');
+    expect(screen).toHavePathname('/check');
+  });
+});
+
 describe('Outfits', () => {
   const saved: SavedOutfit = { ...EMPTY_OUTFIT, topId: 'gildan-5000', topSize: 'S', id: 'o1', name: 'Weekend', savedAt: '2026-11-01T00:00:00.000Z' };
   const showOutfits = async () => {

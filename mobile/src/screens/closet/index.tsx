@@ -46,7 +46,9 @@ export interface ClosetProps {
   onWear: (outfit: Outfit) => void;
   onShare: (outfitId: string) => void;
   onDeleteOutfit: (outfitId: string, name: string) => void;
-  onOpenDiscover: () => void;
+  /** Undefined where there's no For you: an empty Saved offers Check a link instead. */
+  onOpenDiscover?: () => void;
+  onCheckLink: () => void;
   onAbout: () => void;
   /** False while another tab is on screen (the Liked tiles wait to fill in). */
   active?: boolean;
@@ -101,6 +103,7 @@ export function Closet(props: ClosetProps) {
               onUnlike={closet.unlike}
               onFolders={(g) => props.onFolders({ kind: 'garment', id: g.id }, g.name)}
               onOpenDiscover={props.onOpenDiscover}
+              onCheckLink={props.onCheckLink}
               active={props.active ?? true}
             />
           )}

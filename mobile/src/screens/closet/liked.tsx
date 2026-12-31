@@ -48,7 +48,9 @@ export interface LikedProps {
   onOpen: (item: Garment | BrandProduct) => void;
   onUnlike: (garmentId: string) => void;
   onFolders: (garment: Garment) => void;
-  onOpenDiscover: () => void;
+  /** Undefined where there's no For you (a store build, for now). */
+  onOpenDiscover?: () => void;
+  onCheckLink: () => void;
   /** False while the Closet isn't the tab on screen: tiles wait to fill in. */
   active?: boolean;
 }
@@ -83,6 +85,7 @@ export function Liked({
   onUnlike,
   onFolders,
   onOpenDiscover,
+  onCheckLink,
   active = true,
 }: LikedProps) {
   const [picked, setFilter] = useState<Filter>('all');
@@ -106,9 +109,11 @@ export function Liked({
           Nothing liked yet
         </Text>
         <ThemedText tone="muted" style={styles.emptyText}>
-          Tap the heart in For you, or swipe right, to keep a garment here.
+          {onOpenDiscover
+            ? 'Tap the heart in For you, or swipe right, to keep a garment here.'
+            : 'Paste a Uniqlo or Zara link, try it on, then save the outfit. You’ll find it under Outfits.'}
         </ThemedText>
-        <Button title="Browse For you" onPress={onOpenDiscover} />
+        {onOpenDiscover ? <Button title="Browse For you" onPress={onOpenDiscover} /> : <Button title="Check a link" onPress={onCheckLink} />}
       </View>
     );
   }

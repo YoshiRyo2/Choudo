@@ -26,7 +26,7 @@ async function show(
   garments: readonly Garment[] = GARMENTS,
   brandProducts: readonly BrandProduct[] = [],
 ) {
-  const props = { onOpen: jest.fn(), onUnlike: jest.fn(), onFolders: jest.fn(), onOpenDiscover: jest.fn() };
+  const props = { onOpen: jest.fn(), onUnlike: jest.fn(), onFolders: jest.fn(), onOpenDiscover: jest.fn(), onCheckLink: jest.fn() };
   await render(
     <Liked askHeight={null} model={model} shop={bustMShop} preference={preference} garments={garments} brandProducts={brandProducts} likedIds={likedIds} folderCount={() => 0} {...props} />,
   );
