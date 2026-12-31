@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { colors } from '@/theme';
+import { colors, radius } from '@/theme';
 
 import { Button } from './button';
 
@@ -17,6 +17,11 @@ test('primary is an ink fill at least 44 tall', async () => {
   const style = StyleSheet.flatten(screen.getByRole('button', { name: 'Go' }).props.style);
   expect(style).toMatchObject({ backgroundColor: colors.ink });
   expect(style.minHeight).toBeGreaterThanOrEqual(44);
+});
+
+test('its corners are square-ish', async () => {
+  await render(<Button title="Go" onPress={() => {}} />);
+  expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Go' }).props.style).borderRadius).toBe(radius.m);
 });
 
 test('disabled is announced, but a press still reaches the screen (like aria-disabled)', async () => {

@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 2,
     borderColor: colors.line,
-    borderRadius: radius.pill,
+    borderRadius: radius.m,
   },
   chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
   pressed: { opacity: 0.7 },

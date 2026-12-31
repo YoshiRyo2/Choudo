@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1.5,
     borderColor: colors.line,
-    borderRadius: radius.pill,
+    borderRadius: radius.m,
   },
   pillSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
   pressed: { opacity: 0.7 },
