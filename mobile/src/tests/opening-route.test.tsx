@@ -484,7 +484,7 @@ describe('one shop’s sheet', () => {
   ])('%s: it leads away', async (_, record) => {
     Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(record));
     await open('/shop/edikted');
-    expect(screen.queryByRole('header', { name: 'Edikted' })).toBeNull();
+    expect(screen).not.toHavePathname('/shop/edikted');
   });
 });
 

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
 import { shopBody, type ShopBody } from '@choudo/core/domain/sizes';
 import { listShops, SEARCH_FROM } from '@choudo/core/ui-logic/screens/myShops';
@@ -13,6 +12,7 @@ import { colors, fonts, radius } from '@/theme';
 import { TAB_BAR } from '@/utils/tab-bar';
 
 import { Link, pageScroll } from '../your-size/body-fields';
+import { Foot } from '../your-size/foot';
 import { Headline } from '../your-size/headline';
 
 const FIND = 'Find a shop';
@@ -34,7 +34,6 @@ export interface ShopsProps {
 
 /** Every shop by name, set large: the ones she picked sit on a peach block. Her first question, and Your shops later. */
 export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, overTabs = false }: ShopsProps) {
-  const insets = useSafeAreaInsets();
   const level = useReducedMotion();
   const [query, setQuery] = useState('');
   const known = body ?? NOTHING_KNOWN;
@@ -67,10 +66,10 @@ export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, 
         </View>
         {found.length === 0 && <FieldError message="We don’t have that shop yet." />}
       </ScrollView>
-      <View style={[styles.foot, { paddingBottom: overTabs ? TAB_BAR : 12 + insets.bottom }]}>
+      <Foot bottom={overTabs ? TAB_BAR : undefined}>
         <Button title={action.title} disabled={action.disabled} onPress={() => !action.disabled && action.onPress()} stretch />
-        {skip && <Link title={skip.title} onPress={skip.onPress} />}
-      </View>
+        {skip && <Link title={skip.title} onPress={skip.onPress} centred />}
+      </Foot>
     </View>
   );
 }
@@ -118,5 +117,4 @@ const styles = StyleSheet.create({
   nameSmall: { fontSize: 25, lineHeight: 31 },
   size: { fontFamily: fonts.textBold, fontSize: 13, lineHeight: 18, color: colors.muted },
   onPeach: { color: colors.dark },
-  foot: { paddingTop: 12, paddingHorizontal: 24, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
 });

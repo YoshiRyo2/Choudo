@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import type { BrandKey } from '@choudo/core/domain/links';
 import { forgetSize, pageChart, shopBody, tellSize, type BodyRecord } from '@choudo/core/domain/sizes';
@@ -13,9 +13,11 @@ import { SizePills } from '@/components/size-pills';
 import { useFresh } from '@/hooks/use-fresh';
 import { GIRTH_FIELDS } from '@/hooks/use-typed-girths';
 import { colors, fonts } from '@/theme';
+import { TAB_BAR } from '@/utils/tab-bar';
 
 import { Link, pageScroll, UnitSwitch } from './body-fields';
 import { Choices } from './choice';
+import { Foot } from './foot';
 import { GirthFields } from './girth-fields';
 import { Headline } from './headline';
 import { useGirths, type GirthKey } from './use-girths';
@@ -32,6 +34,8 @@ export interface FirstSizeProps {
   /** Her sizes or numbers, saved once, when she presses Show my sizes. */
   onDone: (record: BodyRecord) => void;
   onHeight: () => void;
+  /** The tab bar is showing under it. */
+  overTabs?: boolean;
 }
 
 /** What she has answered here, not saved yet. */
@@ -44,22 +48,24 @@ function withAnswers(record: BodyRecord, { worn = [], overrides = {} }: Answers)
 }
 
 /** The second question: a size she wears at one of her shops, or a measurement. One answer sizes every shop. */
-export function FirstSize({ record, shops, units, onUnitsChange, onDone, onHeight }: FirstSizeProps) {
+export function FirstSize({ record, shops, units, onUnitsChange, onDone, onHeight, overTabs = false }: FirstSizeProps) {
   const fresh = useFresh(record, units);
   const scroll = useRef<ScrollViewInstance>(null);
   const [shop, setShop] = useState(() => askedShop(shops));
   const [measuring, setMeasuring] = useState(shops.length === 0);
   const [answers, setAnswers] = useState<Answers>({ bodyType: record.bodyType });
+  const questions = useRef<QuestionsHandle>(null);
   // One tap can both count a typed number and pick a size.
   const latest = useRef(answers);
   function answer(change: (now: Answers) => Answers) {
     latest.current = change(latest.current);
     setAnswers(latest.current);
   }
+  const draft = withAnswers(record, answers);
 
   return (
     <KeypadHost scroll={scroll}>
-      <ScrollView ref={scroll} {...pageScroll}>
+      <ScrollView ref={scroll} testID="first-size-scroll" {...pageScroll}>
         <Headline key={measuring ? 'measurements' : 'size'} read>
           {measuring ? 'What are your measurements?' : `What do you wear at ${pageChart(shop).name}?`}
         </Headline>
@@ -68,46 +74,75 @@ export function FirstSize({ record, shops, units, onUnitsChange, onDone, onHeigh
         </Text>
         <Questions
           key={fresh.key}
-          draft={withAnswers(record, answers)}
+          ref={questions}
+          draft={draft}
           shops={shops}
           shop={shop}
           onShop={setShop}
           measuring={measuring}
-          onMeasuring={setMeasuring}
           units={units}
           onUnitsChange={(next) => {
             fresh.mine({ units: next });
             onUnitsChange(next);
           }}
           onAnswer={answer}
-          onShow={() => {
-            const next = withAnswers(record, latest.current);
-            if (hasSizes(next)) onDone(next);
-          }}
           onHeight={onHeight}
         />
       </ScrollView>
+      <Foot bottom={overTabs ? TAB_BAR : undefined}>
+        <Button
+          title="Show my sizes"
+          stretch
+          disabled={!hasSizes(draft)}
+          onPress={() => {
+            if (!questions.current!.leave()) return;
+            const next = withAnswers(record, latest.current);
+            if (hasSizes(next)) onDone(next);
+          }}
+        />
+        {shops.length > 0 && (
+          <Link
+            title={measuring ? 'Use a size I wear instead' : 'Use my measurements instead'}
+            centred
+            onPress={() => {
+              questions.current!.leave();
+              setMeasuring(!measuring);
+            }}
+          />
+        )}
+      </Foot>
     </KeypadHost>
   );
 }
 
+interface QuestionsHandle {
+  /** Counts a number still being typed and puts the pad away. False when a number on show is wrong. */
+  leave(): boolean;
+}
+
 interface QuestionsProps extends Pick<FirstSizeProps, 'shops' | 'units' | 'onUnitsChange' | 'onHeight'> {
+  ref: Ref<QuestionsHandle>;
   draft: BodyRecord;
   shop: BrandKey;
   onShop: (shop: BrandKey) => void;
   measuring: boolean;
-  onMeasuring: (measuring: boolean) => void;
   onAnswer: (change: (now: Answers) => Answers) => void;
-  onShow: () => void;
 }
 
-function Questions({ draft, shops, shop, onShop, measuring, onMeasuring, units, onUnitsChange, onAnswer, onShow, onHeight }: QuestionsProps) {
+function Questions({ ref, draft, shops, shop, onShop, measuring, units, onUnitsChange, onAnswer, onHeight }: QuestionsProps) {
   const body = shopBody(draft);
   const girths = useGirths({ record: draft, units, onSave: (key, cm) => onAnswer((now) => withGirth(now, key, cm)), onUnitsChange });
   function leaveFields() {
     girths.saveWaiting();
     Keyboard.dismiss();
   }
+  useImperativeHandle(ref, () => ({
+    leave() {
+      leaveFields();
+      // A wrong number is said under its field, not left out unseen.
+      return !measuring || !GIRTH_FIELDS.some((field) => girths.errors[field]);
+    },
+  }));
 
   return (
     <>
@@ -116,7 +151,14 @@ function Questions({ draft, shops, shop, onShop, measuring, onMeasuring, units, 
           <View style={styles.fields}>
             <GirthFields state={girths} body={body} />
           </View>
-          <View style={styles.units}>
+          <View style={styles.more}>
+            <Link
+              title="Use height and weight"
+              onPress={() => {
+                leaveFields();
+                onHeight();
+              }}
+            />
             <UnitSwitch units={units} onChange={girths.switchTo} />
           </View>
         </>
@@ -148,39 +190,6 @@ function Questions({ draft, shops, shop, onShop, measuring, onMeasuring, units, 
           })}
         </>
       )}
-
-      <View style={styles.show}>
-        <Button
-          title="Show my sizes"
-          stretch
-          disabled={!hasSizes(draft)}
-          onPress={() => {
-            leaveFields();
-            // A wrong number is said under its field, not left out unseen.
-            if (!measuring || !GIRTH_FIELDS.some((field) => girths.errors[field])) onShow();
-          }}
-        />
-      </View>
-      <View style={styles.links}>
-        {measuring && (
-          <Link
-            title="Use height and weight"
-            onPress={() => {
-              leaveFields();
-              onHeight();
-            }}
-          />
-        )}
-        {shops.length > 0 && (
-          <Link
-            title={measuring ? 'Use a size I wear instead' : 'Use my measurements instead'}
-            onPress={() => {
-              leaveFields();
-              onMeasuring(!measuring);
-            }}
-          />
-        )}
-      </View>
     </>
   );
 }
@@ -189,9 +198,7 @@ const styles = StyleSheet.create({
   lead: { marginTop: 8, fontFamily: fonts.text, fontSize: 16, lineHeight: 23, color: colors.muted },
   shops: { marginTop: 16 },
   group: { marginTop: 20, gap: 10 },
-  kind: { fontFamily: fonts.textBold, fontSize: 16, lineHeight: 22, color: colors.ink },
+  kind: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
   fields: { marginTop: 24 },
-  units: { marginTop: 16, alignItems: 'flex-start' },
-  show: { marginTop: 28 },
-  links: { marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16 },
+  more: { marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16 },
 });

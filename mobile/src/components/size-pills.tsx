@@ -34,7 +34,7 @@ export function SizePills({ label, sizes, kind, edge, onPick }: SizePillsProps) 
               accessibilityState={{ selected: picked }}
               onPress={() => onPick(size, picked)}
               style={({ pressed }) => [styles.pill, edge && styles.edge, picked && styles.picked, pressed && styles.pressed]}>
-              <Text style={[styles.size, picked && styles.onInk]}>{says}</Text>
+              <Text style={[styles.size, picked && styles.onBrand]}>{says}</Text>
             </Pressable>
           ))}
           {/* The last row's pills are as wide as the others'. */}
@@ -52,18 +52,18 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   pill: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.pill,
+    borderRadius: radius.m,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.surface,
   },
   space: { flex: 1 },
   edge: { borderColor: colors.fieldEdge },
-  picked: { backgroundColor: colors.ink, borderColor: colors.ink },
+  picked: { backgroundColor: colors.brand, borderColor: colors.brand },
   pressed: { opacity: 0.7 },
-  size: { fontFamily: fonts.textBold, fontSize: 17, lineHeight: 23, color: colors.ink },
-  onInk: { color: colors.surface },
+  size: { fontFamily: fonts.displayBold, fontSize: 19, lineHeight: 25, color: colors.ink },
+  onBrand: { color: colors.dark },
 });

@@ -1,12 +1,14 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { BrandKey } from '@choudo/core/domain/links';
 import type { BodyRecord } from '@choudo/core/domain/sizes';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { forgetField, leave, text, type, wait } from '@/tests/typing';
 import { resetWindow, setTextSize } from '@/tests/window';
+import { TAB_BAR } from '@/utils/tab-bar';
 
 import { FirstSize } from './first-size';
 
@@ -15,14 +17,25 @@ jest.mock('expo-haptics', () => ({ ImpactFeedbackStyle: { Light: 'light' }, impa
 const NEW: BodyRecord = { bodyType: 'womens' };
 const onDone = jest.fn<void, [BodyRecord]>();
 const onHeight = jest.fn();
+const METRICS = { frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 59, bottom: 34, left: 0, right: 0 } };
 let change: (to: Partial<{ record: BodyRecord; units: UnitSystem }>) => Promise<void>;
 
-function Tab({ shops }: { shops: readonly BrandKey[] }) {
+function Tab({ shops, overTabs }: { shops: readonly BrandKey[]; overTabs?: boolean }) {
   const [at, setAt] = useState<{ record: BodyRecord; units: UnitSystem }>({ record: NEW, units: 'imperial' });
   change = (to) => act(() => setAt((now) => ({ ...now, ...to })));
-  return <FirstSize {...at} shops={shops} onUnitsChange={(units) => setAt((now) => ({ ...now, units }))} onDone={onDone} onHeight={onHeight} />;
+  return (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <FirstSize {...at} shops={shops} onUnitsChange={(units) => setAt((now) => ({ ...now, units }))} onDone={onDone} onHeight={onHeight} overTabs={overTabs} />
+    </SafeAreaProvider>
+  );
 }
 const open = (shops: readonly BrandKey[]) => render(<Tab shops={shops} />);
+/** The room the foot keeps under the button. */
+function under() {
+  let node = button('Show my sizes').parent;
+  while (node && StyleSheet.flatten(node.props.style)?.paddingBottom === undefined) node = node.parent;
+  return StyleSheet.flatten(node!.props.style).paddingBottom;
+}
 const title = () => screen.getByRole('header').props.accessibilityLabel;
 const button = (name: string) => screen.getByRole('button', { name });
 const tap = (name: string) => fireEvent.press(button(name));
@@ -142,6 +155,29 @@ describe('her measurements instead', () => {
     await tap('Show my sizes');
     expect(onDone.mock.calls).toEqual([[{ ...NEW, heightCm: 165, overrides: { chestCm: 34.5 * 2.54 } }]]);
   });
+});
+
+test('the button and the way to the other question stay under what scrolls', async () => {
+  await open(['edikted']);
+  const scrolled = () => within(screen.getByTestId('first-size-scroll'));
+  for (const name of ['Show my sizes', 'Use my measurements instead']) {
+    expect(button(name)).toBeTruthy();
+    expect(scrolled().queryByRole('button', { name })).toBeNull();
+  }
+  await tap('Use my measurements instead');
+  for (const name of ['Show my sizes', 'Use a size I wear instead']) expect(scrolled().queryByRole('button', { name })).toBeNull();
+  // The other way in stays beside the unit switch.
+  expect(scrolled().getByRole('button', { name: 'Use height and weight' })).toBeTruthy();
+  await tap('Use height and weight');
+  expect(onHeight).toHaveBeenCalledTimes(1);
+});
+
+test('the foot clears the home indicator, or the tab bar when that’s showing', async () => {
+  await open(['edikted']);
+  expect(under()).toBe(46);
+  await screen.unmount();
+  await render(<Tab shops={['edikted']} overTabs />);
+  expect(under()).toBe(TAB_BAR);
 });
 
 test('with large text the two groups keep three sizes to a row', async () => {

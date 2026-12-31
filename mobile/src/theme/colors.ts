@@ -3,7 +3,8 @@
  * the light editorial look, and so do drawings here: `light` (below) is styles.css :root.
  *
  * Colour roles — keep each colour to its job:
- *   brand          the hang tag, and a picked shop's block; a fill, never text.
+ *   brand          the hang tag, a picked shop's block, a picked size, and the line under a chosen word;
+ *                  a fill, never text.
  *   dark           text and marks on brand and tape.
  *   string         the string a tag hangs from, and the letter on its back; nothing else.
  *   tint, tintStrong   quiet fills behind photos still loading and notes.

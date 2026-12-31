@@ -11,7 +11,7 @@ interface ChoicesProps<T extends string> {
   small?: boolean;
 }
 
-/** Choices as words: the chosen one is ink with a line under it. */
+/** Choices as words: the chosen one is ink with a peach line under it. */
 export function Choices<T extends string>({ label, value, options, onChange, small }: ChoicesProps<T>) {
   return (
     <View accessibilityLabel={label} style={styles.row}>
@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
   target: { minWidth: 44, minHeight: 44, paddingRight: 10, justifyContent: 'center', alignItems: 'flex-start' },
   pressed: { opacity: 0.6 },
   word: { paddingBottom: 3, marginTop: 5, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  chosen: { borderBottomColor: colors.ink },
+  chosen: { borderBottomColor: colors.brand },
   text: { fontFamily: fonts.textSemiBold, fontSize: 16, lineHeight: 22, color: colors.muted },
   small: { fontSize: 15, lineHeight: 21 },
   ink: { color: colors.ink },

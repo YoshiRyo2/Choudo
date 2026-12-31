@@ -4,7 +4,7 @@ import { StyleSheet, Text, useWindowDimensions, type TextInstance } from 'react-
 import { colors, fonts } from '@/theme';
 import { readFrom } from '@/utils/voice-over';
 
-const LINE = 38;
+const LINE = 40;
 
 /** The page's title. Always room for two lines, so nothing below moves when the words change. */
 export function Headline({ children, read }: { children: string; /** VoiceOver starts here: what she pressed to get here is gone. */ read?: boolean }) {
@@ -27,5 +27,5 @@ export function Headline({ children, read }: { children: string; /** VoiceOver s
 }
 
 const styles = StyleSheet.create({
-  headline: { maxWidth: 342, fontFamily: fonts.display, fontSize: 35, lineHeight: LINE, color: colors.ink },
+  headline: { maxWidth: 342, fontFamily: fonts.display, fontSize: 38, lineHeight: LINE, color: colors.ink },
 });

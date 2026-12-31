@@ -5,7 +5,6 @@ import { forgetSize, pageChart, shopBody, tellSize, type BodyRecord } from '@cho
 import { FITS, KIND_LABEL, shopRow } from '@choudo/core/ui-logic/screens/yourSize';
 
 import { SizePills } from '@/components/size-pills';
-import { ThemedText } from '@/components/themed-text';
 import { colors, fonts, spacing } from '@/theme';
 
 import { Link } from '../your-size/body-fields';
@@ -29,9 +28,9 @@ export function ShopSheet({ shop, first, record, onChange, onRemove }: ShopSheet
   const body = shopBody(record);
   return (
     <ScrollView style={styles.sheet} contentContainerStyle={styles.content}>
-      <ThemedText variant="title" accessibilityRole="header">
-        {pageChart(shop).name}
-      </ThemedText>
+      <Text style={styles.title} accessibilityRole="header">
+        What do you wear at {pageChart(shop).name}?
+      </Text>
       {[first, ...KINDS.filter((kind) => kind !== first)].map((kind) => {
         // The units only matter to a closed row's measurements.
         const { sizes, fit } = shopRow(shop, { kind, open: shop, ask: null }, body, 'metric');
@@ -71,5 +70,6 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.surface },
   content: { gap: 22, paddingHorizontal: 24, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   group: { gap: 10 },
-  kind: { fontFamily: fonts.textBold, fontSize: 16, lineHeight: 22, color: colors.ink },
+  title: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, color: colors.ink },
+  kind: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
 });
