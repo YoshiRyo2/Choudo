@@ -186,7 +186,8 @@ packages/core/   @choudo/core, shared by the web app and the native app. TypeScr
                  (withCheckedOn puts each brand's date on its products when the page loads the list)
     brandText.ts what a brand product's card says (brandAnswer: the Check tab's sentences; priceText, shopAtText)
     checkText.ts the Check tab's wording and its blameless error lines (linkError, canRetry), brand-aware:
-                 checkErrorText(error, brand, reads), brandText(brand) (loading, Open at, photo credit), productBrand;
+                 checkErrorText(error, brand, reads) (`network` = her connection; `blocked` = the brand or the
+                 fetch service answered an error status, "isn’t answering Choudo right now"), brandText(brand) (loading, Open at, photo credit), productBrand;
                  `reads: { zara: false }` (the website without Zara): checkFieldText / linkError / checkErrorText
                  name Uniqlo only and every zara.com link is `app-only` (no Retry)
     fitText.ts   all user-facing fit wording (and isJustRight: when the ちょうど stamp shows), incl.

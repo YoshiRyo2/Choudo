@@ -67,7 +67,7 @@ export async function checkUniqloLink(link: UniqloLink, { cached, now = new Date
   if (cached && isFresh(cached, now)) return { kind: 'ok', entry: cached, fromCache: true };
   const fetched = await fetchUniqlo(link.productCode, fetchOptions);
   if (fetched.kind === 'network' || fetched.kind === 'blocked') {
-    return cached ? { kind: 'ok', entry: cached, fromCache: true } : { kind: 'error', error: 'network' };
+    return cached ? { kind: 'ok', entry: cached, fromCache: true } : { kind: 'error', error: fetched.kind };
   }
   if (fetched.kind === 'not-found') return { kind: 'error', error: 'not-found' };
   const result = uniqloToSeedGarment(fetched.sizeChart, fetched.details, link, now.toISOString().slice(0, 10));

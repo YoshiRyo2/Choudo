@@ -88,5 +88,6 @@ describe('checkZaraLink', () => {
     expect(await at({ [SEARCH]: () => reply(noMatch) })).toEqual({ kind: 'error', error: 'not-found' });
     expect(await at({ [GUIDE]: () => reply(missingGuide, 404) })).toEqual({ kind: 'error', error: 'no-sizes' });
     expect(await at({ [SEARCH]: () => reply('{"status":"ERROR"}') })).toEqual({ kind: 'error', error: 'bad-response' });
+    expect(await at({ [SEARCH]: () => reply('busy', 503) })).toEqual({ kind: 'error', error: 'blocked' });
   });
 });

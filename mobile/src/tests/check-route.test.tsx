@@ -218,11 +218,11 @@ describe('errors', () => {
     expect(result().getByRole('header', { name: 'Crew Neck T-Shirt' })).toBeTruthy();
   });
 
-  test('blocked (an error status) reads the same', async () => {
+  test('blocked (an error status): Uniqlo isn’t answering, not her connection, with Retry', async () => {
     answerWith({ chart: () => reply('denied', 403) });
     await open();
     await checkLink(TEE_URL);
-    expect(errorText().getByText('Couldn’t reach Uniqlo. Check your connection and try again.')).toBeTruthy();
+    expect(errorText().getByText('Uniqlo isn’t answering Choudo right now. Try again in a moment.')).toBeTruthy();
     expect(errorText().getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 

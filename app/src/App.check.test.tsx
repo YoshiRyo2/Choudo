@@ -333,11 +333,11 @@ describe('errors', () => {
     expect(result().getByRole('heading', { name: 'Crew Neck T-Shirt' })).toBeTruthy();
   });
 
-  it('the service answering with an error status reads the same', async () => {
+  it('the service answering with an error status: Uniqlo isn’t answering, not her connection, with Retry', async () => {
     answerWith({ chart: () => reply({ status: 'error', reason: 'timeout' }, 504) });
     open();
     await checkLink(TEE_URL);
-    expect(errorText()).toContain('Couldn’t reach Uniqlo.');
+    expect(errorText()).toContain('Uniqlo isn’t answering Choudo right now. Try again in a moment.');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 

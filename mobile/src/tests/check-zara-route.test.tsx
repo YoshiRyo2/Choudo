@@ -173,12 +173,12 @@ describe('errors', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  test('blocked directly and through the service: Couldn’t reach Zara, with Retry', async () => {
+  test('blocked directly and through the service: Zara isn’t answering, with Retry', async () => {
     // Zara and the fetch service both answer 403.
     fetchMock.mockImplementation(() => reply('denied', 403));
     await open();
     await checkLink(NAVY_URL);
-    expect(errorText().getByText('Couldn’t reach Zara. Check your connection and try again.')).toBeTruthy();
+    expect(errorText().getByText('Zara isn’t answering Choudo right now. Try again in a moment.')).toBeTruthy();
     expect(errorText().getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 });

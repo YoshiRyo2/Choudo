@@ -81,7 +81,10 @@ export type CheckError =
   | 'no-link'
   | 'unknown-brand'
   | 'other-region'
+  /** No answer: she's offline, or the request timed out. */
   | 'network'
+  /** The brand (or the website's fetch service) answered with an error status: not her connection. */
+  | 'blocked'
   | 'not-found'
   | 'unsupported-parts'
   | 'no-sizes'
@@ -97,6 +100,7 @@ const errorText = (brand: LinkBrand): Record<CheckError, string> => {
     'unknown-brand': 'Choudo can read Uniqlo and Zara links for now. More brands soon.',
     'other-region': `Only ${name} US links for now.`,
     network: `Couldn’t reach ${name}. Check your connection and try again.`,
+    blocked: `${name} isn’t answering Choudo right now. Try again in a moment.`,
     'not-found': `${name} has no product at this link. Paste another product link.`,
     'unsupported-parts': `Choudo can only check tops from ${name} for now.`,
     'no-sizes': `${name} doesn’t list garment measurements for this product. Try another one.`,
@@ -167,7 +171,7 @@ export function checkErrorText(error: CheckError, brand?: LinkBrand, reads: Chec
 }
 
 /** Errors a second try might fix: they get a Retry button. */
-export const canRetry = (error: CheckError): boolean => error === 'network' || error === 'bad-response';
+export const canRetry = (error: CheckError): boolean => error === 'network' || error === 'blocked' || error === 'bad-response';
 
 /**
  * Why a pasted text isn't a link Choudo can read, or null when it is one (a Uniqlo US or
