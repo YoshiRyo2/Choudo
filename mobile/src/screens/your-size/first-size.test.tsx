@@ -200,7 +200,8 @@ test('the title keeps to two lines, a little smaller if it must; large text is n
   await open(['edikted']);
   expect(screen.getByRole('header').props).toMatchObject({ numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.9 });
   await screen.unmount();
-  setTextSize(1.6);
+  // Only a little larger: two lines would already cut a long one.
+  setTextSize(1.2);
   await open(['edikted']);
   const { numberOfLines, adjustsFontSizeToFit, minimumFontScale } = screen.getByRole('header').props;
   expect([numberOfLines, adjustsFontSizeToFit, minimumFontScale]).toEqual([undefined, undefined, undefined]);
