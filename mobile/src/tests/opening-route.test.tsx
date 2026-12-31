@@ -32,6 +32,7 @@ const open = (initialUrl: string) => renderRouter(appDir, { initialUrl });
 const title = (name: string) => screen.queryByRole('header', { name });
 const button = (name: string | RegExp) => screen.queryByRole('button', { name });
 const press = (name: string | RegExp) => act(() => fireEvent.press(screen.getByRole('button', { name })));
+const backs = () => screen.queryAllByTestId('tag-letter', { includeHiddenElements: true }).length;
 /** As closing the app and opening it again does. */
 async function relaunch(url = '/') {
   await screen.unmount();
@@ -484,5 +485,43 @@ describe('one shop’s sheet', () => {
     Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(record));
     await open('/shop/edikted');
     expect(screen.queryByRole('header', { name: 'Edikted' })).toBeNull();
+  });
+});
+
+describe('the tags drop', () => {
+  test('after Show my sizes, and not on a later visit', async () => {
+    storeShops();
+    await open('/');
+    await press('M, tops');
+    await press('Show my sizes');
+    expect(backs()).toBe(2);
+    await wait(5000);
+    expect(backs()).toBe(0);
+    await act(() => router.navigate('/check'));
+    await act(() => router.navigate('/your-size'));
+    expect(backs()).toBe(0);
+    await relaunch('/your-size');
+    expect(backs()).toBe(0);
+  });
+
+  test('after the one question someone with sizes is asked', async () => {
+    store(NAMED);
+    await open('/your-size');
+    await press('Alo Yoga');
+    await press('Continue with 1 shop');
+    expect(backs()).toBe(1);
+  });
+
+  test('sizes from the height page: once she’s back to see it', async () => {
+    storeShops();
+    await open('/');
+    await press('Use my measurements instead');
+    await press('Use height and weight');
+    await type('Height, centimetres', '165');
+    await type('Weight, kilograms', '59');
+    await done();
+    await wait(5000);
+    await press('See my sizes');
+    expect(backs()).toBe(2);
   });
 });

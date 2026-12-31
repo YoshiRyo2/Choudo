@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { createRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard } from 'react-native';
 import { inchesToCm, type BrandKey, type PieceKind } from '@choudo/core/domain/links';
@@ -9,6 +10,13 @@ import { done, field, forgetField, leave, next, text, type, wait } from '@/tests
 import { resetWindow, setTextSize } from '@/tests/window';
 
 import { YourSize, type YourSizeHandle } from '.';
+
+jest.mock('expo-haptics', () => ({ ImpactFeedbackStyle: { Light: 'light' }, impactAsync: jest.fn(() => Promise.resolve()) }));
+let mockReduced = false;
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return { __esModule: true, ...actual, default: actual.default, useReducedMotion: () => mockReduced };
+});
 
 const SHOPS = ['Edikted', 'Princess Polly', 'Alo Yoga', 'White Fox', 'Oh Polly', 'Meshki'];
 const ED_TOP: WornSize = { shop: 'edikted', kind: 'top', size: 'M', fit: 'right' };
@@ -27,12 +35,19 @@ const onKind = jest.fn<void, [PieceKind]>();
 let announce: jest.SpyInstance;
 let dismiss: jest.SpyInstance;
 let current: BodyRecord;
-let change: (to: Partial<{ record: BodyRecord; units: UnitSystem; on: boolean }>) => Promise<void>;
+let change: (to: Partial<{ record: BodyRecord; units: UnitSystem; shops: readonly BrandKey[]; on: boolean }>) => Promise<void>;
 let handle: React.RefObject<YourSizeHandle | null>;
 
 /** Keeps what the page saves, as the tab does. */
-function Tab({ start, shops, inUnits, onAbout }: { start: BodyRecord; shops: readonly BrandKey[]; inUnits: UnitSystem; onAbout?: () => void }) {
-  const [at, setAt] = useState({ record: start, units: inUnits, on: true });
+interface TabProps {
+  start: BodyRecord;
+  shops: readonly BrandKey[];
+  inUnits: UnitSystem;
+  drop: number;
+  onAbout?: () => void;
+}
+function Tab({ start, shops, inUnits, drop, onAbout }: TabProps) {
+  const [at, setAt] = useState({ record: start, units: inUnits, shops, on: true });
   current = at.record;
   change = (to) => act(() => setAt((now) => ({ ...now, ...to })));
   return at.on ? (
@@ -51,7 +66,8 @@ function Tab({ start, shops, inUnits, onAbout }: { start: BodyRecord; shops: rea
       lastKind="top"
       onKind={onKind}
       onHeight={onHeight}
-      shops={shops}
+      shops={at.shops}
+      drop={drop}
       onShop={onShop}
       onAddShop={onAddShop}
       onAbout={onAbout}
@@ -60,8 +76,8 @@ function Tab({ start, shops, inUnits, onAbout }: { start: BodyRecord; shops: rea
 }
 const open = (
   start: BodyRecord = NEW,
-  { shops = SHOP_ORDER, units = 'imperial' as UnitSystem, onAbout = undefined as (() => void) | undefined } = {},
-) => render(<Tab start={start} shops={shops} inUnits={units} onAbout={onAbout} />);
+  { shops = SHOP_ORDER, units = 'imperial' as UnitSystem, drop = 0, onAbout = undefined as (() => void) | undefined } = {},
+) => render(<Tab start={start} shops={shops} inUnits={units} drop={drop} onAbout={onAbout} />);
 
 const title = () => screen.getByRole('header').props.accessibilityLabel;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -94,6 +110,7 @@ beforeEach(() => {
   dismiss = jest.spyOn(Keyboard, 'dismiss').mockClear();
 });
 afterEach(() => {
+  mockReduced = false;
   jest.useRealTimers();
   resetWindow();
 });
@@ -222,7 +239,7 @@ describe('typing a measurement', () => {
   test('or before the tab is left', async () => {
     await open();
     await type(BUST, '34.5');
-    await act(() => handle.current!.saveWaiting());
+    await act(() => handle.current!.leave());
     expect(current.overrides).toEqual({ chestCm: 34.5 * 2.54 });
   });
 });
@@ -336,7 +353,7 @@ describe('changed on another screen, with this one still there', () => {
     await tap(button('Bottoms'));
     announce.mockClear();
     await change({ record: { ...NEW, worn: [ED_TOP, { ...ED_TOP, kind: 'bottoms' }] } });
-    await wait(0);
+    await wait(500);
     expect([chosen('Bottoms'), says('Edikted'), backs()]).toEqual([true, 'Edikted, M, you wear', 0]);
     expect(announce).toHaveBeenCalledTimes(1);
     // Taken back: it asks again, on the same kind.
@@ -348,5 +365,92 @@ describe('changed on another screen, with this one still there', () => {
     await open({ ...NEW, worn: [ED_TOP] }, { shops: ['edikted', 'alo'] });
     await change({ record: NEW });
     expect([title(), backs(), onRail()]).toEqual([NONE, 2, ['Edikted, no size yet', 'Alo Yoga, no size yet', 'Add a shop']]);
+  });
+});
+
+describe('the drop', () => {
+  const taps = () => jest.mocked(Haptics.impactAsync).mock.calls.length;
+  const again = () => screen.queryByRole('button', { name: 'Drop the tags again' });
+  const THREE = { shops: ['edikted', 'princesspolly', 'alo'] as const };
+
+  test('opened later, the tags are simply there', async () => {
+    await open(TAPED, THREE);
+    expect(backs()).toBe(0);
+    await wait(5000);
+    expect(taps()).toBe(0);
+  });
+
+  test('they come down back first, one light tap as each lands, then turn; VoiceOver has the sizes at once', async () => {
+    await open(TAPED, { ...THREE, drop: 1 });
+    expect([backs(), says('Edikted')]).toEqual([3, 'Edikted, M, for you']);
+    await wait(409);
+    expect(taps()).toBe(0);
+    await wait(1);
+    expect(taps()).toBe(1);
+    await wait(230);
+    expect(taps()).toBe(2);
+    await wait(5000);
+    expect([taps(), backs()]).toEqual([3, 0]);
+  });
+
+  test('Drop the tags again plays it again', async () => {
+    await open(TAPED, THREE);
+    await tap(again()!);
+    expect(backs()).toBe(3);
+    await wait(5000);
+    expect([taps(), backs()]).toEqual([3, 0]);
+  });
+
+  test('a size, or units, given on another screen don’t play it again', async () => {
+    await open(TAPED, { ...THREE, drop: 1 });
+    await wait(5000);
+    await change({ units: 'metric' });
+    await change({ record: { ...TAPED, heightCm: 170 } });
+    await wait(5000);
+    expect(taps()).toBe(3);
+  });
+
+  test('nor does a shop added later, which is simply there', async () => {
+    await open(TAPED, { shops: ['edikted'], drop: 1 });
+    await wait(5000);
+    await change({ shops: ['edikted', 'alo'] });
+    expect(backs()).toBe(0);
+    await wait(5000);
+    expect(taps()).toBe(1);
+  });
+
+  test('six shops: six taps', async () => {
+    await open(TAPED, { drop: 1 });
+    await wait(5000);
+    expect(taps()).toBe(6);
+  });
+
+  test('she leaves halfway: no more taps', async () => {
+    await open(TAPED, { ...THREE, drop: 1 });
+    await wait(410);
+    await act(() => handle.current!.leave());
+    await wait(5000);
+    expect([taps(), backs()]).toEqual([1, 0]);
+  });
+
+  test('with Reduce Motion the sizes are simply there: no taps, and nothing to drop again', async () => {
+    mockReduced = true;
+    await open(TAPED, { ...THREE, drop: 1 });
+    expect([backs(), again()]).toEqual([0, null]);
+    await wait(5000);
+    expect(taps()).toBe(0);
+  });
+
+  test('a size that changes as she types turns once: the new one is on it from the half', async () => {
+    const written = () => within(tag('Edikted')).queryByText(/^(M|L)$/, { includeHiddenElements: true })!.props.children;
+    await open({ ...NEW, overrides: { chestCm: inchesToCm(34.5) } }, { shops: ['edikted'] });
+    await type(BUST, '37');
+    await wait(700);
+    expect([says('Edikted'), written(), backs()]).toEqual(['Edikted, L, for you', 'M', 1]);
+    await wait(250);
+    expect(written()).toBe('L');
+    await wait(250);
+    expect(backs()).toBe(0);
+    expect(taps()).toBe(0);
   });
 });

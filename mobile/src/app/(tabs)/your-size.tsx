@@ -3,7 +3,7 @@ import { shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import { openingStage, starterShops, toggleShop } from '@choudo/core/ui-logic/screens/myShops';
 import { FIRST_VIEW, hasSizes } from '@choudo/core/ui-logic/screens/yourSize';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 
@@ -48,6 +48,15 @@ function HerSizes({ record, onChange, units, onUnitsChange, onAbout }: HerSizesP
   if (sized && !seen) setSeen(true);
   const stage = seen && shops !== null ? 'rail' : openingStage(record, shops);
 
+  // The tags drop when a question gives way to them, once she's here to see it: the height page can be over this one.
+  const here = useIsFocused();
+  const [asking, setAsking] = useState(stage !== 'rail');
+  const [drop, setDrop] = useState(0);
+  if (asking && stage === 'rail' && here) {
+    setAsking(false);
+    setDrop(drop + 1);
+  }
+
   /** With no shop of hers, she starts with a few that sell her size. */
   function startWith(picked: readonly BrandKey[], from: BodyRecord) {
     if (picked.length === 0) saveShops(starterShops(shopBody(from)));
@@ -59,12 +68,12 @@ function HerSizes({ record, onChange, units, onUnitsChange, onAbout }: HerSizesP
     last.current = stage;
   }, [stage]);
 
-  // It stays there under the other tabs and screens, so leaving it is what counts a number still being typed.
+  // It stays there under the other tabs and screens, so leaving it is what counts a number still being typed, and quiets the drop.
   const page = useRef<YourSizeHandle>(null);
   useFocusEffect(
     useCallback(
       () => () => {
-        page.current?.saveWaiting();
+        page.current?.leave();
         Keyboard.dismiss();
       },
       [],
@@ -108,6 +117,7 @@ function HerSizes({ record, onChange, units, onUnitsChange, onAbout }: HerSizesP
           lastKind={kind}
           onKind={setKind}
           shops={shops!}
+          drop={drop}
           onShop={(shop, forKind) => router.push(`/shop/${shop}?kind=${forKind}`)}
           onAddShop={() => router.push(`/shops?kind=${kind}`)}
           onHeight={openHeight}
