@@ -6,6 +6,7 @@ import {
   isFitStyle,
   isFitTestList,
   isFolderList,
+  isMyShops,
   isOutfit,
   isSavedOutfitList,
   isCatalogueScope,
@@ -70,6 +71,17 @@ describe('stored data guards', () => {
     expect(isUnitSystem('cm')).toBe(false);
     expect(isOutfit({ topId: 'a', topSize: 'M', bottomId: null, bottomSize: null, outerId: null, outerSize: null, onepieceId: null, onepieceSize: null })).toBe(true);
     expect(isOutfit({ topId: 3 })).toBe(false);
+  });
+});
+
+describe('her shops', () => {
+  it('a list of names, or null before she was asked', () => {
+    expect(isMyShops(null)).toBe(true);
+    expect(isMyShops([])).toBe(true);
+    expect(isMyShops(['alo', 'a shop from another version'])).toBe(true);
+    expect(isMyShops(['alo', 3])).toBe(false);
+    expect(isMyShops('alo')).toBe(false);
+    expect(isMyShops(undefined)).toBe(false);
   });
 });
 

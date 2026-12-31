@@ -51,6 +51,8 @@ export const STORAGE_KEYS = {
   fitFeedback: 'choudo.fitFeedback.v1',
   /** A small copy of each saved brand product, so it outlasts the weekly product update (ui-logic/state/savedProducts.ts). */
   savedProducts: 'choudo.savedProducts.v1',
+  /** The shops she picked, in her order (phone only); null: never asked. ui-logic/screens/myShops.ts skips ones it doesn't know. */
+  myShops: 'choudo.myShops.v1',
 } as const;
 
 /** A garment read from a product link, and when (ISO timestamp). See ui-logic/state/fetched.ts. */
@@ -415,6 +417,7 @@ function isStoredFetched(v: unknown): v is StoredFetched {
 
 export const isFetchedList = isArrayOf(isStoredFetched);
 export const isStringList = isArrayOf(isString);
+export const isMyShops = (v: unknown): v is string[] | null => v === null || isStringList(v);
 
 /**
  * Any list reads: each measured entry is checked on its own when it's used
