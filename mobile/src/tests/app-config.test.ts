@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // The app's config as EAS and Expo resolve it (app.config.ts over app.json).
 
-type Config = { extra?: { appVariant?: string }; ios?: { infoPlist?: Record<string, unknown>; privacyManifests?: Record<string, unknown>; bundleIdentifier?: string; supportsTablet?: boolean }; version?: string };
+type Config = { extra?: { appVariant?: string }; ios?: { infoPlist?: Record<string, unknown>; privacyManifests?: Record<string, unknown>; bundleIdentifier?: string; supportsTablet?: boolean }; version?: string; userInterfaceStyle?: string; plugins?: unknown[] };
 const resolve = (): Config => {
   const app = require('../../app.json') as { expo: Config };
   const configure = (require('../../app.config') as { default: (ctx: { config: Config }) => Config }).default;
@@ -39,4 +39,10 @@ test('eas.json: the preview build turns Test mode on, production numbers its bui
   expect(eas.build.preview).toMatchObject({ distribution: 'internal', env: { APP_VARIANT: 'preview' } });
   expect(eas.build.production?.autoIncrement).toBe(true);
   expect(eas.build.production?.env?.APP_VARIANT ?? 'production').toBe('production');
+});
+
+test('the system’s own parts are dark, and the splash is the plum ground', () => {
+  const config = resolve();
+  expect(config.userInterfaceStyle).toBe('dark');
+  expect(config.plugins).toContainEqual(['expo-splash-screen', expect.objectContaining({ backgroundColor: '#2a2140' })]);
 });

@@ -7,7 +7,7 @@ import { HEAD_KINDS, HEAD_NAME, type HeadKind } from '@choudo/core/ui-logic/comp
 import { useHop } from '@/components/hop';
 import { MascotHeadIcon } from '@/components/mannequin/mascot-head';
 import { Stamp } from '@/components/stamp';
-import { colors } from '@/theme';
+import { colors, light } from '@/theme';
 
 export interface StageProps {
   /** The mannequin. */
@@ -22,7 +22,7 @@ export interface StageProps {
 }
 
 /**
- * The Fitting room's stage (FittingRoom.css): the mannequin in front of a peach circle, the
+ * The Fitting room's stage (FittingRoom.css): the mannequin in front of a light circle, the
  * head picker down the left, the stamp at the top right and Save outfit at the bottom right.
  */
 export function Stage({ children, head, onHeadChange, stamp, dropping, onStampLanded, onSave }: StageProps) {
@@ -78,7 +78,7 @@ const CIRCLE = 316;
 
 const styles = StyleSheet.create({
   stage: { height: 356, marginTop: 8, alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
-  circle: { position: 'absolute', width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: colors.tintStrong },
+  circle: { position: 'absolute', width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: light.tintStrong },
   figure: { ...StyleSheet.absoluteFill, overflow: 'visible' },
   heads: { position: 'absolute', top: 0, left: 16, gap: 8 },
   round: {
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   // The chosen head: an ink disc (the drawing's own fills keep it readable).
   headSelected: { backgroundColor: colors.ink },
   pressed: { opacity: 0.7 },
-  // Just outside the peach circle, so the stamp ink lands on the background (4.5:1 there).
+  // Just outside the light circle: the stamp is on the plum ground (4.5:1 there), so it keeps `colors`.
   stamp: { position: 'absolute', top: 2, right: 10 },
   save: { position: 'absolute', bottom: 0, right: 16 },
 });

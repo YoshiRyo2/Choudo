@@ -4,7 +4,7 @@ import type { Garment } from '@choudo/core/domain/garments';
 import type { Outfit } from '@choudo/core/ui-logic/state/stored';
 
 import { Mannequin, type WornGarment } from '@/components/mannequin';
-import { colors, radius } from '@/theme';
+import { light, radius } from '@/theme';
 
 /** A garment id + size from an outfit, ready for the mannequin (or undefined if it's gone or hidden). */
 function worn(garments: readonly Garment[], id: string | null, size: string | null): WornGarment | undefined {
@@ -25,7 +25,7 @@ export function wornOf(outfit: Outfit, garments: readonly Garment[]) {
   };
 }
 
-/** A small mannequin wearing an outfit (the web OutfitFigure), on a peach panel. */
+/** A small mannequin wearing an outfit (the web OutfitFigure), on a light panel. */
 export function OutfitFigure({ body, outfit, garments }: { body: BodyMeasurements; outfit: Outfit; garments: readonly Garment[] }) {
   return (
     <View style={styles.figure}>
@@ -35,5 +35,5 @@ export function OutfitFigure({ body, outfit, garments }: { body: BodyMeasurement
 }
 
 const styles = StyleSheet.create({
-  figure: { height: 160, marginBottom: 8, paddingTop: 6, backgroundColor: colors.tint, borderRadius: radius.s },
+  figure: { height: 160, marginBottom: 8, paddingTop: 6, backgroundColor: light.tint, borderRadius: radius.s },
 });

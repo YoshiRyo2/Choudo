@@ -4,7 +4,7 @@ import Svg, { Line, Path } from 'react-native-svg';
 import type { Garment } from '@choudo/core/domain/garments';
 import { thumbPhotoSrc } from '@choudo/core/ui-logic/components/garmentThumb';
 
-import { colors, radius } from '@/theme';
+import { light, radius } from '@/theme';
 
 import { photoSource } from './mannequin/garment-photos';
 
@@ -34,7 +34,7 @@ export function GarmentIcon({ garment }: { garment: Garment }) {
 
 /** The web's flat drawing, path for path. */
 function GarmentDrawing({ garment }: { garment: Garment }) {
-  const stroke = { stroke: colors.ink, strokeOpacity: 0.55 };
+  const stroke = { stroke: light.ink, strokeOpacity: 0.55 };
   let d: string;
   if (garment.type === 'skirt') {
     d = 'M18 6 H42 L44 16 L54 56 H6 L16 16 Z';
@@ -70,5 +70,5 @@ function GarmentDrawing({ garment }: { garment: Garment }) {
 const styles = StyleSheet.create({
   // The whole photo, unaltered, in the drawing's 56 × 60 box; the padding keeps sleeve
   // tips clear of the rounded corners (GarmentIcon.css).
-  photo: { width: 56, height: 60, padding: 2, backgroundColor: colors.bg, borderRadius: radius.s },
+  photo: { width: 56, height: 60, padding: 2, backgroundColor: light.bg, borderRadius: radius.s },
 });

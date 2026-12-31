@@ -1,40 +1,53 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { createRef, useState } from 'react';
-import { AccessibilityInfo, Keyboard, StyleSheet } from 'react-native';
-import { inchesToCm, type PieceKind } from '@choudo/core/domain/links';
-import { shopBody, SHOP_ORDER, type BodyRecord, type WornSize } from '@choudo/core/domain/sizes';
-import { announcement } from '@choudo/core/ui-logic/screens/yourSize';
+import { AccessibilityInfo, Keyboard } from 'react-native';
+import { inchesToCm, type BrandKey, type PieceKind } from '@choudo/core/domain/links';
+import { SHOP_ORDER, type BodyRecord, type WornSize } from '@choudo/core/domain/sizes';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { done, field, forgetField, leave, next, text, type, wait } from '@/tests/typing';
-import { resetWindow, setTextSize, setWindowHeight } from '@/tests/window';
+import { resetWindow, setTextSize } from '@/tests/window';
 
 import { YourSize, type YourSizeHandle } from '.';
 
 jest.mock('expo-haptics', () => ({ ImpactFeedbackStyle: { Light: 'light' }, impactAsync: jest.fn(() => Promise.resolve()) }));
+let mockReduced = false;
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return { __esModule: true, ...actual, default: actual.default, useReducedMotion: () => mockReduced };
+});
 
 const SHOPS = ['Edikted', 'Princess Polly', 'Alo Yoga', 'White Fox', 'Oh Polly', 'Meshki'];
 const ED_TOP: WornSize = { shop: 'edikted', kind: 'top', size: 'M', fit: 'right' };
 const NEW: BodyRecord = { bodyType: 'womens' };
 const TAPED: BodyRecord = { bodyType: 'womens', overrides: { chestCm: inchesToCm(34.5), waistCm: inchesToCm(28), hipsCm: inchesToCm(39.5) } };
 const [BUST, WAIST, HIPS] = ['Bust, inches', 'Waist, inches', 'Hips, inches'] as const;
-const FIRST = 'Know your size before you buy.';
-const SIZED = 'Your size, shop by shop.';
+const NONE = 'What do you wear for tops?';
+const SIZED = 'One you. Three labels.';
 
 const onChange = jest.fn<void, [BodyRecord]>();
 const onUnitsChange = jest.fn<void, [UnitSystem]>();
 const onHeight = jest.fn();
+const onShop = jest.fn<void, [BrandKey, PieceKind]>();
+const onAddShop = jest.fn();
 const onKind = jest.fn<void, [PieceKind]>();
 let announce: jest.SpyInstance;
 let dismiss: jest.SpyInstance;
 let current: BodyRecord;
-let change: (to: Partial<{ record: BodyRecord; units: UnitSystem; on: boolean }>) => Promise<void>;
+let change: (to: Partial<{ record: BodyRecord; units: UnitSystem; shops: readonly BrandKey[]; on: boolean }>) => Promise<void>;
 let handle: React.RefObject<YourSizeHandle | null>;
 
 /** Keeps what the page saves, as the tab does. */
-function Tab({ start, inUnits, onAbout }: { start: BodyRecord; inUnits: UnitSystem; onAbout?: () => void }) {
-  const [at, setAt] = useState({ record: start, units: inUnits, on: true });
+interface TabProps {
+  start: BodyRecord;
+  shops: readonly BrandKey[];
+  inUnits: UnitSystem;
+  drop: number;
+  onAbout?: () => void;
+}
+function Tab({ start, shops, inUnits, drop, onAbout }: TabProps) {
+  const [at, setAt] = useState({ record: start, units: inUnits, shops, on: true });
   current = at.record;
   change = (to) => act(() => setAt((now) => ({ ...now, ...to })));
   return at.on ? (
@@ -53,17 +66,26 @@ function Tab({ start, inUnits, onAbout }: { start: BodyRecord; inUnits: UnitSyst
       lastKind="top"
       onKind={onKind}
       onHeight={onHeight}
+      shops={at.shops}
+      drop={drop}
+      onShop={onShop}
+      onAddShop={onAddShop}
       onAbout={onAbout}
     />
   ) : null;
 }
-const open = (start: BodyRecord = NEW, { units = 'imperial' as UnitSystem, onAbout = undefined as (() => void) | undefined } = {}) =>
-  render(<Tab start={start} inUnits={units} onAbout={onAbout} />);
+const open = (
+  start: BodyRecord = NEW,
+  { shops = SHOP_ORDER, units = 'imperial' as UnitSystem, drop = 0, onAbout = undefined as (() => void) | undefined } = {},
+) => render(<Tab start={start} shops={shops} inUnits={units} drop={drop} onAbout={onAbout} />);
 
 const title = () => screen.getByRole('header').props.accessibilityLabel;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
-const row = (shop: string) => button(new RegExp(`^${shop}`));
-const isOpen = (shop: string) => row(shop).props.accessibilityState.expanded;
+const tag = (shop: string) => button(new RegExp(`^${shop}, `));
+const says = (shop: string) => tag(shop).props.accessibilityLabel;
+const backs = () => screen.queryAllByTestId('tag-letter', { includeHiddenElements: true }).length;
+/** Every tag, then Add a shop, as they are on the rail. */
+const onRail = () => within(screen.getByTestId('rail')).getAllByRole('button').map((b) => b.props.accessibilityLabel);
 const chosen = (name: string) => button(name).props.accessibilityState.selected;
 const tap = (el: Parameters<typeof fireEvent.press>[0]) => fireEvent.press(el);
 /** A slow press: the finger stays down for a while first. */
@@ -75,7 +97,7 @@ async function slowPress(el: Parameters<typeof fireEvent.press>[0], during: () =
   await tap(el);
   await wait(0);
 }
-const sizes = () => SHOPS.map((shop) => row(shop).props.accessibilityLabel.split(', ')[1]);
+const sizes = () => SHOPS.map((shop) => says(shop).split(', ')[1]);
 const FROM_BUST = ['M', 'US 4', 'S', 'S', 'S', 'S'];
 
 beforeEach(() => {
@@ -88,32 +110,59 @@ beforeEach(() => {
   dismiss = jest.spyOn(Keyboard, 'dismiss').mockClear();
 });
 afterEach(() => {
+  mockReduced = false;
   jest.useRealTimers();
   resetWindow();
 });
 
-describe('the first look', () => {
-  test('has only what the design lists, and no field in hand', async () => {
-    await open(NEW, { onAbout: () => {} });
-    expect(title()).toBe(FIRST);
-    expect(screen.getByText('choudo')).toBeTruthy();
-    expect([BUST, WAIST, HIPS].map((name) => field(name).props.autoFocus)).toEqual([undefined, undefined, undefined]);
-    expect(screen.getByText('Or tap a shop you already buy from.')).toBeTruthy();
-    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel ?? 'Use height and weight')).toEqual([...SHOPS, 'Use height and weight']);
-    expect(SHOP_ORDER).toHaveLength(6);
-    expect(screen.getByText('Stays on this device.')).toBeTruthy();
-    for (const later of ['Tops', 'ft, lb', 'About Choudo', /confidence/]) expect(screen.queryByText(later)).toBeNull();
-    await tap(button('Use height and weight'));
-    expect(onHeight).toHaveBeenCalledTimes(1);
+describe('the rail', () => {
+  test('only her shops have a tag, in her order, then Add a shop', async () => {
+    await open({ ...NEW, worn: [ED_TOP] }, { shops: ['alo', 'edikted'] });
+    expect(onRail()).toEqual(['Alo Yoga, S, for you', 'Edikted, M, you wear', 'Add a shop']);
+    expect(title()).toBe('One you. Two labels.');
+    // The name under each tag, which is what she looks for.
+    expect(screen.getByText('Alo Yoga', { includeHiddenElements: true })).toBeTruthy();
+    await tap(button('Add a shop'));
+    expect(onAddShop).toHaveBeenCalledTimes(1);
   });
 
-  test.each([
-    [667, 52],
-    [852, 60],
-  ])('in a window %i high, shop rows are %i', async (height, expected) => {
-    setWindowHeight(height);
-    await open();
-    expect(StyleSheet.flatten(row('Edikted').props.style)).toMatchObject({ minHeight: expected });
+  test('a tag opens its shop on the kind on show', async () => {
+    await open(TAPED, { shops: ['edikted'] });
+    await tap(button('Dresses'));
+    await tap(tag('Edikted'));
+    expect(onShop.mock.calls).toEqual([['edikted', 'dress']]);
+  });
+
+  test('bottoms with only a top: it asks, and the tags show their backs', async () => {
+    await open({ ...NEW, worn: [ED_TOP] }, { shops: ['edikted', 'alo'] });
+    expect(backs()).toBe(0);
+    await tap(button('Bottoms'));
+    expect([title(), chosen('Bottoms'), backs()]).toEqual(['What do you wear for bottoms?', true, 2]);
+    expect(says('Edikted')).toBe('Edikted, no size yet');
+    expect(screen.queryByText(/confidence/)).toBeNull();
+    expect(onKind).toHaveBeenLastCalledWith('bottoms');
+  });
+
+  test('no shops: it says how to see a size, with Add a shop there', async () => {
+    await open(TAPED, { shops: [] });
+    expect([title(), onRail()]).toEqual(['Add a shop to see your size there.', ['Add a shop']]);
+  });
+
+  test('says where a shop stops', async () => {
+    await open({ ...NEW, overrides: { chestCm: inchesToCm(42) } }, { shops: ['edikted'] });
+    expect([says('Edikted'), title(), backs()]).toEqual(['Edikted, stops at XL', 'Edikted stops before your size.', 0]);
+  });
+
+  test('what it rests on, and Change, which opens the first shop she named', async () => {
+    await open({ ...NEW, worn: [{ ...ED_TOP, shop: 'alo', kind: 'bottoms' }, ED_TOP] }, { shops: ['alo'] });
+    expect(screen.getByText('From the M tops you wear at Edikted, and the M bottoms you wear at Alo Yoga.')).toBeTruthy();
+    await tap(button('Change'));
+    expect(onShop.mock.calls).toEqual([['edikted', 'top']]);
+  });
+
+  test('from measurements alone there’s no size to change', async () => {
+    await open(TAPED);
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
   });
 });
 
@@ -128,12 +177,14 @@ describe('typing a measurement', () => {
     expect(onChange.mock.calls).toEqual([[{ ...NEW, overrides: { chestCm: 34.5 * 2.54 } }]]);
     expect([title(), text(BUST)]).toEqual([SIZED, '34.5']);
     expect(sizes()).toEqual(FROM_BUST);
-    expect(row('Edikted').props.accessibilityLabel).toBe('Edikted, M, Bust 34–35.5');
+    expect(says('Edikted')).toBe('Edikted, M, for you');
     expect(screen.getByText('Fair confidence')).toBeTruthy();
     expect(screen.getByText(/, from your measurements\.$/)).toBeTruthy();
     expect(dismiss).not.toHaveBeenCalled();
     expect(button('Next: waist')).toBeTruthy();
-    expect(announce.mock.calls).toEqual([[announcement({ kind: 'top', open: null, ask: null }, shopBody(current), 'imperial'), { queue: true }]]);
+    expect(announce.mock.calls).toEqual([
+      ['Tops: Edikted M, Princess Polly US 4, Alo Yoga S, White Fox S, Oh Polly S, Meshki S.', { queue: true }],
+    ]);
   });
 
   test('Next goes on to the waist, then the hips, which has Done only', async () => {
@@ -163,11 +214,11 @@ describe('typing a measurement', () => {
     expect(screen.getByText('Bust est., in', { includeHiddenElements: true })).toBeTruthy();
   });
 
-  test('emptying the only one is the first look again', async () => {
+  test('emptying the only one: the rail stays, all backs', async () => {
     await open({ ...NEW, overrides: { chestCm: 88 } });
     await type(BUST, '');
     await leave();
-    expect([current, title()]).toEqual([NEW, FIRST]);
+    expect([current, title(), backs()]).toEqual([NEW, NONE, 6]);
   });
 
   test('leaving a field she didn’t change saves nothing', async () => {
@@ -188,7 +239,7 @@ describe('typing a measurement', () => {
   test('or before the tab is left', async () => {
     await open();
     await type(BUST, '34.5');
-    await act(() => handle.current!.saveWaiting());
+    await act(() => handle.current!.leave());
     expect(current.overrides).toEqual({ chestCm: 34.5 * 2.54 });
   });
 });
@@ -220,104 +271,42 @@ describe('a number that’s out of range', () => {
   });
 });
 
-describe('a size she wears', () => {
-  test('two taps fill in every shop, with one light tap of the phone and one announcement', async () => {
-    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
-    focus.mockClear();
-    await open();
-    await tap(row('Edikted'));
-    expect([title(), isOpen('Edikted'), announce.mock.calls.length]).toEqual([FIRST, true, 0]);
-    // VoiceOver hears whose sizes, and which.
-    expect(row('Edikted').props.accessibilityLabel).toBe('Edikted, Your top size');
-    expect(screen.queryByText('Use height and weight')).toBeNull();
-    expect(screen.getByText('Your top size')).toBeTruthy();
-    await tap(button('M'));
-    await wait(0);
-    expect(onChange.mock.calls).toEqual([[{ ...NEW, worn: [ED_TOP] }]]);
-    expect(isOpen('Edikted')).toBe(false);
-    expect(row('Edikted').props.accessibilityLabel).toBe('Edikted, M, Bust 34–35.5, fits just right');
-    expect(sizes()).toEqual(['M', 'US 4', 'S', 'S', 'S', 'M']);
-    expect(field('Bust, inches, estimated 35').props.placeholder).toBe('35');
-    expect(announce.mock.calls).toEqual([[announcement({ kind: 'top', open: null, ask: null }, shopBody(current), 'imperial'), { queue: true }]]);
-    expect(jest.mocked(Haptics.impactAsync).mock.calls).toEqual([['light']]);
-    // VoiceOver goes back to the row: the size she pressed is gone.
-    expect(focus).toHaveBeenCalledTimes(1);
-    focus.mockRestore();
-  });
-
-  test('her own row opens again to say how it fits, or to take it back', async () => {
-    await open({ ...NEW, worn: [ED_TOP] });
-    await tap(row('Edikted'));
-    expect([chosen('M'), chosen('Fits just right')]).toEqual([true, true]);
-    await tap(button('Fits a bit tight'));
-    expect(current.worn).toEqual([{ ...ED_TOP, fit: 'tight' }]);
-    expect(row('Edikted').props.accessibilityLabel).toBe('Edikted, L, Bust 35.5–38, your M is a bit tight');
-    await tap(row('Edikted'));
-    await tap(button('M'));
-    expect([current, isOpen('Edikted')]).toEqual([NEW, true]);
-    expect(Haptics.impactAsync).not.toHaveBeenCalled();
-  });
-
-  test('bottoms ask for what they lack, in the shop she named', async () => {
-    await open({ ...NEW, worn: [ED_TOP] });
-    await tap(button('Bottoms'));
-    expect([title(), isOpen('Edikted'), chosen('Bottoms')]).toEqual(['Bottoms need your waist or hips.', true, true]);
-    expect(screen.getByText('Your bottoms size')).toBeTruthy();
-    expect(onKind).toHaveBeenLastCalledWith('bottoms');
-  });
-});
-
 describe('a tap while a number waits', () => {
-  test('on a shop: both count, and the pad goes', async () => {
-    await open();
-    await type(BUST, '34.5');
-    await tap(row('Alo Yoga'));
-    expect([current.overrides, isOpen('Alo Yoga')]).toEqual([{ chestCm: 34.5 * 2.54 }, true]);
+  test('on a tag: the number counts first, and the pad goes', async () => {
+    onShop.mockImplementationOnce(() => expect(onChange).toHaveBeenCalledTimes(1));
+    await open({ ...NEW, worn: [ED_TOP] });
+    await type('Bust, inches, estimated 35', '34.5');
+    await slowPress(tag('Alo Yoga'));
+    expect(current.overrides).toEqual({ chestCm: 34.5 * 2.54 });
+    expect(onShop.mock.calls).toEqual([['alo', 'top']]);
     expect(dismiss).toHaveBeenCalled();
     await leave();
     await wait(2000);
-    expect([isOpen('Alo Yoga'), onChange.mock.calls.length]).toEqual([true, 1]);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  test('on a size, slowly: nothing moves under her finger, and both count', async () => {
+  test('on Add a shop: it’s saved first', async () => {
+    onAddShop.mockImplementationOnce(() => expect(onChange).toHaveBeenCalledTimes(1));
     await open();
-    await tap(row('Edikted'));
-    await type(HIPS, '39.5');
-    await slowPress(button('M'), () => expect([title(), isOpen('Edikted')]).toEqual([FIRST, true]));
-    expect(current).toEqual({ ...NEW, worn: [ED_TOP], overrides: { hipsCm: 39.5 * 2.54 } });
-  });
-
-  test('on another shop while one is open: that one closes, the pressed one opens', async () => {
-    await open();
-    await tap(row('Edikted'));
     await type(BUST, '34.5');
-    await slowPress(row('Alo Yoga'));
-    expect([isOpen('Edikted'), isOpen('Alo Yoga')]).toEqual([false, true]);
-  });
-
-  test('on the open shop itself: it closes', async () => {
-    await open();
-    await tap(row('Edikted'));
-    await type(BUST, '34.5');
-    await tap(row('Edikted'));
-    expect(isOpen('Edikted')).toBe(false);
+    await tap(button('Add a shop'));
+    expect(onAddShop).toHaveBeenCalledTimes(1);
   });
 
   test('on a kind: it’s the one shown after the pause too', async () => {
     await open();
-    await tap(row('Edikted'));
     await type(HIPS, '39.5');
     await tap(button('Dresses'));
     await leave();
     await wait(2000);
-    expect([chosen('Dresses'), title()]).toEqual([true, 'Dresses need your bust too.']);
+    expect([chosen('Dresses'), title()]).toEqual([true, 'Dresses need your top size too.']);
   });
 
-  test('on “Use height and weight”: it’s saved first', async () => {
+  test('on Add height, weight or bra size: it’s saved first', async () => {
     onHeight.mockImplementationOnce(() => expect(onChange).toHaveBeenCalledTimes(1));
     await open();
     await type(BUST, '34.5');
-    await tap(button('Use height and weight'));
+    await tap(button('Add height, weight or bra size'));
     expect(onHeight).toHaveBeenCalledTimes(1);
   });
 });
@@ -327,24 +316,17 @@ describe('with sizes', () => {
     const onAbout = jest.fn();
     await open(TAPED, { onAbout });
     expect(['Tops', 'Bottoms', 'Dresses'].map(chosen)).toEqual([true, false, false]);
-    expect(screen.queryByText('Stays on this device.')).toBeNull();
     await tap(button('Add height, weight or bra size'));
     await tap(button('About Choudo'));
     expect([onHeight.mock.calls.length, onAbout.mock.calls.length]).toEqual([1, 1]);
   });
 
-  test('switching units converts her numbers and the shops’, and saves nothing', async () => {
+  test('switching units converts her numbers, and saves nothing', async () => {
     await open(TAPED);
     await fireEvent.press(screen.getByText('cm, kg'));
     expect(onUnitsChange.mock.calls).toEqual([['metric']]);
     expect(text('Bust, centimetres')).toBe('87.6');
-    expect(row('Edikted').props.accessibilityLabel).toBe('Edikted, M, Bust 86–90');
     expect(onChange).not.toHaveBeenCalled();
-  });
-
-  test('says where a shop stops', async () => {
-    await open({ ...NEW, overrides: { chestCm: inchesToCm(42) } });
-    expect(row('Edikted').props.accessibilityLabel).toBe('Edikted, Stops at XL, Bust to 39.5');
   });
 });
 
@@ -364,5 +346,123 @@ describe('changed on another screen, with this one still there', () => {
     expect(text('Bust, centimetres')).toBe('87.6');
     await wait(5000);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test('a size given in the shop’s sheet: the tags follow, and the kind stays', async () => {
+    await open({ ...NEW, worn: [ED_TOP] }, { shops: ['edikted', 'alo'] });
+    await tap(button('Bottoms'));
+    announce.mockClear();
+    await change({ record: { ...NEW, worn: [ED_TOP, { ...ED_TOP, kind: 'bottoms' }] } });
+    await wait(500);
+    expect([chosen('Bottoms'), says('Edikted'), backs()]).toEqual([true, 'Edikted, M, you wear', 0]);
+    expect(announce).toHaveBeenCalledTimes(1);
+    // Taken back: it asks again, on the same kind.
+    await change({ record: { ...NEW, worn: [ED_TOP] } });
+    expect([chosen('Bottoms'), backs()]).toEqual([true, 2]);
+  });
+
+  test('her last size taken away: the rail stays, all backs', async () => {
+    await open({ ...NEW, worn: [ED_TOP] }, { shops: ['edikted', 'alo'] });
+    await change({ record: NEW });
+    expect([title(), backs(), onRail()]).toEqual([NONE, 2, ['Edikted, no size yet', 'Alo Yoga, no size yet', 'Add a shop']]);
+  });
+});
+
+describe('the drop', () => {
+  const taps = () => jest.mocked(Haptics.impactAsync).mock.calls.length;
+  const again = () => screen.queryByRole('button', { name: 'Drop the tags again' });
+  const THREE = { shops: ['edikted', 'princesspolly', 'alo'] as const };
+
+  test('opened later, the tags are simply there', async () => {
+    await open(TAPED, THREE);
+    expect(backs()).toBe(0);
+    await wait(5000);
+    expect(taps()).toBe(0);
+  });
+
+  test('they come down back first, one light tap as each lands, then turn; VoiceOver has the sizes at once', async () => {
+    await open(TAPED, { ...THREE, drop: 1 });
+    expect([backs(), says('Edikted')]).toEqual([3, 'Edikted, M, for you']);
+    await wait(409);
+    expect(taps()).toBe(0);
+    await wait(1);
+    expect(taps()).toBe(1);
+    await wait(230);
+    expect(taps()).toBe(2);
+    await wait(5000);
+    expect([taps(), backs()]).toEqual([3, 0]);
+  });
+
+  test('Drop the tags again plays it again', async () => {
+    await open(TAPED, THREE);
+    await tap(again()!);
+    expect(backs()).toBe(3);
+    await wait(5000);
+    expect([taps(), backs()]).toEqual([3, 0]);
+  });
+
+  test('a size, or units, given on another screen don’t play it again', async () => {
+    await open(TAPED, { ...THREE, drop: 1 });
+    await wait(5000);
+    await change({ units: 'metric' });
+    await change({ record: { ...TAPED, heightCm: 170 } });
+    await wait(5000);
+    expect(taps()).toBe(3);
+  });
+
+  test('nor does a shop added later, which is simply there', async () => {
+    await open(TAPED, { shops: ['edikted'], drop: 1 });
+    await wait(5000);
+    await change({ shops: ['edikted', 'alo'] });
+    expect(backs()).toBe(0);
+    await wait(5000);
+    expect(taps()).toBe(1);
+  });
+
+  test('six shops: six taps', async () => {
+    await open(TAPED, { drop: 1 });
+    await wait(5000);
+    expect(taps()).toBe(6);
+  });
+
+  test('she leaves halfway: no more taps', async () => {
+    await open(TAPED, { ...THREE, drop: 1 });
+    await wait(410);
+    await act(() => handle.current!.leave());
+    await wait(5000);
+    expect([taps(), backs()]).toEqual([1, 0]);
+  });
+
+  test('with Reduce Motion the sizes are simply there: no taps, and nothing to drop again', async () => {
+    mockReduced = true;
+    await open(TAPED, { ...THREE, drop: 1 });
+    expect([backs(), again()]).toEqual([0, null]);
+    await wait(5000);
+    expect(taps()).toBe(0);
+  });
+
+  test('a size that changes as she types turns once: the new one is on it from the half', async () => {
+    const written = () => within(tag('Edikted')).queryByText(/^(M|L)$/, { includeHiddenElements: true })!.props.children;
+    await open({ ...NEW, overrides: { chestCm: inchesToCm(34.5) } }, { shops: ['edikted'] });
+    await type(BUST, '37');
+    await wait(700);
+    expect([says('Edikted'), written(), backs()]).toEqual(['Edikted, L, for you', 'M', 1]);
+    await wait(250);
+    expect(written()).toBe('L');
+    await wait(250);
+    expect(backs()).toBe(0);
+    expect(taps()).toBe(0);
+  });
+
+  test('dropped again while a tag is still turning: it comes down whole', async () => {
+    await open({ ...NEW, overrides: { chestCm: inchesToCm(34.5) } }, { shops: ['edikted'] });
+    await type(BUST, '37');
+    await wait(700 + 100);
+    await tap(again()!);
+    // The turn would have been over by now; the drop is still turning it round.
+    await wait(700);
+    expect(backs()).toBe(1);
+    await wait(5000);
+    expect(backs()).toBe(0);
   });
 });

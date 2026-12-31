@@ -23,7 +23,7 @@ import { toneColor } from '@/components/tone';
 import { useOddsQueue } from '@/hooks/use-odds-queue';
 import { colors, fonts, radius, spacing } from '@/theme';
 
-import { Heart, Tile, TILE_GAP, TileActions, tileText, useTileWidth } from './tile';
+import { Heart, Tile, TILE_GAP, TileActions, tilePicture, tileText, useTileWidth } from './tile';
 
 type Filter = 'all' | GarmentCategory;
 
@@ -48,7 +48,9 @@ export interface LikedProps {
   onOpen: (item: Garment | BrandProduct) => void;
   onUnlike: (garmentId: string) => void;
   onFolders: (garment: Garment) => void;
-  onOpenDiscover: () => void;
+  /** Undefined where there's no For you (a store build, for now). */
+  onOpenDiscover?: () => void;
+  onCheckLink: () => void;
   /** False while the Closet isn't the tab on screen: tiles wait to fill in. */
   active?: boolean;
 }
@@ -83,6 +85,7 @@ export function Liked({
   onUnlike,
   onFolders,
   onOpenDiscover,
+  onCheckLink,
   active = true,
 }: LikedProps) {
   const [picked, setFilter] = useState<Filter>('all');
@@ -106,9 +109,14 @@ export function Liked({
           Nothing liked yet
         </Text>
         <ThemedText tone="muted" style={styles.emptyText}>
-          Tap the heart in For you, or swipe right, to keep a garment here.
+          {onOpenDiscover
+            ? 'Tap the heart in For you, or swipe right, to keep a garment here.'
+            : 'Paste a Uniqlo or Zara link, try it on, then save the outfit. You’ll find it under Outfits.'}
         </ThemedText>
-        <Button title="Browse For you" onPress={onOpenDiscover} />
+        {/* A button hugs the left of what it's in: this box puts it under the words. */}
+        <View>
+          {onOpenDiscover ? <Button title="Browse For you" onPress={onOpenDiscover} /> : <Button title="Check a link" onPress={onCheckLink} />}
+        </View>
       </View>
     );
   }
@@ -156,7 +164,7 @@ export function Liked({
               accessibilityValue={pick && verdict ? { text: `${sizeLine(pick.size, pick.recommended)}. ${verdict.headline}` } : undefined}
               onPress={() => onOpen(g)}
               style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-              <View style={styles.icon}>
+              <View style={tilePicture}>
                 <GarmentIcon garment={g} />
               </View>
               <Text style={tileText.brand}>{g.brand}</Text>
@@ -241,7 +249,6 @@ const styles = StyleSheet.create({
   header: { gap: 20 },
   row: { gap: TILE_GAP, alignItems: 'flex-start' },
   main: { alignItems: 'flex-start', gap: 2 },
-  icon: { marginBottom: 6 },
   pressed: { opacity: 0.7 },
   // Two 19 pt lines (size line + verdict), 4 above and below as the text has.
   skeleton: { gap: 7, paddingTop: 10, paddingBottom: 10, width: '100%' },

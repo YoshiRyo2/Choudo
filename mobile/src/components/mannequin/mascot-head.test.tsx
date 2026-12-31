@@ -2,7 +2,7 @@ import { render } from '@testing-library/react-native';
 import Svg from 'react-native-svg';
 import { faceShape, HEAD_KINDS, headShape } from '@choudo/core/ui-logic/components/Mannequin/heads';
 
-import { colors } from '@/theme';
+import { light } from '@/theme';
 
 import { HeightTape } from './height-tape';
 import { MascotHead, MascotHeadIcon } from './mascot-head';
@@ -27,8 +27,8 @@ test.each(HEAD_KINDS)('%s: a halo circle and a fill circle per puff', async (kin
 test('the peach is filled peach; the others white', async () => {
   const fills = async (kind: 'cloud' | 'peach') =>
     nodes(byTestId(await head({ kind, face: null }), 'mascot-head-fill')!, 'RNSVGCircle').map((c) => c.props.fill);
-  for (const fill of await fills('peach')) expect(fill).toEqual(brush(colors.brand));
-  for (const fill of await fills('cloud')) expect(fill).toEqual(brush(colors.surface));
+  for (const fill of await fills('peach')) expect(fill).toEqual(brush(light.brand));
+  for (const fill of await fills('cloud')) expect(fill).toEqual(brush(light.surface));
 });
 
 test('no face from the back: no eyes, no mouth', async () => {

@@ -72,11 +72,11 @@ export function SizeTape({ brand, sizes, selected, marks, onSelect }: SizeTapePr
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', height: 46, borderRadius: radius.s, backgroundColor: colors.tape, overflow: 'hidden' },
   // The ruler's edge along the top (the website draws a tick every 7 px).
-  ticks: { position: 'absolute', top: 0, left: 0, right: 0, height: 8, borderTopWidth: 1, borderTopColor: colors.ink },
+  ticks: { position: 'absolute', top: 0, left: 0, right: 0, height: 8, borderTopWidth: 1, borderTopColor: colors.dark },
   size: { flex: 1, minWidth: 0, minHeight: 44, paddingTop: 8, alignItems: 'center', justifyContent: 'center', borderRadius: radius.s },
-  sizeOn: { backgroundColor: colors.ink },
-  sizeText: { fontFamily: fonts.textExtraBold, fontSize: 14, lineHeight: 18, color: colors.ink },
+  sizeOn: { backgroundColor: colors.dark },
+  sizeText: { fontFamily: fonts.textExtraBold, fontSize: 14, lineHeight: 18, color: colors.dark },
   sizeTextOn: { color: colors.tape },
-  mark: { position: 'absolute', top: 0, bottom: 0, width: 3, marginLeft: -1.5, backgroundColor: colors.stamp, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.tape },
+  mark: { position: 'absolute', top: 0, bottom: 0, width: 3, marginLeft: -1.5, backgroundColor: colors.dark, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.tape },
   label: { position: 'absolute', fontFamily: fonts.textExtraBold, fontSize: 12, lineHeight: LABEL_HEIGHT, color: colors.stamp },
 });

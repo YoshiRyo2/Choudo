@@ -1,8 +1,33 @@
 import { FONT_FILES } from './font-files';
-import { colors, fonts, radius, type } from './index';
+import { colors, fonts, light, radius, type } from './index';
 
-test('colours are styles.css :root, and the old peach fills are gone', () => {
+test('the phone is a plum room', () => {
   expect(colors).toEqual({
+    bg: '#2a2140',
+    surface: '#3a2f55',
+    tint: '#332849',
+    tintStrong: '#3a2f55',
+    line: '#51456e',
+    ink: '#fdfaf9',
+    muted: '#c6bcd2',
+    brand: '#ffb59e',
+    dark: '#2a2140',
+    string: '#ff4326',
+    stamp: '#ff8a75',
+    tape: '#f2c12e',
+    fitGood: '#8fd6b0',
+    fitWarn: '#f2b27c',
+    fitBad: '#ff9d8f',
+    inkDisabled: '#b3aeb8',
+    fieldEdge: '#9a8db0',
+    placeholder: '#a99dba',
+    form: '#332849',
+    blush: '#ff9c86',
+  });
+});
+
+test('drawings keep the light palette, styles.css :root', () => {
+  expect(light).toEqual({
     bg: '#fdfaf9',
     surface: '#ffffff',
     ink: '#2a2140',
@@ -18,11 +43,10 @@ test('colours are styles.css :root, and the old peach fills are gone', () => {
     fitGood: '#2b7353',
     fitWarn: '#a0571a',
     fitBad: '#c8372d',
-    inkDisabled: expect.stringMatching(/^#[0-9a-f]{6}$/),
+    inkDisabled: '#b3aeb8',
     fieldEdge: '#8b8292',
-    placeholder: expect.stringMatching(/^#[0-9a-f]{6}$/),
+    placeholder: '#aea7b2',
   });
-  expect(Object.keys(colors).filter((key) => key.startsWith('peach'))).toEqual([]);
 });
 
 test('corners are the editorial ones', () => {

@@ -37,3 +37,8 @@ test('each is 48 high; a tap says which, and whether it was hers', async () => {
   await fireEvent.press(pill('2'));
   expect(onPick.mock.calls).toEqual([['US 1', false], ['US 2', true]]);
 });
+
+test('with a kind, each says it, so two groups on one screen are told apart', async () => {
+  await render(<SizePills label="Tops" kind="top" sizes={sizes(2)} onPick={() => {}} />);
+  expect(pill('1, tops')).toHaveTextContent('1');
+});

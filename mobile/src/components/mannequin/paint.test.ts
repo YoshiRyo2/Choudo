@@ -1,4 +1,4 @@
-import { colors } from '@/theme';
+import { light } from '@/theme';
 import { mixHex } from '@/utils/color';
 
 import { paint, px } from './paint';
@@ -16,11 +16,11 @@ test('px: before the first layout, a 300 pt wide figure is assumed', () => {
 test('the outline is 2.2 pt on screen at any rendered size', () => {
   expect(paint.form(px(1, 124)).strokeWidth).toBeCloseTo(2.2);
   expect(paint.form(px(1, 248)).strokeWidth).toBeCloseTo(1.1);
-  expect(paint.form(px(1, 124)).stroke).toBe(colors.ink);
+  expect(paint.form(px(1, 124)).stroke).toBe(light.ink);
 });
 
 test('arms are a step towards the tint', () => {
-  expect(paint.arm(1).fill).toBe(mixHex(colors.form, colors.tint, 0.55));
+  expect(paint.arm(1).fill).toBe(mixHex(light.form, light.tint, 0.55));
 });
 
 test('garment dashes, in view-box units', () => {
@@ -43,16 +43,16 @@ test('rib bands are the garment colour at brightness 0.92', () => {
 });
 
 test('pins: fit colours, and a hollow ring for unknown', () => {
-  expect(paint.pin.good.circle.fill).toBe(colors.fitGood);
-  expect(paint.pin.warn.circle.fill).toBe(colors.fitWarn);
-  expect(paint.pin.bad.line.stroke).toBe(colors.fitBad);
-  expect(paint.pin.unknown.circle).toEqual({ fill: colors.bg, stroke: colors.muted, strokeWidth: 0.5 });
+  expect(paint.pin.good.circle.fill).toBe(light.fitGood);
+  expect(paint.pin.warn.circle.fill).toBe(light.fitWarn);
+  expect(paint.pin.bad.line.stroke).toBe(light.fitBad);
+  expect(paint.pin.unknown.circle).toEqual({ fill: light.bg, stroke: light.muted, strokeWidth: 0.5 });
   // The web's line is currentColor under .tone-unknown { color: var(--muted) }.
-  expect(paint.pin.unknown.line.stroke).toBe(colors.muted);
+  expect(paint.pin.unknown.line.stroke).toBe(light.muted);
 });
 
 test('drawcords are surface 80% with ink', () => {
-  expect(paint.cord.stroke).toBe(mixHex(colors.surface, colors.ink, 0.8));
+  expect(paint.cord.stroke).toBe(mixHex(light.surface, light.ink, 0.8));
 });
 
 test('head lines are screen widths; the icon has lighter ones', () => {
@@ -61,5 +61,5 @@ test('head lines are screen widths; the icon has lighter ones', () => {
   expect(paint.ear(1, true).strokeWidth).toBe(1.5);
   expect(paint.faceLine(0.5).strokeWidth).toBe(1);
   expect(paint.faceLine(1, true).strokeWidth).toBe(1.4);
-  expect(paint.headFillPeach.fill).toBe(colors.brand);
+  expect(paint.headFillPeach.fill).toBe(light.brand);
 });

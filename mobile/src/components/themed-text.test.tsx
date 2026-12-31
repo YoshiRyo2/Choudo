@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
+import { colors } from '@/theme';
+
 import { ThemedText } from './themed-text';
 import { Wordmark } from './wordmark';
 
@@ -8,7 +10,7 @@ const styleOf = (text: string) => StyleSheet.flatten(screen.getByText(text).prop
 
 test('body text in medium ink by default', async () => {
   await render(<ThemedText>Hi</ThemedText>);
-  expect(styleOf('Hi')).toMatchObject({ fontFamily: 'HankenGrotesk_500Medium', fontSize: 16, color: '#2a2140' });
+  expect(styleOf('Hi')).toMatchObject({ fontFamily: 'HankenGrotesk_500Medium', fontSize: 16, color: colors.ink });
 });
 
 test('headline is Bodoni Moda at 36', async () => {
@@ -18,7 +20,7 @@ test('headline is Bodoni Moda at 36', async () => {
 
 test('muted tone', async () => {
   await render(<ThemedText tone="muted">Quiet</ThemedText>);
-  expect(styleOf('Quiet')).toMatchObject({ color: '#6b5f73' });
+  expect(styleOf('Quiet')).toMatchObject({ color: colors.muted });
 });
 
 test("the caller's style wins", async () => {

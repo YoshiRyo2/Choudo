@@ -12,12 +12,13 @@ beforeEach(() => {
   Storage.clearSync();
   forgetThisLaunch();
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 165, weightKg: 60, bodyType: 'womens' }));
+  Storage.setItemSync(STORAGE_KEYS.myShops, JSON.stringify(['edikted', 'alo']));
 });
 
 test.each([
   ['/check', 'Check a link'],
   ['/closet', 'Saved'],
-  ['/your-size', 'Your size, shop by shop.'],
+  ['/your-size', 'One you. Two labels.'],
 ] as const)('%s mounts with its title', async (href, title) => {
   await renderRouter(appDir, { initialUrl: href });
   expect(screen).toHavePathname(href);

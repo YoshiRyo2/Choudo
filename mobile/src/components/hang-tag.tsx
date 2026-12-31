@@ -1,31 +1,58 @@
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, fonts } from '@/theme';
+
+import { TAG_HOLE, tagHeight, TagShape } from './tag-shape';
+
+export type TagScale = 'card' | 'item' | 'rail';
 
 export interface HangTagProps {
   size: string;
   note?: string;
-  /** `card` on a For you photo; `item`, larger, hanging off the item page's photo. */
-  scale?: 'card' | 'item';
+  /** `card` on a For you photo; `item`, larger, hanging off the item page's photo; `rail`, the largest, on Your size. */
+  scale?: TagScale;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
+const WIDTH: Record<TagScale, number> = { card: 44, item: 70, rail: 108 };
+const NOTE: Record<TagScale, number> = { card: 9, item: 11, rail: 13 };
+/** The words are part of the drawing, so with large text the whole tag grows, this far. */
+const GROWS_TO = 1.3;
+
+const useGrowth = () => Math.min(GROWS_TO, Math.max(1, useWindowDimensions().fontScale));
+/** How wide a tag is, at the phone's text size. */
+export const useTagWidth = (scale: TagScale) => WIDTH[scale] * useGrowth();
+
+/** How much smaller a longer size is set, so it stays on the tag. */
+export function tagTextScale(size: string): number {
+  if (size.length <= 1) return 1;
+  return size.length <= 3 ? 0.82 : 0.62;
+}
+
 /**
- * The peach size label pinned to a product photo (the web HangTag): a punched hole, the size in
- * Bodoni, a note under it. VoiceOver reads it as "M, your size".
+ * The peach size label, the logo's tag: a punched hole, the size in Bodoni, a note under it.
+ * VoiceOver reads it as "M, your size".
  */
 export function HangTag({ size, note = 'for you', scale = 'card', style, testID }: HangTagProps) {
-  const item = scale === 'item';
+  const width = useTagWidth(scale);
+  const height = tagHeight(width);
+  const fontSize = 0.51 * width * tagTextScale(size);
+  const noteSize = NOTE[scale] * useGrowth();
   return (
     <View
       testID={testID}
-      style={[styles.tag, item ? styles.tagItem : styles.tagCard, style]}
+      style={[{ width, height }, TILT[scale], style]}
       accessible
       accessibilityLabel={`${size}, ${note}`}>
-      <View style={[styles.hole, item && styles.holeItem]} />
-      <Text style={[styles.size, item && styles.sizeItem]}>{size}</Text>
-      <Text style={[styles.note, item && styles.noteItem]}>{note}</Text>
+      <TagShape width={width} />
+      {/* A one-letter size's line, whatever the size, so they all sit on one height. */}
+      <Text allowFontScaling={false} numberOfLines={1} style={[styles.size, { top: height / 3 - 0.03 * width, lineHeight: 0.56 * width, fontSize }]}>
+        {size}
+      </Text>
+      <Text allowFontScaling={false} numberOfLines={1} style={[styles.note, { bottom: 0.08 * height, fontSize: noteSize, lineHeight: noteSize * 1.3 }]}>
+        {note}
+      </Text>
     </View>
   );
 }
@@ -33,28 +60,16 @@ export function HangTag({ size, note = 'for you', scale = 'card', style, testID 
 /** The tag on one piece's photo: your size, or the one you're looking at (the web SizeTag). */
 export const sizeTagNote = (size: string, yours: string): string => (size === yours ? 'your size' : 'trying on');
 
+// Swings from the hole, as the web's transform-origin 50% 8px.
+const transformOrigin = `50% ${(TAG_HOLE * 100).toFixed(1)}%`;
+
+const TILT = StyleSheet.create({
+  card: { transformOrigin, transform: [{ rotate: '-5deg' }] },
+  item: { transformOrigin, transform: [{ rotate: '4deg' }] },
+  rail: {},
+});
+
 const styles = StyleSheet.create({
-  tag: {
-    alignItems: 'center',
-    gap: 1,
-    minWidth: 36,
-    paddingTop: 7,
-    paddingBottom: 6,
-    paddingHorizontal: 9,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
-    borderBottomLeftRadius: 4,
-    borderBottomRightRadius: 4,
-    backgroundColor: colors.brand,
-    // Swings from the hole, as the web's transform-origin 50% 8px.
-    transformOrigin: '50% 8px',
-  },
-  tagCard: { transform: [{ rotate: '-5deg' }] },
-  tagItem: { minWidth: 58, paddingTop: 9, paddingBottom: 8, paddingHorizontal: 12, transform: [{ rotate: '4deg' }] },
-  hole: { width: 5, height: 5, marginBottom: 2, borderRadius: 2.5, backgroundColor: colors.bg },
-  holeItem: { width: 7, height: 7, borderRadius: 3.5 },
-  size: { fontFamily: fonts.displayBold, fontSize: 20, lineHeight: 22, color: colors.ink },
-  sizeItem: { fontSize: 34, lineHeight: 36 },
-  note: { fontFamily: fonts.textBold, fontSize: 9, lineHeight: 12, color: colors.ink },
-  noteItem: { fontSize: 10, lineHeight: 13 },
+  size: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.displayBold, color: colors.dark },
+  note: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: fonts.textBold, color: colors.dark },
 });

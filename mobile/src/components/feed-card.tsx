@@ -3,7 +3,7 @@ import type { Garment } from '@choudo/core/domain/garments';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { TRUST_WORD, type FeedCard as Card } from '@choudo/core/ui-logic/feedCard';
 
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, light, radius } from '@/theme';
 
 import { BrandPhoto } from './brand-photo';
 import { GarmentIcon } from './garment-icon';
@@ -43,7 +43,7 @@ export function FeedCard({ item, card, saved, onOpen, onSave, height }: FeedCard
         accessibilityValue={card ? { text: feedCardValue(card) } : undefined}
         onPress={onOpen}
         style={({ pressed }) => pressed && styles.pressed}>
-        <View style={[styles.photo, { height }]}>
+        <View style={[styles.photo, !('chartKey' in item) && styles.drawing, { height }]}>
           {'chartKey' in item ? <BrandPhoto product={item} style={StyleSheet.absoluteFill} width={600} /> : <GarmentIcon garment={item} />}
           {card?.tag && <HangTag size={card.tag} style={styles.tag} />}
         </View>
@@ -88,6 +88,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: colors.tintStrong,
   },
+  /** Under a garment's drawing: the light palette (a brand photo's frame stays plum while it loads). */
+  drawing: { backgroundColor: light.tintStrong },
   tag: { position: 'absolute', top: 10, left: 10 },
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   small: { flexShrink: 1, fontFamily: fonts.text, fontSize: 12, lineHeight: 16, color: colors.muted },

@@ -47,7 +47,7 @@ export default function RootLayout() {
       <MascotHeadContext.Provider value={head}>
         <GarmentLookupContext.Provider value={garments}>
         <StartedProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Stack
           screenOptions={{
             headerShown: false,
@@ -58,6 +58,16 @@ export default function RootLayout() {
           <Stack.Screen name="body" />
           <Stack.Screen name="height" options={OVER_YOUR_SIZE} />
           <Stack.Screen name="mens" options={OVER_YOUR_SIZE} />
+          <Stack.Screen name="shops" options={OVER_YOUR_SIZE} />
+          <Stack.Screen
+            name="shop/[key]"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [0.75, 1],
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
           <Stack.Screen name="fit-reference" />
           {/* A piece's page, full screen over the tabs (its own Back button on the photo). */}
           <Stack.Screen name="item/[id]" />

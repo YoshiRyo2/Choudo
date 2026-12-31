@@ -1,35 +1,10 @@
-import * as Haptics from 'expo-haptics';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
-import {
-  AccessibilityInfo,
-  Keyboard,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type ScrollViewInstance,
-  type ViewInstance,
-} from 'react-native';
+import { AccessibilityInfo, Keyboard, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
-import { SHOP_ORDER, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
-import {
-  announcement,
-  canSize,
-  hasSizes,
-  headline,
-  KIND_LABEL,
-  measured,
-  openingView,
-  shopRow,
-  tapFit,
-  tapKind,
-  tapShop,
-  tapSize,
-  withGirth,
-  type YourSizeView,
-} from '@choudo/core/ui-logic/screens/yourSize';
+import { shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
+import { firstNamed, railHeadline, railSays, railTag, restsOn } from '@choudo/core/ui-logic/screens/myShops';
+import { canSize, KIND_LABEL, measured, openingView, withGirth } from '@choudo/core/ui-logic/screens/yourSize';
 import { sizeTrust } from '@choudo/core/ui-logic/sizeTrust';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
@@ -37,24 +12,19 @@ import { KeypadHost } from '@/components/keypad';
 import { Wordmark } from '@/components/wordmark';
 import { useFresh } from '@/hooks/use-fresh';
 import { colors, fonts } from '@/theme';
-import { scrollOn } from '@/utils/scroll-on';
 
-import { Link, pageScroll, quiet, UnitSwitch } from './body-fields';
+import { Link, pageScroll, UnitSwitch } from './body-fields';
 import { Choices } from './choice';
 import { GirthFields } from './girth-fields';
 import { Headline } from './headline';
-import { ShopRow } from './shop-row';
+import { Rail, type RailHandle } from './rail';
 import { useGirths, type GirthKey } from './use-girths';
 
 const KINDS = (['top', 'bottoms', 'dress'] as const).map((kind) => ({ value: kind, label: KIND_LABEL[kind] }));
-/** Shorter than this, everything on the first look needs less room to fit. */
-const COMPACT_BELOW = 700;
-/** The floating tab bar and the home indicator, with a little room over them. */
-const TAB_BAR = 96;
 
 export interface YourSizeHandle {
-  /** The numbers she was typing count now: she is leaving the tab. */
-  saveWaiting(): void;
+  /** She is leaving the tab: the numbers she was typing count now, and tags still coming down do it quietly. */
+  leave(): void;
 }
 
 export interface YourSizeProps {
@@ -66,6 +36,13 @@ export interface YourSizeProps {
   /** The kind of clothes on show when the page was last open. */
   lastKind: PieceKind;
   onKind: (kind: PieceKind) => void;
+  /** Her shops, in her order: a tag each. */
+  shops: readonly BrandKey[];
+  /** Opens what she wears at a shop, on this kind. */
+  onShop: (shop: BrandKey, kind: PieceKind) => void;
+  onAddShop: () => void;
+  /** Each new value drops the tags. 0: they're simply there. */
+  drop: number;
   /** Opens the height and weight page. */
   onHeight: () => void;
   /** Absent on the first visit. */
@@ -73,26 +50,89 @@ export interface YourSizeProps {
 }
 
 /**
- * Your size: her bust, waist and hips, and her size at every shop. Either fills in the other. Women's clothes only
- * (the website's YourSize). The tab stays there while she's on another, so what's told or switched there starts it afresh.
+ * Your size: a hang tag for each of her shops with her size there, and her bust, waist and hips. Women's clothes
+ * only. The tab stays there while she's on another, so what's told or switched there starts the fields afresh.
  */
-export function YourSize({ record, units, onChange, onUnitsChange, ...rest }: YourSizeProps) {
+export function YourSize({ ref, record, units, onChange, onUnitsChange, lastKind, onKind, shops, onShop, onAddShop, drop, onHeight, onAbout }: YourSizeProps) {
   const fresh = useFresh(record, units);
-  // One tap can both save a typed number and pick a size: each must see the other's change.
+  // One tap can both save a typed number and move on: each must see the other's change.
   const latest = useRef(record);
   latest.current = record;
   const scroll = useRef<ScrollViewInstance>(null);
+  const fields = useRef<FieldsHandle>(null);
+  const rail = useRef<RailHandle>(null);
+  const reduceMotion = useReducedMotion();
+  const [again, setAgain] = useState(0);
+
+  const [kind, setKind] = useState(() => openingView(shopBody(record), lastKind).kind);
+  // Her first sizes, from here or a sheet over it, show on a kind that has them. After that the kind stays.
+  const [before, setBefore] = useState(record);
+  function settle(from: BodyRecord, to: BodyRecord) {
+    setBefore(to);
+    setKind((now) => measured({ kind: now, open: null, ask: null }, shopBody(from), shopBody(to)).kind);
+  }
+  if (before !== record) settle(before, record);
+  useEffect(() => onKind(kind), [onKind, kind]);
+
+  const body = shopBody(record);
+  const tags = shops.map((shop) => railTag(shop, kind, body));
+  const title = railHeadline(tags, kind, body);
+  const says = railSays(tags, kind) || title;
+  const said = useRef(says);
+  useEffect(() => {
+    if (said.current === says) return;
+    said.current = says;
+    AccessibilityInfo.announceForAccessibilityWithOptions(says, { queue: true });
+  }, [says]);
+
+  useImperativeHandle(ref, () => ({
+    leave() {
+      fields.current?.saveWaiting();
+      rail.current?.hush();
+    },
+  }));
+  /** What every tap does first. A tap leaves her in the field, so the pad has to be put away too. */
+  const leaving = <A extends unknown[]>(go: (...args: A) => void) => (...args: A) => {
+    fields.current?.saveWaiting();
+    Keyboard.dismiss();
+    go(...args);
+  };
+  const rests = restsOn(body);
 
   return (
     <KeypadHost scroll={scroll}>
       <ScrollView ref={scroll} {...pageScroll}>
-        <Page
+        <Wordmark nameOnly />
+        <View style={styles.title}>
+          <Headline read={drop > 0}>{title}</Headline>
+        </View>
+        <View style={styles.kinds}>
+          <Choices label="Kind of clothes" value={kind} options={KINDS} onChange={leaving(setKind)} />
+        </View>
+        <Rail ref={rail} tags={tags} kind={kind} drop={drop + again} onShop={leaving((shop: BrandKey) => onShop(shop, kind))} onAdd={leaving(onAddShop)} />
+        {rests && (
+          <View style={styles.rests}>
+            <Text style={[styles.note, styles.sentence]}>{rests}</Text>
+            <Link
+              title="Change"
+              onPress={leaving(() => {
+                const named = firstNamed(body)!;
+                onShop(named.shop, named.kind);
+              })}
+            />
+          </View>
+        )}
+
+        <Fields
           key={fresh.key}
+          ref={fields}
           record={record}
           latest={latest}
-          scroll={scroll}
           units={units}
+          kind={kind}
           onChange={(next) => {
+            // Now, so a kind picked by the same tap is the one that stays.
+            settle(latest.current, next);
             latest.current = next;
             fresh.mine({ record: next });
             onChange(next);
@@ -101,167 +141,70 @@ export function YourSize({ record, units, onChange, onUnitsChange, ...rest }: Yo
             fresh.mine({ units: next });
             onUnitsChange(next);
           }}
-          {...rest}
+          onHeight={leaving(onHeight)}
         />
+        {!reduceMotion && tags.length > 0 && (
+          <Link
+            title="Drop the tags again"
+            onPress={leaving(() => {
+              scroll.current?.scrollTo({ y: 0, animated: true });
+              setAgain((n) => n + 1);
+            })}
+          />
+        )}
+        {onAbout && <Link title="About Choudo" onPress={onAbout} />}
       </ScrollView>
     </KeypadHost>
   );
 }
 
-interface PageProps extends YourSizeProps {
-  latest: RefObject<BodyRecord>;
-  scroll: RefObject<ScrollViewInstance | null>;
+interface FieldsHandle {
+  saveWaiting(): void;
 }
 
-function Page({ ref, record, latest, scroll, units, onChange, onUnitsChange, lastKind, onKind, onHeight, onAbout }: PageProps) {
+interface FieldsProps extends Pick<YourSizeProps, 'record' | 'units' | 'onChange' | 'onUnitsChange' | 'onHeight'> {
+  ref: Ref<FieldsHandle>;
+  latest: RefObject<BodyRecord>;
+  kind: PieceKind;
+}
+
+/** Her three numbers, how sure the sizes are, and the way to add more. */
+function Fields({ ref, record, latest, units, kind, onChange, onUnitsChange, onHeight }: FieldsProps) {
   const body = shopBody(record);
-  const [view, setView] = useState(() => openingView(body, lastKind));
-  const latestView = useRef(view);
-  latestView.current = view;
-  const { height } = useWindowDimensions();
-  const compact = height < COMPACT_BELOW;
-  const reduceMotion = useReducedMotion();
-  useEffect(() => onKind(view.kind), [onKind, view.kind]);
-
-  /** One tap can fill the sizes in twice, for a number and a size: only the last is said. */
-  const saying = useRef('');
-  function look(next: YourSizeView, say: string) {
-    latestView.current = next;
-    setView(next);
-    if (saying.current === '' && say !== '') {
-      setTimeout(() => {
-        if (saying.current) AccessibilityInfo.announceForAccessibilityWithOptions(saying.current, { queue: true });
-        saying.current = '';
-      });
-    }
-    saying.current = say;
-  }
-  function save(next: { record: BodyRecord; view: YourSizeView }) {
-    onChange(next.record);
-    look(next.view, announcement(next.view, shopBody(next.record), units));
-  }
-
   function saveGirth(key: GirthKey, cm: number | undefined) {
-    const before = latest.current;
-    if (before.overrides?.[key] === cm) return;
-    const after = withGirth(before, key, cm);
-    save({ record: after, view: measured(latestView.current, shopBody(before), shopBody(after)) });
+    if (latest.current.overrides?.[key] !== cm) onChange(withGirth(latest.current, key, cm));
   }
   const girths = useGirths({ record, units, onSave: saveGirth, onUnitsChange });
   useImperativeHandle(ref, () => ({ saveWaiting: girths.saveWaiting }));
-  /** What every tap does first. A tap leaves her in the field, so the pad has to be put away too. */
-  function leaveFields() {
-    girths.saveWaiting();
-    Keyboard.dismiss();
-  }
-
-  function pickKind(kind: PieceKind) {
-    leaveFields();
-    const known = shopBody(latest.current);
-    const next = tapKind(latestView.current, kind, known);
-    look(next, announcement(next, known, units));
-  }
-  /** Opens a shop, or closes the open one: what she saw when she tapped, as a number saved by the tap may have closed it. */
-  function pickShop(shop: BrandKey) {
-    leaveFields();
-    const next = latestView.current;
-    if ((next.open === shop) === (view.open === shop)) look(tapShop(next, shop, shopBody(latest.current)), '');
-  }
-  /** The height page starts from the record as it is then. */
-  function openHeight() {
-    leaveFields();
-    onHeight();
-  }
-  /** Scrolls by the least that shows an opened shop's sizes. */
-  const showWhole = (row: ViewInstance) =>
-    // Once it's laid out.
-    void setTimeout(() =>
-      row.measureInWindow((_x, y, _width, h) => {
-        const below = y + h - (height - TAB_BAR);
-        if (below > 0 && scroll.current) scrollOn(scroll.current, below, !reduceMotion);
-      }),
-    );
-
-  const shown = hasSizes(record);
-  const starting = !shown && !view.open;
-  const trust = canSize(body)[view.kind] && !view.open ? sizeTrust(view.kind, body, 'page') : null;
+  const trust = canSize(body)[kind] ? sizeTrust(kind, body, 'page') : null;
 
   return (
     <>
-      <Wordmark nameOnly />
-      <View style={compact ? styles.titleCompact : styles.title}>
-        <Headline>{headline(view, body)}</Headline>
-      </View>
-      <View style={compact ? styles.fieldsCompact : styles.fields}>
+      <View style={styles.fields}>
         <GirthFields state={girths} body={body} />
       </View>
-
-      <View style={[styles.lead, compact && styles.leadCompact]}>
-        {starting ? (
-          <Text style={styles.or}>Or tap a shop you already buy from.</Text>
-        ) : (
-          <Choices label="Kind of clothes" value={view.kind} options={KINDS} onChange={pickKind} />
-        )}
-      </View>
-
-      <View style={styles.shops}>
-        {SHOP_ORDER.map((shop) => (
-          <ShopRow
-            key={shop}
-            row={shopRow(shop, view, body, units)}
-            kind={view.kind}
-            compact={compact}
-            onToggle={() => pickShop(shop)}
-            // For the size she was asked, which is the one on show: a number saved by the tap may change the kind.
-            onSize={(size, picked) => {
-              leaveFields();
-              if (!picked) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              save(tapSize(latest.current, view, shop, size));
-            }}
-            onFit={(fit) => {
-              leaveFields();
-              save(tapFit(latest.current, view, shop, fit));
-            }}
-            onOpened={showWhole}
-          />
-        ))}
-      </View>
-
-      {starting && (
-        <View style={[styles.foot, compact && styles.footCompact]}>
-          <Link title="Use height and weight" onPress={openHeight} />
-          <Text style={quiet.note}>Stays on this device.</Text>
-        </View>
-      )}
       {trust && (
-        <>
-          <Text style={styles.trust}>
-            <Text style={styles.confidence}>{trust.lead}</Text>
-            {trust.rest}
-          </Text>
-          <View style={styles.more}>
-            <Link title="Add height, weight or bra size" onPress={openHeight} />
-            <UnitSwitch units={units} onChange={girths.switchTo} />
-          </View>
-          {onAbout && <Link title="About Choudo" onPress={onAbout} />}
-        </>
+        <Text style={[styles.note, styles.trust]}>
+          <Text style={styles.confidence}>{trust.lead}</Text>
+          {trust.rest}
+        </Text>
       )}
+      <View style={styles.more}>
+        <Link title="Add height, weight or bra size" onPress={onHeight} />
+        <UnitSwitch units={units} onChange={girths.switchTo} />
+      </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { marginTop: 28 },
-  titleCompact: { marginTop: 8 },
-  fields: { marginTop: 20 },
-  fieldsCompact: { marginTop: 8 },
-  lead: { minHeight: 44, marginTop: 12, marginBottom: 8, justifyContent: 'center' },
-  leadCompact: { marginTop: 4, marginBottom: 4 },
-  or: { fontFamily: fonts.text, fontSize: 16, lineHeight: 23, color: colors.muted },
-  shops: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  foot: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16 },
-  footCompact: { marginTop: 4 },
-  trust: { marginTop: 16, marginBottom: 4, fontFamily: fonts.text, fontSize: 14, lineHeight: 20, color: colors.muted },
+  title: { marginTop: 24 },
+  kinds: { marginTop: 8, marginBottom: 12 },
+  rests: { marginTop: 14, flexDirection: 'row', alignItems: 'center', columnGap: 16 },
+  sentence: { flex: 1 },
+  note: { fontFamily: fonts.text, fontSize: 14, lineHeight: 20, color: colors.muted },
+  fields: { marginTop: 16 },
+  trust: { marginTop: 16, marginBottom: 4 },
   confidence: { fontFamily: fonts.textBold },
-  more: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16 },
+  more: { marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16 },
 });

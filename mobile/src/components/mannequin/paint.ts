@@ -1,5 +1,6 @@
 /**
- * Mannequin.css as SVG props. iOS has no stylesheet, color-mix or filter, so:
+ * Mannequin.css as SVG props, in the light palette (a drawing never takes the plum one).
+ * iOS has no stylesheet, color-mix or filter, so:
  * - color-mix(A p%, transparent) is colour A at opacity p;
  * - color-mix(A p%, B) is a precomputed hex (mixHex);
  * - brightness(0.92) on rib bands is shadeHex;
@@ -9,7 +10,7 @@
  *   view-box units (garments, folds, pins, tape) are plain numbers.
  */
 
-import { colors, fonts } from '@/theme';
+import { fonts, light } from '@/theme';
 import { mixHex, shadeHex } from '@/utils/color';
 
 /** The view box is 124 units wide (VIEW.left −62 to VIEW.right 62). */
@@ -22,11 +23,11 @@ export function px(n: number, renderedWidth: number): number {
   return (n * VIEW_WIDTH) / (renderedWidth > 0 ? renderedWidth : FALLBACK_WIDTH);
 }
 
-const ink = colors.ink;
+const ink = light.ink;
 const round = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 const form = (unit: number) => ({
-  fill: colors.form,
+  fill: light.form,
   stroke: ink,
   strokeWidth: 2.2 * unit,
   strokeLinejoin: 'round' as const,
@@ -36,14 +37,14 @@ const garment = { stroke: ink, strokeOpacity: 0.55, strokeWidth: 0.35, strokeLin
 
 const pinTone = (color: string) => ({
   line: { stroke: color, strokeWidth: 0.45 },
-  circle: { fill: color, stroke: colors.bg, strokeWidth: 0.6 },
+  circle: { fill: color, stroke: light.bg, strokeWidth: 0.6 },
 });
 
 export const paint = {
   /** The cream dress form, 2.2 pt ink outline. */
   form,
   /** Arms a step towards the tint, so the torso's shape reads where they overlap. */
-  arm: (unit: number) => ({ ...form(unit), fill: mixHex(colors.form, colors.tint, 0.55) }),
+  arm: (unit: number) => ({ ...form(unit), fill: mixHex(light.form, light.tint, 0.55) }),
   seam: (unit: number) => ({
     stroke: ink,
     strokeOpacity: 0.35,
@@ -78,22 +79,22 @@ export const paint = {
   /** A henley's placket buttons (topShape's neck.buttons). */
   button: { fill: ink, fillOpacity: 0.55, r: 0.45 },
   hoodEdge: { fill: 'none', stroke: ink, strokeOpacity: 0.4, strokeWidth: 0.3, strokeLinecap: 'round' as const },
-  cord: { fill: 'none', stroke: mixHex(colors.surface, ink, 0.8), strokeWidth: 0.45, strokeLinecap: 'round' as const },
+  cord: { fill: 'none', stroke: mixHex(light.surface, ink, 0.8), strokeWidth: 0.45, strokeLinecap: 'round' as const },
 
   /** Fit pins. Unknown: a hollow ring, so it reads as "no answer", not broken (its line muted, as .tone-unknown). */
   pin: {
-    good: pinTone(colors.fitGood),
-    warn: pinTone(colors.fitWarn),
-    bad: pinTone(colors.fitBad),
+    good: pinTone(light.fitGood),
+    warn: pinTone(light.fitWarn),
+    bad: pinTone(light.fitBad),
     unknown: {
-      line: { stroke: colors.muted, strokeWidth: 0.45 },
-      circle: { fill: colors.bg, stroke: colors.muted, strokeWidth: 0.5 },
+      line: { stroke: light.muted, strokeWidth: 0.45 },
+      circle: { fill: light.bg, stroke: light.muted, strokeWidth: 0.5 },
     },
   },
 
   /** The height tape: a quiet white strip. Text sizes are view-box units. */
   tape: {
-    strip: { fill: colors.surface, stroke: colors.line, strokeWidth: 0.3 },
+    strip: { fill: light.surface, stroke: light.line, strokeWidth: 0.3 },
     tick: { stroke: ink, strokeWidth: 0.25 },
     mark: { stroke: ink, strokeWidth: 0.4 },
     num: { fill: ink, fontFamily: fonts.textBold, fontSize: 2.6 },
@@ -103,17 +104,17 @@ export const paint = {
   // Mascot heads. `icon`: the head picker's lighter lines.
   /** Twice the outline under the fills, leaving 2.2 pt round the group. */
   headHalo: (unit: number, icon = false) => ({ fill: ink, stroke: ink, strokeWidth: (icon ? 3 : 4.4) * unit }),
-  headFill: { fill: colors.surface },
-  headFillPeach: { fill: colors.brand },
+  headFill: { fill: light.surface },
+  headFillPeach: { fill: light.brand },
   ear: (unit: number, icon = false) => ({
-    fill: colors.surface,
+    fill: light.surface,
     stroke: ink,
     strokeWidth: (icon ? 1.5 : 2.2) * unit,
     strokeLinejoin: 'round' as const,
   }),
-  earInner: { fill: colors.brand },
+  earInner: { fill: light.brand },
   leaf: (unit: number, icon = false) => ({
-    fill: colors.surface,
+    fill: light.surface,
     stroke: ink,
     strokeWidth: (icon ? 1.5 : 2.2) * unit,
     strokeLinejoin: 'round' as const,
@@ -127,5 +128,5 @@ export const paint = {
   }),
   eye: { fill: ink },
   faceLine: (unit: number, icon = false) => ({ fill: 'none', stroke: ink, strokeWidth: (icon ? 1.4 : 2) * unit, ...round }),
-  blush: { fill: colors.blush },
+  blush: { fill: light.blush },
 } as const;

@@ -40,7 +40,8 @@ export default function ClosetRoute() {
       }}
       onShare={(id) => router.push({ pathname: '/share-outfit', params: { id } })}
       onDeleteOutfit={(id, name) => confirmDelete(name, () => closet.deleteOutfit(id))}
-      onOpenDiscover={() => router.navigate('/discover')}
+      onOpenDiscover={brandProducts.length > 0 ? () => router.navigate('/discover') : undefined}
+      onCheckLink={() => router.navigate('/check')}
       onAbout={() => router.push('/about')}
       active={focused}
     />

@@ -8,7 +8,7 @@ import type { Outfit } from '@choudo/core/ui-logic/state/stored';
 
 import { Mannequin } from '@/components/mannequin';
 import { Wordmark } from '@/components/wordmark';
-import { colors, fonts, type } from '@/theme';
+import { fonts, light, type } from '@/theme';
 
 
 import { wornOf } from '../closet/outfit-figure';
@@ -29,6 +29,7 @@ export interface ShareCardProps {
  * The image a saved outfit is shared as: the mascot mannequin wearing it, the outfit's name,
  * each garment and size, and the wordmark. Never the body in words (no height, weight,
  * measurements or body type): the figure is drawn to the body, nothing more is said.
+ * It keeps the light palette: it's a picture, wherever it's sent.
  */
 export const ShareCard = forwardRef<ViewInstance, ShareCardProps>(function ShareCard({ outfit, body, head, garments }, ref) {
   return (
@@ -48,7 +49,7 @@ export const ShareCard = forwardRef<ViewInstance, ShareCardProps>(function Share
         ))}
       </View>
       <View style={styles.mark}>
-        <Wordmark />
+        <Wordmark onLight />
       </View>
     </View>
   );
@@ -57,13 +58,13 @@ export const ShareCard = forwardRef<ViewInstance, ShareCardProps>(function Share
 const CIRCLE = 236;
 
 const styles = StyleSheet.create({
-  card: { width: CARD_WIDTH, height: CARD_HEIGHT, backgroundColor: colors.bg, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14, overflow: 'hidden' },
+  card: { width: CARD_WIDTH, height: CARD_HEIGHT, backgroundColor: light.bg, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14, overflow: 'hidden' },
   // The Fitting room's stage, smaller: the figure in front of a peach circle.
   stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
-  circle: { position: 'absolute', width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: colors.tintStrong },
+  circle: { position: 'absolute', width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: light.tintStrong },
   figure: { width: '100%', height: '100%' },
   text: { gap: 2, paddingTop: 10 },
-  name: { ...type.title },
-  line: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: colors.ink },
+  name: { ...type.title, color: light.ink },
+  line: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: light.ink },
   mark: { alignItems: 'flex-start', paddingTop: 10, transform: [{ scale: 0.8 }], transformOrigin: 'left center' },
 });

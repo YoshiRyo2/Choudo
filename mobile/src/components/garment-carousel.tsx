@@ -4,7 +4,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import type { Garment } from '@choudo/core/domain/garments';
 import { CHECK_TEXT } from '@choudo/core/ui-logic/checkText';
 
-import { colors, fonts, radius } from '@/theme';
+import { colors, fonts, light, radius } from '@/theme';
 
 import { GarmentBadge } from './garment-badge';
 import { GarmentIcon } from './garment-icon';
@@ -103,7 +103,9 @@ export function GarmentCarousel({ label, garments, selectedId, onSelect, headerA
               accessibilityState={{ selected }}
               onPress={() => onSelect(item.id)}
               style={({ pressed }) => [styles.card, { width: card }, selected && styles.cardSelected, pressed && styles.pressed]}>
-              <GarmentIcon garment={item} />
+              <View style={styles.picture}>
+                <GarmentIcon garment={item} />
+              </View>
               <View style={styles.text}>
                 <ThemedText variant="small" tone="muted" numberOfLines={1}>
                   {item.brand}
@@ -181,6 +183,7 @@ const styles = StyleSheet.create({
   // The web's ink border plus an inset ink ring: 2.5 in all.
   cardSelected: { borderColor: colors.ink, borderWidth: 2.5, paddingVertical: 11, paddingHorizontal: 13 },
   pressed: { opacity: 0.7 },
+  picture: { padding: 4, backgroundColor: light.tint, borderRadius: radius.s },
   text: { flex: 1, minWidth: 0 },
   name: { fontFamily: fonts.display, lineHeight: 20 },
   flag: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },

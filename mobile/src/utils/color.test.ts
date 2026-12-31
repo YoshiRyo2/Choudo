@@ -1,4 +1,4 @@
-import { colors } from '@/theme';
+import { light } from '@/theme';
 
 import { mixHex, shadeHex } from './color';
 
@@ -10,7 +10,7 @@ test('mixHex mixes in sRGB like color-mix', () => {
 
 test("mixHex: the arms' fill, form 55% with tint", () => {
   // r: 255 × .55 + 246 × .45 = 250.95 → fb; g: 247 × .55 + 241 × .45 = 244.3 → f4; b: 242 × .55 + 239 × .45 = 240.65 → f1.
-  expect(mixHex(colors.form, colors.tint, 0.55)).toBe('#fbf4f1');
+  expect(mixHex(light.form, light.tint, 0.55)).toBe('#fbf4f1');
 });
 
 test('shadeHex scales each channel like CSS brightness(), clamped', () => {

@@ -1,9 +1,14 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { fonts } from '@/theme';
+import { resetWindow, setTextSize } from '@/tests/window';
+import { colors, fonts } from '@/theme';
 
-import { HangTag } from './hang-tag';
+import { HangTag, tagTextScale } from './hang-tag';
+import { TagShape } from './tag-shape';
+
+beforeEach(() => setTextSize(1));
+afterEach(resetWindow);
 
 const flat = (node: { props: Record<string, unknown> }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 
@@ -17,14 +22,41 @@ test('the note is "for you" unless given', async () => {
   expect(screen.getByLabelText('S, for you')).toBeTruthy();
 });
 
-test('card scale: a 20 pt Bodoni size, leaning left', async () => {
-  await render(<HangTag size="M" />);
-  expect(flat(screen.getByText('M'))).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 20 });
-  expect(flat(screen.getByLabelText('M, for you')).transform).toEqual([{ rotate: '-5deg' }]);
+test.each(['card', 'item', 'rail'] as const)('%s scale still reads "M, for you"', async (scale) => {
+  await render(<HangTag size="M" scale={scale} />);
+  expect(screen.getByLabelText('M, for you')).toBeTruthy();
 });
 
-test('item scale: a 34 pt size, leaning right', async () => {
-  await render(<HangTag size="M" note="trying on" scale="item" />);
-  expect(flat(screen.getByText('M'))).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 34 });
-  expect(flat(screen.getByLabelText('M, trying on')).transform).toEqual([{ rotate: '4deg' }]);
+test('longer sizes are set smaller, to fit the tag', () => {
+  expect(['M', 'XL', '2XL', 'US 4'].map(tagTextScale)).toEqual([1, 0.82, 0.82, 0.62]);
+});
+
+test.each([
+  ['card', 44, 9, '-5deg'],
+  ['item', 70, 11, '4deg'],
+] as const)('%s scale: %i pt wide, its note %i pt, leaning', async (scale, width, note, tilt) => {
+  await render(<HangTag size="M" scale={scale} />);
+  expect(flat(screen.getByLabelText('M, for you'))).toMatchObject({ width, transform: [{ rotate: tilt }] });
+  expect(flat(screen.getByText('M'))).toMatchObject({ fontFamily: fonts.displayBold, fontSize: 0.51 * width, color: colors.dark });
+  expect(flat(screen.getByText('for you'))).toMatchObject({ fontFamily: fonts.textBold, fontSize: note, color: colors.dark });
+});
+
+test('rail scale: 108 pt wide, hanging straight', async () => {
+  await render(<HangTag size="US 4" scale="rail" />);
+  expect(flat(screen.getByLabelText('US 4, for you'))).toMatchObject({ width: 108, height: (108 * 650) / 480 });
+  expect(flat(screen.getByLabelText('US 4, for you')).transform).toBeUndefined();
+  expect(flat(screen.getByText('US 4')).fontSize).toBeCloseTo(0.51 * 108 * 0.62);
+});
+
+test('large text: the whole tag grows with it, up to 1.3 times', async () => {
+  setTextSize(3);
+  await render(<HangTag size="M" scale="rail" />);
+  expect(flat(screen.getByLabelText('M, for you')).width).toBeCloseTo(108 * 1.3);
+});
+
+test('the back has the letter, the front doesn’t', async () => {
+  const front = await render(<TagShape width={108} />);
+  expect(front.queryByTestId('tag-letter')).toBeNull();
+  const back = await render(<TagShape width={108} back />);
+  expect(back.getByTestId('tag-letter')).toBeTruthy();
 });
