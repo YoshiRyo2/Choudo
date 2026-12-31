@@ -10,7 +10,7 @@
     "ios": {
       "icon": "./assets/images/icon.png",
       "supportsTablet": false,
-      "bundleIdentifier": "com.choudo.app",
+      "bundleIdentifier": "com.trychoudo.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -49,6 +49,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "appVariant": "production",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "defa561e-a41a-4e9c-91cb-0776d1553db5"
+      }
     }
   }
 }

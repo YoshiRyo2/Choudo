@@ -1,0 +1,50 @@
+# What EAS Build leaves out of the upload. When this file exists, EAS ignores
+# every .gitignore, so anything ignored there that matters is repeated here.
+
+# Claude Code's worktrees: whole copies of the repo. Git skips them through
+# .git/info/exclude, which EAS doesn't read.
+/.claude/
+.superpowers/
+.impeccable/
+CLAUDE.local.md
+
+# Dependencies and caches
+node_modules/
+venv
+.venv
+__pycache__/
+.pytest_cache/
+.expo/
+.wrangler/
+.kotlin/
+.metro-health-check*
+*.tsbuildinfo
+.DS_Store
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Build output (EAS generates ios/ and android/ itself)
+dist/
+web-build/
+expo-env.d.ts
+/mobile/ios/
+/mobile/android/
+/mobile/example
+
+# Website-only files the phone build doesn't need. app/ and worker/ themselves
+# stay: they're npm workspaces, and npm ci checks them against the lockfile.
+/app/photo-sources/
+/app/chart-snapshots/
+/app/.models/
+/docs/
+
+# Secrets
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+.env*.local
+.dev.vars

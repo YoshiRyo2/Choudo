@@ -27,7 +27,7 @@ test('the preview profile sets the preview variant', () => {
 test('store settings: no encryption of its own, no tracking, no data collected', () => {
   const config = resolve();
   expect(config.version).toBe('1.0.0');
-  expect(config.ios?.bundleIdentifier).toBe('com.choudo.app');
+  expect(config.ios?.bundleIdentifier).toBe('com.trychoudo.app');
   expect(config.ios?.supportsTablet).toBe(false);
   expect(config.ios?.infoPlist).toMatchObject({ ITSAppUsesNonExemptEncryption: false });
   expect(config.ios?.privacyManifests).toEqual({ NSPrivacyTracking: false, NSPrivacyTrackingDomains: [], NSPrivacyCollectedDataTypes: [] });
