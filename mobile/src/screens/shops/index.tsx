@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useLayoutEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { BrandKey, PieceKind } from '@choudo/core/domain/links';
 import { shopBody, type ShopBody } from '@choudo/core/domain/sizes';
 import { listShops, SEARCH_FROM } from '@choudo/core/ui-logic/screens/myShops';
@@ -17,6 +17,9 @@ import { Headline } from '../your-size/headline';
 
 const FIND = 'Find a shop';
 const NOTHING_KNOWN = shopBody(NEW_RECORD);
+/** A picked shop tips onto its block, past its lean and back. */
+const TIP_MS = 350;
+const TIP = Easing.bezier(0.3, 2, 0.5, 1);
 
 export interface ShopsProps {
   title: string;
@@ -34,7 +37,6 @@ export interface ShopsProps {
 
 /** Every shop by name, set large: the ones she picked sit on a peach block. Her first question, and Your shops later. */
 export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, overTabs = false }: ShopsProps) {
-  const level = useReducedMotion();
   const [query, setQuery] = useState('');
   const known = body ?? NOTHING_KNOWN;
   const many = listShops('', kind, known).length >= SEARCH_FROM;
@@ -47,22 +49,18 @@ export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, 
         <Text style={styles.lead}>{lead}</Text>
         {many && <Search value={query} onChange={setQuery} />}
         <View style={styles.names}>
-          {found.map(({ shop, name, size }, i) => {
-            const picked = shops.includes(shop);
-            return (
-              <Pressable
-                key={shop}
-                testID={`shop-${shop}`}
-                accessibilityRole="button"
-                accessibilityLabel={size ? `${name}, ${size}` : name}
-                accessibilityState={{ selected: picked }}
-                onPress={() => onToggle(shop)}
-                style={({ pressed }) => [styles.shop, picked && styles.picked, picked && !level && (i % 2 ? styles.right : styles.left), pressed && styles.pressed]}>
-                <Text style={[styles.name, many && styles.nameSmall, picked && styles.onPeach]}>{name}</Text>
-                {size && <Text style={[styles.size, picked && styles.onPeach]}>{size}</Text>}
-              </Pressable>
-            );
-          })}
+          {found.map(({ shop, name, size }, i) => (
+            <Shop
+              key={shop}
+              shop={shop}
+              name={name}
+              size={size}
+              small={many}
+              picked={shops.includes(shop)}
+              tilt={i % 2 ? 1.6 : -2}
+              onPress={() => onToggle(shop)}
+            />
+          ))}
         </View>
         {found.length === 0 && <FieldError message="We don’t have that shop yet." />}
       </ScrollView>
@@ -71,6 +69,47 @@ export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, 
         {skip && <Link title={skip.title} onPress={skip.onPress} centred />}
       </Foot>
     </View>
+  );
+}
+
+interface ShopProps {
+  shop: BrandKey;
+  name: string;
+  size: string | null;
+  small: boolean;
+  picked: boolean;
+  /** How it leans once picked, in degrees. */
+  tilt: number;
+  onPress: () => void;
+}
+
+function Shop({ shop, name, size, small, picked, tilt, onPress }: ShopProps) {
+  const level = useReducedMotion();
+  const { fontScale } = useWindowDimensions();
+  const to = picked && !level ? tilt : 0;
+  // Starts where it belongs: one picked before the page opened doesn't move.
+  const turn = useSharedValue(to);
+  useLayoutEffect(() => {
+    turn.value = withTiming(to, { duration: TIP_MS, easing: TIP });
+  }, [to]);
+  const tipped = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
+
+  return (
+    <Animated.View style={[styles.tip, tipped]}>
+      <Pressable
+        testID={`shop-${shop}`}
+        accessibilityRole="button"
+        accessibilityLabel={size ? `${name}, ${size}` : name}
+        accessibilityState={{ selected: picked }}
+        onPress={onPress}
+        style={({ pressed }) => [styles.shop, picked && styles.picked, pressed && styles.pressed]}>
+        <View style={styles.words}>
+          <Text style={[styles.name, small && styles.nameSmall, picked && styles.onPeach]}>{name}</Text>
+          {/* Down from the top of the line to the top of the name's capitals. */}
+          {size && <Text style={[styles.size, { marginTop: (small ? 1 : 3) * fontScale }, picked && styles.onPeach]}>{size}</Text>}
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -108,10 +147,11 @@ const styles = StyleSheet.create({
   focused: { borderBottomColor: colors.ink },
   // Out to the left by a block's own padding, so the names are level with the title.
   names: { marginTop: 24, marginLeft: -10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 8 },
-  shop: { minHeight: 48, maxWidth: '100%', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.s },
+  tip: { maxWidth: '100%' },
+  shop: { minHeight: 48, paddingHorizontal: 10, justifyContent: 'center', borderRadius: radius.s },
+  // The size sits high after the name.
+  words: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   picked: { backgroundColor: colors.brand },
-  left: { transform: [{ rotate: '-2deg' }] },
-  right: { transform: [{ rotate: '1.6deg' }] },
   pressed: { opacity: 0.7 },
   name: { flexShrink: 1, fontFamily: fonts.display, fontSize: 35, lineHeight: 42, color: colors.ink },
   nameSmall: { fontSize: 25, lineHeight: 31 },
