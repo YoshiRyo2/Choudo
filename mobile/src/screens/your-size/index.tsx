@@ -38,6 +38,7 @@ import { Wordmark } from '@/components/wordmark';
 import { useFresh } from '@/hooks/use-fresh';
 import { colors, fonts } from '@/theme';
 import { scrollOn } from '@/utils/scroll-on';
+import { TAB_BAR } from '@/utils/tab-bar';
 
 import { Link, pageScroll, quiet, UnitSwitch } from './body-fields';
 import { Choices } from './choice';
@@ -49,8 +50,6 @@ import { useGirths, type GirthKey } from './use-girths';
 const KINDS = (['top', 'bottoms', 'dress'] as const).map((kind) => ({ value: kind, label: KIND_LABEL[kind] }));
 /** Shorter than this, everything on the first look needs less room to fit. */
 const COMPACT_BELOW = 700;
-/** The floating tab bar and the home indicator, with a little room over them. */
-const TAB_BAR = 96;
 
 export interface YourSizeHandle {
   /** The numbers she was typing count now: she is leaving the tab. */
