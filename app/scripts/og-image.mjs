@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The link-preview picture (og:image in index.html): 1200 × 630, the app logo (icons/choudo.svg)
- * without its peach square, beside "Choudo" and "Know your size before you buy." in ink on the
+ * The link-preview picture (og:image in index.html): 1200 × 630, the whole hang tag
+ * (icons/choudo-mark.svg) beside "Choudo" and "Know your size before you buy." in ink on the
  * site's background, written to public/og-image.png. The words are outlined from Bodoni Moda Bold,
  * the site's display face (OFL, the copy in ../mobile/assets/fonts), so no installed font is needed.
  *
@@ -25,9 +25,9 @@ const HEIGHT = 630;
 const BG = '#fdfaf9';
 const INK = '#2a2140';
 
-const LOGO_SIDE = 380;
-const LOGO_X = 90;
-const TEXT_X = LOGO_X + LOGO_SIDE + 50;
+const LOGO_SIDE = 520;
+const LOGO_X = 20;
+const TEXT_X = 520;
 const TEXT_WIDTH = WIDTH - TEXT_X - 70;
 
 const font = opentype.parse((await readFile(FONT)).buffer);
@@ -47,11 +47,8 @@ const words = Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">` +
     `<path fill="${INK}" d="${lines.join(' ')}"/></svg>`,
 );
-const LOGO = await readFile(`${ICONS}choudo.svg`, 'utf8');
-/** The square is the app icon's; here the circle sits on the page itself, as it did on the peach. */
-const ON_PAGE = LOGO.replace(/<rect width="100" height="100"[^>]*\/>/, '');
-if (ON_PAGE === LOGO) throw new Error('choudo.svg changed: the background rect was not found');
-const logo = await sharp(Buffer.from(ON_PAGE), { density: (72 * LOGO_SIDE) / 100 })
+const MARK = await readFile(`${ICONS}choudo-mark.svg`);
+const logo = await sharp(MARK, { density: (72 * LOGO_SIDE) / 100 })
   .resize(LOGO_SIDE, LOGO_SIDE)
   .png()
   .toBuffer();

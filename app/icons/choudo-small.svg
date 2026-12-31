@@ -1,18 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Choudo icon for 48 px and below (favicon): the dress form from choudo.svg
-       without seams, ticks, tape tail, stand or circle, larger and with a heavier
-       outline and tape, so the shape survives at 16 px. -->
-  <defs>
-    <path id="torso" d="M44 25 C38 25.5 32 27 29.5 30 C27.5 32.5 26.6 37 27 41 C27.4 46 30.5 50 34 54
-             C36.5 57 38 59 38 62 C38 66 33.5 69.5 33 74 L33 80 Q50 83 67 80 L67 74
-             C66.5 69.5 62 66 62 62 C62 59 63.5 57 66 54 C69.5 50 72.6 46 73 41
-             C73.4 37 72.5 32.5 70.5 30 C68 27 62 25.5 56 25 Z"/>
-  </defs>
-  <rect width="100" height="100" rx="18" fill="#ffb59e"/>
-  <g transform="translate(-8 -6) scale(1.16)" stroke-linejoin="round">
-    <path d="M45 18 L55 18 L56.5 26.5 L43.5 26.5 Z" fill="#fff7f2" stroke="#2a2140" stroke-width="3"/>
-    <use href="#torso" fill="#fff7f2"/>
-    <path d="M27 36.5 Q50 43 73 36.5 L73 46.5 Q50 53 27 46.5 Z" fill="#c8372d"/>
-    <use href="#torso" fill="none" stroke="#2a2140" stroke-width="3"/>
+  <!-- Choudo icon for 48 px and below (favicon): the tag from choudo.svg upright and larger,
+       with a heavier c, a bigger hole and no string, so it survives at 16 px. -->
+  <rect width="100" height="100" rx="18" fill="#2a2140"/>
+  <g transform="scale(0.09765625) translate(512 540)">
+    <path id="tag" fill="#ffb59e" stroke="#ffb59e" stroke-width="144.0" stroke-linejoin="round" d="M-184.0 -408.0H184.0L328.0 -264.0V408.0H-328.0V-264.0Z"/>
+    <circle cy="-352" r="72" fill="#2a2140"/>
+    <path id="letter" transform="translate(0 110) scale(0.6250 -0.6250) translate(-537.5 -460)" fill="#ff4326" stroke="#ff4326" stroke-width="56" stroke-linejoin="round" d="M397 -20Q223 -20 132 58Q40 136 40 275Q40 395 92 513Q144 631 236 728Q327 824 447 882Q567 940 703 940Q800 940 875 906Q950 873 992 816Q1035 759 1035 690Q1035 607 979 552Q923 496 842 496Q767 496 710 537Q653 578 653 660Q653 739 707 787Q761 835 837 835Q878 835 924 818Q969 800 1001 768Q1033 735 1033 690H1000Q1000 748 965 792Q930 837 879 862Q828 887 779 887Q705 887 644 832Q583 776 536 686Q490 597 458 494Q427 392 410 296Q394 200 394 133Q394 80 420 58Q445 36 485 36Q555 36 627 72Q699 108 764 164Q828 221 875 283L909 259Q855 194 784 130Q713 65 618 22Q523 -20 397 -20Z"/>
   </g>
 </svg>
