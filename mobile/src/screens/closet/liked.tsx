@@ -113,7 +113,10 @@ export function Liked({
             ? 'Tap the heart in For you, or swipe right, to keep a garment here.'
             : 'Paste a Uniqlo or Zara link, try it on, then save the outfit. You’ll find it under Outfits.'}
         </ThemedText>
-        {onOpenDiscover ? <Button title="Browse For you" onPress={onOpenDiscover} /> : <Button title="Check a link" onPress={onCheckLink} />}
+        {/* A button hugs the left of what it's in: this box puts it under the words. */}
+        <View>
+          {onOpenDiscover ? <Button title="Browse For you" onPress={onOpenDiscover} /> : <Button title="Check a link" onPress={onCheckLink} />}
+        </View>
       </View>
     );
   }
