@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { columns } from '@choudo/core/ui-logic/screens/yourSize';
+import type { PieceKind } from '@choudo/core/domain/links';
+import { columns, KIND_LABEL } from '@choudo/core/ui-logic/screens/yourSize';
 
 import { useStacked } from '@/hooks/use-stacked';
 import { colors, fonts, radius } from '@/theme';
@@ -9,6 +10,8 @@ export interface SizePillsProps {
   label: string;
   /** `size` as on the shop's chart, `label` as its button says it. */
   sizes: readonly { size: string; label: string; picked?: boolean }[];
+  /** Said after each size ("M, tops"), where two groups are on one screen. */
+  kind?: PieceKind;
   /** The darker edge, where they stand on their own as a question's answers. */
   edge?: boolean;
   /** `picked` when it was already hers. */
@@ -16,7 +19,7 @@ export interface SizePillsProps {
 }
 
 /** A shop's sizes to tap, in whole rows. */
-export function SizePills({ label, sizes, edge, onPick }: SizePillsProps) {
+export function SizePills({ label, sizes, kind, edge, onPick }: SizePillsProps) {
   const across = useStacked() ? 3 : columns(sizes.length);
   const rows = Array.from({ length: Math.ceil(sizes.length / across) }, (_, i) => sizes.slice(i * across, (i + 1) * across));
   return (
@@ -27,6 +30,7 @@ export function SizePills({ label, sizes, edge, onPick }: SizePillsProps) {
             <Pressable
               key={size}
               accessibilityRole="button"
+              accessibilityLabel={kind && `${says}, ${KIND_LABEL[kind].toLowerCase()}`}
               accessibilityState={{ selected: picked }}
               onPress={() => onPick(size, picked)}
               style={({ pressed }) => [styles.pill, edge && styles.edge, picked && styles.picked, pressed && styles.pressed]}>

@@ -105,6 +105,7 @@ describe('a link that doesn’t say whose piece it is', () => {
   const womens = () => card().getByRole('button', { name: 'Women’s piece' });
 
   test('the answer lasts through “Add your measurement”, and the new number counts at once', async () => {
+    Storage.setItemSync(STORAGE_KEYS.myShops, JSON.stringify(['alo']));
     await open(ESTIMATED);
     await checkLink(UNISEX_JACKET);
     await fireEvent.press(womens());

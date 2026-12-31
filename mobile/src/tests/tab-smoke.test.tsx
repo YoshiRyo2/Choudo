@@ -12,6 +12,7 @@ beforeEach(() => {
   Storage.clearSync();
   forgetThisLaunch();
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 165, weightKg: 60, bodyType: 'womens' }));
+  Storage.setItemSync(STORAGE_KEYS.myShops, JSON.stringify(['edikted', 'alo', 'ohpolly']));
 });
 
 test.each([

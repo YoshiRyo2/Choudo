@@ -14,19 +14,30 @@ const appDir = './src/app';
 const g = globalThis as { __DEV__?: boolean };
 const wasDev = g.__DEV__;
 
-const FIRST = 'Know your size before you buy.';
+const FIRST = 'Where do you shop?';
+const ASKED = 'What do you wear at Edikted?';
+const MEASURES = 'What are your measurements?';
 const SIZED = 'Your size, shop by shop.';
 const MENS = 'Your height, weight and measurements.';
 const NAMED: BodyRecord = { bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] };
+const SHOPS = ['edikted', 'alo'];
 const HERS: BodyRecord = { heightCm: 165, weightKg: 59, bodyType: 'womens' };
 const HIS: BodyRecord = { heightCm: 175, weightKg: 70, bodyType: 'mens' };
 
 const store = (record: BodyRecord) => Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(record));
+const storeShops = (shops: readonly string[] = SHOPS) => Storage.setItemSync(STORAGE_KEYS.myShops, JSON.stringify(shops));
+const storedShops = () => JSON.parse(Storage.getItemSync(STORAGE_KEYS.myShops) ?? 'null') as string[] | null;
 const stored = () => JSON.parse(Storage.getItemSync(STORAGE_KEYS.body) ?? 'null') as BodyRecord | null;
 const open = (initialUrl: string) => renderRouter(appDir, { initialUrl });
 const title = (name: string) => screen.queryByRole('header', { name });
 const button = (name: string | RegExp) => screen.queryByRole('button', { name });
 const press = (name: string | RegExp) => act(() => fireEvent.press(screen.getByRole('button', { name })));
+/** As closing the app and opening it again does. */
+async function relaunch(url = '/') {
+  await screen.unmount();
+  forgetThisLaunch();
+  await open(url);
+}
 const barHidden = () => nodes(screen.toJSON() as unknown as Node, 'RNSTabsHostIOS')[0]!.props.tabBarHidden === true;
 /** The root stack's route names: one (tabs), never a second copy stacked over a pushed screen. */
 const rootRoutes = () => {
@@ -67,25 +78,62 @@ describe('no sizes yet', () => {
     expect(title(FIRST)).toBeTruthy();
   });
 
-  test('two taps bring the tab bar to the same page: still the first visit, so no About', async () => {
+  test('two shops, one size: her sizes and the tab bar on the same page', async () => {
     await open('/');
     await press('Edikted');
-    await press('M');
+    await press('Alo Yoga');
+    await press('Continue with 2 shops');
+    expect(title(ASKED)).toBeTruthy();
+    expect(barHidden()).toBe(true);
+    await press('M, tops');
+    await press('Show my sizes');
     expect(title(SIZED)).toBeTruthy();
     expect(barHidden()).toBe(false);
     expect(screen).toHavePathname('/your-size');
     expect(rootRoutes()).toEqual(['(tabs)']);
-    expect(stored()).toEqual(NAMED);
+    expect([stored(), storedShops()]).toEqual([NAMED, SHOPS]);
     // Mounted again, it would be a later visit, with About.
     expect(button('About Choudo')).toBeNull();
-    await screen.unmount();
-    forgetThisLaunch();
-    await open('/your-size');
+    await relaunch('/your-size');
+    expect(title(SIZED)).toBeTruthy();
     expect(button('About Choudo')).toBeTruthy();
   });
 
-  test('height and weight: the page over it, then her sizes and the tab bar', async () => {
+  test('closed halfway: her shops are kept, the unconfirmed size isn’t', async () => {
     await open('/');
+    await press('Edikted');
+    await press('Continue with 1 shop');
+    await press('M, tops');
+    await relaunch();
+    expect(title(ASKED)).toBeTruthy();
+    expect(button('M, tops')!.props.accessibilityState.selected).toBe(false);
+    expect(stored()).toBeNull();
+  });
+
+  test('closed on the first question: nothing kept, and it’s asked again', async () => {
+    await open('/');
+    await press('Edikted');
+    expect(button('Pick at least one')).toBeNull();
+    await relaunch();
+    expect(title(FIRST)).toBeTruthy();
+    expect(button('Pick at least one')).toBeTruthy();
+    expect(storedShops()).toBeNull();
+  });
+
+  test('no shop of hers: measurements, then three to start with', async () => {
+    await open('/');
+    await press('I don’t shop at any of these');
+    expect([!!title(MEASURES), storedShops()]).toEqual([true, []]);
+    await type('Bust, centimetres', '87');
+    await press('Show my sizes');
+    expect(title(SIZED)).toBeTruthy();
+    expect(stored()).toEqual({ bodyType: 'womens', overrides: { chestCm: 87 } });
+    expect(storedShops()).toEqual(['edikted', 'princesspolly', 'alo']);
+  });
+
+  test('height and weight on the way: back to her sizes, not the question', async () => {
+    await open('/');
+    await press('I don’t shop at any of these');
     await press('Use height and weight');
     expect(screen).toHavePathname('/height');
     expect(title('Use your height and weight.')).toBeTruthy();
@@ -99,10 +147,12 @@ describe('no sizes yet', () => {
     expect(title(SIZED)).toBeTruthy();
     expect(barHidden()).toBe(false);
     expect(stored()).toEqual({ bodyType: 'womens', heightCm: 165, weightKg: 59 });
+    expect(storedShops()).toHaveLength(3);
   });
 
   test('a new man: the form over it, then as the tab', async () => {
     await open('/');
+    await press('I don’t shop at any of these');
     await press('Use height and weight');
     await press('Shop men’s clothes');
     expect(screen).toHavePathname('/mens');
@@ -122,34 +172,79 @@ describe('no sizes yet', () => {
 
   test('back to women’s clothes from his form, with what was typed', async () => {
     await open('/');
+    await press('I don’t shop at any of these');
     await press('Use height and weight');
     await press('Shop men’s clothes');
     await type('Height, centimetres', '175');
     await done();
     await press('Shop women’s clothes');
     expect(screen).toHavePathname('/your-size');
-    expect(title(FIRST)).toBeTruthy();
+    expect(title(MEASURES)).toBeTruthy();
     expect(stored()).toEqual({ bodyType: 'womens', heightCm: 175 });
+  });
+});
+
+describe('sizes from before', () => {
+  test('asked only where she shops, once, with the tab bar', async () => {
+    store(NAMED);
+    await open('/your-size');
+    expect(title(FIRST)).toBeTruthy();
+    expect(barHidden()).toBe(false);
+    // Closed on that question, she's asked again.
+    await relaunch('/your-size');
+    expect(title(FIRST)).toBeTruthy();
+    await press('Alo Yoga');
+    await press('Continue with 1 shop');
+    expect(title(SIZED)).toBeTruthy();
+    expect([stored(), storedShops()]).toEqual([NAMED, ['alo']]);
+    await relaunch('/your-size');
+    expect(title(SIZED)).toBeTruthy();
+  });
+
+  test('none of those shops: three to start with, never an empty page', async () => {
+    store(NAMED);
+    await open('/your-size');
+    await press('I don’t shop at any of these');
+    expect(title(SIZED)).toBeTruthy();
+    expect([stored(), storedShops()]).toEqual([NAMED, ['edikted', 'princesspolly', 'alo']]);
+  });
+
+  test('a damaged list is asked for again; a shop this version doesn’t have is skipped', async () => {
+    store(NAMED);
+    Storage.setItemSync(STORAGE_KEYS.myShops, '{"edikted"');
+    await open('/your-size');
+    expect(title(FIRST)).toBeTruthy();
+    storeShops(['gone', 'alo']);
+    await relaunch('/your-size');
+    expect(title(SIZED)).toBeTruthy();
+  });
+
+  test('a man is never asked', async () => {
+    store(HIS);
+    await open('/your-size');
+    expect([!!title(MENS), !!title(FIRST)]).toEqual([true, false]);
   });
 });
 
 describe('a link opened while the app is running', () => {
   test.each(['/', '/body', '/check', '/item/gildan-5000', '/folder/x', '/fitting-room', '/fit-details?garmentId=gildan-5000', '/fit-reference'])(
-    'no sizes, %s: the first look she was on, with what she typed, and nothing under it',
+    'no sizes, %s: the question she was on, with what she typed, and nothing under it',
     async (url) => {
+      storeShops([]);
       await open('/');
       await enter('Bust, centimetres');
       await act(() => fireEvent.changeText(field('Bust, centimetres'), '8'));
       await act(() => router.navigate(url as '/'));
       expect(screen).toHavePathname('/your-size');
       expect(rootRoutes()).toEqual(['(tabs)']);
-      expect(title(FIRST)).toBeTruthy();
+      expect(title(MEASURES)).toBeTruthy();
       expect(text('Bust, centimetres')).toBe('8');
     },
   );
 
   test('no sizes, with the height page open: back to the first look', async () => {
     await open('/');
+    await press('I don’t shop at any of these');
     await press('Use height and weight');
     await act(() => router.navigate('/fitting-room'));
     expect(screen).toHavePathname('/your-size');
@@ -182,6 +277,7 @@ describe('with sizes, `/` opens', () => {
   test('Your size in a store build without them, never Check a link', async () => {
     g.__DEV__ = false;
     store(HERS);
+    storeShops();
     await open('/');
     expect(screen).toHavePathname('/your-size');
     expect(title(SIZED)).toBeTruthy();
@@ -190,11 +286,13 @@ describe('with sizes, `/` opens', () => {
 
 test('everything cleared: the tab bar stays until the next launch', async () => {
   store({ bodyType: 'womens', overrides: { chestCm: 88 } });
+  storeShops();
   await open('/your-size');
   await type('Bust, centimetres', '');
   await done();
   expect(stored()).toEqual({ bodyType: 'womens' });
-  expect(title(FIRST)).toBeTruthy();
+  // Never sent back to a question.
+  expect(title('Know your size before you buy.')).toBeTruthy();
   expect(barHidden()).toBe(false);
   await act(() => router.navigate('/discover'));
   expect(screen).toHavePathname('/discover');
@@ -207,6 +305,8 @@ test('everything cleared: the tab bar stays until the next launch', async () => 
 });
 
 describe('Your size stays there under the other screens', () => {
+  beforeEach(() => storeShops());
+
   test('a height and other units given elsewhere: the open shop closes, the fields read again, nothing is written', async () => {
     store({ ...NAMED, overrides: { chestCm: 88 } });
     Storage.setItemSync(STORAGE_KEYS.units, JSON.stringify('imperial'));
@@ -250,6 +350,8 @@ describe('Your size stays there under the other screens', () => {
 });
 
 describe('from Your size', () => {
+  beforeEach(() => storeShops());
+
   test('Add height, weight or bra size: the page with the fit reference and About', async () => {
     store(NAMED);
     await open('/your-size');
@@ -309,6 +411,7 @@ describe('back to the one tab bar, on Your size', () => {
 
 test('her first number ready to type on the height page, none on the way in', async () => {
   await open('/');
+  await press('I don’t shop at any of these');
   expect(field('Bust, centimetres').props.autoFocus).toBeFalsy();
   await press('Use height and weight');
   expect(field('Height, centimetres').props.autoFocus).toBe(true);

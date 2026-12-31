@@ -69,11 +69,7 @@ export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, 
       </ScrollView>
       <View style={[styles.foot, { paddingBottom: overTabs ? TAB_BAR : 12 + insets.bottom }]}>
         <Button title={action.title} disabled={action.disabled} onPress={() => !action.disabled && action.onPress()} stretch />
-        {skip && (
-          <View style={styles.skip}>
-            <Link title={skip.title} onPress={skip.onPress} />
-          </View>
-        )}
+        {skip && <Link title={skip.title} onPress={skip.onPress} />}
       </View>
     </View>
   );
@@ -123,5 +119,4 @@ const styles = StyleSheet.create({
   size: { fontFamily: fonts.textBold, fontSize: 13, lineHeight: 18, color: colors.muted },
   onPeach: { color: colors.dark },
   foot: { paddingTop: 12, paddingHorizontal: 24, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
-  skip: { alignItems: 'center' },
 });
