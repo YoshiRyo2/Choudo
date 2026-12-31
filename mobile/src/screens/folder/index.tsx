@@ -16,7 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, spacing } from '@/theme';
 
 import { OutfitFigure } from '../closet/outfit-figure';
-import { Tile, TILE_GAP, TileActions, tileText } from '../closet/tile';
+import { Tile, TILE_GAP, TileActions, tilePicture, tileText } from '../closet/tile';
 
 export interface FolderScreenProps {
   folder: Folder;
@@ -93,7 +93,7 @@ export function FolderScreen({ folder, model, record, onRecordChange, units, gar
                   accessibilityLabel={`${g.brand} ${g.name}`}
                   onPress={() => onOpenGarment(g)}
                   style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-                  <View style={styles.icon}>
+                  <View style={tilePicture}>
                     <GarmentIcon garment={g} />
                   </View>
                   <Text style={tileText.brand}>{g.brand}</Text>
@@ -130,6 +130,5 @@ const styles = StyleSheet.create({
   noHeader: { marginBottom: -TILE_GAP },
   row: { gap: TILE_GAP, alignItems: 'flex-start' },
   main: { alignItems: 'flex-start', gap: 2 },
-  icon: { marginBottom: 6 },
   pressed: { opacity: 0.7 },
 });

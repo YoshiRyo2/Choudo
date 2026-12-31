@@ -32,8 +32,8 @@ export function Segmented<T extends string>({ label, value, options, onChange, h
           if (next && next.value !== value) onChange(next.value);
         }}
         accessibilityLabel={label}
-        appearance="light"
-        tintColor={colors.surface}
+        appearance="dark"
+        tintColor={colors.line}
         style={styles.control}
       />
     </View>

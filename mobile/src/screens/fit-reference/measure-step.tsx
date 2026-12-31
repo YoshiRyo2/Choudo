@@ -7,7 +7,7 @@ import { anchorToTeeForm, teeFormToAnchor, type MeasuredTeeForm } from '@choudo/
 import { FieldError } from '@/components/field-error';
 import { NumberField } from '@/components/number-field';
 import { ThemedText } from '@/components/themed-text';
-import { spacing } from '@/theme';
+import { light, radius, spacing } from '@/theme';
 
 import { stepStyles } from './option-card';
 import { StepActions } from './step-actions';
@@ -47,7 +47,9 @@ export function MeasureStep({
   return (
     <View style={stepStyles.form}>
       <View style={styles.howto}>
-        <TeeDiagram />
+        <View style={styles.diagram}>
+          <TeeDiagram />
+        </View>
         <ThemedText variant="small" tone="muted" style={styles.howtoText}>
           Lay the tee flat on a table, front up, and smooth it out. Measure straight, tape flat but not pulled.
         </ThemedText>
@@ -89,6 +91,7 @@ export function MeasureStep({
 
 const styles = StyleSheet.create({
   howto: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  diagram: { padding: 10, backgroundColor: light.tint, borderRadius: radius.s },
   howtoText: { flex: 1 },
   fields: { gap: spacing.md },
 });

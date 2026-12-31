@@ -28,7 +28,7 @@ import { KeypadHost } from '@/components/keypad';
 import { ShopButton } from '@/components/shop-button';
 import { SizeTabs } from '@/components/size-tabs';
 import { ThemedText } from '@/components/themed-text';
-import { colors, fonts, radius, spacing } from '@/theme';
+import { colors, fonts, light, radius, spacing } from '@/theme';
 
 import { BrandFit } from './brand-fit';
 
@@ -297,7 +297,7 @@ function RoundIcon({ label, selected, onPress, style, children }: { label: strin
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   photo: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tintStrong },
-  panel: { backgroundColor: colors.tint },
+  panel: { backgroundColor: light.tint },
   icon: { width: 200, alignItems: 'center' },
   credit: {
     position: 'absolute',

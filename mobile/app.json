@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "choudo",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/images/icon.png",
       "supportsTablet": false,
@@ -38,7 +38,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#fff4ee",
+          "backgroundColor": "#2a2140",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160
         }

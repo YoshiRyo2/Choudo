@@ -35,7 +35,7 @@ export function BodyExtras({ reference, onAbout, testMode }: BodyExtrasProps) {
       <Link title="About Choudo" onPress={onAbout} />
       {DEV_TOOLS && testMode && (
         <View style={styles.testers}>
-          <Switch value={testMode.on} onValueChange={testMode.onChange} trackColor={{ true: colors.ink }} accessibilityLabel={TEST_MODE} />
+          <Switch value={testMode.on} onValueChange={testMode.onChange} trackColor={{ true: colors.brand }} accessibilityLabel={TEST_MODE} />
           <Text style={[quiet.note, styles.testMode]}>{TEST_MODE}</Text>
         </View>
       )}

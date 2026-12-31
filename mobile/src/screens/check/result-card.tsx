@@ -18,7 +18,7 @@ import { FitAnswer } from '@/components/fit-answer';
 import { GarmentIcon } from '@/components/garment-icon';
 import { HangTag } from '@/components/hang-tag';
 import { SizeTabs } from '@/components/size-tabs';
-import { colors, fonts, radius, spacing } from '@/theme';
+import { colors, fonts, light, radius, spacing } from '@/theme';
 
 export interface ResultCardProps {
   fetched: ReadyFetched;
@@ -129,7 +129,7 @@ function ProductPhoto({ garment, uri, name, credit }: { garment: Garment; uri: s
   const [failed, setFailed] = useState(false);
   if (!uri || failed)
     return (
-      <View style={styles.icon}>
+      <View style={[styles.photo, styles.drawing]}>
         <GarmentIcon garment={garment} />
       </View>
     );
@@ -160,7 +160,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tintStrong,
   },
   photo: { width: '100%', height: '100%', borderRadius: radius.s },
-  icon: { width: 200, alignItems: 'center' },
+  // The flat drawing's light panel, filling the hero.
+  drawing: { alignItems: 'center', justifyContent: 'center', backgroundColor: light.tintStrong },
   credit: {
     position: 'absolute',
     bottom: 0,

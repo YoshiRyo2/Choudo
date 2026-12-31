@@ -55,19 +55,20 @@ export function TapeScale({ diffCm, bands, units, kind }: TapeScaleProps) {
       <Rect fill={colors.brand} x={PAD - 4} y={TAPE_Y} width={W - 2 * PAD + 8} height={TAPE_H} rx={1.5} />
       {ticks.map((t) => (
         <G key={t.cm}>
-          <Line stroke={colors.ink} strokeWidth={0.8} x1={x(t.cm)} x2={x(t.cm)} y1={TAPE_Y} y2={TAPE_Y + (t.major ? 8 : 4.5)} />
+          <Line stroke={colors.dark} strokeWidth={0.8} x1={x(t.cm)} x2={x(t.cm)} y1={TAPE_Y} y2={TAPE_Y + (t.major ? 8 : 4.5)} />
           {t.label !== null && (
-            <Text fill={colors.ink} fontFamily={fonts.textBold} fontSize={8} x={x(t.cm)} y={TAPE_Y + 17} textAnchor="middle">
+            <Text fill={colors.dark} fontFamily={fonts.textBold} fontSize={8} x={x(t.cm)} y={TAPE_Y + 17} textAnchor="middle">
               {t.label}
             </Text>
           )}
         </G>
       ))}
-      <Line stroke={colors.ink} strokeWidth={1} strokeDasharray={[2, 2]} x1={x(0)} x2={x(0)} y1={TAPE_Y} y2={TAPE_Y + TAPE_H} />
+      <Line stroke={colors.dark} strokeWidth={1} strokeDasharray={[2, 2]} x1={x(0)} x2={x(0)} y1={TAPE_Y} y2={TAPE_Y + TAPE_H} />
       <G testID="tape-needle" transform={`translate(${x(clamped)} 0)`}>
-        <Line stroke={colors.ink} strokeWidth={2.4} x1={0} x2={0} y1={TAPE_Y - 2} y2={TAPE_Y + TAPE_H + 2} />
+        <Line stroke={colors.dark} strokeWidth={2.4} x1={0} x2={0} y1={TAPE_Y} y2={TAPE_Y + TAPE_H} />
+        {/* Under the tape, on the page's own ground. */}
         <Path fill={colors.ink} d="M-4 36 L4 36 L0 31 Z" />
-        {offScale && <Path fill={colors.ink} d={offScale === 'left' ? 'M-6 19 L-2 15 L-2 23 Z' : 'M6 19 L2 15 L2 23 Z'} />}
+        {offScale && <Path fill={colors.dark} d={offScale === 'left' ? 'M-6 19 L-2 15 L-2 23 Z' : 'M6 19 L2 15 L2 23 Z'} />}
       </G>
     </Svg>
   );

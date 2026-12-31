@@ -53,8 +53,8 @@ const styles = StyleSheet.create({
   tagItem: { minWidth: 58, paddingTop: 9, paddingBottom: 8, paddingHorizontal: 12, transform: [{ rotate: '4deg' }] },
   hole: { width: 5, height: 5, marginBottom: 2, borderRadius: 2.5, backgroundColor: colors.bg },
   holeItem: { width: 7, height: 7, borderRadius: 3.5 },
-  size: { fontFamily: fonts.displayBold, fontSize: 20, lineHeight: 22, color: colors.ink },
+  size: { fontFamily: fonts.displayBold, fontSize: 20, lineHeight: 22, color: colors.dark },
   sizeItem: { fontSize: 34, lineHeight: 36 },
-  note: { fontFamily: fonts.textBold, fontSize: 9, lineHeight: 12, color: colors.ink },
+  note: { fontFamily: fonts.textBold, fontSize: 9, lineHeight: 12, color: colors.dark },
   noteItem: { fontSize: 10, lineHeight: 13 },
 });

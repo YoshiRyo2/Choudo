@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { colors, fonts, radius, spacing } from '@/theme';
+import { colors, fonts, light, radius, spacing } from '@/theme';
 
 /** Two tiles a row, spacing.md between them and at the screen edges. */
 export const TILE_GAP = spacing.md;
@@ -13,7 +13,7 @@ export function useTileWidth(): number {
   return (width - 3 * TILE_GAP) / 2;
 }
 
-/** The frame every Closet tile shares (Closet.css .tile): a white card with a line edge. */
+/** The frame every Closet tile shares (Closet.css .tile): a card with a line edge. */
 export function Tile({ children, style, ref }: { children: ReactNode; style?: StyleProp<ViewStyle>; ref?: Ref<ViewInstance> }) {
   const width = useTileWidth();
   return (
@@ -42,6 +42,16 @@ export function Heart({ size = 22 }: { size?: number }) {
     </Svg>
   );
 }
+
+/** The light panel under a garment's drawing. */
+export const tilePicture: ViewStyle = {
+  alignSelf: 'stretch',
+  alignItems: 'center',
+  marginBottom: 6,
+  paddingVertical: 8,
+  backgroundColor: light.tint,
+  borderRadius: radius.s,
+};
 
 export const tileText = StyleSheet.create({
   brand: { fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: colors.muted },

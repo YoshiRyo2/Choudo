@@ -23,7 +23,7 @@ import { toneColor } from '@/components/tone';
 import { useOddsQueue } from '@/hooks/use-odds-queue';
 import { colors, fonts, radius, spacing } from '@/theme';
 
-import { Heart, Tile, TILE_GAP, TileActions, tileText, useTileWidth } from './tile';
+import { Heart, Tile, TILE_GAP, TileActions, tilePicture, tileText, useTileWidth } from './tile';
 
 type Filter = 'all' | GarmentCategory;
 
@@ -156,7 +156,7 @@ export function Liked({
               accessibilityValue={pick && verdict ? { text: `${sizeLine(pick.size, pick.recommended)}. ${verdict.headline}` } : undefined}
               onPress={() => onOpen(g)}
               style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-              <View style={styles.icon}>
+              <View style={tilePicture}>
                 <GarmentIcon garment={g} />
               </View>
               <Text style={tileText.brand}>{g.brand}</Text>
@@ -241,7 +241,6 @@ const styles = StyleSheet.create({
   header: { gap: 20 },
   row: { gap: TILE_GAP, alignItems: 'flex-start' },
   main: { alignItems: 'flex-start', gap: 2 },
-  icon: { marginBottom: 6 },
   pressed: { opacity: 0.7 },
   // Two 19 pt lines (size line + verdict), 4 above and below as the text has.
   skeleton: { gap: 7, paddingTop: 10, paddingBottom: 10, width: '100%' },

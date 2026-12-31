@@ -15,7 +15,7 @@ import { KeypadHost } from '@/components/keypad';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
 import type { CheckState } from '@/links/use-link-check';
-import { colors, fonts, radius, spacing } from '@/theme';
+import { colors, fonts, light, radius, spacing } from '@/theme';
 
 import { BodyChartCard } from './body-chart-card';
 import { ResultCard } from './result-card';
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   heading: { marginBottom: 4, fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingVertical: 10 },
   rowRule: { borderTopWidth: 1, borderTopColor: colors.line },
-  rowIcon: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: radius.s, backgroundColor: colors.tint },
+  rowIcon: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: radius.s, backgroundColor: light.tint },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   rowName: { fontFamily: fonts.text, fontSize: 15, lineHeight: 20, color: colors.ink },
   rowMeta: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: colors.muted },

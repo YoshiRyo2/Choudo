@@ -14,7 +14,7 @@ import { MascotHeadContext } from '@/components/mannequin/head-context';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { useRecord } from '@/hooks/use-record';
-import { colors, fonts, radius, spacing } from '@/theme';
+import { colors, fonts, light, radius, spacing } from '@/theme';
 
 /**
  * Development only (the route redirects in a store build): every garment template, head,
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   content: { gap: spacing.md, padding: spacing.md, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  figure: { height: 460, backgroundColor: colors.surface, borderRadius: radius.m, padding: spacing.sm },
+  figure: { height: 460, backgroundColor: light.surface, borderRadius: radius.m, padding: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   height: { fontFamily: fonts.textBold, minWidth: 64, textAlign: 'center' },
   slot: { gap: spacing.sm },

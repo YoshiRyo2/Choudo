@@ -20,7 +20,7 @@ import { NextCard, SwipeCard } from '@/components/swipe-card';
 import { toneColor } from '@/components/tone';
 import type { Closet } from '@/hooks/use-closet';
 import { usePrefetchOdds } from '@/hooks/use-prefetch-odds';
-import { colors, fonts, radius, spacing } from '@/theme';
+import { colors, fonts, light, radius, spacing } from '@/theme';
 
 import type { FeedItem } from './grid';
 
@@ -171,7 +171,7 @@ function CardFace({ shown, photoHeight }: { shown: Shown; photoHeight: number })
   const trust = card.trust && TRUST_WORD[card.trust];
   return (
     <>
-      <View style={[styles.photo, { height: photoHeight }]}>
+      <View style={[styles.photo, !('chartKey' in item) && styles.drawing, { height: photoHeight }]}>
         {'chartKey' in item ? <BrandPhoto product={item} style={StyleSheet.absoluteFill} /> : <GarmentIcon garment={item} />}
         {card.tag && <HangTag size={card.tag} style={styles.tag} />}
       </View>
@@ -207,6 +207,8 @@ const styles = StyleSheet.create({
   stack: { marginTop: 4, marginHorizontal: MARGIN },
   face: { flex: 1 },
   photo: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tintStrong, overflow: 'hidden' },
+  /** Under a garment's drawing: the light palette (a brand photo's frame stays plum while it loads). */
+  drawing: { backgroundColor: light.tintStrong },
   tag: { position: 'absolute', top: 12, left: 12 },
   info: { gap: 2, paddingTop: 10, paddingHorizontal: 12, paddingBottom: 12 },
   brandRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },

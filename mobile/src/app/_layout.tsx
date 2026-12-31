@@ -47,7 +47,7 @@ export default function RootLayout() {
       <MascotHeadContext.Provider value={head}>
         <GarmentLookupContext.Provider value={garments}>
         <StartedProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Stack
           screenOptions={{
             headerShown: false,
