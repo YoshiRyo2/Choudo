@@ -3,6 +3,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { colors } from '@/theme';
+
 const ASSETS = join(__dirname, '../../assets');
 const config = JSON.parse(readFileSync(join(__dirname, '../../app.json'), 'utf8')) as {
   expo: { icon: string; ios: { icon: string }; plugins: unknown[] };
@@ -29,7 +31,7 @@ test('the iOS icon is Choudo’s, 1024 px square with no alpha channel (App Stor
 
 test('the splash is the mark on the app’s background, so it hands over without a flash', () => {
   const splash = config.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen') as [string, Record<string, unknown>];
-  expect(splash[1]).toMatchObject({ backgroundColor: '#fff4ee', image: './assets/images/splash-icon.png', imageWidth: 160 });
+  expect(splash[1]).toMatchObject({ backgroundColor: colors.bg, image: './assets/images/splash-icon.png', imageWidth: 160 });
   // Shown 160 pt wide: 480 px is sharp at 3×.
   expect(png('images/splash-icon.png')).toMatchObject({ width: 480, height: 480, colourType: 6 });
 });
