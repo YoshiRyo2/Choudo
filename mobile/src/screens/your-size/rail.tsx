@@ -193,7 +193,10 @@ function Hanging({ tag, kind, index, width, drop, played, sway }: HangingProps) 
     turn.value = withTiming(from + round, { duration: CHANGE_MS, easing: Easing.inOut(Easing.quad) });
     setMoving(true);
     const half = setTimeout(() => setFront(tag), CHANGE_MS / 2);
-    const done = setTimeout(() => setMoving(false), CHANGE_MS);
+    const done = setTimeout(() => {
+      // Dropped again meanwhile: the drop ends it.
+      if (!falling.current) setMoving(false);
+    }, CHANGE_MS);
     return () => {
       clearTimeout(half);
       clearTimeout(done);

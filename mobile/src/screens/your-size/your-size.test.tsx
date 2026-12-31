@@ -453,4 +453,16 @@ describe('the drop', () => {
     expect(backs()).toBe(0);
     expect(taps()).toBe(0);
   });
+
+  test('dropped again while a tag is still turning: it comes down whole', async () => {
+    await open({ ...NEW, overrides: { chestCm: inchesToCm(34.5) } }, { shops: ['edikted'] });
+    await type(BUST, '37');
+    await wait(700 + 100);
+    await tap(again()!);
+    // The turn would have been over by now; the drop is still turning it round.
+    await wait(700);
+    expect(backs()).toBe(1);
+    await wait(5000);
+    expect(backs()).toBe(0);
+  });
 });
