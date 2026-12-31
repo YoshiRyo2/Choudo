@@ -18,10 +18,10 @@ export function Headline({ children, read }: { children: string; /** VoiceOver s
       ref={title}
       accessibilityRole="header"
       accessibilityLabel={children}
-      // No word alone on the second line: "Your size, / shop by shop."
+      // No word alone on the second line.
       lineBreakStrategyIOS="push-out"
       style={[styles.headline, { minHeight: LINE * 2 * fontScale }]}>
-      {children.replace(/^(Your size|Add height), /, '$1,\n')}
+      {children.replace(/^(One you\.|Add height,) /, '$1\n')}
     </Text>
   );
 }

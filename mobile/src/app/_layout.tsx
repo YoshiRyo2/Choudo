@@ -59,6 +59,15 @@ export default function RootLayout() {
           <Stack.Screen name="height" options={OVER_YOUR_SIZE} />
           <Stack.Screen name="mens" options={OVER_YOUR_SIZE} />
           <Stack.Screen name="shops" options={OVER_YOUR_SIZE} />
+          <Stack.Screen
+            name="shop/[key]"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [0.75, 1],
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
           <Stack.Screen name="fit-reference" />
           {/* A piece's page, full screen over the tabs (its own Back button on the photo). */}
           <Stack.Screen name="item/[id]" />

@@ -17,7 +17,7 @@ const wasDev = g.__DEV__;
 const FIRST = 'Where do you shop?';
 const ASKED = 'What do you wear at Edikted?';
 const MEASURES = 'What are your measurements?';
-const SIZED = 'Your size, shop by shop.';
+const SIZED = 'One you. Two labels.';
 const MENS = 'Your height, weight and measurements.';
 const NAMED: BodyRecord = { bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] };
 const SHOPS = ['edikted', 'alo'];
@@ -38,6 +38,8 @@ async function relaunch(url = '/') {
   forgetThisLaunch();
   await open(url);
 }
+/** The rail's buttons: her shops' tags, then Add a shop. */
+const tags = () => within(screen.getByTestId('rail')).getAllByRole('button').map((b) => b.props.accessibilityLabel);
 const barHidden = () => nodes(screen.toJSON() as unknown as Node, 'RNSTabsHostIOS')[0]!.props.tabBarHidden === true;
 /** The root stack's route names: one (tabs), never a second copy stacked over a pushed screen. */
 const rootRoutes = () => {
@@ -126,7 +128,7 @@ describe('no sizes yet', () => {
     expect([!!title(MEASURES), storedShops()]).toEqual([true, []]);
     await type('Bust, centimetres', '87');
     await press('Show my sizes');
-    expect(title(SIZED)).toBeTruthy();
+    expect(tags()).toEqual(['Edikted, M, for you', 'Princess Polly, US 4, for you', 'Alo Yoga, S, for you', 'Add a shop']);
     expect(stored()).toEqual({ bodyType: 'womens', overrides: { chestCm: 87 } });
     expect(storedShops()).toEqual(['edikted', 'princesspolly', 'alo']);
   });
@@ -144,7 +146,7 @@ describe('no sizes yet', () => {
     expect(title('Use your height and weight.')).toBeTruthy();
     await press('See my sizes');
     expect(screen).toHavePathname('/your-size');
-    expect(title(SIZED)).toBeTruthy();
+    expect(tags()).toHaveLength(4);
     expect(barHidden()).toBe(false);
     expect(stored()).toEqual({ bodyType: 'womens', heightCm: 165, weightKg: 59 });
     expect(storedShops()).toHaveLength(3);
@@ -195,17 +197,17 @@ describe('sizes from before', () => {
     expect(title(FIRST)).toBeTruthy();
     await press('Alo Yoga');
     await press('Continue with 1 shop');
-    expect(title(SIZED)).toBeTruthy();
+    expect(tags()).toEqual(['Alo Yoga, S, for you', 'Add a shop']);
     expect([stored(), storedShops()]).toEqual([NAMED, ['alo']]);
     await relaunch('/your-size');
-    expect(title(SIZED)).toBeTruthy();
+    expect(title('You’re an S at Alo Yoga.')).toBeTruthy();
   });
 
   test('none of those shops: three to start with, never an empty page', async () => {
     store(NAMED);
     await open('/your-size');
     await press('I don’t shop at any of these');
-    expect(title(SIZED)).toBeTruthy();
+    expect(tags()).toHaveLength(4);
     expect([stored(), storedShops()]).toEqual([NAMED, ['edikted', 'princesspolly', 'alo']]);
   });
 
@@ -216,7 +218,7 @@ describe('sizes from before', () => {
     expect(title(FIRST)).toBeTruthy();
     storeShops(['gone', 'alo']);
     await relaunch('/your-size');
-    expect(title(SIZED)).toBeTruthy();
+    expect(tags()).toEqual(['Alo Yoga, S, for you', 'Add a shop']);
   });
 
   test('a man is never asked', async () => {
@@ -292,7 +294,7 @@ test('everything cleared: the tab bar stays until the next launch', async () => 
   await done();
   expect(stored()).toEqual({ bodyType: 'womens' });
   // Never sent back to a question.
-  expect(title('Know your size before you buy.')).toBeTruthy();
+  expect(title('What do you wear for tops?')).toBeTruthy();
   expect(barHidden()).toBe(false);
   await act(() => router.navigate('/discover'));
   expect(screen).toHavePathname('/discover');
@@ -307,13 +309,11 @@ test('everything cleared: the tab bar stays until the next launch', async () => 
 describe('Your size stays there under the other screens', () => {
   beforeEach(() => storeShops());
 
-  test('a height and other units given elsewhere: the open shop closes, the fields read again, nothing is written', async () => {
+  test('a height and other units given elsewhere: the fields read again, nothing is written', async () => {
     store({ ...NAMED, overrides: { chestCm: 88 } });
     Storage.setItemSync(STORAGE_KEYS.units, JSON.stringify('imperial'));
     await open('/your-size');
     expect(text('Bust, inches')).toBe('34.6');
-    await press(/^Edikted, /);
-    expect(button('Fits a bit tight')).toBeTruthy();
     await act(() => router.push('/fitting-room'));
     await press('cm');
     await type('Height, centimetres', '165');
@@ -323,7 +323,6 @@ describe('Your size stays there under the other screens', () => {
     await act(() => router.back());
     expect(screen).toHavePathname('/your-size');
     expect(text('Bust, centimetres')).toBe('88');
-    expect(button('Fits a bit tight')).toBeNull();
     await wait(1000);
     expect(stored()).toEqual(answered);
   });
@@ -416,4 +415,74 @@ test('her first number ready to type on the height page, none on the way in', as
   await press('Use height and weight');
   expect(field('Height, centimetres').props.autoFocus).toBe(true);
   await enter('Height, centimetres');
+});
+
+describe('one shop’s sheet', () => {
+  const EDITED = [{ shop: 'edikted', kind: 'bottoms', size: 'S', fit: 'right' }];
+  beforeEach(() => {
+    store(NAMED);
+    storeShops();
+  });
+
+  test('from its tag, on the kind on show; a size there turns the tags behind it', async () => {
+    await open('/your-size');
+    await press('Bottoms');
+    await press('Edikted, no size yet');
+    expect(screen).toHavePathname('/shop/edikted');
+    expect(screen).toHaveSearchParams({ key: 'edikted', kind: 'bottoms' });
+    await press('S, bottoms');
+    expect(stored()).toEqual({ ...NAMED, worn: [...NAMED.worn!, ...EDITED] });
+    await act(() => router.back());
+    expect(tags()[0]).toBe('Edikted, S, you wear');
+  });
+
+  test('her last size taken away: the rail stays, with the tab bar', async () => {
+    await open('/your-size');
+    await press('Edikted, M, you wear');
+    await press('M, tops');
+    expect(stored()).toEqual({ bodyType: 'womens' });
+    expect(screen).toHavePathname('/shop/edikted');
+    await act(() => router.back());
+    expect(tags()).toEqual(['Edikted, no size yet', 'Alo Yoga, no size yet', 'Add a shop']);
+    expect(barHidden()).toBe(false);
+  });
+
+  test('Remove from your shops: only the shop goes, and the sheet closes', async () => {
+    await open('/your-size');
+    await press('Edikted, M, you wear');
+    await press('Remove from your shops');
+    expect(screen).toHavePathname('/your-size');
+    expect([stored(), storedShops()]).toEqual([NAMED, ['alo']]);
+  });
+
+  test('Change can open a shop that isn’t one of hers: there’s nothing to remove', async () => {
+    storeShops(['alo']);
+    await open('/your-size');
+    await press('Change');
+    expect(screen).toHavePathname('/shop/edikted');
+    expect(button('Remove from your shops')).toBeNull();
+  });
+
+  test('Add a shop: Your shops, for the kind on show', async () => {
+    await open('/your-size');
+    await press('Bottoms');
+    await press('Add a shop');
+    expect(screen).toHavePathname('/shops');
+    expect(screen).toHaveSearchParams({ kind: 'bottoms' });
+  });
+
+  test('a shop we don’t have closes itself', async () => {
+    await open('/your-size');
+    await act(() => router.push('/shop/gone' as '/'));
+    expect(screen).toHavePathname('/your-size');
+  });
+
+  test.each([
+    ['no sizes', null],
+    ['men’s clothes', HIS],
+  ])('%s: it leads away', async (_, record) => {
+    Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(record));
+    await open('/shop/edikted');
+    expect(screen.queryByRole('header', { name: 'Edikted' })).toBeNull();
+  });
 });

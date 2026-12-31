@@ -107,6 +107,9 @@ function HerSizes({ record, onChange, units, onUnitsChange, onAbout }: HerSizesP
           onUnitsChange={onUnitsChange}
           lastKind={kind}
           onKind={setKind}
+          shops={shops!}
+          onShop={(shop, forKind) => router.push(`/shop/${shop}?kind=${forKind}`)}
+          onAddShop={() => router.push(`/shops?kind=${kind}`)}
           onHeight={openHeight}
           onAbout={onAbout}
         />
