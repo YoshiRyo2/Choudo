@@ -11,7 +11,6 @@ import { Button } from '@/components/button';
 import { KeypadHost } from '@/components/keypad';
 import { SizePills } from '@/components/size-pills';
 import { useFresh } from '@/hooks/use-fresh';
-import { GIRTH_FIELDS } from '@/hooks/use-typed-girths';
 import { colors, fonts } from '@/theme';
 import { TAB_BAR } from '@/utils/tab-bar';
 
@@ -95,7 +94,7 @@ export function FirstSize({ record, shops, units, onUnitsChange, onDone, onHeigh
           stretch
           disabled={!hasSizes(draft)}
           onPress={() => {
-            if (!questions.current!.leave()) return;
+            if (!questions.current!.ready()) return;
             const next = withAnswers(record, latest.current);
             if (hasSizes(next)) onDone(next);
           }}
@@ -116,8 +115,10 @@ export function FirstSize({ record, shops, units, onUnitsChange, onDone, onHeigh
 }
 
 interface QuestionsHandle {
-  /** Counts a number still being typed and puts the pad away. False when a number on show is wrong. */
-  leave(): boolean;
+  /** Counts a number still being typed and puts the pad away. */
+  leave(): void;
+  /** For Show my sizes: the same, but a wrong number on show stops it. She's taken to that field, and the pad stays. */
+  ready(): boolean;
 }
 
 interface QuestionsProps extends Pick<FirstSizeProps, 'shops' | 'units' | 'onUnitsChange' | 'onHeight'> {
@@ -137,10 +138,12 @@ function Questions({ ref, draft, shops, shop, onShop, measuring, units, onUnitsC
     Keyboard.dismiss();
   }
   useImperativeHandle(ref, () => ({
-    leave() {
-      leaveFields();
-      // A wrong number is said under its field, not left out unseen.
-      return !measuring || !GIRTH_FIELDS.some((field) => girths.errors[field]);
+    leave: leaveFields,
+    ready() {
+      girths.saveWaiting();
+      if (measuring && !girths.check()) return false;
+      Keyboard.dismiss();
+      return true;
     },
   }));
 

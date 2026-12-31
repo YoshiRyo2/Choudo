@@ -479,12 +479,15 @@ describe('one shop’s sheet', () => {
   });
 
   test.each([
-    ['no sizes', null],
-    ['men’s clothes', HIS],
-  ])('%s: it leads away', async (_, record) => {
+    ['no sizes: to the question, with no tab bar', null, '/your-size', ASKED, true],
+    // Nothing is under the sheet on a cold start, so it goes to where the app opens.
+    ['men’s clothes: to where the app opens', HIS, '/discover', 'For you', false],
+  ])('%s', async (_, record, path, page, hidden) => {
     Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(record));
     await open('/shop/edikted');
-    expect(screen).not.toHavePathname('/shop/edikted');
+    expect(screen).toHavePathname(path);
+    expect(rootRoutes()).toEqual(['(tabs)']);
+    expect([!!title(page), barHidden()]).toEqual([true, hidden]);
   });
 });
 

@@ -351,7 +351,7 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, dark plum, bundle
                  production; the mannequin lab stays __DEV__ only), export-fit-tests.ts (core's fitTestsCsv
                  to a cache file with expo-file-system, then the share sheet)
   src/screens/   your-size/ (index.tsx: YourSize, the rail and three numbers; rail.tsx + rail-motion.ts: a hang tag per shop, how it
-                 drops, turns and sways; first-size.tsx: the size question; height-page.tsx, mens-form.tsx, girth-fields.tsx,
+                 drops, turns and sways; first-size.tsx: the size question; foot.tsx: what stays at the bottom of a question; height-page.tsx, mens-form.tsx, girth-fields.tsx,
                  body-fields.tsx, body-extras.tsx: the website's yourSize/ parts), shops/ (the list of shops: the first question and
                  Your shops), shop/ (ShopSheet),
                  check/ (CheckScreen: field, inline loading, errors with Retry where it helps, recent checks,

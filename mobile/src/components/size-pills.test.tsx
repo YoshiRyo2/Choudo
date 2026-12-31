@@ -39,6 +39,11 @@ test('each is 52 high; a tap says which, and whether it was hers', async () => {
   expect(onPick.mock.calls).toEqual([['US 1', false], ['US 2', true]]);
 });
 
+test('a size never breaks onto two lines', async () => {
+  await render(<SizePills label="Your top size" sizes={sizes(5)} onPick={() => {}} />);
+  expect(screen.getByText('1').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+});
+
 test('the picked one is a brand fill with dark text', async () => {
   await render(<SizePills label="Your top size" sizes={sizes(5, 'US 2')} onPick={() => {}} />);
   expect(StyleSheet.flatten(pill('2').props.style)).toMatchObject({ backgroundColor: colors.brand, borderColor: colors.brand });

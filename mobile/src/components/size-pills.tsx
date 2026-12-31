@@ -34,7 +34,9 @@ export function SizePills({ label, sizes, kind, edge, onPick }: SizePillsProps) 
               accessibilityState={{ selected: picked }}
               onPress={() => onPick(size, picked)}
               style={({ pressed }) => [styles.pill, edge && styles.edge, picked && styles.picked, pressed && styles.pressed]}>
-              <Text style={[styles.size, picked && styles.onBrand]}>{says}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.size, picked && styles.onBrand]}>
+                {says}
+              </Text>
             </Pressable>
           ))}
           {/* The last row's pills are as wide as the others'. */}

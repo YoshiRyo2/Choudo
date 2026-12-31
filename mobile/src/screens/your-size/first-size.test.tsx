@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Keyboard, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { BrandKey } from '@choudo/core/domain/links';
 import type { BodyRecord } from '@choudo/core/domain/sizes';
@@ -123,6 +123,22 @@ describe('her measurements instead', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  test('Show my sizes refused: she’s taken to the wrong field, with the pad still up, and nothing is saved', async () => {
+    const focus = (TextInput.prototype as unknown as { focus: jest.Mock }).focus;
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await open(['edikted']);
+    await tap('Use my measurements instead');
+    await type('Waist, inches', '300');
+    await type('Bust, inches', '34.5');
+    focus.mockClear();
+    dismiss.mockClear();
+    await tap('Show my sizes');
+    expect(focus.mock.contexts.map((box: { props: { accessibilityLabel: string } }) => box.props.accessibilityLabel)).toEqual(['Waist, inches']);
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    dismiss.mockRestore();
+  });
+
   test('a size she picked first is an estimate there, and both count', async () => {
     await open(['edikted']);
     await tap('M, tops');
@@ -178,6 +194,22 @@ test('the foot clears the home indicator, or the tab bar when that’s showing',
   await screen.unmount();
   await render(<Tab shops={['edikted']} overTabs />);
   expect(under()).toBe(TAB_BAR);
+});
+
+test('the title keeps to two lines, a little smaller if it must; large text is never cut', async () => {
+  await open(['edikted']);
+  expect(screen.getByRole('header').props).toMatchObject({ numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.9 });
+  await screen.unmount();
+  setTextSize(1.6);
+  await open(['edikted']);
+  const { numberOfLines, adjustsFontSizeToFit, minimumFontScale } = screen.getByRole('header').props;
+  expect([numberOfLines, adjustsFontSizeToFit, minimumFontScale]).toEqual([undefined, undefined, undefined]);
+});
+
+test('the link under the button is centred, wrapped words too', async () => {
+  await open(['edikted']);
+  expect(StyleSheet.flatten(button('Use my measurements instead').props.style).alignSelf).toBe('center');
+  expect(StyleSheet.flatten(screen.getByText('Use my measurements instead').props.style).textAlign).toBe('center');
 });
 
 test('with large text the two groups keep three sizes to a row', async () => {
