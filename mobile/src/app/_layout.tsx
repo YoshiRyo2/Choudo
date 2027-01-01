@@ -42,7 +42,7 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    // Gestures (Discover's swipe card) only reach views under this root.
+    // Gestures (For you's tag) only reach views under this root.
     <GestureHandlerRootView style={{ flex: 1 }}>
       <MascotHeadContext.Provider value={head}>
         <GarmentLookupContext.Provider value={garments}>
