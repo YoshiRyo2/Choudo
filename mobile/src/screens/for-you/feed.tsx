@@ -1,7 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
 import { sizeToFind } from '@choudo/core/ui-logic/brandText';
@@ -44,6 +45,8 @@ export interface FeedHandle {
 
 /** The slides that say how to save by the tag. */
 const HINTS = 3;
+/** Clear of the two words at the top (For you, Explore). */
+const UNDER_SWITCH = 66;
 /** A second press this soon after a save (ms) is the same one. */
 const SAME_PRESS_MS = 400;
 
@@ -62,6 +65,8 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
   const [at, setAt] = useState(0);
   const [hasPulled, setHasPulled] = usePersistentState(STORAGE_KEYS.tagPulled, false, isBoolean);
   const [flight, setFlight] = useState<Flight | null>(null);
+  // The in-app browser covers the app, which stays active under it.
+  const [atShop, setAtShop] = useState(false);
 
   const seen = useRef(new Set<string>());
   function leave(piece: BrandProduct | undefined) {
@@ -131,7 +136,7 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
               plate={plate}
               height={height}
               shown={at === index}
-              active={active && at === index}
+              active={active && !atShop && at === index}
               near={Math.abs(at - index) <= 1}
               saved={closet.liked.includes(item.id)}
               hint={!hasPulled && index < HINTS}
@@ -140,6 +145,7 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
                 save(item, plate.size, from);
               }}
               onHeart={(from) => pressHeart(item, plate.size, from)}
+              onShopPage={setAtShop}
               onAsk={() => (sizeToFind(item, shop) === null ? onAskSize(item) : onWhy(item))}
             />
           );
@@ -173,9 +179,21 @@ interface EndProps {
 
 /** After the last piece, or in place of the first: never a dead end. */
 function End({ height, shown, empty, savedCount, onExplore, onOpenSaved }: EndProps) {
+  const insets = useSafeAreaInsets();
   const hasSaved = !empty && savedCount > 0;
   return (
-    <View style={[styles.end, { height }]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
+    // Scrolls only when large text makes it taller than the window.
+    <ScrollView
+      testID="feed-end"
+      style={{ height }}
+      contentContainerStyle={[styles.end, { paddingTop: insets.top + UNDER_SWITCH }]}
+      alwaysBounceVertical={false}
+      bounces={false}
+      nestedScrollEnabled
+      scrollsToTop={false}
+      contentInsetAdjustmentBehavior="never"
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
       <Text style={styles.endTitle} accessibilityRole="header">
         {empty ? 'Nothing here comes in your size yet.' : 'You’ve seen everything in your size.'}
       </Text>
@@ -188,13 +206,13 @@ function End({ height, shown, empty, savedCount, onExplore, onOpenSaved }: EndPr
         {hasSaved && <Button title={`See your ${savedCount} saved`} onPress={onOpenSaved} stretch />}
         <Button title="Open Explore" variant={hasSaved ? 'outline' : 'primary'} onPress={onExplore} stretch />
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   feed: { flex: 1, backgroundColor: colors.bg },
-  end: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 32, paddingBottom: TAB_BAR },
+  end: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 32, paddingBottom: TAB_BAR },
   endTitle: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.ink, textAlign: 'center' },
   endText: { textAlign: 'center' },
   ways: { alignSelf: 'stretch', gap: 10, marginTop: 12 },

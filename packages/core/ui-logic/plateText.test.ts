@@ -48,6 +48,22 @@ test('the size she wears at that shop isn’t the chart’s doing', () => {
   expect(plateText(product(), wears)).toMatchObject({ size: 'L', trust: { word: 'Fair.' }, rest: 'The size you wear there.', ask: 'Why L?' });
 });
 
+test('hers there is tight or loose: the tag’s size isn’t the one she wears', () => {
+  const wears = (fit: 'tight' | 'loose', size = 'M') => shopBody({ ...WOMENS, worn: [{ shop: 'edikted', kind: 'top', size, fit }] });
+  expect(plateText(product(), wears('tight'))).toMatchObject({ size: 'L', rest: 'Your M there is a bit tight.', ask: 'Why L?' });
+  expect(plateText(product(), wears('loose'))).toMatchObject({ size: 'S', rest: 'Your M there is a bit loose.', ask: 'Why S?' });
+  // No smaller one to go to: it is the one she wears.
+  expect(plateText(product(), wears('loose', 'XS'))).toMatchObject({ size: 'XS', rest: 'Your XS there is a bit loose.' });
+});
+
+test('one that starts above her size says it may be loose', () => {
+  expect(plateText(product({ sizes: ['L', 'XL'], sizesInStock: ['L', 'XL'] }), m)).toMatchObject({
+    size: 'L',
+    rest: 'L is the smallest size this piece comes in, so it may be loose.',
+    ask: 'Why L?',
+  });
+});
+
 test('one she can’t buy in her size says so, and names no size to buy', () => {
   expect(plateText(product({ sizesInStock: ['S'] }), m)).toMatchObject({ size: null, trust: null, rest: 'M was sold out when we last checked.', ask: 'Why?' });
 });

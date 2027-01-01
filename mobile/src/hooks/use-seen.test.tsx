@@ -17,12 +17,12 @@ test('the pieces she has seen are kept in order, two at once too, by a function 
     saw('edikted:1');
     saw('alo:2');
   });
-  expect(result.current[0]).toEqual(['edikted:1', 'alo:2']);
+  expect(result.current[0]()).toEqual(['edikted:1', 'alo:2']);
   expect(JSON.parse(Storage.getItemSync(STORAGE_KEYS.seen)!)).toEqual(['edikted:1', 'alo:2']);
   expect(result.current[1]).toBe(saw);
 });
 
 test('a damaged list starts empty', async () => {
   Storage.setItemSync(STORAGE_KEYS.seen, '[1, {"id":');
-  expect((await renderHook(() => useSeen())).result.current[0]).toEqual([]);
+  expect((await renderHook(() => useSeen())).result.current[0]()).toEqual([]);
 });

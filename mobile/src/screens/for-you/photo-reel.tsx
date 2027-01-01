@@ -36,7 +36,8 @@ const DRAG = 34;
 const DOUBLE_MS = 300;
 const PHOTO_WIDTH = 900;
 
-type Mode = 'cutting' | 'paused' | 'resting';
+/** `picked`: a photo she went to by hand. */
+type Mode = 'cutting' | 'paused' | 'picked' | 'resting';
 type Loading = Record<number, 'loaded' | 'failed'>;
 
 const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
@@ -62,7 +63,8 @@ export function PhotoReel({ product, active, near, onPhoto, onDoubleTap, onNudge
   if (wasActive !== active) {
     setWasActive(active);
     if (active) {
-      begin();
+      // Not over a photo she stopped at herself.
+      if (mode !== 'paused' && mode !== 'picked') begin();
       // She may be back online.
       setLoading(Object.fromEntries(Object.entries(loading).filter(([, state]) => state === 'loaded')));
     }
@@ -70,16 +72,21 @@ export function PhotoReel({ product, active, near, onPhoto, onDoubleTap, onNudge
   if (!near && Object.keys(loading).length > 0) setLoading({});
 
   /** The next loaded photo that way round, or null when there's no other. */
-  const loadedFrom = (from: number, step: 1 | -1, states = loading): number | null => {
+  const loadedFrom = (from: number, step: 1 | -1): number | null => {
     for (let i = 1; i < count; i++) {
       const index = (from + step * i + count * i) % count;
-      if (states[index] === 'loaded') return index;
+      if (loading[index] === 'loaded') return index;
     }
     return null;
   };
 
   const showing = loading[at] === 'loaded';
   const next = loadedFrom(at, 1);
+  if (loading[at] === 'failed') {
+    // The next takes its place: a loaded one, else one still on its way.
+    const waiting = product.photos.findIndex((_, i) => loading[i] === undefined);
+    if (next !== null || waiting !== -1) setAt(next ?? waiting);
+  }
   // With one photo, or the rest failed, there's nothing to play.
   const plays = !reduceMotion && product.photos.filter((_, i) => loading[i] !== 'failed').length > 1;
   const playing = active && plays && mode === 'cutting';
@@ -110,16 +117,7 @@ export function PhotoReel({ product, active, near, onPhoto, onDoubleTap, onNudge
     const to = loadedFrom(at, by);
     if (to === null) return;
     setAt(to);
-    setMode('resting');
-  }
-
-  function failed(index: number) {
-    const states: Loading = { ...loading, [index]: 'failed' };
-    setLoading((was) => ({ ...was, [index]: 'failed' }));
-    if (index !== at) return;
-    // The next takes its place: a loaded one, else one still on its way.
-    const waiting = product.photos.findIndex((_, i) => states[i] === undefined);
-    setAt(loadedFrom(at, 1, states) ?? (waiting === -1 ? at : waiting));
+    setMode('picked');
   }
 
   const tapped = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -193,7 +191,7 @@ export function PhotoReel({ product, active, near, onPhoto, onDoubleTap, onNudge
                     shown={i === at && showing}
                     growing={playing}
                     onLoad={() => setLoading((was) => ({ ...was, [i]: 'loaded' }))}
-                    onError={() => failed(i)}
+                    onError={() => setLoading((was) => ({ ...was, [i]: 'failed' }))}
                   />
                 ),
             )}

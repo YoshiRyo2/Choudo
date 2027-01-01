@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 import { router } from 'expo-router';
 import { act, cleanup, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
-import { Dimensions } from 'react-native';
+import { Dimensions, Keyboard } from 'react-native';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import { brandAnswer } from '@choudo/core/ui-logic/brandText';
@@ -16,6 +16,12 @@ import { bustBody, bustMShop } from '@/tests/fixtures/brand-products';
 
 // expo-router's testing library swaps Reanimated for a stand-in without the flight's easing; feed.test.tsx flies the real one.
 jest.mock('@/screens/for-you/flying-tag', () => ({ FlyingTag: () => null }));
+
+const mockCards = jest.fn();
+jest.mock('@/screens/for-you/grid', () => {
+  const actual = jest.requireActual('@/screens/for-you/grid');
+  return { ...actual, Grid: (props: object) => (mockCards(), actual.Grid(props)) };
+});
 
 /** For you's feed as a route: what it opens on, and when it's a fresh one. */
 const appDir = './src/app';
@@ -246,4 +252,37 @@ test('pressing the For you tab while in Explore goes back to the feed, on the sa
   await act(async () => bar.props.onTabSelected({ nativeEvent: { selectedScreenKey: 'discover', provenance: 1, actionOrigin: 'user' } }));
   await wait(50);
   expect(onShow()).toBe(second);
+});
+
+test('scrolling through the feed doesn’t draw Explore again behind it', async () => {
+  await open();
+  await press('Explore');
+  await press('For you');
+  mockCards.mockClear();
+  for (const index of [1, 2, 3]) await scrollTo(index);
+  expect(onShow()).toBe(order()[3]!.id);
+  expect(mockCards).not.toHaveBeenCalled();
+});
+
+test('the number pad goes when she leaves Explore', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  await open();
+  await press('Explore');
+  dismiss.mockClear();
+  await press('For you');
+  expect(dismiss).toHaveBeenCalled();
+  dismiss.mockRestore();
+});
+
+test('a height kept as she leaves Explore still makes a fresh feed', async () => {
+  const record = await renderHook(() => useRecord());
+  await open();
+  const first = order()[0]!.id;
+  await press('Explore');
+  await press('For you');
+  // Her field tells us a moment after the pad goes.
+  await act(async () => record.result.current[1]({ ...bustBody(87), heightCm: 165, weightKg: 58 }));
+  await wait(50);
+  // What she had seen comes later now.
+  expect(order()[0]!.id).not.toBe(first);
 });

@@ -160,6 +160,27 @@ describe('cutting', () => {
 });
 
 describe('by hand', () => {
+  test('away and back: a photo she picked, or paused on, is still there', async () => {
+    const awayAndBack = async () => {
+      await screen.rerender(element({ active: false }));
+      await wait(LONG);
+      await screen.rerender(element());
+      await wait(LONG);
+    };
+    await show();
+    await drag(-60);
+    await awayAndBack();
+    expect(shown()).toBe(2);
+    await tap();
+    await wait(300);
+    await tap();
+    await wait(300);
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+    await awayAndBack();
+    expect(shown()).toBe(2);
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+  });
+
   test('a drag left shows the next photo, right the one before, and it goes round', async () => {
     await show();
     await drag(-34);
@@ -292,6 +313,15 @@ describe('photos that don’t load', () => {
     }
     await drag(34);
     expect(shown()).not.toBe(1);
+  });
+
+  test('two failing at once: the third takes their place', async () => {
+    await show({}, []);
+    await act(async () => {
+      for (const n of [0, 1]) screen.getByTestId(`reel-photo-${n}`).props.onError({ nativeEvent: { error: 'offline' } });
+    });
+    await load(2);
+    expect(shown()).toBe(3);
   });
 
   test('with none, the frame is plum, and a tap, a drag and VoiceOver do no harm', async () => {

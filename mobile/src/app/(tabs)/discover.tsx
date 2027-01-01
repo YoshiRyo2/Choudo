@@ -4,6 +4,7 @@ import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
 import { herFeed } from '@choudo/core/ui-logic/state/herFeed';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
 
 import { useAppActive } from '@/hooks/use-app-active';
 import { useCatalogue } from '@/hooks/use-catalogue';
@@ -53,7 +54,7 @@ export default function ForYouRoute() {
 
   /** A fresh feed from the top, or with `first` in front. */
   function rebuild(first?: BrandProduct | null) {
-    const pieces = herFeed(products, { shops: shops ?? [], swipes: closet.swipes, seen, body: shop });
+    const pieces = herFeed(products, { shops: shops ?? [], swipes: closet.swipes, seen: seen(), body: shop });
     setFeed((old) => ({
       key: (old?.key ?? 0) + 1,
       pieces: first ? [first, ...pieces.filter((p) => p.id !== first.id)] : pieces,
@@ -113,8 +114,13 @@ export default function ForYouRoute() {
   function show(next: ForYouView) {
     // Her height, given in Explore.
     if (next === 'feed' && view !== 'feed' && outOfDate) rebuild();
+    Keyboard.dismiss();
     setView(next);
   }
+  // A height still in its field then: it's kept a moment later, as the number pad goes.
+  useEffect(() => {
+    if (feed && onScreen.current && view === 'feed' && outOfDate) rebuild();
+  }, [record]);
   const showNow = useRef(show);
   showNow.current = show;
   // Her tab, pressed while she's on it: back to the feed.

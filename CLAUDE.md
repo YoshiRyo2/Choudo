@@ -298,7 +298,8 @@ mobile/        @choudo/mobile, the Expo app (iPhone; portrait, dark plum, bundle
                  service, FETCH_SERVICE as the website's; checkZaraLink as checkUniqloLink), request.ts,
                  use-link-check.ts (the Check tab's flow: parse, dispatch by brand, fetch, store, the hosts it can't read)
   src/hooks/     use-persistent-state.ts (the web hook's twin on kv), use-record.ts (useRecord: everything she told us, a `BodyRecord`; screens
-                 read and write it whole), use-started.tsx (StartedProvider, useStarted, useWayIn), use-my-shops.ts (her shops, known ones only; null until she's asked), use-seen.ts (pieces scrolled past in the feed),
+                 read and write it whole), use-started.tsx (StartedProvider, useStarted, useWayIn), use-my-shops.ts (her shops, known ones only; null until she's asked), use-seen.ts (pieces scrolled past in the feed; not state, or every swipe
+                 would draw Explore again behind it),
                  use-app-active.ts (the app is the one on screen), use-units.ts,
                  typing.ts (when a typed number counts: usePause, 700 ms, and useHold, never under a finger), use-body-form.ts,
                  use-typed-girths.ts (a form's text and the record it makes), use-fresh.ts (a form that stays open under other screens
@@ -845,7 +846,7 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
 
 ## For you + Closet
 - **For you on the phone** opens on her feed: one brand piece a screen (`herFeed`: her shops first, one from another after
-  every three; only pieces she can buy in her size, unseen first, then the longest seen; last, kinds we can't size yet, whose
+  every three; only pieces she can buy in her size (none that only start above it), unseen first, then the longest seen; last, kinds we can't size yet, whose
   tag shows its back and whose plate asks). Pulling the tag until its string snaps, a double tap or the heart saves; a piece
   scrolled past is seen, never a pass. No drawings there: they're in Explore, the grid beside it (the rules below), which is
   all a men's body gets until it picks All. Nothing moves unless the slide is on show, the feed is on screen and the app is

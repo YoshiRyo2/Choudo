@@ -20,6 +20,8 @@ import { TAB_BAR } from '@/utils/tab-bar';
 import { Feed, type FeedHandle, type FeedProps } from './feed';
 import { REST } from './pull';
 
+jest.mock('expo-web-browser', () => ({ __esModule: true, openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })) }));
+const WebBrowser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
 jest.mock('expo-haptics', () => ({ ImpactFeedbackStyle: { Light: 'light' }, impactAsync: jest.fn(() => Promise.resolve()) }));
 let mockReduced = false;
 jest.mock('react-native-reanimated', () => {
@@ -359,6 +361,29 @@ describe('the end', () => {
     await press('Open Explore');
     expect(props.onExplore).toHaveBeenCalled();
   });
+});
+
+test('the shop’s page is over it: the photos wait for her', async () => {
+  let close!: () => void;
+  WebBrowser.openBrowserAsync.mockReturnValueOnce(new Promise((resolve) => (close = () => resolve({ type: 'cancel' }))));
+  await show(ONE);
+  for (const i of [0, 1, 2]) await fireEvent(screen.getByTestId(`reel-photo-${i}`), 'load', { nativeEvent: {} });
+  const first = () => screen.getByRole('adjustable').props.accessibilityValue.text;
+  await press('Shop the M at Edikted');
+  await wait(2200);
+  await wait(2200);
+  expect(first()).toBe('photo 1 of 3');
+  await act(async () => close());
+  await wait(2200);
+  expect(first()).toBe('photo 2 of 3');
+});
+
+test('the end scrolls when large text makes it taller than the window', async () => {
+  setWindow(667, 3);
+  await show({ pieces: [] });
+  const end = screen.getByTestId('feed-end');
+  expect(StyleSheet.flatten(end.props.style)).toMatchObject({ height: 667 });
+  expect(StyleSheet.flatten(end.props.contentContainerStyle)).toMatchObject({ flexGrow: 1, justifyContent: 'center' });
 });
 
 describe('show', () => {

@@ -5,8 +5,9 @@
 
 import type { FitTone } from '../domain/fit';
 import { BODY_CHARTS, type BrandProduct } from '../domain/links';
-import type { ShopBody } from '../domain/sizes';
+import type { ChartAnswer, ShopBody } from '../domain/sizes';
 import { brandAnswer, brandChartAnswer, priceText } from './brandText';
+import { bodyChartLoose } from './checkText';
 import { TRUST_WORD } from './feedCard';
 import { KIND_LABEL } from './screens/yourSize';
 
@@ -23,6 +24,14 @@ export interface Plate {
   ask: string;
 }
 
+/** Whose size it is: hers there, as she told us it fits, or the chart's. One that only starts above her size says so. */
+function whoseSize(chartKey: BrandProduct['chartKey'], answer: ChartAnswer): string {
+  const chart = BODY_CHARTS[chartKey];
+  const own = answer.kind === 'size' ? answer.own : undefined;
+  if (own) return own.fit === 'right' ? 'The size you wear there.' : `Your ${own.size} there is a bit ${own.fit}.`;
+  return (answer.kind !== 'missing' && bodyChartLoose(chart, answer)) || `By ${chart.name}’s chart.`;
+}
+
 export function plateText(product: BrandProduct, body: ShopBody): Plate {
   const brand = BODY_CHARTS[product.chartKey].name;
   const piece = { brand, price: priceText(product.price), name: product.title };
@@ -32,13 +41,11 @@ export function plateText(product: BrandProduct, body: ShopBody): Plate {
   if (!product.sizesInStock.includes(answer.size)) {
     return { ...piece, size: null, trust: null, rest: answer.notes.at(-1) ?? answer.headline, ask: 'Why?' };
   }
-  const places = brandChartAnswer(product, body);
-  const isOwn = places.kind === 'size' && places.own !== undefined;
   return {
     ...piece,
     size: answer.size,
     trust: answer.trust && TRUST_WORD[answer.trust.level],
-    rest: isOwn ? 'The size you wear there.' : `By ${brand}’s chart.`,
+    rest: whoseSize(product.chartKey, brandChartAnswer(product, body)),
     ask: `Why ${answer.size}?`,
   };
 }

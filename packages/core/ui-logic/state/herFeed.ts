@@ -5,7 +5,7 @@
 
 import { BODY_CHARTS, type BrandKey, type BrandProduct } from '../../domain/links';
 import type { ShopBody } from '../../domain/sizes';
-import { sizeToFind } from '../brandText';
+import { brandChartAnswer } from '../brandText';
 import { mixFeed } from './feed';
 import type { Swipe } from './stored';
 
@@ -33,7 +33,7 @@ function newPieces(products: readonly BrandProduct[], shops: readonly BrandKey[]
 }
 
 /**
- * The pieces she can buy in her size and hasn't saved: new ones, then ones she has seen, the longest ago first.
+ * The pieces she can buy in her size (none that only start above it) and hasn't saved: new ones, then ones she has seen, the longest ago first.
  * Then the kinds we can't size yet, in the same order.
  */
 export function herFeed(products: readonly BrandProduct[], { shops, swipes, seen, body }: HerFeedOptions): BrandProduct[] {
@@ -50,9 +50,9 @@ export function herFeed(products: readonly BrandProduct[], { shops, swipes, seen
   const unsized: BrandProduct[] = [];
   for (const piece of products) {
     if (saved.has(piece.id)) continue;
-    const size = sizeToFind(piece, body);
-    if (size === null) unsized.push(piece);
-    else if (piece.sizesInStock.includes(size)) sized.push(piece);
+    const answer = brandChartAnswer(piece, body);
+    if (answer.kind === 'missing') unsized.push(piece);
+    else if (answer.kind === 'size' && !answer.loose && piece.sizesInStock.includes(answer.size)) sized.push(piece);
   }
   return [...inOrder(sized), ...inOrder(unsized)];
 }

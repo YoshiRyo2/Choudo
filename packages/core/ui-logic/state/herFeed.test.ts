@@ -41,6 +41,10 @@ test('left out: saved, sold out in her size, not made in it', () => {
   expect(ids(pieces, { swipes: [{ garmentId: 'ed4', sizeShown: 'M', liked: true, at }] })).toEqual(['ed1']);
 });
 
+test('left out: one that only starts above her size, and may be loose', () => {
+  expect(ids([piece('ed1'), piece('ed2', { sizes: ['L', 'XL'], sizesInStock: ['L', 'XL'] })])).toEqual(['ed1']);
+});
+
 test('seen pieces come after new ones, the longest ago first; an old pass counts as seen', () => {
   expect(ids(ed, { seen: ['ed4', 'ed5'], swipes: [{ garmentId: 'ed1', sizeShown: 'M', liked: false, at }] })).toEqual(['ed3', 'ed2', 'ed1', 'ed4', 'ed5']);
 });

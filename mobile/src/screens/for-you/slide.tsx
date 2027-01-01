@@ -34,6 +34,8 @@ export interface SlideProps {
   onHeart: (from: TagPlace) => void;
   /** Why this size, or the size we don't know yet. */
   onAsk: () => void;
+  /** The shop's page opened over it, then closed. */
+  onShopPage: (open: boolean) => void;
 }
 
 /** The least of the photo that large text leaves. */
@@ -42,7 +44,7 @@ const MIN_PHOTO = 160;
 const HINT_ROOM = 60;
 
 /** One piece, full screen: its photos with the tag on them, then its words and buttons above the tab bar. */
-export function Slide({ product, plate, height, shown, active, near, saved, hint, onSave, onHeart, onAsk }: SlideProps) {
+export function Slide({ product, plate, height, shown, active, near, saved, hint, onSave, onHeart, onAsk, onShopPage }: SlideProps) {
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const tag = useRef<PullTagHandle>(null);
@@ -97,7 +99,7 @@ export function Slide({ product, plate, height, shown, active, near, saved, hint
         </Pressable>
         <View style={styles.acts}>
           <View style={styles.shop}>
-            <ShopButton product={product} size={plate.size ?? undefined} buttonSize="lg" stretch />
+            <ShopButton product={product} size={plate.size ?? undefined} buttonSize="lg" stretch onPage={onShopPage} />
           </View>
           <Pressable
             accessibilityRole="button"
