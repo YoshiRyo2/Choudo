@@ -1,36 +1,32 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import type { BodyModel } from '@choudo/core/domain/body';
 import { fitAllSizes, measurementHint, type PreferenceSpec } from '@choudo/core/domain/fit';
 import type { Garment } from '@choudo/core/domain/garments';
-import { BODY_CHARTS, earnsCommission, type BrandProduct } from '@choudo/core/domain/links';
+import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { modelNeeds, type BodyRecord, type ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer, brandChartAnswer, COMMISSION_LINE, priceText } from '@choudo/core/ui-logic/brandText';
+import { priceText } from '@choudo/core/ui-logic/brandText';
 import { yourSize } from '@choudo/core/ui-logic/fitText';
-import { ALSO_FITS_YOU, forYouLine, MEASUREMENTS_STAY, photoCredit, shopButtonSize, sizeTagNote, tryInFittingRoom } from '@choudo/core/ui-logic/itemText';
-import { alsoFits } from '@choudo/core/ui-logic/state/feed';
+import { photoCredit, sizeTagNote, tryInFittingRoom } from '@choudo/core/ui-logic/itemText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { AskHeight } from '@/components/ask-height';
-import { AskMissing } from '@/components/ask-missing';
 import { BrandPhoto } from '@/components/brand-photo';
 import { Button } from '@/components/button';
-import { FitFeedback } from '@/components/fit-feedback';
 import { FitReadout } from '@/components/fit-readout';
 import { GarmentIcon } from '@/components/garment-icon';
 import { HangTag } from '@/components/hang-tag';
 import { HeartIcon } from '@/components/heart-icon';
 import { KeypadHost } from '@/components/keypad';
-import { ShopButton } from '@/components/shop-button';
 import { SizeTabs } from '@/components/size-tabs';
 import { ThemedText } from '@/components/themed-text';
 import { colors, fonts, light, radius, spacing } from '@/theme';
 
-import { BrandFit } from './brand-fit';
+import { BrandDetails, useBrandSize } from './brand-details';
 
 export interface ItemPageProps {
   item: Garment | BrandProduct;
@@ -69,15 +65,8 @@ type ItemProps = Omit<ItemPageProps, 'item'>;
 
 /** A brand's own product, sized by the brand's body chart. */
 function BrandItem({ product, record, onRecordChange, units, shop, candidates, saved, onToggleSave, onBack, onOpen, onEditBody, showTape }: ItemProps & { product: BrandProduct }) {
-  const { size: suggested, need } = brandAnswer(product, shop);
-  // Your size, when it's one the piece is made in.
-  const yours = product.sizes.includes(suggested) ? suggested : null;
-  const places = brandChartAnswer(product, shop);
-  const [picked, setPicked] = useState<string | null>(null);
-  // Too big for every size: the largest is the closest.
-  const size = picked ?? yours ?? (places.kind === 'too-big' ? places.largest : (product.sizesInStock[0] ?? product.sizes[0]!));
-  const { name: brand, brand: from } = BODY_CHARTS[product.chartKey];
-  const others = alsoFits(product, candidates, shop);
+  const { size, yours, need, onSelect } = useBrandSize(product, shop);
+  const { name: brand } = BODY_CHARTS[product.chartKey];
 
   return (
     <ItemFrame
@@ -94,54 +83,21 @@ function BrandItem({ product, record, onRecordChange, units, shop, candidates, s
       saved={saved}
       onToggleSave={() => onToggleSave(need ? '' : size)}
       onBack={onBack}>
-      <AskMissing kind={product.kind} need={need} from={from} record={record} units={units} onChange={onRecordChange}>
-        <BrandFit product={product} shop={shop} yours={yours} size={size} onSelect={setPicked} showTape={showTape} onEditBody={onEditBody} where="item" />
-      </AskMissing>
-      <View style={styles.shop}>
-        <ShopButton product={product} size={yours === null ? undefined : shopButtonSize(size, product.sizesInStock)} stretch />
-        <ThemedText variant="small" tone="muted">
-          {MEASUREMENTS_STAY}
-        </ThemedText>
-        {earnsCommission(product) && (
-          <ThemedText variant="small" tone="muted">
-            {COMMISSION_LINE}
-          </ThemedText>
-        )}
-        <FitFeedback productId={product.id} />
-      </View>
-      {others.length > 0 && <AlsoFits others={others} shop={shop} onOpen={onOpen} />}
+      <BrandDetails
+        product={product}
+        record={record}
+        onRecordChange={onRecordChange}
+        units={units}
+        shop={shop}
+        candidates={candidates}
+        size={size}
+        yours={yours}
+        onSelect={onSelect}
+        onOpen={onOpen}
+        onEditBody={onEditBody}
+        showTape={showTape}
+      />
     </ItemFrame>
-  );
-}
-
-/** Up to three other pieces of the same kind you can buy in your size. */
-function AlsoFits({ others, shop, onOpen }: { others: readonly BrandProduct[]; shop: ShopBody; onOpen: (item: BrandProduct) => void }) {
-  const { width } = useWindowDimensions();
-  const cell = (width - 2 * 20 - 2 * 12) / 3;
-  return (
-    <View style={styles.also}>
-      <Text style={styles.alsoTitle} accessibilityRole="header">
-        {ALSO_FITS_YOU}
-      </Text>
-      <View style={styles.alsoRow}>
-        {others.map((other) => {
-          const brand = BODY_CHARTS[other.chartKey].name;
-          const line = forYouLine(brandAnswer(other, shop).size);
-          return (
-            <Pressable
-              key={other.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${brand} ${other.title}, ${line}`}
-              onPress={() => onOpen(other)}
-              style={({ pressed }) => [{ width: cell }, pressed && styles.pressed]}>
-              <BrandPhoto product={other} style={[styles.alsoPhoto, { height: cell * 1.5 }]} width={400} />
-              <Text style={styles.alsoBrand}>{brand}</Text>
-              <Text style={styles.alsoLine}>{line}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
   );
 }
 
@@ -323,13 +279,6 @@ const styles = StyleSheet.create({
   num: { fontVariant: ['tabular-nums'] },
   name: { marginTop: 4, fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.ink },
   sizes: { gap: 20 },
-  shop: { gap: 10 },
-  also: { gap: 12, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.line },
-  alsoTitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
-  alsoRow: { flexDirection: 'row', gap: 12 },
-  alsoPhoto: { marginBottom: 6, borderRadius: radius.card },
-  alsoBrand: { fontFamily: fonts.text, fontSize: 12, lineHeight: 16, color: colors.muted },
-  alsoLine: { fontFamily: fonts.text, fontSize: 12, lineHeight: 16, color: colors.ink },
   footer: { paddingTop: 10, paddingHorizontal: 20, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
   pressed: { opacity: 0.7 },
 });

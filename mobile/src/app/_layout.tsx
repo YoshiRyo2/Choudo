@@ -72,6 +72,15 @@ export default function RootLayout() {
           {/* A piece's page, full screen over the tabs (its own Back button on the photo). */}
           <Stack.Screen name="item/[id]" />
           <Stack.Screen
+            name="why/[id]"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [0.75, 1],
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
+          <Stack.Screen
             name="fit-details"
             options={{
               presentation: 'formSheet',
