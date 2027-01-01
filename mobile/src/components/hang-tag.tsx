@@ -4,19 +4,19 @@ import { colors, fonts } from '@/theme';
 
 import { TAG_HOLE, tagHeight, TagShape } from './tag-shape';
 
-export type TagScale = 'card' | 'item' | 'rail';
+export type TagScale = 'card' | 'item' | 'feed' | 'rail';
 
 export interface HangTagProps {
   size: string;
   note?: string;
-  /** `card` on a For you photo; `item`, larger, hanging off the item page's photo; `rail`, the largest, on Your size. */
+  /** `card` on a For you photo; `item`, larger, hanging off the item page's photo; `feed`, the one to pull; `rail`, the largest, on Your size. */
   scale?: TagScale;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-const WIDTH: Record<TagScale, number> = { card: 44, item: 70, rail: 108 };
-const NOTE: Record<TagScale, number> = { card: 9, item: 11, rail: 13 };
+const WIDTH: Record<TagScale, number> = { card: 44, item: 70, feed: 86, rail: 108 };
+const NOTE: Record<TagScale, number> = { card: 9, item: 11, feed: 12, rail: 13 };
 /** The words are part of the drawing, so with large text the whole tag grows, this far. */
 const GROWS_TO = 1.3;
 
@@ -66,6 +66,7 @@ const transformOrigin = `50% ${(TAG_HOLE * 100).toFixed(1)}%`;
 const TILT = StyleSheet.create({
   card: { transformOrigin, transform: [{ rotate: '-5deg' }] },
   item: { transformOrigin, transform: [{ rotate: '4deg' }] },
+  feed: {},
   rail: {},
 });
 

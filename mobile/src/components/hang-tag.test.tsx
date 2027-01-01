@@ -22,7 +22,7 @@ test('the note is "for you" unless given', async () => {
   expect(screen.getByLabelText('S, for you')).toBeTruthy();
 });
 
-test.each(['card', 'item', 'rail'] as const)('%s scale still reads "M, for you"', async (scale) => {
+test.each(['card', 'item', 'feed', 'rail'] as const)('%s scale still reads "M, for you"', async (scale) => {
   await render(<HangTag size="M" scale={scale} />);
   expect(screen.getByLabelText('M, for you')).toBeTruthy();
 });
@@ -46,6 +46,13 @@ test('rail scale: 108 pt wide, hanging straight', async () => {
   expect(flat(screen.getByLabelText('US 4, for you'))).toMatchObject({ width: 108, height: (108 * 650) / 480 });
   expect(flat(screen.getByLabelText('US 4, for you')).transform).toBeUndefined();
   expect(flat(screen.getByText('US 4')).fontSize).toBeCloseTo(0.51 * 108 * 0.62);
+});
+
+test('feed scale: 86 pt wide, its note 12 pt, hanging straight from its string', async () => {
+  await render(<HangTag size="M" scale="feed" />);
+  expect(flat(screen.getByLabelText('M, for you')).width).toBe(86);
+  expect(flat(screen.getByLabelText('M, for you')).transform).toBeUndefined();
+  expect(flat(screen.getByText('for you')).fontSize).toBe(12);
 });
 
 test('large text: the whole tag grows with it, up to 1.3 times', async () => {
