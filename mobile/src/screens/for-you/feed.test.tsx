@@ -214,6 +214,18 @@ describe('saving', () => {
     await savedOnce();
   });
 
+  test('a save doesn’t hold up un-saving the next piece', async () => {
+    await show();
+    await goTo(1);
+    await press('Save');
+    await wait(1000);
+    await goTo(0);
+    await press('Save');
+    await goTo(1);
+    await press('Saved');
+    expect(saves()).toEqual([['edikted:1', 'M']]);
+  });
+
   test('the heart pressed again un-saves it, and its tag comes back', async () => {
     await show(ONE);
     await press('Save');

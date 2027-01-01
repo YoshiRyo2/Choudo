@@ -106,18 +106,18 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
   // Saved by now: a second save can come before the next render.
   const saved = useRef(new Set<string>());
   saved.current = new Set(closet.liked);
-  const savedAt = useRef(0);
+  const lastSave = useRef({ id: '', at: 0 });
   function save(product: BrandProduct, size: string | null, from: TagPlace) {
     if (saved.current.has(product.id)) return;
     saved.current.add(product.id);
-    savedAt.current = Date.now();
+    lastSave.current = { id: product.id, at: Date.now() };
     closet.toggle(product.id, size ?? '');
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (!reduceMotion) setFlight({ key: savedAt.current, size, from });
+    if (!reduceMotion) setFlight({ key: lastSave.current.at, size, from });
   }
   function pressHeart(product: BrandProduct, size: string | null, from: TagPlace) {
     if (!closet.liked.includes(product.id)) save(product, size, from);
-    else if (Date.now() - savedAt.current > SAME_PRESS_MS) closet.toggle(product.id, size ?? '');
+    else if (lastSave.current.id !== product.id || Date.now() - lastSave.current.at > SAME_PRESS_MS) closet.toggle(product.id, size ?? '');
   }
 
   return (
