@@ -48,6 +48,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 const press = (name: string) => act(() => fireEvent.press(button(name)));
 
 afterEach(() => {
+  jest.useRealTimers();
   mockReduced = false;
   jest.restoreAllMocks();
 });
@@ -137,11 +138,25 @@ describe('searching', () => {
     expect(screen.queryByLabelText('Find a shop')).toBeNull();
   });
 
-  test('from twelve on: typing filters, and a shop we don’t have is said so', async () => {
+  const twelve = () => {
     const all = Array.from({ length: 12 }, (_, i) => ({ shop: `shop${i}` as BrandKey, name: `Shop ${String.fromCharCode(65 + i)}`, size: null }));
     jest
       .spyOn(myShops, 'listShops')
       .mockImplementation((query) => all.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase())));
+  };
+
+  test('a picked shop keeps its lean when a search moves it up the list', async () => {
+    jest.useFakeTimers();
+    twelve();
+    await draw({ shops: ['shop1' as BrandKey] });
+    expect(tilt('shop1')).toBe(1.6);
+    await fireEvent.changeText(screen.getByLabelText('Find a shop'), 'shop b');
+    await act(() => jest.advanceTimersByTime(400));
+    expect(tilt('shop1')).toBe(1.6);
+  });
+
+  test('from twelve on: typing filters, and a shop we don’t have is said so', async () => {
+    twelve();
     await draw();
     expect(button('Shop A')).toBeTruthy();
     const search = screen.getByLabelText('Find a shop');

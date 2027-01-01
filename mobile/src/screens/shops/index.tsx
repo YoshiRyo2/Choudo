@@ -39,8 +39,11 @@ export interface ShopsProps {
 export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, overTabs = false }: ShopsProps) {
   const [query, setQuery] = useState('');
   const known = body ?? NOTHING_KNOWN;
-  const many = listShops('', kind, known).length >= SEARCH_FROM;
-  const found = listShops(many ? query : '', kind, known);
+  const all = listShops('', kind, known);
+  const many = all.length >= SEARCH_FROM;
+  const found = many ? listShops(query, kind, known) : all;
+  // By its place in the whole list, so a search doesn't swing a picked one over.
+  const tiltOf = (shop: BrandKey) => (all.findIndex((s) => s.shop === shop) % 2 ? 1.6 : -2);
 
   return (
     <View style={styles.page}>
@@ -49,7 +52,7 @@ export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, 
         <Text style={styles.lead}>{lead}</Text>
         {many && <Search value={query} onChange={setQuery} />}
         <View style={styles.names}>
-          {found.map(({ shop, name, size }, i) => (
+          {found.map(({ shop, name, size }) => (
             <Shop
               key={shop}
               shop={shop}
@@ -57,7 +60,7 @@ export function Shops({ title, lead, shops, body, kind, onToggle, action, skip, 
               size={size}
               small={many}
               picked={shops.includes(shop)}
-              tilt={i % 2 ? 1.6 : -2}
+              tilt={tiltOf(shop)}
               onPress={() => onToggle(shop)}
             />
           ))}
