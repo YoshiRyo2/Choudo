@@ -14,9 +14,9 @@ import { colors } from '@/theme';
 jest.mock('expo-router/native-tabs', () => {
   const { Text: T, View: V } = jest.requireActual('react-native');
   // A hidden trigger isn't in the bar.
-  const Trigger = ({ name, hidden, contentStyle, children }: { name: string; hidden?: boolean; contentStyle?: ViewStyle; children: ReactNode }) =>
+  const Trigger = ({ name, hidden, contentStyle, children, ...options }: { name: string; hidden?: boolean; contentStyle?: ViewStyle; children: ReactNode }) =>
     hidden ? null : (
-      <V testID="trigger" accessibilityLabel={name} style={contentStyle}>
+      <V testID="trigger" accessibilityLabel={name} style={contentStyle} {...options}>
         {children}
       </V>
     );
@@ -63,6 +63,11 @@ test('four tabs in order, as on the website: For you, Check a link, Saved, Your 
   // Unused here, kept so the stand-in's imports type-check.
   void Text;
   void View;
+});
+
+test('For you lays itself out: a slide is exactly the window, and pressing its tab again never scrolls the feed', async () => {
+  await render(<TabsLayout />, { wrapper: StartedProvider });
+  expect(screen.getByLabelText('discover').props).toMatchObject({ disableAutomaticContentInsets: true, disableScrollToTop: true });
 });
 
 test('before there are sizes: the same four, with the bar hidden', async () => {

@@ -1,8 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
-import { State, type LegacyTapGesture as TapGesture } from 'react-native-gesture-handler';
-import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { BODY_CHARTS } from '@choudo/core/domain/links/bodyCharts';
 import { STORAGE_KEYS, type Outfit, type Swipe } from '@choudo/core/ui-logic/state/stored';
 
@@ -10,7 +8,7 @@ import { forgetThisLaunch } from '@/hooks/use-persistent-state';
 import { useBrandProducts } from '@/links/brand-feed';
 import { bustBody } from '@/tests/fixtures/brand-products';
 
-/** The item page as a route: opened from For you, Also fits you, Back, and ids it can't find. */
+/** The item page as a route: opened from Explore, Also fits you, Back, and ids it can't find. */
 let mockDevTools = false;
 jest.mock('@/utils/dev-tools', () => ({
   get DEV_TOOLS() {
@@ -47,8 +45,9 @@ afterEach(() => {
   g.__DEV__ = wasDev;
 });
 
-test('a card opens its item page; Also fits you opens another; Back returns to For you, not the first item', async () => {
+test('a card opens its item page; Also fits you opens another; Back returns to Explore, not the first item', async () => {
   await open();
+  await press('Explore');
   const card = firstBrandCard();
   const name = card.props.accessibilityLabel.replace(/^Edikted /, '');
   await act(() => fireEvent.press(card));
@@ -65,8 +64,9 @@ test('a card opens its item page; Also fits you opens another; Back returns to F
   expect(screen.getByTestId('for-you-grid')).toBeTruthy();
 });
 
-test('saving on the item page, then Back: For you is as it was (not rebuilt), the heart filled', async () => {
+test('saving on the item page, then Back: Explore is as it was (not rebuilt), the heart filled', async () => {
   await open();
+  await press('Explore');
   await press('Show more');
   const before = grid().getAllByRole('button', { name: /^Save / }).length;
   const card = firstBrandCard();
@@ -77,18 +77,6 @@ test('saving on the item page, then Back: For you is as it was (not rebuilt), th
   expect(screen).toHavePathname('/discover');
   expect(grid().getAllByRole('button', { name: /^Save / })).toHaveLength(before);
   expect(grid().getByRole('button', { name: `Save ${label}` }).props.accessibilityState).toMatchObject({ selected: true });
-});
-
-test('Back from an item opened in Swipe returns to Swipe, on the same card', async () => {
-  await open();
-  await press('Swipe');
-  const top = screen.getByTestId('deck-top').props.accessibilityLabel;
-  await act(async () => fireGestureHandler<TapGesture>(getByGestureTestId('swipe-tap'), [{ state: State.BEGAN }, { state: State.ACTIVE }, { state: State.END }]));
-  await act(() => jest.runOnlyPendingTimers());
-  expect(screen).toHavePathname(expect.stringMatching(/^\/item\//));
-  await press('Back');
-  expect(screen).toHavePathname('/discover');
-  expect(screen.getByTestId('deck-top').props.accessibilityLabel).toBe(top);
 });
 
 test('Save on the item page saves it in the size shown', async () => {
@@ -124,6 +112,7 @@ test('a store build: a brand product’s page isn’t there (home is Your size)'
 
 test('Shop, then "How did it fit?": the answer is kept on the phone and shows again on the next visit', async () => {
   await open();
+  await press('Explore');
   await act(() => fireEvent.press(firstBrandCard()));
   await press(/^Shop /);
   expect(screen.getByRole('header', { name: /^How did (the \S+|it) fit\?$/ })).toBeTruthy();

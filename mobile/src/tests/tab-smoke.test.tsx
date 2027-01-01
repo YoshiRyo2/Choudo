@@ -29,8 +29,8 @@ test('/discover (For you) mounts once opened', async () => {
   await renderRouter(appDir, { initialUrl: '/check' });
   await act(() => router.navigate('/discover'));
   expect(screen).toHavePathname('/discover');
-  expect(screen.getByRole('header', { name: 'For you' })).toBeTruthy();
-  expect(screen.getByTestId('for-you-grid')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'For you' })).toBeSelected();
+  expect(screen.getByTestId('feed')).toBeTruthy();
 });
 
 test('the Fitting room mounts, pushed over the tabs', async () => {

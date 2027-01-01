@@ -66,8 +66,9 @@ beforeEach(() => {
   store(STORAGE_KEYS.swipes, [{ garmentId: tee.id, sizeShown: 'M', liked: true, at }]);
 });
 
-test('For you draws, says what the sizes rest on, and asks once', async () => {
+test('Explore draws, says what the sizes rest on, and asks once', async () => {
   await open('/discover');
+  await press('Explore');
   expect(button('Sized from Edikted')).toBeTruthy();
   expect(questions()).toHaveLength(1);
 });
