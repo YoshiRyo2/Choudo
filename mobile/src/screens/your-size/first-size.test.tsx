@@ -1,12 +1,14 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Keyboard, StyleSheet, TextInput } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { BrandKey } from '@choudo/core/domain/links';
 import type { BodyRecord } from '@choudo/core/domain/sizes';
 import type { UnitSystem } from '@choudo/core/ui-logic/state/stored';
 
 import { forgetField, leave, text, type, wait } from '@/tests/typing';
 import { resetWindow, setTextSize } from '@/tests/window';
+import { TAB_BAR } from '@/utils/tab-bar';
 
 import { FirstSize } from './first-size';
 
@@ -15,14 +17,25 @@ jest.mock('expo-haptics', () => ({ ImpactFeedbackStyle: { Light: 'light' }, impa
 const NEW: BodyRecord = { bodyType: 'womens' };
 const onDone = jest.fn<void, [BodyRecord]>();
 const onHeight = jest.fn();
+const METRICS = { frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 59, bottom: 34, left: 0, right: 0 } };
 let change: (to: Partial<{ record: BodyRecord; units: UnitSystem }>) => Promise<void>;
 
-function Tab({ shops }: { shops: readonly BrandKey[] }) {
+function Tab({ shops, overTabs }: { shops: readonly BrandKey[]; overTabs?: boolean }) {
   const [at, setAt] = useState<{ record: BodyRecord; units: UnitSystem }>({ record: NEW, units: 'imperial' });
   change = (to) => act(() => setAt((now) => ({ ...now, ...to })));
-  return <FirstSize {...at} shops={shops} onUnitsChange={(units) => setAt((now) => ({ ...now, units }))} onDone={onDone} onHeight={onHeight} />;
+  return (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <FirstSize {...at} shops={shops} onUnitsChange={(units) => setAt((now) => ({ ...now, units }))} onDone={onDone} onHeight={onHeight} overTabs={overTabs} />
+    </SafeAreaProvider>
+  );
 }
 const open = (shops: readonly BrandKey[]) => render(<Tab shops={shops} />);
+/** The room the foot keeps under the button. */
+function under() {
+  let node = button('Show my sizes').parent;
+  while (node && StyleSheet.flatten(node.props.style)?.paddingBottom === undefined) node = node.parent;
+  return StyleSheet.flatten(node!.props.style).paddingBottom;
+}
 const title = () => screen.getByRole('header').props.accessibilityLabel;
 const button = (name: string) => screen.getByRole('button', { name });
 const tap = (name: string) => fireEvent.press(button(name));
@@ -110,6 +123,22 @@ describe('her measurements instead', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  test('Show my sizes refused: she’s taken to the wrong field, with the pad still up, and nothing is saved', async () => {
+    const focus = (TextInput.prototype as unknown as { focus: jest.Mock }).focus;
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await open(['edikted']);
+    await tap('Use my measurements instead');
+    await type('Waist, inches', '300');
+    await type('Bust, inches', '34.5');
+    focus.mockClear();
+    dismiss.mockClear();
+    await tap('Show my sizes');
+    expect(focus.mock.contexts.map((box: { props: { accessibilityLabel: string } }) => box.props.accessibilityLabel)).toEqual(['Waist, inches']);
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    dismiss.mockRestore();
+  });
+
   test('a size she picked first is an estimate there, and both count', async () => {
     await open(['edikted']);
     await tap('M, tops');
@@ -142,6 +171,46 @@ describe('her measurements instead', () => {
     await tap('Show my sizes');
     expect(onDone.mock.calls).toEqual([[{ ...NEW, heightCm: 165, overrides: { chestCm: 34.5 * 2.54 } }]]);
   });
+});
+
+test('the button and the way to the other question stay under what scrolls', async () => {
+  await open(['edikted']);
+  const scrolled = () => within(screen.getByTestId('first-size-scroll'));
+  for (const name of ['Show my sizes', 'Use my measurements instead']) {
+    expect(button(name)).toBeTruthy();
+    expect(scrolled().queryByRole('button', { name })).toBeNull();
+  }
+  await tap('Use my measurements instead');
+  for (const name of ['Show my sizes', 'Use a size I wear instead']) expect(scrolled().queryByRole('button', { name })).toBeNull();
+  // The other way in stays beside the unit switch.
+  expect(scrolled().getByRole('button', { name: 'Use height and weight' })).toBeTruthy();
+  await tap('Use height and weight');
+  expect(onHeight).toHaveBeenCalledTimes(1);
+});
+
+test('the foot clears the home indicator, or the tab bar when that’s showing', async () => {
+  await open(['edikted']);
+  expect(under()).toBe(46);
+  await screen.unmount();
+  await render(<Tab shops={['edikted']} overTabs />);
+  expect(under()).toBe(TAB_BAR);
+});
+
+test('the title keeps to two lines, a little smaller if it must; large text is never cut', async () => {
+  await open(['edikted']);
+  expect(screen.getByRole('header').props).toMatchObject({ numberOfLines: 2, adjustsFontSizeToFit: true, minimumFontScale: 0.9 });
+  await screen.unmount();
+  // Only a little larger: two lines would already cut a long one.
+  setTextSize(1.2);
+  await open(['edikted']);
+  const { numberOfLines, adjustsFontSizeToFit, minimumFontScale } = screen.getByRole('header').props;
+  expect([numberOfLines, adjustsFontSizeToFit, minimumFontScale]).toEqual([undefined, undefined, undefined]);
+});
+
+test('the link under the button is centred, wrapped words too', async () => {
+  await open(['edikted']);
+  expect(StyleSheet.flatten(button('Use my measurements instead').props.style).alignSelf).toBe('center');
+  expect(StyleSheet.flatten(screen.getByText('Use my measurements instead').props.style).textAlign).toBe('center');
 });
 
 test('with large text the two groups keep three sizes to a row', async () => {

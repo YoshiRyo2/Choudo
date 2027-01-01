@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderWidth: 1.5,
     borderColor: colors.ink,
-    borderRadius: radius.pill,
+    borderRadius: radius.m,
   },
   chipSelected: { backgroundColor: colors.ink },
   chipLabel: { fontFamily: fonts.textSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },

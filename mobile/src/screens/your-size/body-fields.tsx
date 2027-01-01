@@ -226,16 +226,18 @@ export const quiet = StyleSheet.create({
   target: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
 });
 
-export function Link({ title, onPress }: { title: string; onPress: () => void }) {
+export function Link({ title, onPress, centred }: { title: string; onPress: () => void; centred?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [quiet.target, styles.link, pressed && styles.pressed]}>
-      <Text style={quiet.link}>{title}</Text>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [quiet.target, styles.link, centred && styles.centred, pressed && styles.pressed]}>
+      <Text style={[quiet.link, centred && styles.centredText]}>{title}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   link: { alignSelf: 'flex-start' },
+  centred: { alignSelf: 'center' },
+  centredText: { textAlign: 'center' },
   pressed: { opacity: 0.6 },
   // As tall as the fields beside it, so its label is level with theirs whatever the switch's height.
   cup: { flexGrow: 1, gap: 9 },

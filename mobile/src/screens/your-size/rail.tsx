@@ -29,17 +29,17 @@ const GAP = 7;
 
 /** The drop: from above the rail, past its place by a little, and back. */
 const FALL = 220;
-const PAST = 8;
 const DROP_MS = 750;
 const TURN_MS = 650;
-const NAME_MS = 230;
+const NAME_MS = 200;
 /** A size that changes: once round, the new one on it by the time it faces her again. */
 const CHANGE_MS = 500;
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-const EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
+/** Runs a little past where it's going, then comes back: the drop needs no second step to overshoot. */
+const DROP = Easing.bezier(0.3, 1.5, 0.5, 1);
+const TURN = Easing.bezier(0.5, 0, 0.2, 1);
 /** The most a tag swings as the rail is scrolled, and how far for each point scrolled in a frame. */
 const SWAY = 9;
-const SWAY_PER_PT = 0.4;
+const SWAY_PER_PT = 0.5;
 
 export interface RailHandle {
   /** She has left the page: the tags still coming down land without a tap of the phone. */
@@ -160,12 +160,12 @@ function Hanging({ tag, kind, index, width, drop, played, sway }: HangingProps) 
     lean.value = tilt;
     turn.value = 180;
     name.value = 0;
-    // It falls as a dropped thing does, gathering speed.
-    const fall = { duration: at.lands - at.start, easing: Easing.in(Easing.quad) };
-    y.value = withDelay(at.start, withSequence(withTiming(PAST, fall), withTiming(0, { duration: settle, easing: EASE_OUT })));
-    lean.value = withDelay(at.start, withSequence(withTiming(-tilt / 4, fall), withTiming(0, { duration: settle, easing: EASE_OUT })));
-    turn.value = withDelay(at.turn, withTiming(facing(tag), { duration: TURN_MS, easing: EASE_IN_OUT }));
-    name.value = withDelay(at.name, withTiming(1, { duration: NAME_MS, easing: EASE_OUT }));
+    // Down past its place and back, leaning the other way as it gets there, then straight.
+    const fall = { duration: at.lands - at.start, easing: DROP };
+    y.value = withDelay(at.start, withTiming(0, fall));
+    lean.value = withDelay(at.start, withSequence(withTiming((-tilt * 3) / 8, fall), withTiming(0, { duration: settle, easing: DROP })));
+    turn.value = withDelay(at.turn, withTiming(facing(tag), { duration: TURN_MS, easing: TURN }));
+    name.value = withDelay(at.name, withTiming(1, { duration: NAME_MS, easing: Easing.linear }));
     falling.current = true;
     setMoving(true);
     const down = setTimeout(() => {

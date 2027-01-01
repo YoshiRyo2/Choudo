@@ -470,7 +470,7 @@ const styles = StyleSheet.create({
     maxWidth: 150,
     paddingHorizontal: 12,
     justifyContent: 'center',
-    borderRadius: radius.pill,
+    borderRadius: radius.m,
     borderWidth: 1.5,
     borderColor: colors.line,
     backgroundColor: colors.surface,

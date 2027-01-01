@@ -37,7 +37,7 @@ test.each([
   ['bottoms', ['Bottoms', 'Tops', 'Dresses']],
 ] as const)('opened for %s, that comes first', async (first, order) => {
   await open([], first);
-  expect(screen.getByRole('header', { name: 'Edikted' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'What do you wear at Edikted?' })).toBeTruthy();
   expect(screen.getAllByText(/^(Tops|Bottoms|Dresses)$/).map((t) => t.props.children)).toEqual(order);
 });
 

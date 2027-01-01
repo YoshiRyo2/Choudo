@@ -104,6 +104,7 @@ function HerSizes({ record, onChange, units, onUnitsChange, onAbout }: HerSizesP
             startWith(shops!, next);
           }}
           onHeight={openHeight}
+          overTabs={barShows}
         />
       );
     case 'rail':

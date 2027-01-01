@@ -22,7 +22,7 @@ export interface ButtonProps {
   accessibilityLabel?: string;
 }
 
-/** Choudo's pill button: primary = ink fill, outline = ink edge, quiet = underlined text. */
+/** Choudo's button: primary = ink fill, outline = ink edge, quiet = underlined text. */
 export function Button({ title, onPress, variant = 'primary', size = 'md', disabled = false, testID, stretch = false, accessibilityLabel }: ButtonProps) {
   return (
     <Pressable
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 48,
     paddingHorizontal: 22,
-    borderRadius: radius.pill,
+    borderRadius: radius.m,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',
