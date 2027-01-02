@@ -51,7 +51,7 @@ function Harness({ garments = matching, brandProducts = [top, dress], record: st
       closet={closet}
       garments={garments}
       brandProducts={brandProducts}
-      feed={brandProducts.length > 0 ? { key: 1, pieces: brandProducts } : null}
+      feed={brandProducts.length > 0 ? { key: 1, pieces: brandProducts, products: brandProducts } : null}
       view={view}
       onView={setView}
       exploreKey={1}
@@ -130,6 +130,25 @@ describe('the feed and Explore', () => {
     await press('Explore');
     expect(go.mock.calls).toEqual([[expect.objectContaining({ y: 0 })]]);
     go.mockRestore();
+  });
+
+  test('a tap on the status bar never scrolls the wall from behind the feed', async () => {
+    const wall = () => screen.getByTestId('wall', { includeHiddenElements: true }).props.scrollsToTop;
+    await show();
+    expect(wall()).toBe(true);
+    await press('For you');
+    expect(wall()).toBe(false);
+  });
+
+  test('nor while For you isn’t on screen', async () => {
+    await show({ active: false });
+    expect(screen.getByTestId('wall').props.scrollsToTop).toBe(false);
+  });
+
+  test('the wall has the pieces the feed is built from', async () => {
+    await show({ feed: { key: 1, pieces: [top], products: [top] }, brandProducts: [top, dress] });
+    expect(word('Edikted Lace Top 1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edikted Slip Dress 2' })).toBeNull();
   });
 
   test('the piece on show is seen when she goes to Explore', async () => {

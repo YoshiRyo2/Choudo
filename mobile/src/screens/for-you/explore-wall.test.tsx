@@ -43,6 +43,7 @@ function Shown(more: Partial<ExploreWallProps>) {
       onCatalogueChange={jest.fn()}
       onOpenPiece={jest.fn()}
       top={101}
+      active
       {...more}
     />
   );
@@ -108,6 +109,11 @@ describe('the words', () => {
     await view.rerender(element({ products: tops(8) }));
     expect(screen.getByRole('button', { name: 'Everything' })).toBeSelected();
     expect(isOn('Knit Top 1')).toBe(true);
+    // And stays there when they're back: she didn't choose it again.
+    await view.rerender(element());
+    await settle();
+    expect(screen.getByRole('button', { name: 'Dresses' })).not.toBeSelected();
+    expect(screen.getByRole('button', { name: 'Everything' })).toBeSelected();
   });
 });
 
@@ -173,6 +179,7 @@ test('toTop goes to the first photo', async () => {
   go.mockClear();
   handle.current!.toTop();
   expect(go.mock.calls).toEqual([[expect.objectContaining({ y: 0 })]]);
+  go.mockRestore();
 });
 
 describe('whose clothes', () => {

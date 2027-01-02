@@ -235,9 +235,14 @@ describe('saved brand pieces', () => {
       expect(screen.queryByText('How tall are you?')).toBeNull();
     });
 
-    test('the wall gives way to the number pad, and a tap beside it still counts', async () => {
-      await womens([lace.id, top.id]);
-      expect(screen.getByTestId('wall').props).toMatchObject({ automaticallyAdjustKeyboardInsets: true, keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag' });
+    test('the wall makes room for the number pad only while a drawing waits for her height', async () => {
+      const { again } = await womens([lace.id, top.id], { asking: false });
+      const room = () => screen.getByTestId('wall').props.automaticallyAdjustKeyboardInsets;
+      expect(room()).toBeUndefined();
+      await again({ asking: true });
+      expect(room()).toBe(true);
+      await again({ asking: true, likedIds: [lace.id] });
+      expect(room()).toBeUndefined();
     });
   });
 
@@ -301,6 +306,13 @@ describe('saved brand pieces', () => {
     expect(names()).not.toContain(out);
     expect(names()).not.toContain('Edikted Lace Top 1');
     expect(names()).toContain(before[0]);
+  });
+
+  test('a tap on the status bar scrolls it only while it’s on screen', async () => {
+    const { again } = await womens([lace.id]);
+    expect(screen.getByTestId('wall').props.scrollsToTop).toBe(true);
+    await again({ active: false });
+    expect(screen.getByTestId('wall').props.scrollsToTop).toBe(false);
   });
 
   test('the wall runs to the foot of the screen, its end clear of the tab bar', async () => {

@@ -28,10 +28,12 @@ export interface ExploreWallProps {
   onOpenPiece: WallProps['onOpen'];
   /** What the words start under: For you | Explore. */
   top: number;
+  /** Explore is on show: a tap on the status bar goes to the wall's top. */
+  active: boolean;
 }
 
 /** Everything that comes in her size, as a wall of photos, with big words that filter it fixed above. */
-export function ExploreWall({ ref, products, shop, record, closet, exploreKey, catalogue, onCatalogueChange, onOpenPiece, top }: ExploreWallProps) {
+export function ExploreWall({ ref, products, shop, record, closet, exploreKey, catalogue, onCatalogueChange, onOpenPiece, top, active }: ExploreWallProps) {
   const insets = useSafeAreaInsets();
   const build = (round: number) => ({ round, products, record, exploreKey, pieces: wallPieces(products, { swipes: closet.swipes, body: shop }) });
   // Fixed until her record, the products or the route's key change, so saving never reshuffles it.
@@ -41,6 +43,8 @@ export function ExploreWall({ ref, products, shop, record, closet, exploreKey, c
   const [chosen, setChosen] = useState<ExploreWord>('all');
   const words = useMemo(() => wordsFor(built.pieces), [built]);
   const word = words.some((w) => w.value === chosen) ? chosen : 'all';
+  // Everything for good: a later wall with her old word in it doesn't go back to it by itself.
+  if (word !== chosen) setChosen(word);
   const shown = useMemo(() => built.pieces.filter((piece) => hasWord(piece, word)), [built, word]);
 
   return (
@@ -59,6 +63,7 @@ export function ExploreWall({ ref, products, shop, record, closet, exploreKey, c
         header={record.bodyType === 'mens' ? <ScopeButton bodyType="mens" catalogue={catalogue} onChange={onCatalogueChange} style={styles.scope} /> : undefined}
         footer={word === 'all' ? <End empty={shown.length === 0} /> : undefined}
         paddingBottom={Math.max(insets.bottom, TAB_BAR) + spacing.xl}
+        scrollsToTop={active}
       />
     </View>
   );

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { colors, fonts } from '@/theme';
 
 export interface WordsProps<T extends string> {
-  /** What they choose between, for VoiceOver. */
+  /** What they choose between. iOS never reads a row's own label, so each word says enough by itself. */
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];

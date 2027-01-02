@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode, type Ref, type RefObject } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { GarmentOdds, PreferenceSpec } from '@choudo/core/domain/fit';
@@ -18,7 +18,7 @@ import { GarmentIcon } from '@/components/garment-icon';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { toneColor } from '@/components/tone';
-import { Wall } from '@/components/wall';
+import { Wall, type WallHandle } from '@/components/wall';
 import { Words } from '@/components/words';
 import { useOddsQueue } from '@/hooks/use-odds-queue';
 import { colors, fonts, spacing } from '@/theme';
@@ -31,6 +31,10 @@ type Filter = 'all' | GarmentCategory;
 export interface LikedProps {
   /** "How tall are you?", while the drawings wait for it. */
   askHeight: ReactNode;
+  /** Whether the question is on show. */
+  asking?: boolean;
+  /** Given what scrolls here, for the KeypadHost around it. */
+  scroll?: RefObject<ScrollViewInstance | null>;
   /** The first piece it fills in. */
   answer?: RefObject<ViewInstance | null>;
   model: BodyModel | null;
@@ -53,7 +57,7 @@ export interface LikedProps {
   /** Undefined where there's no For you (a store build, for now). */
   onOpenDiscover?: () => void;
   onCheckLink: () => void;
-  /** False while the Closet isn't the tab on screen: tiles wait to fill in. */
+  /** False while the Closet isn't the tab on screen: tiles wait to fill in, and a tap on the status bar isn't for the wall. */
   active?: boolean;
 }
 
@@ -77,6 +81,8 @@ const isDrawing = (item: Garment | BrandProduct): item is Garment => !isBrand(it
  */
 export function Liked({
   askHeight,
+  asking = false,
+  scroll,
   answer,
   model,
   shop,
@@ -93,6 +99,10 @@ export function Liked({
   active = true,
 }: LikedProps) {
   const insets = useSafeAreaInsets();
+  const wall = useRef<WallHandle>(null);
+  const list = useRef<FlatList<Garment>>(null);
+  // Whichever is on show: no dependencies, as the one can give way to the other.
+  useImperativeHandle<ScrollViewInstance | null, ScrollViewInstance | null>(scroll, () => wall.current?.scrollView() ?? list.current?.getNativeScrollRef() ?? null);
   const [picked, setFilter] = useState<Filter>('all');
   // Likes for pieces the app doesn't show (gone, a sample in a store build, a product no longer in the
   // generated file) are skipped; storage keeps them.
@@ -133,6 +143,7 @@ export function Liked({
       <View testID="saved-wall" style={[styles.wall, { marginBottom: -insets.bottom }]}>
         {/* Never a new wall (no `key`): another word is chosen at its top, and a piece taken out leaves her where she was. */}
         <Wall
+          ref={wall}
           pieces={pieces}
           shop={shop}
           onOpen={(product) => onOpen(product)}
@@ -149,6 +160,8 @@ export function Liked({
             ) : undefined
           }
           paddingBottom={Math.max(insets.bottom, TAB_BAR) + spacing.xl}
+          typing={asking && drawings.length > 0}
+          scrollsToTop={active}
         />
       </View>
     );
@@ -156,6 +169,7 @@ export function Liked({
 
   return (
     <FlatList
+      ref={list}
       data={drawings}
       keyExtractor={(g) => g.id}
       numColumns={2}

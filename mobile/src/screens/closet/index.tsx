@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BodyModel } from '@choudo/core/domain/body';
 import type { PreferenceSpec } from '@choudo/core/domain/fit';
@@ -62,10 +62,15 @@ export function Closet(props: ClosetProps) {
   const [section, setSection] = useState<Section>('liked');
   const folderCount = (kind: FolderItem['kind']) => (id: string) => foldersContaining(closet.folders, { kind, id }).length;
   const answer = useRef<ViewInstance>(null);
-  const askHeight = <AskHeight needs={modelNeeds(record)} record={record} units={props.units} onChange={props.onRecordChange} answer={answer} />;
+  /** What scrolls in Liked: its height field goes clear of the number pad's bar. */
+  const scroll = useRef<ScrollViewInstance>(null);
+  const [asking, setAsking] = useState(false);
+  const askHeight = (
+    <AskHeight needs={modelNeeds(record)} record={record} units={props.units} onChange={props.onRecordChange} answer={answer} onAsking={setAsking} />
+  );
 
   return (
-    <KeypadHost>
+    <KeypadHost scroll={scroll}>
       <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]} testID="closet">
         <View style={styles.head}>
           <Text style={styles.title} accessibilityRole="header">
@@ -91,6 +96,8 @@ export function Closet(props: ClosetProps) {
           {section === 'liked' && (
             <Liked
               askHeight={askHeight}
+              asking={asking}
+              scroll={scroll}
               answer={answer}
               model={model}
               shop={shop}

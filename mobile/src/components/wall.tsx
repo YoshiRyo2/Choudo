@@ -1,5 +1,5 @@
-import { memo, useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type Ref } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type Ref } from 'react';
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
@@ -23,6 +23,8 @@ export interface Rect {
 
 export interface WallHandle {
   toTop(): void;
+  /** What scrolls it, for a KeypadHost around it. */
+  scrollView(): ScrollViewInstance | null;
 }
 
 export interface WallProps {
@@ -36,6 +38,10 @@ export interface WallProps {
   header?: ReactElement;
   footer?: ReactElement;
   paddingBottom: number;
+  /** The footer has a number to type in: the wall makes room for the number pad. */
+  typing?: boolean;
+  /** A tap on the status bar goes to the top. False while something else is on show. */
+  scrollsToTop?: boolean;
 }
 
 /** The part of a brand's photo a tile keeps: near the top, where faces and necklines are. */
@@ -52,13 +58,36 @@ const PRESSED = 1.04;
 const PRESS_MS = 350;
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 
+/** What a list with a field in it takes. Its KeypadHost scrolls the field clear of the bar over the pad. */
+const FOR_KEYBOARD = { automaticallyAdjustKeyboardInsets: true, keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag' } as const;
+
+/** True while there's something to type, and until the keyboard has gone: iOS leaves its room behind in a list that stops making any before that. */
+function useKeyboardRoom(typing: boolean): boolean {
+  const [room, setRoom] = useState(typing);
+  if (typing && !room) setRoom(true);
+  useEffect(() => {
+    if (typing || !room) return;
+    if (!Keyboard.isVisible()) {
+      setRoom(false);
+      return;
+    }
+    const gone = Keyboard.addListener('keyboardDidHide', () => setRoom(false));
+    return () => gone.remove();
+  }, [typing, room]);
+  return room;
+}
+
 /** Brand photos in different sizes, edge to edge, each with your size hanging on it. Only the blocks near the screen are drawn. */
-export function Wall({ ref, pieces, shop, saved, onOpen, header, footer, paddingBottom }: WallProps) {
+export function Wall({ ref, pieces, shop, saved, onOpen, header, footer, paddingBottom, typing = false, scrollsToTop }: WallProps) {
   const { width } = useWindowDimensions();
   const list = useRef<FlatList<WallBlock<BrandProduct>>>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [laidOut, setLaidOut] = useState(false);
-  useImperativeHandle(ref, () => ({ toTop: () => list.current?.scrollToOffset({ offset: 0, animated: false }) }));
+  const keyboardRoom = useKeyboardRoom(typing);
+  useImperativeHandle(ref, () => ({
+    toTop: () => list.current?.scrollToOffset({ offset: 0, animated: false }),
+    scrollView: () => list.current?.getNativeScrollRef() ?? null,
+  }));
 
   const blocks = useMemo(() => wallBlocks(pieces), [pieces]);
   // Where each block starts, under the header.
@@ -71,7 +100,9 @@ export function Wall({ ref, pieces, shop, saved, onOpen, header, footer, padding
 
   // One function for good, so a new `onOpen` doesn't draw the tiles again.
   const latest = useRef(onOpen);
-  latest.current = onOpen;
+  useLayoutEffect(() => {
+    latest.current = onOpen;
+  }, [onOpen]);
   const open = useCallback<WallProps['onOpen']>((product, from) => latest.current(product, from), []);
 
   return (
@@ -99,10 +130,8 @@ export function Wall({ ref, pieces, shop, saved, onOpen, header, footer, padding
       onLayout={() => setLaidOut(true)}
       maxToRenderPerBatch={1}
       contentInsetAdjustmentBehavior="never"
-      // The footer may have a number to type (Saved's height question): it scrolls clear of the pad.
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
+      scrollsToTop={scrollsToTop}
+      {...(keyboardRoom && FOR_KEYBOARD)}
     />
   );
 }

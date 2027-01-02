@@ -10,7 +10,7 @@ import { bustMShop, fakeProduct } from '@/tests/fixtures/brand-products';
 import { resetWindow } from '@/tests/window';
 import { colors } from '@/theme';
 
-import { tilePhotoWidth, Wall } from './wall';
+import { tilePhotoWidth, Wall, type WallHandle } from './wall';
 
 /** Every photo drawn, by piece. */
 const mockDrawn = jest.fn();
@@ -82,6 +82,14 @@ describe('a tile', () => {
     expect(screen.getAllByText(/./).map((t) => t.props.children)).toEqual(Array(7).fill('M'));
   });
 
+  test('its tag hangs 14 pt in, on 12 pt of string', async () => {
+    await show({ pieces: upTo(1) });
+    const hung = screen.getByTestId('wall-tag');
+    expect(flat(hung)).toMatchObject({ top: 0, left: 14 });
+    const [string] = hung.queryAll((node) => flat(node)?.backgroundColor === colors.string);
+    expect(flat(string!)).toMatchObject({ top: 0, height: 12 });
+  });
+
   test('one we can’t size hangs the tag’s back, and says what’s missing', async () => {
     const skirt = fakeProduct(1, { kind: 'bottoms' });
     await show({ pieces: [skirt], shop: topsOnly });
@@ -99,12 +107,11 @@ describe('a tile', () => {
   });
 
   test('not made in her size: no tag and no label, and its note is read', async () => {
-    const piece = fakeProduct(1, { sizes: ['XS', 'S'], sizesInStock: ['XS', 'S'] });
-    const { notes, headline } = brandAnswer(piece, bustMShop);
+    const piece = fakeProduct(1, { sizes: ['S', 'L'], sizesInStock: ['S', 'L'] });
     await show({ pieces: [piece] });
     expect(screen.queryByTestId('wall-tag')).toBeNull();
     expect(screen.queryByText(/./)).toBeNull();
-    expect(said(1).endsWith(notes.at(-1) ?? headline)).toBe(true);
+    expect(said(1)).toMatch(/This piece doesn’t come in M\.$/);
   });
 
   test('no longer listed: nobody knows its sizes, so no tag and no label', async () => {
@@ -173,6 +180,18 @@ describe('a long wall', () => {
     expect(isOn(22)).toBe(false);
   });
 
+  test('the header grows while she’s far down (larger text): the blocks move down with it', async () => {
+    await show({ header: <Text>Saved</Text> }, 100);
+    await scrollTo(contentHeight(PIECES) - HEIGHT, 100 + contentHeight(PIECES));
+    expect(isOn(30)).toBe(true);
+    const grown = 6000;
+    await fireEvent(screen.getByTestId('wall-header'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: WIDTH, height: grown } } });
+    await fireEvent(screen.getByTestId('wall'), 'contentSizeChange', WIDTH, grown + contentHeight(PIECES));
+    await scrollTo(grown, grown + contentHeight(PIECES));
+    expect(isOn(1)).toBe(true);
+    expect(isOn(30)).toBe(false);
+  });
+
   test('the header and the footer are drawn', async () => {
     await show({ pieces: upTo(2), header: <Text>Words</Text>, footer: <Text>The end</Text> }, 50);
     expect(screen.getByText('Words')).toBeTruthy();
@@ -206,12 +225,13 @@ describe('a long wall', () => {
 
   test('toTop goes back to the first photo', async () => {
     const go = jest.spyOn(ScrollView.prototype, 'scrollTo');
-    const ref = createRef<{ toTop(): void }>();
+    const ref = createRef<WallHandle>();
     await show({ ref });
     await scrollTo(3000);
     go.mockClear();
     ref.current!.toTop();
     expect(go.mock.calls).toEqual([[expect.objectContaining({ y: 0, animated: false })]]);
+    go.mockRestore();
   });
 });
 

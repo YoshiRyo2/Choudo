@@ -32,8 +32,11 @@ import { Grid, GRID_EDGE } from './grid';
 export type ForYouView = 'feed' | 'explore';
 
 export interface ForYouProps extends Pick<FeedProps, 'onSeen' | 'onWhy' | 'onAskSize'>, Pick<ExploreWallProps, 'onOpenPiece'> {
-  /** The feed's pieces, a new key with each fresh feed. Null where no brand's clothes are shown: then there are only the drawings. */
-  feed: { key: number; pieces: readonly BrandProduct[] } | null;
+  /**
+   * The feed's pieces, a new key with each fresh feed, and the products it was built from: Explore's wall has the same.
+   * Null where no brand's clothes are shown: then there are only the drawings.
+   */
+  feed: { key: number; pieces: readonly BrandProduct[]; products: readonly BrandProduct[] } | null;
   feedRef?: Ref<FeedHandle>;
   view: ForYouView;
   onView: (view: ForYouView) => void;
@@ -52,7 +55,7 @@ export interface ForYouProps extends Pick<FeedProps, 'onSeen' | 'onWhy' | 'onAsk
   closet: Closet;
   /** Every garment the app may show (useGarments: no samples in a store build). */
   garments: readonly Garment[];
-  /** Brands' own products (empty where they aren't shown: useBrandProducts), sized by the brand's body chart: Explore's wall. */
+  /** Brands' own products (empty where they aren't shown: useBrandProducts), whoever they're for: what's counted as saved. */
   brandProducts: readonly BrandProduct[];
   /** Changes whenever the route wants a fresh Explore (the tab regained focus with saves changed elsewhere). */
   exploreKey: number;
@@ -143,7 +146,7 @@ export function ForYou({ feed, feedRef, view, onView, onSeen, onWhy, onAskSize, 
         <Layer shown={!onFeed}>
           <ExploreWall
             ref={wall}
-            products={brandProducts}
+            products={feed.products}
             shop={shop}
             record={record}
             closet={closet}
@@ -152,6 +155,7 @@ export function ForYou({ feed, feedRef, view, onView, onSeen, onWhy, onAskSize, 
             onCatalogueChange={onCatalogueChange}
             onOpenPiece={onOpenPiece}
             top={insets.top + SWITCH_TOP + SWITCH_HEIGHT}
+            active={active && !onFeed}
           />
         </Layer>
       )}
