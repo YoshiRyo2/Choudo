@@ -854,8 +854,8 @@ before the Choudo rename used the app's old prefix; `migrateAppRename` moves the
   open (`active`); with Reduce Motion photos don't cut and tags don't unroll, swing or fly. Text is on the plate or on plum,
   never on a photo.
 - **Explore on the phone** is a wall of photos beside the feed (`wallPieces`: every shop in turn, newest first; only what she can
-  buy in her size and hasn't saved, then kinds we can't size yet). Nine words filter it: Everything, Tops, Dresses, Bottoms, Under $50,
-  Going out, Lace and satin, Cozy, Denim. The rules are regexes on product names, plus kind and price, in `explore.ts`; check a change
+  buy in her size and hasn't saved, then kinds we can't size yet; in each, ones she passed or unsaved come last).
+  Nine words filter it: Everything, Tops, Dresses, Bottoms, Under $50, Going out, Lace and satin, Cozy, Denim. The rules are regexes on product names, plus kind and price, in `explore.ts`; check a change
   against the real products. A word with fewer than six pieces isn't offered. Saving only adds a heart; a new size, products, or saves changed in
   another tab build a fresh wall from the top. A tapped photo grows into the feed (320 ms, and at most 1 s more for the feed's own
   photo; none under Reduce Motion), and the wall keeps its place. A men's body gets the grid of drawings (the rules below) until it picks All.

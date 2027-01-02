@@ -58,7 +58,10 @@ export function hasWord(product: BrandProduct, word: ExploreWord): boolean {
   }
 }
 
-/** Every shop taking turns, newest first: pieces she can buy in her size and hasn't saved, then kinds we can't size yet. */
+/**
+ * Every shop taking turns, newest first: pieces she can buy in her size and hasn't saved, then kinds we can't size yet.
+ * In each, ones she passed or unsaved come last.
+ */
 export function wallPieces(products: readonly BrandProduct[], { swipes, body }: { swipes: readonly Swipe[]; body: ShopBody }): BrandProduct[] {
   return herFeed(products, { shops: [], swipes, seen: [], body });
 }
