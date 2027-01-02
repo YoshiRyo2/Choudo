@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, View, type AlertButton } from 'react-native';
 import { catalogueFor, findGarment, GARMENTS } from '@choudo/core/domain/garments';
 import { buildFeed } from '@choudo/core/ui-logic/state/feed';
 import { EMPTY_OUTFIT, STORAGE_KEYS, type Folder, type Outfit, type SavedOutfit } from '@choudo/core/ui-logic/state/stored';
@@ -28,9 +28,9 @@ beforeEach(() => {
 
 test('the Closet draws nothing until it is first opened', async () => {
   await renderRouter(appDir, { initialUrl: '/fitting-room' });
-  expect(screen.queryByText('Nothing liked yet')).toBeNull();
+  expect(screen.queryByText('Nothing on your rail yet')).toBeNull();
   await go('/closet');
-  expect(screen.getByText('Nothing liked yet')).toBeTruthy();
+  expect(screen.getByText('Nothing on your rail yet')).toBeTruthy();
 });
 
 test('saved in For you, it shows in Liked; unliked there, it is back in For you', async () => {
@@ -43,20 +43,41 @@ test('saved in For you, it shows in Liked; unliked there, it is back in For you'
   expect(within(screen.getByTestId('closet')).getByRole('button', { name: `${first.brand} ${first.name}` })).toBeTruthy();
 
   await pressInCloset(`Unlike ${first.brand} ${first.name}`);
-  expect(screen.getByText('Nothing liked yet')).toBeTruthy();
+  expect(screen.getByText('Nothing on your rail yet')).toBeTruthy();
   await go('/discover');
   expect(inGrid().getByRole('button', { name: `${first.brand} ${first.name}` })).toBeTruthy();
   expect(inGrid().getByRole('button', { name: `Save ${first.brand} ${first.name}` }).props.accessibilityState).toMatchObject({ selected: false });
 });
 
-test('a liked brand product shows in Saved and opens its item page', async () => {
-  const product = (await renderHook(() => useBrandProducts())).result.current.find((p) => p.chartKey === 'edikted')!;
-  Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } }));
-  Storage.setItemSync(STORAGE_KEYS.swipes, JSON.stringify([{ garmentId: product.id, sizeShown: 'M', liked: true, at: '2026-11-01T00:00:00.000Z' }]));
-  await renderRouter(appDir, { initialUrl: '/closet' });
-  await act(() => fireEvent.press(within(screen.getByTestId('closet')).getByTestId(`garment-tile-${product.id}`)));
-  expect(screen).toHavePathname(`/item/${product.id}`);
-  expect(screen.getByRole('header', { name: product.title })).toBeTruthy();
+describe('a saved brand piece', () => {
+  // Jest's View measures nothing by itself.
+  const measure = View.prototype.measureInWindow as unknown as jest.Mock<void, [(...rect: number[]) => void]>;
+  beforeEach(() => measure.mockImplementation((tell) => tell(0, 200, 390, 460)));
+  afterEach(() => measure.mockReset());
+
+  const at = '2026-11-01T00:00:00.000Z';
+  const photos = () => within(within(screen.getByTestId('closet')).getByTestId('wall')).getAllByRole('button', { name: /^Edikted / });
+
+  test('opens its page, where the heart takes it out; Back is the same wall without it', async () => {
+    const products = (await renderHook(() => useBrandProducts())).result.current.filter((p) => p.chartKey === 'edikted').slice(0, 3);
+    const names = products.map((p) => `Edikted ${p.title}`);
+    Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify({ heightCm: 165, weightKg: 58, bodyType: 'womens', overrides: { chestCm: 87 } }));
+    // Stored newest first.
+    Storage.setItemSync(STORAGE_KEYS.swipes, JSON.stringify(products.map((p) => ({ garmentId: p.id, sizeShown: 'M', liked: true, at }))));
+    await renderRouter(appDir, { initialUrl: '/closet' });
+    expect(photos().map((t) => t.props.accessibilityLabel)).toEqual(names);
+    const wall = within(screen.getByTestId('closet')).getByTestId('wall');
+
+    await act(() => fireEvent.press(photos()[1]!));
+    expect(screen).toHavePathname(`/item/${products[1]!.id}`);
+    expect(screen.getByRole('header', { name: products[1]!.title })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Shop / })).toBeTruthy();
+    await press(`Save ${names[1]}`);
+    await press('Back');
+    expect(screen).toHavePathname('/closet');
+    expect(photos().map((t) => t.props.accessibilityLabel)).toEqual([names[0], names[2]]);
+    expect(within(screen.getByTestId('closet')).getByTestId('wall')).toBe(wall);
+  });
 });
 
 test('a liked garment opens its item page', async () => {
@@ -74,9 +95,9 @@ test('the tab is titled Saved, and VoiceOver calls its switcher Saved section', 
   expect(screen.queryByLabelText('Closet section')).toBeNull();
 });
 
-test('Browse For you goes to Discover', async () => {
+test('Find something goes to For you', async () => {
   await renderRouter(appDir, { initialUrl: '/closet' });
-  await press('Browse For you');
+  await press('Find something');
   expect(screen).toHavePathname('/discover');
 });
 

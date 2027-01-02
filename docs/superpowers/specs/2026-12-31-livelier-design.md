@@ -1,6 +1,6 @@
 # Livelier Choudo: design (31 Dec 2026)
 
-**Status:** approved by Ryo, 31 Dec 2026, after two rounds of the prototype. Nothing is built yet. Step 1's plan: `2026-12-31-livelier-1.md` (project copy: `claude/livelier-1-pr.md`). Lines marked **(call)** are Claude's choices, for Ryo to check.
+**Status:** approved by Ryo, 31 Dec 2026, after two rounds of the prototype. All three steps are built (plans: `2026-12-31-livelier-1.md`, `2027-01-01-livelier-2.md`, `2027-01-02-livelier-3.md`). Lines marked **(call)** are Claude's choices, for Ryo to check.
 
 **Prototype:** `2026-12-31-livelier-prototype.html` (Ryo has it as `choudo-prototype.html`; PR 1 adds it to the repo). Open it in Chrome. It holds 31 real products, with sizes from Choudo's own code.
 
@@ -44,7 +44,7 @@ Video, sound, accounts, new shops, any change to size logic or answer wording, t
 - Tap a tag to say what she wears there and how it fits, or to remove the shop. That tag then says "you wear".
 - A kind we can't size yet shows the tags' backs (the red "c") and asks for it: "What do you wear for bottoms?"
 - A line says what the sizes rest on: "From the M tops and S bottoms you wear at Edikted."
-- **Step 1 keeps today's three number fields;** the tags turn as she types. The sliding measuring tapes come in a later step, only for a measurement she has given **(call)**: the fields already handle units, errors and estimates.
+- **Step 1 keeps today's three number fields;** the tags turn as she types. The sliding measuring tapes stay out for now; if they come, only for a measurement she has given **(call)**: the fields already handle units, errors and estimates.
 - "Drop the tags again" replays it, for screen recordings.
 
 **For you**
@@ -56,13 +56,14 @@ Video, sound, accounts, new shops, any change to size logic or answer wording, t
 - **This replaces swipe right to save and left to pass.** A piece scrolled past isn't recorded as a pass **(call)**: it's seen, and comes later next time. Old saves are kept.
 - The drawings leave the feed. They stay in the Fitting room and in Saved if she saved one.
 
-**Explore** (replaces the grid in step 3; until then it is today's grid, beside the feed)
+**Explore** (step 3; it replaced the grid)
 - A wall of photos in different sizes, each with a small tag and no text. Tap one to open it in the feed.
-- Words along the top filter it. Tops, Dresses, Bottoms and Under $50 come from data we have. "Going out" and "Lace and satin" come from words in product names. In the prototype those themes were picked by hand, so each rule gets checked against the real list first.
+- Nine words along the top filter it: Everything, Tops, Dresses, Bottoms, Under $50, Going out, Lace and satin, Cozy and Denim. The kinds and the price come from data we have; the last four from words in product names, checked against the real list (`packages/core/ui-logic/state/explore.ts`). A word with fewer than six pieces isn't shown.
+- A men's body keeps the grid of drawings until it picks All.
 
-**Why this size:** a sheet with every size, the sentence, how sure we are, Shop, and "Also fits you". It replaces the item page inside the feed. The item page stays for Check a link and Saved until step 3.
+**Why this size:** a sheet with every size, the sentence, how sure we are, Shop, and "Also fits you". It replaces the item page inside the feed. The item page stays for Check a link and Saved.
 
-**Saved:** the same wall, "on your rail". Folders and Outfits stay.
+**Saved:** the same wall. A photo opens the piece's page (not the feed), where the heart takes it out and Shop is. Saved drawings come after it, under "Basics". Folders and Outfits stay.
 
 **Check a link:** same content, in plum.
 
@@ -77,7 +78,7 @@ Video, sound, accounts, new shops, any change to size logic or answer wording, t
 
 1. **Plum, the two questions and the tag drop.** Works in the store build today. Plan: `claude/livelier-1-pr.md`.
 2. **The feed.** For you full screen, the pull to save, and the Why sheet. Shown in Expo Go and Test mode until the feed is switched on.
-3. **Explore and Saved.** The wall, the filter words, a photo growing into the feed, and Saved in the same style. The measuring tapes too, if step 1 leaves people wanting them.
+3. **Explore and Saved.** The wall, the filter words, a photo growing into the feed, and Saved in the same style. Built. The measuring tapes stay out.
 
 With the feed off, the store build opens on Your size, and **For you hides from its tab bar (call)** instead of showing drawings.
 

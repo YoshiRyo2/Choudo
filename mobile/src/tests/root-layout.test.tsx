@@ -1,4 +1,5 @@
 import Storage from 'expo-sqlite/kv-store';
+import { Image } from 'expo-image';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import * as SplashScreen from 'expo-splash-screen';
 import { STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
@@ -9,6 +10,8 @@ import { FONT_FILES } from '@/theme/font-files';
 const mockUseFonts = jest.fn();
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), useFonts: (map: unknown) => mockUseFonts(map) }));
 jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(), hideAsync: jest.fn() }));
+
+const configureCache = jest.spyOn(Image, 'configureCache');
 
 const appDir = './src/app';
 
@@ -29,4 +32,10 @@ test('a font that fails to load still hides the splash, and the app draws in the
   await renderRouter(appDir, { initialUrl: '/' });
   expect(SplashScreen.hideAsync).toHaveBeenCalled();
   expect(screen).toHavePathname('/discover');
+});
+
+test('photos kept in memory have a limit', async () => {
+  mockUseFonts.mockReturnValue([true, null]);
+  await renderRouter(appDir, { initialUrl: '/' });
+  expect(configureCache.mock.calls).toEqual([[{ maxMemoryCost: 64 * 1024 * 1024 }]]);
 });

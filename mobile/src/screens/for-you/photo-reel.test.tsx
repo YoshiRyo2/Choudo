@@ -26,7 +26,7 @@ afterEach(() => {
 
 const product = fakeProduct(1, { photos: ['a', 'b', 'c'].map((n) => `https://cdn.shopify.com/${n}.jpg`) });
 
-const calls = { onPhoto: jest.fn(), onDoubleTap: jest.fn(), onNudge: jest.fn() };
+const calls = { onPhoto: jest.fn(), onDoubleTap: jest.fn(), onNudge: jest.fn(), onShown: jest.fn() };
 const element = (more: Partial<PhotoReelProps> = {}) => (
   <GestureHandlerRootView>
     <PhotoReel product={product} active near {...calls} {...more} />
@@ -345,6 +345,88 @@ describe('photos that don’t load', () => {
     expect(screen.queryByTestId('reel-photo-0')).toBeNull();
     await screen.rerender(element());
     expect(screen.getByTestId('reel-photo-0')).toBeTruthy();
+  });
+});
+
+describe('says when its photo is on screen', () => {
+  test('once the first has loaded, not before, nor for another', async () => {
+    await show({ active: false }, [1]);
+    expect(calls.onShown).not.toHaveBeenCalled();
+    await load(0);
+    expect(calls.onShown).toHaveBeenCalledTimes(1);
+  });
+
+  test('the first failed: once the one in its place shows', async () => {
+    await show({ active: false }, []);
+    await fail(0);
+    expect(calls.onShown).not.toHaveBeenCalled();
+    await load(1);
+    expect(calls.onShown).toHaveBeenCalledTimes(1);
+  });
+
+  test('none to wait for: no photos at all, or all of them failed', async () => {
+    await show({ active: false, product: fakeProduct(2, { photos: [] }) }, []);
+    expect(calls.onShown).toHaveBeenCalledTimes(1);
+    await screen.unmount();
+    await show({ active: false }, []);
+    await fail(0);
+    await fail(1);
+    expect(calls.onShown).not.toHaveBeenCalled();
+    await fail(2);
+    expect(calls.onShown).toHaveBeenCalledTimes(1);
+  });
+
+  test('already showing, to someone new who asks', async () => {
+    await show({ active: false });
+    const onShown = jest.fn();
+    await screen.rerender(element({ active: false, onShown }));
+    expect(onShown).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a photo growing into it from the wall', () => {
+  const arrive = async () => {
+    calls.onShown.mockClear();
+    const onShown = jest.fn();
+    await screen.rerender(element({ active: false, arriving: true, onShown }));
+    expect(onShown).toHaveBeenCalled();
+  };
+
+  test('puts it back on its first photo, which then has its full time', async () => {
+    await show();
+    await drag(-60);
+    expect(shown()).toBe(2);
+    await screen.rerender(element({ active: false }));
+    await arrive();
+    expect(shown()).toBe(1);
+    await screen.rerender(element());
+    await wait(2099);
+    expect(shown()).toBe(1);
+    await wait(1);
+    expect(shown()).toBe(2);
+  });
+
+  test('at its own size, though she paused it part-grown', async () => {
+    await show();
+    await wait(1000);
+    await tap();
+    await wait(300);
+    await screen.rerender(element({ active: false }));
+    expect(drawn(0).transform[0]!.scale).toBeGreaterThan(1);
+    await arrive();
+    await wait(50);
+    expect(shown()).toBe(1);
+    expect(drawn(0).transform[0]!.scale).toBe(1);
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  });
+
+  test('the first that loaded, when photo 1 didn’t', async () => {
+    await show({}, [1, 2]);
+    await fail(0);
+    await drag(-60);
+    expect(shown()).toBe(3);
+    await arrive();
+    expect(shown()).toBe(2);
   });
 });
 

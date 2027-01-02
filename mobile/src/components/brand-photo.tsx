@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image, type ImageProps } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
@@ -16,13 +16,17 @@ export interface BrandPhotoProps {
   index?: number;
   /** The width (px) to ask Shopify for. */
   width?: number;
+  /** Which part stays when it's cropped; its middle unless given. */
+  contentPosition?: ImageProps['contentPosition'];
+  /** Where it's kept once loaded: on disk unless given. In memory it can be drawn again at once (capped in app/_layout.tsx). */
+  cachePolicy?: ImageProps['cachePolicy'];
 }
 
 /**
  * The brand's own photo, as it is (cropped to fill its frame, never warped or recoloured), on a
  * tintStrong fill while it loads; the next one when it doesn't load. Give it a `key` per product.
  */
-export function BrandPhoto({ product, style, index = 0, width = 800 }: BrandPhotoProps) {
+export function BrandPhoto({ product, style, index = 0, width = 800, contentPosition, cachePolicy }: BrandPhotoProps) {
   const [at, setAt] = useState(index);
   const src = product.photos[at];
   return (
@@ -31,6 +35,8 @@ export function BrandPhoto({ product, style, index = 0, width = 800 }: BrandPhot
         <Image
           source={[{ uri: atWidth(src, width) }]}
           contentFit="cover"
+          contentPosition={contentPosition}
+          cachePolicy={cachePolicy}
           style={StyleSheet.absoluteFill}
           accessibilityLabel={`${BODY_CHARTS[product.chartKey].name} ${product.title}`}
           recyclingKey={product.id}

@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 import { router } from 'expo-router';
 import { act, cleanup, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
-import { Dimensions, Keyboard } from 'react-native';
+import { AccessibilityInfo, Dimensions, View } from 'react-native';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import { brandAnswer } from '@choudo/core/ui-logic/brandText';
@@ -17,10 +17,18 @@ import { bustBody, bustMShop } from '@/tests/fixtures/brand-products';
 // expo-router's testing library swaps Reanimated for a stand-in without the flight's easing; feed.test.tsx flies the real one.
 jest.mock('@/screens/for-you/flying-tag', () => ({ FlyingTag: () => null }));
 
-const mockCards = jest.fn();
-jest.mock('@/screens/for-you/grid', () => {
-  const actual = jest.requireActual('@/screens/for-you/grid');
-  return { ...actual, Grid: (props: object) => (mockCards(), actual.Grid(props)) };
+/** Every time the wall is drawn. */
+const mockWall = jest.fn();
+jest.mock('@/components/wall', () => {
+  const actual = jest.requireActual('@/components/wall');
+  return { ...actual, Wall: (props: object) => (mockWall(), actual.Wall(props)) };
+});
+
+/** What each photo that grew into the feed was given. */
+const mockGrowing = jest.fn();
+jest.mock('@/screens/for-you/growing-photo', () => {
+  const actual = jest.requireActual('@/screens/for-you/growing-photo');
+  return { ...actual, GrowingPhoto: (props: object) => (mockGrowing(props), actual.GrowingPhoto(props)) };
 });
 
 /** For you's feed as a route: what it opens on, and when it's a fresh one. */
@@ -55,6 +63,7 @@ async function open(href = '/discover', record: BodyRecord = bustBody(87), swipe
 beforeEach(() => {
   Storage.clearSync();
   forgetThisLaunch();
+  mockGrowing.mockClear();
   jest.useFakeTimers();
 });
 afterEach(async () => {
@@ -103,6 +112,19 @@ test('away and back with nothing changed, or something saved in the feed: the sa
   expect(onShow()).toBe(second);
 });
 
+test('nothing in her size: the feed’s button, and Explore’s, go to Check a link', async () => {
+  const beyond: BodyRecord = { bodyType: 'womens', overrides: { chestCm: 150, waistCm: 140, hipsCm: 160 } };
+  await open('/discover', beyond);
+  expect(order()).toEqual([]);
+  await press('Check a link');
+  expect(screen).toHavePathname('/check');
+  await go('/discover');
+  await press('Explore');
+  expect(screen.getByText('Nothing here comes in your size yet.')).toBeTruthy();
+  await press('Check a link');
+  expect(screen).toHavePathname('/check');
+});
+
 describe('a fresh feed from the top', () => {
   /** A size up in everything. */
   const bigger: BodyRecord = { ...bustBody(95), overrides: { chestCm: 95, waistCm: 79, hipsCm: 101 } };
@@ -131,6 +153,18 @@ describe('a fresh feed from the top', () => {
     expect(order().slice(0, 3).map(brandOf)).toEqual(['alo', 'alo', 'alo']);
   });
 
+  test('after another shop, when she left from Explore', async () => {
+    const shops = await renderHook(() => useMyShops());
+    await open();
+    await press('Explore');
+    await go('/your-size');
+    await act(async () => shops.result.current[1](['alo']));
+    await go('/discover');
+    expect(screen.queryByTestId('feed')).toBeNull();
+    await press('For you');
+    expect(order().slice(0, 3).map(brandOf)).toEqual(['alo', 'alo', 'alo']);
+  });
+
   test('after one is unsaved in Saved', async () => {
     const closet = await renderHook(() => useCloset());
     const saved = products.find((p) => p.chartKey === 'edikted' && p.sizesInStock.includes(brandAnswer(p, bustMShop).size))!;
@@ -152,6 +186,7 @@ describe('/discover?piece=', () => {
     const piece = far();
     await open(`/discover?piece=${encodeURIComponent(piece.id)}`);
     expect(onShow()).toBe(piece.id);
+    expect(mockGrowing).not.toHaveBeenCalled();
     expect(order().filter((p) => p.id === piece.id)).toHaveLength(1);
     const index = order().findIndex((p) => p.id === piece.id);
     await scrollTo(index + 1);
@@ -200,6 +235,7 @@ describe('the sheets over it', () => {
     const shown = order().find((p) => p.id === onShow())!;
     expect(label).toContain(shown.title);
     expect(order()[1]!.id).toBe(shown.id);
+    expect(mockGrowing).not.toHaveBeenCalled();
   });
 
   test('so it is when she also answers in the sheet', async () => {
@@ -254,35 +290,152 @@ test('pressing the For you tab while in Explore goes back to the feed, on the sa
   expect(onShow()).toBe(second);
 });
 
-test('scrolling through the feed doesn’t draw Explore again behind it', async () => {
-  await open();
-  await press('Explore');
-  await press('For you');
-  mockCards.mockClear();
-  for (const index of [1, 2, 3]) await scrollTo(index);
-  expect(onShow()).toBe(order()[3]!.id);
-  expect(mockCards).not.toHaveBeenCalled();
-});
+describe('Explore', () => {
+  // Jest's View measures nothing by itself, so a tile pressed says nothing either.
+  const measure = View.prototype.measureInWindow as unknown as jest.Mock<void, [(...rect: number[]) => void]>;
+  beforeEach(() => void measure.mockImplementation((tell) => tell(0, 145, 390, 437)));
+  afterEach(() => void measure.mockReset());
 
-test('the number pad goes when she leaves Explore', async () => {
-  const dismiss = jest.spyOn(Keyboard, 'dismiss');
-  await open();
-  await press('Explore');
-  dismiss.mockClear();
-  await press('For you');
-  expect(dismiss).toHaveBeenCalled();
-  dismiss.mockRestore();
-});
+  const wall = () => screen.getByTestId('wall');
+  type Block = { big: BrandProduct; left: { item: BrandProduct }[]; right: { item: BrandProduct }[]; last: BrandProduct | null };
+  /** The wall's pieces, drawn or not. */
+  const onWall = () => (wall().props.data as Block[]).flatMap((b) => [b.big, ...b.left.map((p) => p.item), ...b.right.map((p) => p.item), ...(b.last ? [b.last] : [])]);
+  const tiles = () => within(wall()).getAllByRole('button');
+  const titles = () => tiles().map((t) => t.props.accessibilityLabel as string);
+  /** The sizes said on the photos drawn, and what they should be: a wall at its top draws its first pieces. */
+  const sizesOn = () => tiles().map((t) => (t.props.accessibilityValue.text as string).split(',')[0]);
+  const sizesFor = (record: BodyRecord) => onWall().slice(0, tiles().length).map((p) => brandAnswer(p, shopBody(record)).size);
+  /** Your size, drawn under it, has a Dresses of its own. */
+  const words = () => within(screen.getByLabelText('Show'));
+  const pressWord = async (name: string) => {
+    await fireEvent.press(words().getByRole('button', { name }));
+    await wait(50);
+  };
+  const scrollWall = async (y: number) => {
+    const { width, height } = Dimensions.get('window');
+    await fireEvent(wall(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+    await fireEvent(wall(), 'contentSizeChange', width, 100000);
+    await fireEvent.scroll(wall(), { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width, height: 100000 }, layoutMeasurement: { width, height } } });
+    await wait(1000);
+  };
+  const tap = async (index: number) => {
+    const label = titles()[index]!;
+    await fireEvent.press(tiles()[index]!);
+    await wait(50);
+    return label;
+  };
 
-test('a height kept as she leaves Explore still makes a fresh feed', async () => {
-  const record = await renderHook(() => useRecord());
-  await open();
-  const first = order()[0]!.id;
-  await press('Explore');
-  await press('For you');
-  // Her field tells us a moment after the pad goes.
-  await act(async () => record.result.current[1]({ ...bustBody(87), heightCm: 165, weightKg: 58 }));
-  await wait(50);
-  // What she had seen comes later now.
-  expect(order()[0]!.id).not.toBe(first);
+  test('a photo opens in the feed, which goes on as it was; Explore is where she left it', async () => {
+    await open();
+    const before = order();
+    await press('Explore');
+    await pressWord('Dresses');
+    await scrollWall(6000);
+    const there = titles();
+    const label = await tap(2);
+    expect(screen).toHavePathname('/discover');
+    const shown = order().find((p) => p.id === onShow())!;
+    expect(label).toBe(`${BODY_CHARTS[shown.chartKey].name} ${shown.title}`);
+    expect(shown.kind).toBe('dress');
+    await scrollTo(2);
+    expect(onShow()).toBe(before.filter((p) => p.id !== shown.id)[1]!.id);
+    await press('Explore');
+    expect(words().getByRole('button', { name: 'Dresses' })).toBeSelected();
+    expect(titles()).toEqual(there);
+  });
+
+  test('the photo she taps grows from where it is', async () => {
+    await open();
+    await press('Explore');
+    expect(mockGrowing).not.toHaveBeenCalled();
+    await tap(2);
+    expect(mockGrowing).toHaveBeenCalled();
+    for (const [props] of mockGrowing.mock.calls) {
+      expect(props.product.id).toBe(onShow());
+      expect(props.from).toEqual({ x: 0, y: 145, width: 390, height: 437 });
+    }
+  });
+
+  test('VoiceOver goes to the piece she taps, and only then', async () => {
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    focus.mockClear();
+    /** The phone's list goes to the piece and draws it; Jest's has to be told. */
+    const arrive = (is: (p: BrandProduct) => boolean) => scrollTo(order().findIndex(is));
+    const piece = products.at(-1)!;
+    await open();
+    await press('Explore');
+    await act(async () => router.navigate({ pathname: '/discover', params: { piece: piece.id } }));
+    await wait(50);
+    await arrive((p) => p.id === piece.id);
+    expect(onShow()).toBe(piece.id);
+    await press('Explore');
+    await press('For you');
+    expect(focus).not.toHaveBeenCalled();
+    await press('Explore');
+    const label = await tap(2);
+    await arrive((p) => `${BODY_CHARTS[p.chartKey].name} ${p.title}` === label);
+    expect(focus.mock.calls.map(([at]) => (at as unknown as { props: { accessibilityLabel: string } }).props.accessibilityLabel)).toEqual([label]);
+    focus.mockRestore();
+  });
+
+  test('a save in the feed puts a heart on its photo and moves nothing', async () => {
+    await open();
+    await press('Explore');
+    const before = titles();
+    expect(within(wall()).queryByTestId('wall-saved')).toBeNull();
+    await tap(1);
+    await press('Save');
+    await wait(1000);
+    await press('Explore');
+    expect(titles()).toEqual(before);
+    expect(within(tiles()[1]!).getByTestId('wall-saved')).toBeTruthy();
+    await go('/check');
+    await go('/discover');
+    expect(titles()).toEqual(before);
+  });
+
+  test('after a new size: a fresh wall from the top, with the new tags', async () => {
+    const record = await renderHook(() => useRecord());
+    await open();
+    await press('Explore');
+    const before = sizesFor(bustBody(87));
+    expect(sizesOn()).toEqual(before);
+    await scrollWall(6000);
+    const bigger: BodyRecord = { ...bustBody(95), overrides: { chestCm: 95, waistCm: 79, hipsCm: 101 } };
+    await go('/your-size');
+    await act(async () => record.result.current[1](bigger));
+    await go('/discover');
+    const first = onWall()[0]!;
+    expect(titles()[0]).toBe(`${BODY_CHARTS[first.chartKey].name} ${first.title}`);
+    expect(sizesOn()).toEqual(sizesFor(bigger));
+    expect(sizesOn()).not.toEqual(before);
+  });
+
+  test('a piece opened from it isn’t put in front of a later fresh feed', async () => {
+    const record = await renderHook(() => useRecord());
+    const asked = products.filter((p) => p.chartKey === 'edikted' && p.sizesInStock.includes(brandAnswer(p, bustMShop).size)).at(-1)!;
+    await open(`/discover?piece=${encodeURIComponent(asked.id)}`);
+    await press('Explore');
+    await tap(3);
+    // The phone's list goes there; Jest's stays.
+    await scrollTo(2);
+    const opened = onShow();
+    await act(async () => router.push('/about'));
+    await wait(50);
+    await act(async () => record.result.current[1]({ ...bustBody(87), heightCm: 170 }));
+    await back();
+    expect(screen).toHavePathname('/discover');
+    expect([opened, asked.id]).not.toContain(order()[0]!.id);
+    expect(onShow()).toBe(order()[0]!.id);
+  });
+
+  test('scrolling through the feed doesn’t draw it again behind', async () => {
+    await open();
+    await press('Explore');
+    await press('For you');
+    mockWall.mockClear();
+    for (const index of [1, 2, 3]) await scrollTo(index);
+    expect(onShow()).toBe(order()[3]!.id);
+    expect(mockWall).not.toHaveBeenCalled();
+  });
 });

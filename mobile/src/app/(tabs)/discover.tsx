@@ -4,8 +4,8 @@ import { brandProductsFor } from '@choudo/core/ui-logic/state/feed';
 import { herFeed } from '@choudo/core/ui-logic/state/herFeed';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard } from 'react-native';
 
+import type { Rect } from '@/components/wall';
 import { useAppActive } from '@/hooks/use-app-active';
 import { useCatalogue } from '@/hooks/use-catalogue';
 import { useCloset } from '@/hooks/use-closet';
@@ -29,7 +29,10 @@ interface BuiltFeed {
   shops: readonly BrandKey[] | null;
 }
 
-/** For you: her feed of the brands' clothes (where they're shown), with Explore beside it. `?piece=<id>` opens it on that piece, once. */
+/**
+ * For you: her feed of the brands' clothes, with Explore's wall beside it, or only the drawings where there are none of theirs.
+ * `?piece=<id>` opens it on that piece, once.
+ */
 export default function ForYouRoute() {
   const wayIn = useWayIn();
   // Only what For you reads (not useWardrobe: picks in the Fitting room don't concern it).
@@ -111,27 +114,24 @@ export default function ForYouRoute() {
     }, []),
   );
 
-  function show(next: ForYouView) {
-    // Her height, given in Explore.
-    if (next === 'feed' && view !== 'feed' && outOfDate) rebuild();
-    Keyboard.dismiss();
-    setView(next);
-  }
-  // A height still in its field then: it's kept a moment later, as the number pad goes.
+  // Her height, given over the drawings. One still in its field when she picks All is kept a moment later.
   useEffect(() => {
-    if (feed && onScreen.current && view === 'feed' && outOfDate) rebuild();
+    if (feed && onScreen.current && outOfDate) rebuild();
   }, [record]);
-  const showNow = useRef(show);
-  showNow.current = show;
   // Her tab, pressed while she's on it: back to the feed.
   useEffect(
     () =>
       navigation.addListener('tabPress' as never, () => {
-        if (onScreen.current) showNow.current('feed');
+        if (onScreen.current) setView('feed');
       }),
     [navigation],
   );
 
+  /** Go to the feed, on this piece; `from` is its photo's place on the wall, when she tapped it there. */
+  function openPiece(product: BrandProduct, from?: Rect | null) {
+    setView('feed');
+    feedRef.current?.show(product, from);
+  }
   const { piece } = useLocalSearchParams<{ piece?: string }>();
   const opened = feed !== null;
   useEffect(() => {
@@ -139,9 +139,8 @@ export default function ForYouRoute() {
     router.setParams({ piece: undefined });
     const product = products.find((p) => p.id === piece);
     if (!product) return;
-    setView('feed');
     asked.current = product;
-    feedRef.current?.show(product);
+    openPiece(product);
   }, [piece, opened]);
 
   const focused = useIsFocused();
@@ -152,7 +151,7 @@ export default function ForYouRoute() {
       feed={products.length > 0 ? feed : null}
       feedRef={feedRef}
       view={view}
-      onView={show}
+      onView={setView}
       catalogue={catalogue}
       onCatalogueChange={(scope) => {
         // Where she is, though the feed may only now have something in it.
@@ -170,6 +169,11 @@ export default function ForYouRoute() {
       brandProducts={brandProducts}
       exploreKey={exploreKey}
       onSeen={saw}
+      onOpenPiece={(product, from) => {
+        // Not from a sheet: a later fresh feed puts nothing in front.
+        asked.current = null;
+        openPiece(product, from);
+      }}
       onWhy={(product) => {
         asked.current = product;
         router.push({ pathname: '/why/[id]', params: { id: product.id } });

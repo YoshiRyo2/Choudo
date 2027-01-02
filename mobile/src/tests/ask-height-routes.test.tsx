@@ -1,8 +1,11 @@
 import Storage from 'expo-sqlite/kv-store';
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
+import { DeviceEventEmitter, TextInput, type TextInputInstance } from 'react-native';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment } from '@choudo/core/domain/garments';
-import { bodyModel, type BodyRecord } from '@choudo/core/domain/sizes';
+import type { BrandProduct } from '@choudo/core/domain/links';
+import { bodyModel, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
+import { brandAnswer } from '@choudo/core/ui-logic/brandText';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import { EMPTY_OUTFIT, STORAGE_KEYS, type Folder, type SavedOutfit } from '@choudo/core/ui-logic/state/stored';
 
@@ -15,8 +18,14 @@ import FolderRoute from '@/app/folder/[id]';
 import SaveOutfitRoute from '@/app/save-outfit';
 import ShareOutfitRoute from '@/app/share-outfit';
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
+import { useRecord } from '@/hooks/use-record';
+import { useBrandProducts } from '@/links/brand-feed';
+import { scrollOn } from '@/utils/scroll-on';
 
 import { done, field, forgetField, type } from './typing';
+
+// Jest measures nothing, so this only hears what would be scrolled, and how far.
+jest.mock('@/utils/scroll-on', () => ({ scrollOn: jest.fn() }));
 
 /** Every screen that fits clothes to her, with only a size she wears stored: no height, no weight. */
 const NAMED: BodyRecord = { bodyType: 'womens', worn: [{ shop: 'edikted', kind: 'top', size: 'M', fit: 'right' }] };
@@ -50,6 +59,12 @@ async function open(initialUrl: string) {
     { initialUrl },
   );
 }
+/** For you, once she has gone from women's clothes to men's: only drawings, and no height for them. */
+async function openMens() {
+  const stored = await renderHook(() => useRecord());
+  await open('/discover');
+  await act(() => stored.result.current[1]({ bodyType: 'mens' }));
+}
 async function answer() {
   await type(HEIGHT, '165');
   await done();
@@ -66,11 +81,25 @@ beforeEach(() => {
   store(STORAGE_KEYS.swipes, [{ garmentId: tee.id, sizeShown: 'M', liked: true, at }]);
 });
 
-test('Explore draws, says what the sizes rest on, and asks once', async () => {
-  await open('/discover');
-  await press('Explore');
-  expect(button('Sized from Edikted')).toBeTruthy();
+test('the drawings (men’s) say what the sizes rest on and ask once; Explore’s wall asks nothing', async () => {
+  await openMens();
+  expect(button('Add your size')).toBeTruthy();
   expect(questions()).toHaveLength(1);
+  await press(/^Show: /);
+  expect(screen.getByTestId('wall').props.automaticallyAdjustKeyboardInsets).toBeUndefined();
+  expect(questions()).toHaveLength(0);
+});
+
+test('a height typed over the drawings, then All at once: it’s kept, and the feed beside the wall goes by it', async () => {
+  await openMens();
+  await type(HEIGHT, '165');
+  await type('Weight, kilograms', '58');
+  await press(/^Show: /);
+  expect(record()).toMatchObject({ heightCm: 165, weightKg: 58 });
+  await press('For you');
+  const pieces = (screen.getByTestId('feed').props.data as (BrandProduct | 'end')[]).filter((piece) => piece !== 'end');
+  expect(pieces.length).toBeGreaterThan(0);
+  expect(pieces.filter((piece) => !piece.sizesInStock.includes(brandAnswer(piece, shopBody(record())).size))).toEqual([]);
 });
 
 test('Saved: Liked asks over the garments; the answer goes in her record with what was there', async () => {
@@ -81,6 +110,63 @@ test('Saved: Liked asks over the garments; the answer goes in her record with wh
   await answer();
   expect(questions()).toHaveLength(0);
   expect(record()).toEqual({ ...NAMED, heightCm: 165 });
+});
+
+describe('Saved: the height field and the number pad', () => {
+  const scrolled = scrollOn as jest.Mock;
+  /** The pad's top is at 561, its bar 44 over that, and 16 clear of the bar. */
+  const CLEAR = 561 - 44 - 16;
+  const FIELD = { y: 520, height: 24 };
+  // Jest's has nothing focused.
+  const Input = TextInput as { State: Pick<typeof TextInput.State, 'currentlyFocusedInput'> };
+  const state = Input.State;
+  const padIs = (event: 'keyboardDidShow' | 'keyboardDidHide') => act(() => void DeviceEventEmitter.emit(event, {}));
+  const wall = () => screen.getByTestId('wall').props;
+  const KEYBOARD = { automaticallyAdjustKeyboardInsets: true, keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag' };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    scrolled.mockClear();
+    const input = { measureInWindow: (tell: (...rect: number[]) => void) => tell(0, FIELD.y, 100, FIELD.height) } as unknown as TextInputInstance;
+    Input.State = { currentlyFocusedInput: () => input };
+  });
+  afterEach(() => {
+    Input.State = state;
+    jest.useRealTimers();
+  });
+  /** Saved with a brand's piece in it, so the drawing is under the wall. */
+  async function openWall() {
+    const piece = (await renderHook(() => useBrandProducts())).result.current[0]!;
+    store(STORAGE_KEYS.swipes, [tee.id, piece.id].map((garmentId) => ({ garmentId, sizeShown: 'M', liked: true, at })));
+    await open('/closet');
+  }
+
+  test('under the wall, a field the pad’s bar would cover is scrolled clear of it', async () => {
+    await openWall();
+    await type(HEIGHT, '165');
+    await padIs('keyboardDidShow');
+    expect(scrolled.mock.calls).toEqual([[expect.objectContaining({ scrollTo: expect.any(Function) }), FIELD.y + FIELD.height - CLEAR, true]]);
+  });
+
+  test('so is one over the drawings alone', async () => {
+    await open('/closet');
+    await type(HEIGHT, '165');
+    await padIs('keyboardDidShow');
+    expect(scrolled.mock.calls).toEqual([[expect.objectContaining({ scrollTo: expect.any(Function) }), FIELD.y + FIELD.height - CLEAR, true]]);
+  });
+
+  test('the wall makes room for the pad while it asks, and until the pad has gone', async () => {
+    await openWall();
+    expect(wall()).toMatchObject(KEYBOARD);
+    await type(HEIGHT, '165');
+    await padIs('keyboardDidShow');
+    await done();
+    expect(questions()).toHaveLength(0);
+    // iOS takes the room back as the pad goes, but only if it's still told to.
+    expect(wall()).toMatchObject(KEYBOARD);
+    await padIs('keyboardDidHide');
+    for (const prop of Object.keys(KEYBOARD)) expect(wall()[prop]).toBeUndefined();
+  });
 });
 
 test('Saved: Outfits asks once in place of the figures; what needs a figure waits', async () => {
