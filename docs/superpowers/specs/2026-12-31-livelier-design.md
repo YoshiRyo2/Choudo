@@ -53,10 +53,10 @@ Video, sound, accounts, new shops, any change to size logic or answer wording, t
 - Its three photos cut in turn, twice, then rest. Swipe sideways to look by hand; tap to pause.
 - Pull the tag until the string snaps, double-tap, or press the heart to save.
 - Below the photo: brand, price, name, the confidence word with "Why S?", Shop, heart.
-- **This replaces swipe right to save and left to pass.** A piece scrolled past isn't recorded as a pass **(call)**. Old saves are kept.
+- **This replaces swipe right to save and left to pass.** A piece scrolled past isn't recorded as a pass **(call)**: it's seen, and comes later next time. Old saves are kept.
 - The drawings leave the feed. They stay in the Fitting room and in Saved if she saved one.
 
-**Explore** (replaces the grid)
+**Explore** (replaces the grid in step 3; until then it is today's grid, beside the feed)
 - A wall of photos in different sizes, each with a small tag and no text. Tap one to open it in the feed.
 - Words along the top filter it. Tops, Dresses, Bottoms and Under $50 come from data we have. "Going out" and "Lace and satin" come from words in product names. In the prototype those themes were picked by hand, so each rule gets checked against the real list first.
 

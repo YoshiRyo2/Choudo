@@ -35,5 +35,17 @@ jest.mock('react-native-gesture-handler/lib/module/handlers/gestures/installUIRu
   jest.requireActual('react-native-gesture-handler/lib/module/handlers/gestures/installUIRuntimeBindings.web'),
 );
 
+// Reanimated gets its frame callbacks ready on the frame after it loads, which never comes in a test
+// that starts on fake timers: here that frame comes at once.
+require('react-native-worklets');
+const { requestAnimationFrame } = globalThis;
+globalThis.requestAnimationFrame = (callback) => {
+  callback(performance.now());
+  return 0;
+};
+const { setUpTests, useFrameCallback } = require('react-native-reanimated');
+void useFrameCallback;
+globalThis.requestAnimationFrame = requestAnimationFrame;
+
 // Reanimated's test mode: animations jump to their end, useReducedMotion reads false.
-require('react-native-reanimated').setUpTests();
+setUpTests();

@@ -6,9 +6,9 @@ import type { Garment } from '@choudo/core/domain/garments';
 import { workOutOdds, type OddsQueueOptions } from './use-odds-queue';
 
 /**
- * Works out the odds of garments the user is about to see (the Fitting room's neighbours,
- * Discover's next cards), a garment per tick after the render, into core's odds cache, so
- * swiping on to them is instant. Nothing is returned and nothing re-renders: the screen reads
+ * Works out the odds of garments the user is about to see (the Fitting room's neighbours),
+ * a garment per tick after the render, into core's odds cache, so
+ * moving on to them is instant. Nothing is returned and nothing re-renders: the screen reads
  * the cache when it gets there. Drops what's queued when the list, body, preference or
  * `under` changes; does nothing without a model or while `active` is false.
  */

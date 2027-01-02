@@ -6,7 +6,7 @@ import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { colors } from '@/theme';
 
 /** The same photo at a smaller size (Shopify's image server resizes on request), so a grid doesn't load full-size ones. */
-const atWidth = (src: string, width: number) => `${src}${src.includes('?') ? '&' : '?'}width=${width}`;
+export const atWidth = (src: string, width: number) => `${src}${src.includes('?') ? '&' : '?'}width=${width}`;
 
 export interface BrandPhotoProps {
   product: BrandProduct;

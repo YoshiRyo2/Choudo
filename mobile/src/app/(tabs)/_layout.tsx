@@ -20,7 +20,8 @@ export default function TabsLayout() {
     // The bar comes with the first sizes, on the page she's already on: nothing is opened or replaced.
     <NativeTabs tintColor={colors.ink} hidden={!useStarted()}>
       {/* The website's order. Where the app opens: src/app/index.tsx. */}
-      <NativeTabs.Trigger name="discover" hidden={!hasFeed} contentStyle={plum}>
+      {/* Its feed fills the screen and keeps its place, so the system neither insets it nor scrolls it to the top. */}
+      <NativeTabs.Trigger name="discover" hidden={!hasFeed} contentStyle={plum} disableAutomaticContentInsets disableScrollToTop>
         <NativeTabs.Trigger.Icon sf="square.grid.2x2" md="grid_view" />
         <NativeTabs.Trigger.Label>For you</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>

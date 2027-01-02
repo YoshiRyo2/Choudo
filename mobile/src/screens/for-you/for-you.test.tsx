@@ -1,11 +1,12 @@
 import Storage from 'expo-sqlite/kv-store';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { catalogueFor, GARMENTS, type Garment } from '@choudo/core/domain/garments';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { bodyModel, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import { STORAGE_KEYS, type Swipe } from '@choudo/core/ui-logic/state/stored';
 import { useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useCatalogue } from '@/hooks/use-catalogue';
@@ -13,8 +14,9 @@ import { useCloset } from '@/hooks/use-closet';
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
 import { bustBody, fakeProduct } from '@/tests/fixtures/brand-products';
 import { done, forgetField, type } from '@/tests/typing';
+import { colors } from '@/theme';
 
-import { ForYou, type ForYouProps } from './index';
+import { ForYou, type ForYouProps, type ForYouView } from './index';
 
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 83 } };
 const body = bustBody(87);
@@ -27,9 +29,10 @@ const press = (name: string | RegExp) => act(() => fireEvent.press(screen.getByR
 const grid = () => within(screen.getByTestId('for-you-grid'));
 const cardOf = (g: Garment) => grid().queryByRole('button', { name: `${g.brand} ${g.name}` });
 
-type Handlers = Pick<ForYouProps, 'onOpenItem' | 'onOpenCheck' | 'onOpenYourSize' | 'onOpenSaved'>;
+type Handlers = Pick<ForYouProps, 'onOpenItem' | 'onOpenCheck' | 'onOpenYourSize' | 'onOpenSaved' | 'onSeen' | 'onWhy' | 'onAskSize'>;
 
-function Harness({ garments = matching, brandProducts = [top, dress], record: start = body, ...handlers }: Partial<ForYouProps> & Handlers) {
+function Harness({ garments = matching, brandProducts = [top, dress], record: start = body, view: first = 'explore', ...handlers }: Partial<ForYouProps> & Handlers) {
+  const [view, setView] = useState<ForYouView>(first);
   const [record, setRecord] = useState(start);
   const closet = useCloset();
   const [catalogue, setCatalogue] = useCatalogue();
@@ -46,7 +49,11 @@ function Harness({ garments = matching, brandProducts = [top, dress], record: st
       closet={closet}
       garments={garments}
       brandProducts={brandProducts}
-      feedKey={1}
+      feed={brandProducts.length > 0 ? { key: 1, pieces: brandProducts } : null}
+      view={view}
+      onView={setView}
+      exploreKey={1}
+      active
       {...handlers}
     />
   );
@@ -54,11 +61,13 @@ function Harness({ garments = matching, brandProducts = [top, dress], record: st
 
 async function show(more: Partial<ForYouProps> = {}, swipes: Swipe[] = []) {
   if (swipes.length) Storage.setItemSync(STORAGE_KEYS.swipes, JSON.stringify(swipes));
-  const handlers = { onOpenItem: jest.fn(), onOpenCheck: jest.fn(), onOpenYourSize: jest.fn(), onOpenSaved: jest.fn() };
+  const handlers = { onOpenItem: jest.fn(), onOpenCheck: jest.fn(), onOpenYourSize: jest.fn(), onOpenSaved: jest.fn(), onSeen: jest.fn(), onWhy: jest.fn(), onAskSize: jest.fn() };
   await render(
-    <SafeAreaProvider initialMetrics={METRICS}>
-      <Harness {...handlers} {...more} />
-    </SafeAreaProvider>,
+    <GestureHandlerRootView>
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <Harness {...handlers} {...more} />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>,
   );
   return handlers;
 }
@@ -66,6 +75,61 @@ async function show(more: Partial<ForYouProps> = {}, swipes: Swipe[] = []) {
 beforeEach(() => {
   Storage.clearSync();
   forgetThisLaunch();
+});
+
+describe('the feed and Explore', () => {
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(async () => {
+    // Let a tag still swinging stop, or Reanimated waits on a frame from this test's clock.
+    await act(async () => jest.advanceTimersByTime(20));
+    await cleanup();
+    jest.advanceTimersByTime(100);
+    jest.useRealTimers();
+  });
+  const word = (name: string) => screen.getByRole('button', { name });
+
+  test('it opens on the feed, with the two words on solid plum', async () => {
+    await show({ view: 'feed' });
+    expect(screen.getByTestId('feed')).toBeTruthy();
+    expect(screen.queryByTestId('for-you-grid', { includeHiddenElements: true })).toBeNull();
+    expect(word('For you')).toBeSelected();
+    expect(word('Explore')).not.toBeSelected();
+    expect(word('For you')).toHaveStyle({ minHeight: 44 });
+    expect(screen.getByTestId('for-you-switch')).toHaveStyle({ backgroundColor: colors.bg });
+  });
+
+  test('Explore is the grid, with its filters, link and scope, and no Grid / Swipe; the feed waits behind it', async () => {
+    await show({ view: 'feed' });
+    await press('Explore');
+    expect(word('Explore')).toBeSelected();
+    expect(cardOf(matching[0]!)).toBeTruthy();
+    for (const name of ['Tops', 'Paste a link you found on TikTok or IG', 'Show: Women’s & unisex']) expect(word(name)).toBeTruthy();
+    for (const gone of ['Grid', 'Swipe']) expect(screen.queryByRole('button', { name: gone })).toBeNull();
+    // Still mounted, out of VoiceOver's way.
+    expect(screen.queryByTestId('feed')).toBeNull();
+    expect(screen.getByTestId('feed', { includeHiddenElements: true })).toBeTruthy();
+    await press('For you');
+    expect(screen.getByTestId('feed')).toBeTruthy();
+    expect(screen.queryByTestId('for-you-grid')).toBeNull();
+  });
+
+  test('the piece on show is seen when she goes to Explore', async () => {
+    const { onSeen } = await show({ view: 'feed' });
+    await press('Explore');
+    expect(onSeen.mock.calls).toEqual([[top.id]]);
+  });
+
+  test('no drawings in the feed', async () => {
+    await show({ view: 'feed' });
+    expect(screen.queryByText(matching[0]!.name, { includeHiddenElements: true })).toBeNull();
+  });
+
+  test('with no brand products at all: the grid alone, and no switch', async () => {
+    await show({ view: 'feed', brandProducts: [] });
+    expect(cardOf(matching[0]!)).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'For you' })).toBeTruthy();
+    expect(screen.queryByTestId('for-you-switch')).toBeNull();
+  });
 });
 
 test('brand products and garments, each with your size on its hang tag when there is one', async () => {

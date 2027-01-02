@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -21,13 +21,21 @@ import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { Wordmark } from '@/components/wordmark';
 import type { Closet } from '@/hooks/use-closet';
-import { useForYouView, type ForYouView } from '@/hooks/use-for-you-view';
 import { colors, fonts, spacing } from '@/theme';
+import { TAB_BAR } from '@/utils/tab-bar';
 
-import { Deck } from './deck';
+import { Feed, type FeedHandle, type FeedProps } from './feed';
 import { Grid, GRID_EDGE, type FeedItem } from './grid';
 
-export interface ForYouProps {
+/** One piece at a time, or the grid. */
+export type ForYouView = 'feed' | 'explore';
+
+export interface ForYouProps extends Pick<FeedProps, 'onSeen' | 'onWhy' | 'onAskSize'> {
+  /** The feed's pieces, a new key with each fresh feed. Null where no brand's clothes are shown: then there's only the grid. */
+  feed: { key: number; pieces: readonly BrandProduct[] } | null;
+  feedRef?: Ref<FeedHandle>;
+  view: ForYouView;
+  onView: (view: ForYouView) => void;
   /** Show garments for the body type's sizing (plus unisex), or all of them. */
   catalogue: CatalogueScope;
   onCatalogueChange: (scope: CatalogueScope) => void;
@@ -45,14 +53,14 @@ export interface ForYouProps {
   garments: readonly Garment[];
   /** Brands' own products (empty where they aren't shown: useBrandProducts), sized by the brand's body chart. */
   brandProducts: readonly BrandProduct[];
-  /** Changes whenever the route wants a fresh feed (the tab regained focus with saves changed elsewhere). */
-  feedKey: number;
+  /** Changes whenever the route wants a fresh grid (the tab regained focus with saves changed elsewhere). */
+  exploreKey: number;
   onOpenItem: (item: FeedItem) => void;
   onOpenCheck: () => void;
   onOpenYourSize: () => void;
   onOpenSaved: () => void;
-  /** False while another tab is on screen: garments' odds wait (default true). */
-  active?: boolean;
+  /** For you is on screen, with the app open: nothing moves, and garments' odds wait, while it isn't. */
+  active: boolean;
 }
 
 type Filter = 'all' | GarmentCategory;
@@ -65,26 +73,26 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
   { value: 'outer', label: 'Jackets' },
 ];
 
+/** The two words over the feed and the grid. */
 const VIEWS: { value: ForYouView; label: string }[] = [
-  { value: 'grid', label: 'Grid' },
-  { value: 'swipe', label: 'Swipe' },
+  { value: 'feed', label: 'For you' },
+  { value: 'explore', label: 'Explore' },
 ];
-
-/** iOS's tab bar over the bottom safe area (pt): the deck keeps Save and Pass above it. */
-export const TAB_BAR_HEIGHT = 49;
+const SWITCH_TOP = 10;
+const SWITCH_HEIGHT = 44;
 
 /** Cards shown at first, and added by each "Show more". */
 const PAGE = 24;
 
-interface Feed {
+interface Pieces {
   key: number;
   catalogue: CatalogueScope;
   bodyType: BodyType;
   items: FeedItem[];
 }
 
-/** The website's feed: garments and brand products taking turns, liked ones out, passed ones and ones you can't get in your size last. */
-function buildForYouFeed(
+/** Explore's pieces, in the website's order: garments and brand products taking turns, liked ones out, passed ones and ones you can't get in your size last. */
+function explorePieces(
   garments: readonly Garment[],
   brandProducts: readonly BrandProduct[],
   bodyType: BodyType,
@@ -97,8 +105,86 @@ function buildForYouFeed(
   return outOfSizeLast<Garment, BrandProduct>(mixed, (product) => sizeToFind(product, shop));
 }
 
-/** For you (the website's ForYou): clothes from every brand, each with your size pinned to its photo. */
-export function ForYou({
+/** For you: her feed, one piece at a time, with Explore beside it. Both stay as she left them once opened; the one not on show is still. */
+export function ForYou({ feed, feedRef, view, onView, onSeen, onWhy, onAskSize, active, ...explore }: ForYouProps) {
+  const insets = useSafeAreaInsets();
+  const onFeed = feed !== null && view === 'feed';
+  const explored = useRef(false);
+  if (!onFeed) explored.current = true;
+  const { closet, garments, brandProducts, shop, onOpenSaved } = explore;
+  const savedCount = shownLikes(closet.liked, [...garments, ...brandProducts]).length;
+
+  return (
+    <View style={styles.screen}>
+      {/* Before what it switches, so VoiceOver starts here. */}
+      {feed && (
+        <View testID="for-you-switch" style={[styles.switch, { top: insets.top + SWITCH_TOP }]}>
+          {VIEWS.map(({ value, label }) => {
+            const selected = (value === 'feed') === onFeed;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => onView(value)}
+                style={({ pressed }) => [styles.word, pressed && styles.pressed]}>
+                <Text style={[styles.wordText, selected && styles.wordSelected]} numberOfLines={1} maxFontSizeMultiplier={2}>
+                  {label}
+                </Text>
+                {selected && <View style={styles.underline} />}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {feed && (
+        <Layer shown={onFeed}>
+          <Feed
+            key={feed.key}
+            ref={feedRef}
+            pieces={feed.pieces}
+            shop={shop}
+            closet={closet}
+            savedCount={savedCount}
+            active={active && onFeed}
+            onSeen={onSeen}
+            onWhy={onWhy}
+            onAskSize={onAskSize}
+            onExplore={() => onView('explore')}
+            onOpenSaved={onOpenSaved}
+          />
+        </Layer>
+      )}
+      {explored.current && (
+        <Layer shown={!onFeed}>
+          <Explore {...explore} likedCount={savedCount} active={active && !onFeed} beside={feed !== null} />
+        </Layer>
+      )}
+    </View>
+  );
+}
+
+/** One of the two views, the whole screen. Hidden, it keeps its size, so its place in the scroll is kept too. */
+function Layer({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return (
+    <View
+      style={[StyleSheet.absoluteFill, !shown && styles.hidden]}
+      pointerEvents={shown ? 'auto' : 'none'}
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
+      {children}
+    </View>
+  );
+}
+
+interface ExploreProps extends Omit<ForYouProps, 'feed' | 'feedRef' | 'view' | 'onView' | 'onSeen' | 'onWhy' | 'onAskSize'> {
+  likedCount: number;
+  /** The feed is beside it: the two words are at its top, in the wordmark's place. */
+  beside: boolean;
+}
+
+/** Every brand's clothes and the drawings in a grid (the website's ForYou), each with your size pinned to its photo. */
+function Explore({
   catalogue,
   onCatalogueChange,
   model,
@@ -110,34 +196,30 @@ export function ForYou({
   closet,
   garments,
   brandProducts,
-  feedKey,
+  exploreKey,
   onOpenItem,
   onOpenCheck,
   onOpenYourSize,
   onOpenSaved,
-  active = true,
-}: ForYouProps) {
+  likedCount,
+  active,
+  beside,
+}: ExploreProps) {
   const insets = useSafeAreaInsets();
   const { bodyType } = record;
   const scroll = useRef<ScrollViewInstance>(null);
   const pieces = useRef<ViewInstance>(null);
-  const build = (): Feed => ({
-    key: feedKey,
+  const build = (): Pieces => ({
+    key: exploreKey,
     catalogue,
     bodyType,
-    items: buildForYouFeed(garments, brandProducts, bodyType, catalogue, closet, shop),
+    items: explorePieces(garments, brandProducts, bodyType, catalogue, closet, shop),
   });
   // Fixed until the route asks for a new one or the scope changes, so saving never reshuffles it.
   const [feed, setFeed] = useState(build);
-  const [view, setView] = useForYouView();
-  // Measured, so the deck can fit the card and its buttons in the room left under the header.
-  const [viewport, setViewport] = useState(0);
-  const [headHeight, setHeadHeight] = useState(0);
-  const room = viewport > 0 && headHeight > 0 ? viewport - insets.top - insets.bottom - TAB_BAR_HEIGHT - headHeight : undefined;
-  const swiping = view === 'swipe';
   const [filter, setFilter] = useState<Filter>('all');
   const [count, setCount] = useState(PAGE);
-  if (feed.key !== feedKey || feed.catalogue !== catalogue || feed.bodyType !== bodyType) {
+  if (feed.key !== exploreKey || feed.catalogue !== catalogue || feed.bodyType !== bodyType) {
     setFeed(build());
     setCount(PAGE);
   }
@@ -146,42 +228,38 @@ export function ForYou({
   const current = filters.some((f) => f.value === filter) ? filter : 'all';
   const matching = current === 'all' ? feed.items : feed.items.filter((item) => categoryOf(item) === current);
   const shown = matching.slice(0, count);
-  const likedCount = shownLikes(closet.liked, [...garments, ...brandProducts]).length;
   const scope = catalogueToggle(bodyType, catalogue);
-  const end = (
-    <EndOfFeed bodyType={bodyType} catalogue={catalogue} likedCount={likedCount} onShowAll={() => onCatalogueChange('all')} onOpenSaved={onOpenSaved} />
-  );
 
   return (
     <KeypadHost scroll={scroll}>
       <ScrollView
         ref={scroll}
         testID="for-you-scroll"
-        onLayout={(e) => setViewport(e.nativeEvent.layout.height)}
         style={styles.screen}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }}>
-        <View testID="for-you-head" style={styles.head} onLayout={(e) => setHeadHeight(e.nativeEvent.layout.height)}>
+        contentContainerStyle={{
+          paddingTop: insets.top + (beside ? SWITCH_TOP + SWITCH_HEIGHT : 0),
+          paddingBottom: Math.max(insets.bottom, TAB_BAR) + spacing.xl,
+        }}>
+        <View style={styles.head}>
           <View style={styles.bar}>
             {/* The page's name for VoiceOver; the wordmark is what shows. */}
-            <View accessible accessibilityRole="header" accessibilityLabel="For you">
-              <Wordmark />
-            </View>
+            {!beside && (
+              <View accessible accessibilityRole="header" accessibilityLabel="For you">
+                <Wordmark />
+              </View>
+            )}
             <Pressable accessibilityRole="button" onPress={onOpenYourSize} style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
               <Text style={styles.sizedFor}>{sizedFromText(shop, record, units)}</Text>
               <Icon d="M4 20h4L19 9l-4-4L4 16z" size={14} color={colors.muted} />
             </Pressable>
           </View>
-          {/* In Swipe the header stays compact, so the card and its buttons fit on one screen. */}
-          {!swiping && (
-            <Pressable accessibilityRole="button" onPress={onOpenCheck} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-              <Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" size={18} color={colors.ink} />
-              <Text style={styles.linkText}>Paste a link you found on TikTok or IG</Text>
-            </Pressable>
-          )}
-          <Segmented label="View" hideLabel value={view} options={VIEWS} onChange={setView} style={styles.view} />
+          <Pressable accessibilityRole="button" onPress={onOpenCheck} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+            <Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" size={18} color={colors.ink} />
+            <Text style={styles.linkText}>Paste a link you found on TikTok or IG</Text>
+          </Pressable>
           <Segmented
             label="Filter"
             hideLabel
@@ -192,36 +270,30 @@ export function ForYou({
               setCount(PAGE);
             }}
           />
-          {!swiping && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={scope.accessibleName}
-              onPress={() => onCatalogueChange(scope.next)}
-              style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
-              <Text style={styles.scope}>
-                Show: <Text style={styles.scopeValue}>{scope.label}</Text>
-              </Text>
-            </Pressable>
-          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={scope.accessibleName}
+            onPress={() => onCatalogueChange(scope.next)}
+            style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}>
+            <Text style={styles.scope}>
+              Show: <Text style={styles.scopeValue}>{scope.label}</Text>
+            </Text>
+          </Pressable>
         </View>
 
         {feed.items.some((item) => !('chartKey' in item)) && (
           <AskHeight needs={modelNeeds(record)} record={record} units={units} onChange={onRecordChange} answer={pieces} style={styles.ask} />
         )}
         <View ref={pieces}>
-          {swiping ? (
-            <Deck items={matching} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} end={end} active={active} room={room} />
+          <Grid items={shown} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
+          {shown.length < matching.length ? (
+            <View style={styles.more}>
+              <Button title="Show more" variant="outline" onPress={() => setCount(count + PAGE)} />
+            </View>
           ) : (
-            <>
-              <Grid items={shown} model={model} shop={shop} preference={preference} closet={closet} onOpenItem={onOpenItem} active={active} />
-              {shown.length < matching.length ? (
-                <View style={styles.more}>
-                  <Button title="Show more" variant="outline" onPress={() => setCount(count + PAGE)} />
-                </View>
-              ) : (
-                current === 'all' && end
-              )}
-            </>
+            current === 'all' && (
+              <EndOfFeed bodyType={bodyType} catalogue={catalogue} likedCount={likedCount} onShowAll={() => onCatalogueChange('all')} onOpenSaved={onOpenSaved} />
+            )
           )}
         </View>
       </ScrollView>
@@ -230,7 +302,7 @@ export function ForYou({
 }
 
 /** The website's end of the feed: why it ended, a way to see more, and the way to what you saved. */
-export function EndOfFeed({
+function EndOfFeed({
   bodyType,
   catalogue,
   likedCount,
@@ -275,6 +347,12 @@ function Icon({ d, size, color }: { d: string; size: number; color: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  hidden: { opacity: 0 },
+  switch: { position: 'absolute', zIndex: 1, left: 10, flexDirection: 'row', paddingHorizontal: 5, borderRadius: SWITCH_HEIGHT / 2, backgroundColor: colors.bg },
+  word: { minWidth: 44, minHeight: SWITCH_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  wordText: { fontFamily: fonts.textBold, fontSize: 14, lineHeight: 18, color: colors.muted },
+  wordSelected: { color: colors.ink },
+  underline: { position: 'absolute', left: 8, right: 8, bottom: 9, height: 2, backgroundColor: colors.brand },
   head: { gap: 4, paddingTop: spacing.md, paddingHorizontal: GRID_EDGE + 8, paddingBottom: 8 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   quiet: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
@@ -294,7 +372,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   ask: { paddingTop: 8, paddingBottom: 20, paddingHorizontal: GRID_EDGE + 8 },
   more: { alignItems: 'center', marginTop: spacing.lg },
-  view: { marginBottom: 6 },
   end: { alignItems: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
   endTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
   endText: { maxWidth: 300, textAlign: 'center' },

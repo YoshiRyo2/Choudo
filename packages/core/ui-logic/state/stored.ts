@@ -53,6 +53,10 @@ export const STORAGE_KEYS = {
   savedProducts: 'choudo.savedProducts.v1',
   /** The shops she picked, in her order (phone only); null: never asked. ui-logic/screens/myShops.ts skips ones it doesn't know. */
   myShops: 'choudo.myShops.v1',
+  /** Ids of the brand products she has scrolled past in For you, oldest first (phone only; ui-logic/state/herFeed.ts). */
+  seen: 'choudo.feed.seen.v1',
+  /** True once she has saved a piece by pulling its tag: the hint is done (phone only). */
+  tagPulled: 'choudo.feed.tagPulled.v1',
 } as const;
 
 /** A garment read from a product link, and when (ISO timestamp). See ui-logic/state/fetched.ts. */
@@ -417,6 +421,7 @@ function isStoredFetched(v: unknown): v is StoredFetched {
 
 export const isFetchedList = isArrayOf(isStoredFetched);
 export const isStringList = isArrayOf(isString);
+export const isIdList = isStringList;
 export const isMyShops = (v: unknown): v is string[] | null => v === null || isStringList(v);
 
 /**

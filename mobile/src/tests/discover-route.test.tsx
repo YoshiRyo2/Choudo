@@ -10,7 +10,7 @@ import { forgetThisLaunch } from '@/hooks/use-persistent-state';
 import { useBrandProducts } from '@/links/brand-feed';
 import { bustBody } from '@/tests/fixtures/brand-products';
 
-/** For you's route: the tab's feed, its header's ways out, and a store build without brand products. */
+/** For you's route: Explore, its ways out, and a store build without brand products. Her feed: her-feed-route.test.tsx. */
 let mockDevTools = false;
 jest.mock('@/utils/dev-tools', () => ({
   get DEV_TOOLS() {
@@ -43,9 +43,9 @@ afterEach(() => {
   g.__DEV__ = wasDev;
 });
 
-test('in development: brand products and garments, the brand cards with your size on their tags', async () => {
+test('in development, Explore: brand products and garments, the brand cards with your size on their tags', async () => {
   await open();
-  expect(screen.getByRole('header', { name: 'For you' })).toBeTruthy();
+  await press('Explore');
   expect(grid().getAllByText('Edikted').length + grid().getAllByText('Princess Polly').length).toBeGreaterThan(0);
   expect(grid().getAllByLabelText(/, for you$/).length).toBeGreaterThan(0);
 });
@@ -98,12 +98,13 @@ describe('a store build (flag off, no Test mode) has no For you: a link to it la
     Storage.setItemSync(STORAGE_KEYS.testMode, JSON.stringify(true));
     await open();
     expect(screen).toHavePathname('/discover');
-    expect(screen.getByTestId('for-you-grid')).toBeTruthy();
+    expect(screen.getByTestId('feed')).toBeTruthy();
   });
 });
 
 test('"Sized from …" opens Your size; the link row opens Check a link', async () => {
   await open();
+  await press('Explore');
   await press(/^Sized from /);
   expect(screen).toHavePathname('/your-size');
   await act(() => router.navigate('/discover'));
@@ -124,6 +125,7 @@ test('unsaving in Saved brings the piece back when For you is opened again', asy
       products.filter((q) => q.chartKey === 'edikted' && q.title === p.title).length === 1,
   )!;
   await open([{ garmentId: product.id, sizeShown: 'M', liked: true, at }]);
+  await press('Explore');
   expect(screen.queryByRole('button', { name: `Edikted ${product.title}` })).toBeNull();
 
   await act(() => router.navigate('/closet'));
@@ -159,7 +161,7 @@ test('at the end of everything, “See your N saved” opens Saved', async () =>
 test('For you is not drawn behind the Fitting room until it is first opened', async () => {
   Storage.setItemSync(STORAGE_KEYS.body, JSON.stringify(BODY));
   await renderRouter(appDir, { initialUrl: '/fitting-room' });
-  expect(screen.queryByTestId('for-you-grid')).toBeNull();
+  expect(screen.queryByTestId('feed', { includeHiddenElements: true })).toBeNull();
   await act(() => router.navigate('/discover'));
-  expect(screen.getByTestId('for-you-grid')).toBeTruthy();
+  expect(screen.getByTestId('feed')).toBeTruthy();
 });

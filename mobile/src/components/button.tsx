@@ -6,7 +6,7 @@ export interface ButtonProps {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'outline' | 'quiet';
-  size?: 'md' | 'sm';
+  size?: 'lg' | 'md' | 'sm';
   /**
    * Looks and is announced as unavailable, but a press still calls `onPress` (like the
    * web's aria-disabled), so the screen can say what's missing. Guard the action there.
@@ -34,6 +34,7 @@ export function Button({ title, onPress, variant = 'primary', size = 'md', disab
       style={({ pressed }) => [
         styles.base,
         size === 'sm' && styles.small,
+        size === 'lg' && styles.large,
         stretch && styles.stretch,
         styles[variant],
         variant === 'primary' && disabled && styles.primaryDisabled,
@@ -62,6 +63,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   small: { minHeight: 44, paddingHorizontal: 14 },
+  large: { minHeight: 50, paddingHorizontal: 14 },
   stretch: { alignSelf: 'stretch' },
   primary: { backgroundColor: colors.ink },
   primaryDisabled: { backgroundColor: colors.inkDisabled },

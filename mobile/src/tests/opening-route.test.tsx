@@ -299,7 +299,7 @@ test('everything cleared: the tab bar stays until the next launch', async () => 
   expect(barHidden()).toBe(false);
   await act(() => router.navigate('/discover'));
   expect(screen).toHavePathname('/discover');
-  expect(title('For you')).toBeTruthy();
+  expect(screen.getByTestId('feed')).toBeTruthy();
   await screen.unmount();
   forgetThisLaunch();
   await open('/');

@@ -6,6 +6,7 @@ import {
   isFitStyle,
   isFitTestList,
   isFolderList,
+  isIdList,
   isMyShops,
   isOutfit,
   isSavedOutfitList,
@@ -82,6 +83,16 @@ describe('her shops', () => {
     expect(isMyShops(['alo', 3])).toBe(false);
     expect(isMyShops('alo')).toBe(false);
     expect(isMyShops(undefined)).toBe(false);
+  });
+});
+
+describe('pieces she has seen', () => {
+  it('a list of ids', () => {
+    expect(isIdList([])).toBe(true);
+    expect(isIdList(['edikted:1', 'alo:2'])).toBe(true);
+    expect(isIdList(['edikted:1', 2])).toBe(false);
+    expect(isIdList({ 'edikted:1': true })).toBe(false);
+    expect(isIdList(null)).toBe(false);
   });
 });
 

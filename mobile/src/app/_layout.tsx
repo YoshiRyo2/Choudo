@@ -42,7 +42,7 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    // Gestures (Discover's swipe card) only reach views under this root.
+    // Gestures (For you's tag) only reach views under this root.
     <GestureHandlerRootView style={{ flex: 1 }}>
       <MascotHeadContext.Provider value={head}>
         <GarmentLookupContext.Provider value={garments}>
@@ -71,6 +71,15 @@ export default function RootLayout() {
           <Stack.Screen name="fit-reference" />
           {/* A piece's page, full screen over the tabs (its own Back button on the photo). */}
           <Stack.Screen name="item/[id]" />
+          <Stack.Screen
+            name="why/[id]"
+            options={{
+              presentation: 'formSheet',
+              sheetGrabberVisible: true,
+              sheetAllowedDetents: [0.75, 1],
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
           <Stack.Screen
             name="fit-details"
             options={{

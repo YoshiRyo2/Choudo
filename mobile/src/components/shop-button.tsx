@@ -14,13 +14,15 @@ export interface ShopButtonProps {
   variant?: ButtonProps['variant'];
   buttonSize?: ButtonProps['size'];
   stretch?: boolean;
+  /** The shop's page opened over the app, then closed. */
+  onPage?: (open: boolean) => void;
 }
 
 /**
  * "Shop at Edikted" ("Shop the S at Edikted"): the product's page, in the in-app browser. The tap is kept on the
  * phone (with the size it named), so the piece's item page can ask "How did it fit?".
  */
-export function ShopButton({ product, size, variant = 'primary', buttonSize = 'md', stretch = false }: ShopButtonProps) {
+export function ShopButton({ product, size, variant = 'primary', buttonSize = 'md', stretch = false, onPage }: ShopButtonProps) {
   const [feedback, setFeedback] = useFitFeedback();
   return (
     <Button
@@ -30,7 +32,10 @@ export function ShopButton({ product, size, variant = 'primary', buttonSize = 'm
       stretch={stretch}
       onPress={() => {
         setFeedback(recordShop(feedback, product.id, size ?? null, new Date()));
-        void WebBrowser.openBrowserAsync(outboundUrl(product)).catch(() => {});
+        onPage?.(true);
+        void WebBrowser.openBrowserAsync(outboundUrl(product))
+          .catch(() => {})
+          .then(() => onPage?.(false));
       }}
     />
   );
