@@ -17,6 +17,8 @@ export interface PhotoReelProps {
   near: boolean;
   /** Which one shows, for the plate's marks. */
   onPhoto: (index: number) => void;
+  /** Its first photo is on screen, or there is none to wait for. Said again to a new `onShown`. */
+  onShown: () => void;
   onDoubleTap: () => void;
   /** Sideways movement while she drags, in pt: the tag swings with it. */
   onNudge: (dx: number) => void;
@@ -46,7 +48,7 @@ const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
  * A brand's photos, filling the frame as they are (cropped, never warped): they cut in turn, twice round, then
  * rest. Drag sideways for another, tap to pause, tap twice to save. A photo that hasn't loaded is never cut to.
  */
-export function PhotoReel({ product, active, near, onPhoto, onDoubleTap, onNudge, children }: PhotoReelProps) {
+export function PhotoReel({ product, active, near, onPhoto, onShown, onDoubleTap, onNudge, children }: PhotoReelProps) {
   const reduceMotion = useReducedMotion();
   const count = product.photos.length;
   const [at, setAt] = useState(0);
@@ -112,6 +114,11 @@ export function PhotoReel({ product, active, near, onPhoto, onDoubleTap, onNudge
   }, [playing, at, showing, next, gone, count]);
 
   useEffect(() => onPhoto(at), [at]);
+
+  const settled = showing || product.photos.every((_, i) => loading[i] === 'failed');
+  useEffect(() => {
+    if (settled) onShown();
+  }, [settled, onShown]);
 
   function step(by: 1 | -1) {
     const to = loadedFrom(at, by);

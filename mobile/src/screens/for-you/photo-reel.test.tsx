@@ -26,7 +26,7 @@ afterEach(() => {
 
 const product = fakeProduct(1, { photos: ['a', 'b', 'c'].map((n) => `https://cdn.shopify.com/${n}.jpg`) });
 
-const calls = { onPhoto: jest.fn(), onDoubleTap: jest.fn(), onNudge: jest.fn() };
+const calls = { onPhoto: jest.fn(), onDoubleTap: jest.fn(), onNudge: jest.fn(), onShown: jest.fn() };
 const element = (more: Partial<PhotoReelProps> = {}) => (
   <GestureHandlerRootView>
     <PhotoReel product={product} active near {...calls} {...more} />
@@ -345,6 +345,42 @@ describe('photos that don’t load', () => {
     expect(screen.queryByTestId('reel-photo-0')).toBeNull();
     await screen.rerender(element());
     expect(screen.getByTestId('reel-photo-0')).toBeTruthy();
+  });
+});
+
+describe('says when its photo is on screen', () => {
+  test('once the first has loaded, not before, nor for another', async () => {
+    await show({ active: false }, [1]);
+    expect(calls.onShown).not.toHaveBeenCalled();
+    await load(0);
+    expect(calls.onShown).toHaveBeenCalledTimes(1);
+  });
+
+  test('the first failed: once the one in its place shows', async () => {
+    await show({ active: false }, []);
+    await fail(0);
+    expect(calls.onShown).not.toHaveBeenCalled();
+    await load(1);
+    expect(calls.onShown).toHaveBeenCalledTimes(1);
+  });
+
+  test('none to wait for: no photos at all, or all of them failed', async () => {
+    await show({ active: false, product: fakeProduct(2, { photos: [] }) }, []);
+    expect(calls.onShown).toHaveBeenCalledTimes(1);
+    await screen.unmount();
+    await show({ active: false }, []);
+    await fail(0);
+    await fail(1);
+    expect(calls.onShown).not.toHaveBeenCalled();
+    await fail(2);
+    expect(calls.onShown).toHaveBeenCalledTimes(1);
+  });
+
+  test('already showing, to someone new who asks', async () => {
+    await show({ active: false });
+    const onShown = jest.fn();
+    await screen.rerender(element({ active: false, onShown }));
+    expect(onShown).toHaveBeenCalledTimes(1);
   });
 });
 

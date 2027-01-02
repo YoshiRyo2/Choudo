@@ -24,6 +24,13 @@ jest.mock('@/components/wall', () => {
   return { ...actual, Wall: (props: object) => (mockWall(), actual.Wall(props)) };
 });
 
+/** What each photo that grew into the feed was given. */
+const mockGrowing = jest.fn();
+jest.mock('@/screens/for-you/growing-photo', () => {
+  const actual = jest.requireActual('@/screens/for-you/growing-photo');
+  return { ...actual, GrowingPhoto: (props: object) => (mockGrowing(props), actual.GrowingPhoto(props)) };
+});
+
 /** For you's feed as a route: what it opens on, and when it's a fresh one. */
 const appDir = './src/app';
 const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
@@ -56,6 +63,7 @@ async function open(href = '/discover', record: BodyRecord = bustBody(87), swipe
 beforeEach(() => {
   Storage.clearSync();
   forgetThisLaunch();
+  mockGrowing.mockClear();
   jest.useFakeTimers();
 });
 afterEach(async () => {
@@ -153,6 +161,7 @@ describe('/discover?piece=', () => {
     const piece = far();
     await open(`/discover?piece=${encodeURIComponent(piece.id)}`);
     expect(onShow()).toBe(piece.id);
+    expect(mockGrowing).not.toHaveBeenCalled();
     expect(order().filter((p) => p.id === piece.id)).toHaveLength(1);
     const index = order().findIndex((p) => p.id === piece.id);
     await scrollTo(index + 1);
@@ -201,6 +210,7 @@ describe('the sheets over it', () => {
     const shown = order().find((p) => p.id === onShow())!;
     expect(label).toContain(shown.title);
     expect(order()[1]!.id).toBe(shown.id);
+    expect(mockGrowing).not.toHaveBeenCalled();
   });
 
   test('so it is when she also answers in the sheet', async () => {
@@ -307,6 +317,18 @@ describe('Explore', () => {
     await press('Explore');
     expect(words().getByRole('button', { name: 'Dresses' })).toBeSelected();
     expect(titles()).toEqual(there);
+  });
+
+  test('the photo she taps grows from where it is', async () => {
+    await open();
+    await press('Explore');
+    expect(mockGrowing).not.toHaveBeenCalled();
+    await tap(2);
+    expect(mockGrowing).toHaveBeenCalled();
+    for (const [props] of mockGrowing.mock.calls) {
+      expect(props.product.id).toBe(onShow());
+      expect(props.from).toEqual({ x: 0, y: 145, width: 390, height: 437 });
+    }
   });
 
   test('a save in the feed puts a heart on its photo and moves nothing', async () => {

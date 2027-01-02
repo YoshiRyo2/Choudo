@@ -5,6 +5,7 @@ import { herFeed } from '@choudo/core/ui-logic/state/herFeed';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type { Rect } from '@/components/wall';
 import { useAppActive } from '@/hooks/use-app-active';
 import { useCatalogue } from '@/hooks/use-catalogue';
 import { useCloset } from '@/hooks/use-closet';
@@ -126,10 +127,10 @@ export default function ForYouRoute() {
     [navigation],
   );
 
-  /** Go to the feed, on this piece. */
-  function openPiece(product: BrandProduct) {
+  /** Go to the feed, on this piece; its photo grows there from `from`, its place on the wall. */
+  function openPiece(product: BrandProduct, from: Rect | null = null) {
     setView('feed');
-    feedRef.current?.show(product);
+    feedRef.current?.show(product, from);
   }
   const { piece } = useLocalSearchParams<{ piece?: string }>();
   const opened = feed !== null;
@@ -168,10 +169,10 @@ export default function ForYouRoute() {
       brandProducts={brandProducts}
       exploreKey={exploreKey}
       onSeen={saw}
-      onOpenPiece={(product) => {
+      onOpenPiece={(product, from) => {
         // Not from a sheet: a later fresh feed puts nothing in front.
         asked.current = null;
-        openPiece(product);
+        openPiece(product, from);
       }}
       onWhy={(product) => {
         asked.current = product;

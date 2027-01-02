@@ -11,12 +11,14 @@ import { isBoolean, STORAGE_KEYS } from '@choudo/core/ui-logic/state/stored';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
+import type { Rect } from '@/components/wall';
 import type { Closet } from '@/hooks/use-closet';
 import { usePersistentState } from '@/hooks/use-persistent-state';
 import { colors, fonts } from '@/theme';
 import { TAB_BAR } from '@/utils/tab-bar';
 
 import { FlyingTag } from './flying-tag';
+import { GrowingPhoto } from './growing-photo';
 import type { TagPlace } from './pull-tag';
 import { Slide } from './slide';
 
@@ -39,8 +41,8 @@ export interface FeedProps {
 }
 
 export interface FeedHandle {
-  /** Put a piece straight after the one on show, and go to it. */
-  show(product: BrandProduct): void;
+  /** Put a piece straight after the one on show, and go to it. Its photo grows there from `from`, where she tapped it. */
+  show(product: BrandProduct, from?: Rect | null): void;
 }
 
 /** The slides that say how to save by the tag. */
@@ -56,9 +58,19 @@ interface Flight {
   from: TagPlace;
 }
 
+/** The photo she tapped on the wall, on its way to the slide on show. */
+interface Growing {
+  product: BrandProduct;
+  from: Rect;
+  /** The slide's photo's; null until it has said. */
+  height: number | null;
+  /** The slide's own photo is on screen. */
+  shown: boolean;
+}
+
 /** For you, one piece at a time, a screen each. Scrolled past is seen, nothing more; the tag, a double tap or the heart saves. */
 export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, onWhy, onAskSize, onExplore, onOpenSaved }: FeedProps) {
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const list = useRef<FlatList<BrandProduct | 'end'>>(null);
   const [items, setItems] = useState(pieces);
@@ -67,6 +79,8 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
   const [flight, setFlight] = useState<Flight | null>(null);
   // The in-app browser covers the app, which stays active under it.
   const [atShop, setAtShop] = useState(false);
+  const [growing, setGrowing] = useState<Growing | null>(null);
+  if (growing && !active) setGrowing(null);
 
   const seen = useRef(new Set<string>());
   function leave(piece: BrandProduct | undefined) {
@@ -78,6 +92,7 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
     if (index === at) return;
     leave(items[at]);
     setAt(index);
+    setGrowing(null);
   }
   const wasActive = useRef(active);
   useEffect(() => {
@@ -90,18 +105,35 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
   useEffect(() => {
     if (goTo) list.current?.scrollToOffset({ offset: goTo.index * height, animated: false });
   }, [goTo]);
+  // Where she is by now: a second `show` can come before the next render.
+  const now = useRef({ items, at });
+  now.current = { items, at };
   useImperativeHandle(ref, () => ({
-    show(product) {
-      if (items[at]?.id === product.id) return;
-      const others = items.filter((p) => p.id !== product.id);
-      const current = items[at];
+    show(product, from = null) {
+      const current = now.current.items[now.current.at];
+      if (current?.id === product.id) return;
+      const others = now.current.items.filter((p) => p.id !== product.id);
       const index = current ? others.indexOf(current) + 1 : others.length;
-      leave(current);
-      setItems([...others.slice(0, index), product, ...others.slice(index)]);
+      const next = [...others.slice(0, index), product, ...others.slice(index)];
+      // The one drawn, not one that was never on show.
+      leave(items[at]);
+      now.current = { items: next, at: index };
+      setItems(next);
       setAt(index);
       setGoTo({ index });
+      setGrowing(from && !reduceMotion ? { product, from, height: null, shown: false } : null);
     },
   }));
+
+  /** News from a slide, kept while its photo grows. Made anew for each growth, so a slide already drawn says it again. */
+  function hear(id: string, news: Partial<Pick<Growing, 'height' | 'shown'>>) {
+    if (growing?.product.id !== id) return;
+    setGrowing((was) => {
+      if (was?.product.id !== id) return was;
+      const next = { ...was, ...news };
+      return next.height === was.height && next.shown === was.shown ? was : next;
+    });
+  }
 
   // Saved by now: a second save can come before the next render.
   const saved = useRef(new Set<string>());
@@ -136,7 +168,7 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
               plate={plate}
               height={height}
               shown={at === index}
-              active={active && !atShop && at === index}
+              active={active && !atShop && at === index && !growing}
               near={Math.abs(at - index) <= 1}
               saved={closet.liked.includes(item.id)}
               hint={!hasPulled && index < HINTS}
@@ -146,6 +178,8 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
               }}
               onHeart={(from) => pressHeart(item, plate.size, from)}
               onShopPage={setAtShop}
+              onPhotoHeight={(tall) => hear(item.id, { height: tall })}
+              onShown={() => hear(item.id, { shown: true })}
               onAsk={() => (sizeToFind(item, shop) === null ? onAskSize(item) : onWhy(item))}
             />
           );
@@ -162,6 +196,16 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
         scrollEventThrottle={16}
         onScroll={({ nativeEvent }) => moveTo(Math.max(0, Math.min(items.length, Math.round(nativeEvent.contentOffset.y / height))))}
       />
+      {growing && (
+        <GrowingPhoto
+          key={growing.product.id}
+          product={growing.product}
+          from={growing.from}
+          to={growing.height === null ? null : { x: 0, y: 0, width, height: growing.height }}
+          shown={growing.shown}
+          onDone={() => setGrowing(null)}
+        />
+      )}
       {flight && <FlyingTag key={flight.key} size={flight.size} from={flight.from} onLanded={() => setFlight(null)} />}
     </View>
   );

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BrandProduct } from '@choudo/core/domain/links';
@@ -36,6 +36,10 @@ export interface SlideProps {
   onAsk: () => void;
   /** The shop's page opened over it, then closed. */
   onShopPage: (open: boolean) => void;
+  /** How tall its photo is, from the window's top. Said again to a new `onPhotoHeight`: a slide already drawn isn't laid out again. */
+  onPhotoHeight: (height: number) => void;
+  /** Its photo is on screen, or there's none to wait for (PhotoReel's). */
+  onShown: () => void;
 }
 
 /** The least of the photo that large text leaves. */
@@ -44,12 +48,15 @@ const MIN_PHOTO = 160;
 const HINT_ROOM = 60;
 
 /** One piece, full screen: its photos with the tag on them, then its words and buttons above the tab bar. */
-export function Slide({ product, plate, height, shown, active, near, saved, hint, onSave, onHeart, onAsk, onShopPage }: SlideProps) {
+export function Slide({ product, plate, height, shown, active, near, saved, hint, onSave, onHeart, onAsk, onShopPage, onPhotoHeight, onShown }: SlideProps) {
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const tag = useRef<PullTagHandle>(null);
   const [photo, setPhoto] = useState(0);
   const [photoHeight, setPhotoHeight] = useState(Infinity);
+  useEffect(() => {
+    if (photoHeight < Infinity) onPhotoHeight(photoHeight);
+  }, [photoHeight, onPhotoHeight]);
   const underTag = insets.top + REST + (1 - TAG_HOLE) * tagHeight(useTagWidth('feed')) + 12;
   const { trust } = plate;
   const line = [trust?.word, plate.rest, plate.ask].filter(Boolean).join(' ');
@@ -66,6 +73,7 @@ export function Slide({ product, plate, height, shown, active, near, saved, hint
           active={active}
           near={near}
           onPhoto={setPhoto}
+          onShown={onShown}
           onDoubleTap={() => onSave(tag.current!.place(), 'tap')}
           onNudge={(dx) => tag.current?.nudge(dx)}>
           <PullTag ref={tag} size={plate.size} saved={saved} active={active} onSnap={(from) => onSave(from, 'pull')} />
