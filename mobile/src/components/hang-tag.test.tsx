@@ -55,6 +55,13 @@ test('feed scale: 86 pt wide, its note 12 pt, hanging straight from its string',
   expect(flat(screen.getByText('for you')).fontSize).toBe(12);
 });
 
+test('wall scale: 36 pt wide, hanging straight, the size alone', async () => {
+  await render(<HangTag size="M" scale="wall" note="" />);
+  expect(flat(screen.getByLabelText('M')).width).toBe(36);
+  expect(flat(screen.getByLabelText('M')).transform).toBeUndefined();
+  expect(screen.getAllByText(/^/)).toHaveLength(1);
+});
+
 test('large text: the whole tag grows with it, up to 1.3 times', async () => {
   setTextSize(3);
   await render(<HangTag size="M" scale="rail" />);

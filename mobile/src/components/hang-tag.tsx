@@ -4,19 +4,20 @@ import { colors, fonts } from '@/theme';
 
 import { TAG_HOLE, tagHeight, TagShape } from './tag-shape';
 
-export type TagScale = 'card' | 'item' | 'feed' | 'rail';
+export type TagScale = 'card' | 'item' | 'feed' | 'rail' | 'wall';
 
 export interface HangTagProps {
   size: string;
+  /** '' draws none. */
   note?: string;
-  /** `card` on a For you photo; `item`, larger, hanging off the item page's photo; `feed`, the one to pull; `rail`, the largest, on Your size. */
+  /** `card` on a For you photo; `item`, larger, hanging off the item page's photo; `feed`, the one to pull; `rail`, the largest, on Your size; `wall`, the smallest, on a wall of photos. */
   scale?: TagScale;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-const WIDTH: Record<TagScale, number> = { card: 44, item: 70, feed: 86, rail: 108 };
-const NOTE: Record<TagScale, number> = { card: 9, item: 11, feed: 12, rail: 13 };
+const WIDTH: Record<TagScale, number> = { card: 44, item: 70, feed: 86, rail: 108, wall: 36 };
+const NOTE: Record<TagScale, number> = { card: 9, item: 11, feed: 12, rail: 13, wall: 9 };
 /** The words are part of the drawing, so with large text the whole tag grows, this far. */
 const GROWS_TO = 1.3;
 
@@ -44,15 +45,17 @@ export function HangTag({ size, note = 'for you', scale = 'card', style, testID 
       testID={testID}
       style={[{ width, height }, TILT[scale], style]}
       accessible
-      accessibilityLabel={`${size}, ${note}`}>
+      accessibilityLabel={note === '' ? size : `${size}, ${note}`}>
       <TagShape width={width} />
       {/* A one-letter size's line, whatever the size, so they all sit on one height. */}
       <Text allowFontScaling={false} numberOfLines={1} style={[styles.size, { top: height / 3 - 0.03 * width, lineHeight: 0.56 * width, fontSize }]}>
         {size}
       </Text>
-      <Text allowFontScaling={false} numberOfLines={1} style={[styles.note, { bottom: 0.08 * height, fontSize: noteSize, lineHeight: noteSize * 1.3 }]}>
-        {note}
-      </Text>
+      {note !== '' && (
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.note, { bottom: 0.08 * height, fontSize: noteSize, lineHeight: noteSize * 1.3 }]}>
+          {note}
+        </Text>
+      )}
     </View>
   );
 }
@@ -68,6 +71,7 @@ const TILT = StyleSheet.create({
   item: { transformOrigin, transform: [{ rotate: '4deg' }] },
   feed: {},
   rail: {},
+  wall: {},
 });
 
 const styles = StyleSheet.create({
