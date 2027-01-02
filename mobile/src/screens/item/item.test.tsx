@@ -4,8 +4,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { estimateBody } from '@choudo/core/domain/body';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment } from '@choudo/core/domain/garments';
-import { outboundUrl } from '@choudo/core/domain/links';
+import { AFFILIATE_PROGRAMS, outboundUrl } from '@choudo/core/domain/links';
 import { bodyModel, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
+import { COMMISSION_LINE } from '@choudo/core/ui-logic/brandText';
 import { verdictLine } from '@choudo/core/ui-logic/fitText';
 import { brandSizeLine } from '@choudo/core/ui-logic/itemText';
 import { garmentOdds } from '@choudo/core/ui-logic/state/odds';
@@ -203,6 +204,27 @@ describe('a brand product', () => {
     expect(others.map((o) => o.props.accessibilityLabel)).toEqual(['Edikted Lace Top 2, M for you', 'Edikted Lace Top 3, M for you', 'Edikted Lace Top 4, M for you']);
     await fireEvent.press(others[0]!);
     expect(onOpen).toHaveBeenCalledWith(product(2));
+  });
+
+  describe('the commission line', () => {
+    afterEach(() => {
+      AFFILIATE_PROGRAMS.edikted = null;
+    });
+
+    test('the brand has no affiliate program: nothing says commission', async () => {
+      await show();
+      expect(screen.queryByText(COMMISSION_LINE)).toBeNull();
+    });
+
+    test('by a Shop whose link carries a tag, and not by another brand’s', async () => {
+      // FAKE: made-up ids.
+      AFFILIATE_PROGRAMS.edikted = { network: 'awin', publisherId: '1', advertiserId: '2' };
+      await show({ item: product(3, { chartKey: 'princesspolly-letters' }) });
+      expect(screen.queryByText(COMMISSION_LINE)).toBeNull();
+      await screen.unmount();
+      await show();
+      expect(screen.getByText(COMMISSION_LINE)).toBeTruthy();
+    });
   });
 
   test('no "Also fits you" without any', async () => {

@@ -99,6 +99,10 @@ export function Wall({ ref, pieces, shop, saved, onOpen, header, footer, padding
       onLayout={() => setLaidOut(true)}
       maxToRenderPerBatch={1}
       contentInsetAdjustmentBehavior="never"
+      // The footer may have a number to type (Saved's height question): it scrolls clear of the pad.
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
     />
   );
 }

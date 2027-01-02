@@ -1,6 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
+import { View } from 'react-native';
 import type { BrandProduct } from '@choudo/core/domain/links';
 import { BODY_CHARTS } from '@choudo/core/domain/links/bodyCharts';
 import type { BodyRecord } from '@choudo/core/domain/sizes';
@@ -44,13 +45,17 @@ async function openSaved() {
 const openPiece = (piece: BrandProduct) =>
   act(() => fireEvent.press(within(screen.getByTestId('closet')).getByRole('button', { name: `Edikted ${piece.title}` })));
 
+// Jest's View measures nothing by itself, and a photo on Saved's wall opens once it's measured.
+const measure = View.prototype.measureInWindow as unknown as jest.Mock<void, [(...rect: number[]) => void]>;
 beforeEach(() => {
   Storage.clearSync();
   forgetThisLaunch();
   mockDevTools = false;
+  measure.mockImplementation((tell) => tell(0, 200, 390, 460));
 });
 
 afterEach(() => {
+  measure.mockReset();
   g.__DEV__ = wasDev;
 });
 

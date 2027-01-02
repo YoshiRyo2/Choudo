@@ -8,7 +8,7 @@ import { colors, fonts, light, radius, spacing } from '@/theme';
 export const TILE_GAP = spacing.md;
 
 /** A tile's width: half the screen less the gaps (so a lone last tile doesn't stretch). */
-export function useTileWidth(): number {
+function useTileWidth(): number {
   const { width } = useWindowDimensions();
   return (width - 3 * TILE_GAP) / 2;
 }

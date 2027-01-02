@@ -1,34 +1,35 @@
-import { useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { useMemo, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BodyModel } from '@choudo/core/domain/body';
-import type { PreferenceSpec } from '@choudo/core/domain/fit';
+import type { GarmentOdds, PreferenceSpec } from '@choudo/core/domain/fit';
 import { categoriesIn, type Garment, type GarmentCategory } from '@choudo/core/domain/garments';
-import { BODY_CHARTS, earnsCommission, type BrandProduct } from '@choudo/core/domain/links';
+import type { BrandProduct } from '@choudo/core/domain/links';
 import type { ShopBody } from '@choudo/core/domain/sizes';
-import { brandAnswer, COMMISSION_LINE } from '@choudo/core/ui-logic/brandText';
 import { sizeLine, verdictLine } from '@choudo/core/ui-logic/fitText';
 import { shownLikes } from '@choudo/core/ui-logic/state/closet';
 import { categoryOf } from '@choudo/core/ui-logic/state/feed';
 import { suggestedSize } from '@choudo/core/ui-logic/state/outfit';
 
-import { BrandPhoto } from '@/components/brand-photo';
 import { Button } from '@/components/button';
 import { FoldersButton } from '@/components/folders-button';
 import { GarmentBadge } from '@/components/garment-badge';
 import { GarmentIcon } from '@/components/garment-icon';
 import { Segmented } from '@/components/segmented';
-import { ShopButton } from '@/components/shop-button';
 import { ThemedText } from '@/components/themed-text';
 import { toneColor } from '@/components/tone';
+import { Wall } from '@/components/wall';
+import { Words } from '@/components/words';
 import { useOddsQueue } from '@/hooks/use-odds-queue';
-import { colors, fonts, radius, spacing } from '@/theme';
+import { colors, fonts, spacing } from '@/theme';
+import { TAB_BAR } from '@/utils/tab-bar';
 
-import { Heart, Tile, TILE_GAP, TileActions, tilePicture, tileText, useTileWidth } from './tile';
+import { Heart, Tile, TILE_GAP, TileActions, tilePicture, tileText } from './tile';
 
 type Filter = 'all' | GarmentCategory;
 
 export interface LikedProps {
-  /** "How tall are you?", while the garments wait for it. */
+  /** "How tall are you?", while the drawings wait for it. */
   askHeight: ReactNode;
   /** The first piece it fills in. */
   answer?: RefObject<ViewInstance | null>;
@@ -46,6 +47,7 @@ export interface LikedProps {
   folderCount: (garmentId: string) => number;
   /** Open its item page. */
   onOpen: (item: Garment | BrandProduct) => void;
+  /** A drawing's heart. A brand's piece has its heart on its page. */
   onUnlike: (garmentId: string) => void;
   onFolders: (garment: Garment) => void;
   /** Undefined where there's no For you (a store build, for now). */
@@ -65,11 +67,13 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 
 const FILTER_WORD: Record<Filter, string> = { all: 'garments', top: 'tops', bottom: 'bottoms', outer: 'jackets', onepiece: 'dresses' };
 
+const isBrand = (item: Garment | BrandProduct): item is BrandProduct => 'chartKey' in item;
+const isDrawing = (item: Garment | BrandProduct): item is Garment => !isBrand(item);
+
 /**
- * Everything you've liked, newest first, filterable by tops, bottoms, jackets and dresses
- * (the web LikedTab): garments and brand products. A garment tile's size and verdict fill in as its
- * odds are worked out; a brand product says your size by the brand's chart and has its own Shop.
- * Every tile opens its item page.
+ * Everything you've saved, newest first. The brands' pieces are a wall of photos, as in Explore, with big
+ * words over it for the kinds in it; the drawings come after it, under Basics. Drawings alone are a list of
+ * tiles. A photo or a tile opens its item page.
  */
 export function Liked({
   askHeight,
@@ -88,42 +92,71 @@ export function Liked({
   onCheckLink,
   active = true,
 }: LikedProps) {
+  const insets = useSafeAreaInsets();
   const [picked, setFilter] = useState<Filter>('all');
   // Likes for pieces the app doesn't show (gone, a sample in a store build, a product no longer in the
   // generated file) are skipped; storage keeps them.
   const liked = useMemo(() => shownLikes<Garment | BrandProduct>(likedIds, [...garments, ...brandProducts]), [likedIds, garments, brandProducts]);
-  // A category with nothing in it at all gets no filter.
+  const hasWall = liked.some(isBrand);
+  // The wall's words are the kinds she saved; the list's, the kinds there are.
   const filters = useMemo(() => {
-    const inCatalogue = new Set([...categoriesIn(garments), ...liked.map(categoryOf)]);
-    return FILTERS.filter((f) => f.value === 'all' || inCatalogue.has(f.value));
-  }, [garments, liked]);
+    const kinds = new Set([...(hasWall ? [] : categoriesIn(garments)), ...liked.map(categoryOf)]);
+    return FILTERS.flatMap((f) => (f.value === 'all' ? { value: f.value, label: `All ${liked.length}` } : kinds.has(f.value) ? f : []));
+  }, [garments, liked, hasWall]);
   const filter = filters.some((f) => f.value === picked) ? picked : 'all';
+  // Back to All for good: saving another of that kind later doesn't bring its word back.
+  if (filter !== picked) setFilter(filter);
   const shown = useMemo(() => (filter === 'all' ? liked : liked.filter((g) => categoryOf(g) === filter)), [liked, filter]);
-  const shownGarments = useMemo(() => shown.filter((g): g is Garment => !('chartKey' in g)), [shown]);
-  const odds = useOddsQueue(model, preference, shownGarments, { active });
+  const pieces = useMemo(() => shown.filter(isBrand), [shown]);
+  const drawings = useMemo(() => shown.filter(isDrawing), [shown]);
+  const odds = useOddsQueue(model, preference, drawings, { active });
 
-  if (liked.length === 0) {
+  if (liked.length === 0) return <Empty onOpenDiscover={onOpenDiscover} onCheckLink={onCheckLink} />;
+
+  const tile = (g: Garment) => (
+    <DrawingTile
+      key={g.id}
+      ref={g === drawings[0] ? answer : undefined}
+      garment={g}
+      odds={odds.get(g.id)}
+      waiting={model !== null}
+      folders={folderCount(g.id)}
+      onOpen={() => onOpen(g)}
+      onUnlike={() => onUnlike(g.id)}
+      onFolders={() => onFolders(g)}
+    />
+  );
+
+  if (hasWall) {
     return (
-      <View style={styles.empty}>
-        <Text style={styles.emptyTitle} accessibilityRole="header">
-          Nothing liked yet
-        </Text>
-        <ThemedText tone="muted" style={styles.emptyText}>
-          {onOpenDiscover
-            ? 'Tap the heart in For you, or swipe right, to keep a garment here.'
-            : 'Paste a Uniqlo or Zara link, try it on, then save the outfit. You’ll find it under Outfits.'}
-        </ThemedText>
-        {/* A button hugs the left of what it's in: this box puts it under the words. */}
-        <View>
-          {onOpenDiscover ? <Button title="Browse For you" onPress={onOpenDiscover} /> : <Button title="Check a link" onPress={onCheckLink} />}
-        </View>
+      // Photos run on to the foot of the screen, under the tab bar: Saved stops above the home indicator.
+      <View testID="saved-wall" style={[styles.wall, { marginBottom: -insets.bottom }]}>
+        {/* Never a new wall (no `key`): another word is chosen at its top, and a piece taken out leaves her where she was. */}
+        <Wall
+          pieces={pieces}
+          shop={shop}
+          onOpen={(product) => onOpen(product)}
+          header={<Words label="Show" value={filter} options={filters} onChange={setFilter} />}
+          footer={
+            drawings.length > 0 ? (
+              <View style={styles.basics}>
+                <Text style={styles.basicsTitle} accessibilityRole="header">
+                  Basics
+                </Text>
+                {askHeight}
+                <View style={styles.tiles}>{drawings.map(tile)}</View>
+              </View>
+            ) : undefined
+          }
+          paddingBottom={Math.max(insets.bottom, TAB_BAR) + spacing.xl}
+        />
       </View>
     );
   }
 
   return (
     <FlatList
-      data={shown}
+      data={drawings}
       keyExtractor={(g) => g.id}
       numColumns={2}
       contentContainerStyle={styles.list}
@@ -133,14 +166,8 @@ export function Liked({
       automaticallyAdjustKeyboardInsets
       ListHeaderComponent={
         <View style={styles.header}>
-          {liked.some((g) => !('chartKey' in g)) && askHeight}
-          <Segmented
-            label="Show"
-            hideLabel
-            value={filter}
-            options={filters.map((f) => (f.value === 'all' ? { value: f.value, label: `All ${liked.length}` } : f))}
-            onChange={setFilter}
-          />
+          {askHeight}
+          <Segmented label="Show" hideLabel value={filter} options={filters} onChange={setFilter} />
         </View>
       }
       ListEmptyComponent={
@@ -148,103 +175,100 @@ export function Liked({
           {`No liked ${FILTER_WORD[filter]} yet.`}
         </ThemedText>
       }
-      renderItem={({ item }) => {
-        if ('chartKey' in item) return <BrandTile product={item} shop={shop} onOpen={() => onOpen(item)} onUnlike={onUnlike} />;
-        const g = item;
-        const o = odds.get(g.id);
-        const pick = o ? suggestedSize(o, g) : null;
-        const size = pick?.size ?? null;
-        const verdict = o && size ? verdictLine(o, size, g) : null;
-        return (
-          <Tile ref={g.id === shownGarments[0]?.id ? answer : undefined}>
-            <Pressable
-              testID={`garment-tile-${g.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${g.brand} ${g.name}`}
-              accessibilityValue={pick && verdict ? { text: `${sizeLine(pick.size, pick.recommended)}. ${verdict.headline}` } : undefined}
-              onPress={() => onOpen(g)}
-              style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-              <View style={tilePicture}>
-                <GarmentIcon garment={g} />
-              </View>
-              <Text style={tileText.brand}>{g.brand}</Text>
-              <Text style={tileText.name}>{g.name}</Text>
-              {pick && verdict ? (
-                <>
-                  <Text style={tileText.size}>{sizeLine(pick.size, pick.recommended)}</Text>
-                  <Text style={[tileText.verdict, { color: toneColor[verdict.tone] }]}>{verdict.headline}</Text>
-                </>
-              ) : (
-                model && (
-                  // Bars the height of the two lines, so nothing jumps when they arrive.
-                  <View testID="tile-skeleton" style={styles.skeleton}>
-                    <View style={[styles.bar, { width: '70%' }]} />
-                    <View style={[styles.bar, { width: '55%' }]} />
-                  </View>
-                )
-              )}
-              <GarmentBadge garment={g} />
-            </Pressable>
-            <TileActions>
-              <FoldersButton count={folderCount(g.id)} onPress={() => onFolders(g)} />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Unlike ${g.brand} ${g.name}`}
-                onPress={() => onUnlike(g.id)}
-                hitSlop={2}
-                style={({ pressed }) => [styles.heart, pressed && styles.pressed]}>
-                <Heart />
-              </Pressable>
-            </TileActions>
-          </Tile>
-        );
-      }}
+      renderItem={({ item }) => tile(item)}
     />
   );
 }
 
-/** A liked brand product (the website's BrandTile): its photo, your size by the brand's chart, and where to buy it. */
-function BrandTile({ product, shop, onOpen, onUnlike }: { product: BrandProduct; shop: ShopBody; onOpen: () => void; onUnlike: (id: string) => void }) {
-  const width = useTileWidth();
-  const brand = BODY_CHARTS[product.chartKey].name;
-  const answer = brandAnswer(product, shop);
+/** Nothing saved: where to find something. */
+function Empty({ onOpenDiscover, onCheckLink }: Pick<LikedProps, 'onOpenDiscover' | 'onCheckLink'>) {
   return (
-    <Tile>
+    <View style={styles.empty}>
+      <Text style={styles.emptyTitle} accessibilityRole="header">
+        {onOpenDiscover ? 'Nothing on your rail yet' : 'Nothing liked yet'}
+      </Text>
+      <ThemedText tone="muted" style={styles.emptyText}>
+        {onOpenDiscover
+          ? 'Pull a tag in For you and it lands here.'
+          : 'Paste a Uniqlo or Zara link, try it on, then save the outfit. You’ll find it under Outfits.'}
+      </ThemedText>
+      {/* A button hugs the left of what it's in: this box puts it under the words. */}
+      <View>
+        {onOpenDiscover ? <Button title="Find something" onPress={onOpenDiscover} /> : <Button title="Check a link" onPress={onCheckLink} />}
+      </View>
+    </View>
+  );
+}
+
+interface DrawingTileProps {
+  ref?: Ref<ViewInstance>;
+  garment: Garment;
+  /** Undefined until they're worked out. */
+  odds: GarmentOdds | undefined;
+  /** Whether its odds are on their way: there's a body to work them out for. */
+  waiting: boolean;
+  /** How many folders it's in. */
+  folders: number;
+  onOpen: () => void;
+  onUnlike: () => void;
+  onFolders: () => void;
+}
+
+/** A saved drawing (the web LikedTab's tile): its size and verdict fill in as its odds are worked out. */
+function DrawingTile({ ref, garment: g, odds, waiting, folders, onOpen, onUnlike, onFolders }: DrawingTileProps) {
+  const pick = odds ? suggestedSize(odds, g) : null;
+  const size = pick?.size ?? null;
+  const verdict = odds && size ? verdictLine(odds, size, g) : null;
+  return (
+    <Tile ref={ref}>
       <Pressable
-        testID={`garment-tile-${product.id}`}
+        testID={`garment-tile-${g.id}`}
         accessibilityRole="button"
-        accessibilityLabel={`${brand} ${product.title}`}
-        accessibilityValue={{ text: [answer.headline, ...answer.notes].join(' ') }}
+        accessibilityLabel={`${g.brand} ${g.name}`}
+        accessibilityValue={pick && verdict ? { text: `${sizeLine(pick.size, pick.recommended)}. ${verdict.headline}` } : undefined}
         onPress={onOpen}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-        {/* The tile's inner width (10 pt padding either side), 2:3. */}
-        <BrandPhoto product={product} style={[styles.photo, { width: width - 22, height: (width - 22) * 1.5 }]} width={400} />
-        <Text style={tileText.brand}>{brand}</Text>
-        <Text style={tileText.name}>{product.title}</Text>
-        {[answer.headline, ...answer.notes].map((line) => (
-          <Text key={line} style={tileText.size}>
-            {line}
-          </Text>
-        ))}
+        <View style={tilePicture}>
+          <GarmentIcon garment={g} />
+        </View>
+        <Text style={tileText.brand}>{g.brand}</Text>
+        <Text style={tileText.name}>{g.name}</Text>
+        {pick && verdict ? (
+          <>
+            <Text style={tileText.size}>{sizeLine(pick.size, pick.recommended)}</Text>
+            <Text style={[tileText.verdict, { color: toneColor[verdict.tone] }]}>{verdict.headline}</Text>
+          </>
+        ) : (
+          waiting && (
+            // Bars the height of the two lines, so nothing jumps when they arrive.
+            <View testID="tile-skeleton" style={styles.skeleton}>
+              <View style={[styles.bar, { width: '70%' }]} />
+              <View style={[styles.bar, { width: '55%' }]} />
+            </View>
+          )
+        )}
+        <GarmentBadge garment={g} />
       </Pressable>
       <TileActions>
-        <ShopButton product={product} variant="outline" buttonSize="sm" />
+        <FoldersButton count={folders} onPress={onFolders} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Unlike ${brand} ${product.title}`}
-          onPress={() => onUnlike(product.id)}
+          accessibilityLabel={`Unlike ${g.brand} ${g.name}`}
+          onPress={onUnlike}
           hitSlop={2}
           style={({ pressed }) => [styles.heart, pressed && styles.pressed]}>
           <Heart />
         </Pressable>
       </TileActions>
-      {earnsCommission(product) && <Text style={[tileText.brand, styles.commission]}>{COMMISSION_LINE}</Text>}
     </Tile>
   );
 }
 
 const styles = StyleSheet.create({
-  photo: { marginBottom: 6, borderRadius: radius.s },
+  wall: { flex: 1 },
+  basics: { gap: 20, paddingTop: spacing.xl, paddingHorizontal: spacing.md },
+  basicsTitle: { fontFamily: fonts.display, fontSize: 27, lineHeight: 32, color: colors.ink },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: TILE_GAP },
   list: { gap: TILE_GAP, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   header: { gap: 20 },
   row: { gap: TILE_GAP, alignItems: 'flex-start' },
@@ -253,7 +277,6 @@ const styles = StyleSheet.create({
   // Two 19 pt lines (size line + verdict), 4 above and below as the text has.
   skeleton: { gap: 7, paddingTop: 10, paddingBottom: 10, width: '100%' },
   bar: { height: 12, borderRadius: 6, backgroundColor: colors.line },
-  commission: { marginTop: 4 },
   heart: { width: 44, height: 44, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
   emptyTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
