@@ -41,11 +41,21 @@ export function wallBlocks<T>(items: readonly T[]): WallBlock<T>[] {
   });
 }
 
+/** How wide a photo in one of the two columns is, on a wall this wide (pt). */
+export function columnWidth(width: number): number {
+  return (width - WALL_GAP) / 2;
+}
+
+/** How tall a photo this wide is drawn (pt): whole points, so a block's height is the sum of its photos. */
+export function photoHeight(ratio: number, width: number): number {
+  return Math.round(width * ratio);
+}
+
 /** With the gap under it, at this width (pt). */
 export function blockHeight({ left, right, last }: WallBlock<unknown>, width: number): number {
-  const across = Math.round(width * BIG) + WALL_GAP;
+  const across = photoHeight(BIG, width) + WALL_GAP;
   const column = (side: readonly Placed<unknown>[]) =>
-    side.reduce((sum, p) => sum + Math.round(((width - WALL_GAP) / 2) * p.ratio) + WALL_GAP, 0);
+    side.reduce((sum, p) => sum + photoHeight(p.ratio, columnWidth(width)) + WALL_GAP, 0);
   // Rounding can leave one column a point longer, so the block is as tall as the longer one.
   return across + Math.max(column(left), column(right)) + (last === null ? 0 : across);
 }

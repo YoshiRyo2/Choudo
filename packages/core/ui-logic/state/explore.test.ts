@@ -18,6 +18,11 @@ test.each(['Pinstripe Side Lace Up Corset', 'Halterneck Lace-Up Bubble Hem Corse
 test.each(['Annette Oversized Hoodie', 'Offstage Sweatpants Shadow', 'Harlee Mini Sweat Shorts', 'Supernatural Sweater Cardigan - Navy'])('cozy: %s', (t) => expect(finds('cozy', t)).toBe(true));
 test.each(['Kolumbia Low Rise Jort Cream', 'Bev Stretchy Denim Micro Skirt', 'Totti Jean Washed Lemon'])('denim: %s', (t) => expect(finds('denim', t)).toBe(true));
 test('a bikini printed like denim isn’t', () => expect(finds('denim', 'Denim Printed Triangle Bikini Top')).toBe(false));
+test.each(['Satin Leggings', 'Satin Bikinis', 'Satin Bras', 'Satin Bralettes', 'Satin Bikes', 'Satin Bikers'])('activewear in the plural is neither going out nor lace and satin: %s', (t) => {
+  expect(finds('out', t)).toBe(false);
+  expect(finds('lace', t)).toBe(false);
+});
+test('denim leggings aren’t denim', () => expect(finds('denim', 'Denim Leggings')).toBe(false));
 test('under $50: in dollars, and under, not at', () => {
   expect(finds('under50', 'a', { price: { amount: 49.99, currency: 'USD' } })).toBe(true);
   expect(finds('under50', 'a', { price: { amount: 50, currency: 'USD' } })).toBe(false);

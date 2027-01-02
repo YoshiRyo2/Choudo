@@ -27,7 +27,7 @@ export const EXPLORE_WORDS: readonly { value: ExploreWord; label: string }[] = [
 export const WORD_MIN = 6;
 
 // Checked on the names in the real catalogue.
-const ACTIVE = /\b(bra|bralette|bikini|legging|tennis|airlift|airbrush|active|bike|biker)\b/i;
+const ACTIVE = /\b(bras?|bralettes?|bikinis?|leggings?|tennis|airlift|airbrush|active|bikes?|bikers?)\b/i;
 const DAYWEAR = /\b(trench|jacket|coat|blazer|short|shorts|pants?|sweat\w*|swim|lounge|pajama|tank|long sleeve|button[- ]down)\b/i;
 const OUT = /\b(sequins?|corset|bustier|satin|embellished|backless|strapless|sheer|bodycon|rhinestones?|metallic)\b/i;
 /** Not "lace up": those are laces. */
