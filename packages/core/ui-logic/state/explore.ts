@@ -32,7 +32,7 @@ const DAYWEAR = /\b(trench|jacket|coat|blazer|short|shorts|pants?|sweat\w*|swim|
 const OUT = /\b(sequins?|corset|bustier|satin|embellished|backless|strapless|sheer|bodycon|rhinestones?|metallic)\b/i;
 /** Not "lace up": those are laces. */
 const LACE = /\b(lace|lacey|satin|silk|silky)\b(?![- ]ups?\b)/i;
-const COZY = /\b(sweaters?|hoodies?|sweatpants?|sweatshirts?|sweat shorts|cardigans?|joggers?|lounge|fleece|cashmere)\b/i;
+const COZY = /\b(sweaters?|hoodies?|sweatpants?|sweatshirts?|sweatsuits?|sweat[- ]?shorts?|cardigans?|joggers?|lounge|fleece|cashmere)\b/i;
 const DENIM = /\b(jeans?|jorts?|denim)\b/i;
 
 export function hasWord(product: BrandProduct, word: ExploreWord): boolean {

@@ -15,7 +15,7 @@ test.each(['Metallic Break Line Trench - Silver Metallic', 'Embellished Bralette
 test('Alo’s pieces are never going out', () => expect(finds('out', 'Satin Corset', { chartKey: 'alo' })).toBe(false));
 test.each(['Modal Lace-Trim Midaxi Dress In Butter', 'Laely Lacey Satin Effect Strapless Top', 'Just A Girl Satin Top Black'])('lace and satin: %s', (t) => expect(finds('lace', t)).toBe(true));
 test.each(['Pinstripe Side Lace Up Corset', 'Halterneck Lace-Up Bubble Hem Corset Micro Mini Dress In Butter Yellow', 'Side Lace-Ups Top'])('laces aren’t lace: %s', (t) => expect(finds('lace', t)).toBe(false));
-test.each(['Annette Oversized Hoodie', 'Offstage Sweatpants Shadow', 'Harlee Mini Sweat Shorts', 'Supernatural Sweater Cardigan - Navy'])('cozy: %s', (t) => expect(finds('cozy', t)).toBe(true));
+test.each(['Annette Oversized Hoodie', 'Offstage Sweatpants Shadow', 'Harlee Mini Sweat Shorts', 'Supernatural Sweater Cardigan - Navy', 'Accolade Sweat Short', 'Harlee Sweat-Shorts', 'Harlee Sweatshorts', 'Offstage Sweatsuit'])('cozy: %s', (t) => expect(finds('cozy', t)).toBe(true));
 test.each(['Kolumbia Low Rise Jort Cream', 'Bev Stretchy Denim Micro Skirt', 'Totti Jean Washed Lemon'])('denim: %s', (t) => expect(finds('denim', t)).toBe(true));
 test('a bikini printed like denim isn’t', () => expect(finds('denim', 'Denim Printed Triangle Bikini Top')).toBe(false));
 test.each(['Satin Leggings', 'Satin Bikinis', 'Satin Bras', 'Satin Bralettes', 'Satin Bikes', 'Satin Bikers'])('activewear in the plural is neither going out nor lace and satin: %s', (t) => {
