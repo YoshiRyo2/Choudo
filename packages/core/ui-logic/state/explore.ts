@@ -31,7 +31,7 @@ const ACTIVE = /\b(bras?|bralettes?|bikinis?|leggings?|tennis|airlift|airbrush|a
 const DAYWEAR = /\b(trench|jacket|coat|blazer|short|shorts|pants?|sweat\w*|swim|lounge|pajama|tank|long sleeve|button[- ]down)\b/i;
 const OUT = /\b(sequins?|corset|bustier|satin|embellished|backless|strapless|sheer|bodycon|rhinestones?|metallic)\b/i;
 /** Not "lace up": those are laces. */
-const LACE = /\b(lace|lacey|satin|silk|silky)\b(?![- ]up\b)/i;
+const LACE = /\b(lace|lacey|satin|silk|silky)\b(?![- ]ups?\b)/i;
 const COZY = /\b(sweaters?|hoodies?|sweatpants?|sweatshirts?|sweat shorts|cardigans?|joggers?|lounge|fleece|cashmere)\b/i;
 const DENIM = /\b(jeans?|jorts?|denim)\b/i;
 

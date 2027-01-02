@@ -153,6 +153,18 @@ describe('a fresh feed from the top', () => {
     expect(order().slice(0, 3).map(brandOf)).toEqual(['alo', 'alo', 'alo']);
   });
 
+  test('after another shop, when she left from Explore', async () => {
+    const shops = await renderHook(() => useMyShops());
+    await open();
+    await press('Explore');
+    await go('/your-size');
+    await act(async () => shops.result.current[1](['alo']));
+    await go('/discover');
+    expect(screen.queryByTestId('feed')).toBeNull();
+    await press('For you');
+    expect(order().slice(0, 3).map(brandOf)).toEqual(['alo', 'alo', 'alo']);
+  });
+
   test('after one is unsaved in Saved', async () => {
     const closet = await renderHook(() => useCloset());
     const saved = products.find((p) => p.chartKey === 'edikted' && p.sizesInStock.includes(brandAnswer(p, bustMShop).size))!;
