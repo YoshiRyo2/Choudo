@@ -1,8 +1,10 @@
 import Storage from 'expo-sqlite/kv-store';
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
 import { preferenceSpec } from '@choudo/core/domain/fit';
 import { findGarment } from '@choudo/core/domain/garments';
-import { bodyModel, type BodyRecord } from '@choudo/core/domain/sizes';
+import type { BrandProduct } from '@choudo/core/domain/links';
+import { bodyModel, shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
+import { brandAnswer } from '@choudo/core/ui-logic/brandText';
 import { defaultSize } from '@choudo/core/ui-logic/state/outfit';
 import { EMPTY_OUTFIT, STORAGE_KEYS, type Folder, type SavedOutfit } from '@choudo/core/ui-logic/state/stored';
 
@@ -15,6 +17,7 @@ import FolderRoute from '@/app/folder/[id]';
 import SaveOutfitRoute from '@/app/save-outfit';
 import ShareOutfitRoute from '@/app/share-outfit';
 import { forgetThisLaunch } from '@/hooks/use-persistent-state';
+import { useRecord } from '@/hooks/use-record';
 
 import { done, field, forgetField, type } from './typing';
 
@@ -50,6 +53,12 @@ async function open(initialUrl: string) {
     { initialUrl },
   );
 }
+/** For you, once she has gone from women's clothes to men's: only drawings, and no height for them. */
+async function openMens() {
+  const stored = await renderHook(() => useRecord());
+  await open('/discover');
+  await act(() => stored.result.current[1]({ bodyType: 'mens' }));
+}
 async function answer() {
   await type(HEIGHT, '165');
   await done();
@@ -66,11 +75,25 @@ beforeEach(() => {
   store(STORAGE_KEYS.swipes, [{ garmentId: tee.id, sizeShown: 'M', liked: true, at }]);
 });
 
-test('Explore draws, says what the sizes rest on, and asks once', async () => {
-  await open('/discover');
-  await press('Explore');
-  expect(button('Sized from Edikted')).toBeTruthy();
+test('the drawings (men’s) say what the sizes rest on and ask once; Explore’s wall asks nothing', async () => {
+  await openMens();
+  expect(button('Add your size')).toBeTruthy();
   expect(questions()).toHaveLength(1);
+  await press(/^Show: /);
+  expect(screen.getByTestId('wall')).toBeTruthy();
+  expect(questions()).toHaveLength(0);
+});
+
+test('a height typed over the drawings, then All at once: it’s kept, and the feed beside the wall goes by it', async () => {
+  await openMens();
+  await type(HEIGHT, '165');
+  await type('Weight, kilograms', '58');
+  await press(/^Show: /);
+  expect(record()).toMatchObject({ heightCm: 165, weightKg: 58 });
+  await press('For you');
+  const pieces = (screen.getByTestId('feed').props.data as (BrandProduct | 'end')[]).filter((piece) => piece !== 'end');
+  expect(pieces.length).toBeGreaterThan(0);
+  expect(pieces.filter((piece) => !piece.sizesInStock.includes(brandAnswer(piece, shopBody(record())).size))).toEqual([]);
 });
 
 test('Saved: Liked asks over the garments; the answer goes in her record with what was there', async () => {

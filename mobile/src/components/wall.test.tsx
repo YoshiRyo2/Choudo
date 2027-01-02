@@ -174,6 +174,31 @@ describe('a long wall', () => {
     expect(screen.getByText('The end')).toBeTruthy();
   });
 
+  test('other pieces, far down the wall: theirs are the photos drawn', async () => {
+    const others = Array.from({ length: 44 }, (_, i) => fakeProduct(i + 101));
+    const view = await show();
+    const far = contentHeight(PIECES) - HEIGHT;
+    await scrollTo(far);
+    await view.rerender(element({ pieces: others }));
+    await settle();
+    expect(isOn(30)).toBe(false);
+    expect(isOn(101)).toBe(false);
+    // The new piece in the same place.
+    const index = wallBlocks(others).findIndex((_, i, blocks) => blocks.slice(0, i + 1).reduce((sum, b) => sum + blockHeight(b, WIDTH), 0) > far);
+    const there = wallBlocks(others)[index]!.big;
+    expect(screen.getByRole('button', { name: `Edikted ${there.title}` })).toBeTruthy();
+  });
+
+  test('fewer pieces, far down the wall: the phone moves up to them, and they’re drawn', async () => {
+    const view = await show();
+    await scrollTo(contentHeight(PIECES) - HEIGHT);
+    const few = [fakeProduct(101), fakeProduct(102)];
+    await view.rerender(element({ pieces: few }));
+    await scrollTo(0, contentHeight(few));
+    expect(isOn(30)).toBe(false);
+    expect([isOn(101), isOn(102)]).toEqual([true, true]);
+  });
+
   test('toTop goes back to the first photo', async () => {
     const go = jest.spyOn(ScrollView.prototype, 'scrollTo');
     const ref = createRef<{ toTop(): void }>();
