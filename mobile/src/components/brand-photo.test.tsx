@@ -31,6 +31,14 @@ test('index picks another photo; a photo that fails gives way to the next', asyn
   expect(uri()).toBe('https://cdn.shopify.com/b.jpg?v=2&width=800');
 });
 
+test('kept on disk only, unless told otherwise', async () => {
+  const policy = () => screen.getByLabelText('Edikted Lace Top 1').props.cachePolicy;
+  await render(<BrandPhoto product={product} />);
+  expect(policy()).toBeUndefined();
+  await render(<BrandPhoto product={product} cachePolicy="memory-disk" />);
+  expect(policy()).toBe('memory-disk');
+});
+
 test('no photo left: nothing but the placeholder fill', async () => {
   await render(<BrandPhoto product={fakeProduct(2, { photos: [] })} style={{ height: 200 }} />);
   expect(screen.queryByLabelText('Edikted Lace Top 2')).toBeNull();

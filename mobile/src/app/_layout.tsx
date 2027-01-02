@@ -1,8 +1,10 @@
 import { useFonts } from 'expo-font';
+import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { MascotHeadContext } from '@/components/mannequin/head-context';
@@ -16,6 +18,9 @@ import { FONT_FILES } from '@/theme/font-files';
 // Before anything reads storage: move data saved under older keys to the current ones.
 runMigrations();
 SplashScreen.preventAutoHideAsync();
+// Explore's wall keeps its photos decoded (1.5 MB for a small one, 5 MB for a wide one), and the phone sets no limit of its
+// own: this is about the three screens of wall that are drawn at a time. Android sizes its own, and has no such setting.
+if (Platform.OS === 'ios') Image.configureCache({ maxMemoryCost: 64 * 1024 * 1024 });
 
 /** The iPhone's own bar with only the way back in it: the page's headline is its title. */
 const OVER_YOUR_SIZE = {

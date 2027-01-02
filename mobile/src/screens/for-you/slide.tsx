@@ -27,6 +27,8 @@ export interface SlideProps {
   active: boolean;
   /** On show or next to it: its photos load. */
   near: boolean;
+  /** Its photo is growing in from the wall, over it. */
+  arriving: boolean;
   saved: boolean;
   /** "Pull the tag to save", until she has. */
   hint: boolean;
@@ -48,7 +50,7 @@ const MIN_PHOTO = 160;
 const HINT_ROOM = 60;
 
 /** One piece, full screen: its photos with the tag on them, then its words and buttons above the tab bar. */
-export function Slide({ product, plate, height, shown, active, near, saved, hint, onSave, onHeart, onAsk, onShopPage, onPhotoHeight, onShown }: SlideProps) {
+export function Slide({ product, plate, height, shown, active, near, arriving, saved, hint, onSave, onHeart, onAsk, onShopPage, onPhotoHeight, onShown }: SlideProps) {
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const tag = useRef<PullTagHandle>(null);
@@ -72,6 +74,7 @@ export function Slide({ product, plate, height, shown, active, near, saved, hint
           product={product}
           active={active}
           near={near}
+          arriving={arriving}
           onPhoto={setPhoto}
           onShown={onShown}
           onDoubleTap={() => onSave(tag.current!.place(), 'tap')}

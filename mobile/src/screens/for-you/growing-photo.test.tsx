@@ -91,10 +91,10 @@ test('but never longer than a second more', async () => {
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 
-test('the tile’s own photo: the same address, already in the cache, and the same crop; the next one if it fails', async () => {
+test('the tile’s own photo: the same address, kept in memory, and the same crop; the next one if it fails', async () => {
   const image = () => screen.getByLabelText('Edikted Lace Top 1', { includeHiddenElements: true }).props;
   await render(element());
-  expect(image()).toMatchObject({ source: [{ uri: 'https://cdn.shopify.com/a.jpg?width=500' }], contentFit: 'cover', contentPosition: { top: '12%', left: '50%' } });
+  expect(image()).toMatchObject({ source: [{ uri: 'https://cdn.shopify.com/a.jpg?width=500' }], contentFit: 'cover', contentPosition: { top: '12%', left: '50%' }, cachePolicy: 'memory-disk' });
   await act(() => fireEvent(screen.getByLabelText('Edikted Lace Top 1', { includeHiddenElements: true }), 'error', { nativeEvent: { error: 'nope' } }));
   expect(image().source).toEqual([{ uri: 'https://cdn.shopify.com/b.jpg?width=500' }]);
   await cleanup();

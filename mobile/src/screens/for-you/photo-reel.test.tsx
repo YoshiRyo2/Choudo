@@ -384,6 +384,52 @@ describe('says when its photo is on screen', () => {
   });
 });
 
+describe('a photo growing into it from the wall', () => {
+  const arrive = async () => {
+    calls.onShown.mockClear();
+    const onShown = jest.fn();
+    await screen.rerender(element({ active: false, arriving: true, onShown }));
+    expect(onShown).toHaveBeenCalled();
+  };
+
+  test('puts it back on its first photo, which then has its full time', async () => {
+    await show();
+    await drag(-60);
+    expect(shown()).toBe(2);
+    await screen.rerender(element({ active: false }));
+    await arrive();
+    expect(shown()).toBe(1);
+    await screen.rerender(element());
+    await wait(2099);
+    expect(shown()).toBe(1);
+    await wait(1);
+    expect(shown()).toBe(2);
+  });
+
+  test('at its own size, though she paused it part-grown', async () => {
+    await show();
+    await wait(1000);
+    await tap();
+    await wait(300);
+    await screen.rerender(element({ active: false }));
+    expect(drawn(0).transform[0]!.scale).toBeGreaterThan(1);
+    await arrive();
+    await wait(50);
+    expect(shown()).toBe(1);
+    expect(drawn(0).transform[0]!.scale).toBe(1);
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  });
+
+  test('the first that loaded, when photo 1 didn’t', async () => {
+    await show({}, [1, 2]);
+    await fail(0);
+    await drag(-60);
+    expect(shown()).toBe(3);
+    await arrive();
+    expect(shown()).toBe(2);
+  });
+});
+
 test('asks for its photos, 900 px wide, only when it’s near the one on show', async () => {
   await render(element({ near: false, active: false }));
   expect(screen.queryByTestId('reel-photo-0')).toBeNull();

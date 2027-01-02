@@ -5,7 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { BrandProduct } from '@choudo/core/domain/links';
 
 import { BrandPhoto } from '@/components/brand-photo';
-import { TILE_CROP, tilePhotoWidth, type Rect } from '@/components/wall';
+import { TILE_CACHE, TILE_CROP, tilePhotoWidth, type Rect } from '@/components/wall';
 
 export const GROW_MS = 320;
 /** The longest it waits over the feed for the feed's own photo. */
@@ -64,8 +64,14 @@ export function GrowingPhoto({ product, from, to, shown, onDone }: GrowingPhotoP
   return (
     <View testID="growing" style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View testID="growing-photo" style={[styles.photo, frame]}>
-        {/* As the tile asks for it, so it's there already. */}
-        <BrandPhoto product={product} width={tilePhotoWidth(from, window.width)} contentPosition={TILE_CROP} style={StyleSheet.absoluteFill} />
+        {/* As the tile asks for it: from memory, as reading it from disk again would show an empty box first. */}
+        <BrandPhoto
+          product={product}
+          width={tilePhotoWidth(from, window.width)}
+          contentPosition={TILE_CROP}
+          cachePolicy={TILE_CACHE}
+          style={StyleSheet.absoluteFill}
+        />
       </Animated.View>
     </View>
   );

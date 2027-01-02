@@ -559,6 +559,21 @@ describe('show', () => {
       expect(onShow()).toMatch(/^Lace Top 2/);
     });
 
+    test('a piece she left on its second photo is back on its first', async () => {
+      await show();
+      await goTo(1);
+      await layOut('edikted:2');
+      await load('edikted:2');
+      await fireEvent(screen.getByRole('adjustable'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+      expect(photoOn()).toBe('photo 2 of 3');
+      await goTo(0);
+      await pick(PIECES[1]!);
+      expect(photoOn()).toBe('photo 1 of 3');
+      await wait(360);
+      expect(growing()).toHaveLength(0);
+      expect(photoOn()).toBe('photo 1 of 3');
+    });
+
     test('two quick taps: the second piece, with one photo growing', async () => {
       const other: Rect = { x: 0, y: 500, width: 390, height: 437 };
       await show();
@@ -593,7 +608,7 @@ describe('show', () => {
       expect(growing()).toHaveLength(1);
     });
 
-    test('nothing grows for the piece on show, without a place to grow from, or under Reduce Motion', async () => {
+    test('nothing grows for the piece on show, or without a place to grow from', async () => {
       await show();
       await pick(PIECES[0]!);
       expect(growing()).toHaveLength(0);
@@ -603,12 +618,17 @@ describe('show', () => {
       expect(tagOut()).toBeGreaterThan(0.5);
     });
 
-    test('under Reduce Motion nothing grows', async () => {
+    test('under Reduce Motion nothing grows, and the slide is ready at once', async () => {
       mockReduced = true;
-      await show();
+      // The only slide, so its tag is the only one.
+      await show({ pieces: [] });
       await pick();
       expect(growing()).toHaveLength(0);
       expect(onShow()).toMatch(/^Lace Top 7/);
+      // Only the slide on show lets her pull its tag.
+      expect((getByGestureTestId('tag-pan') as unknown as { config: { enabled: boolean } }).config.enabled).toBe(true);
+      await pullOff();
+      expect(saves()).toEqual([[NEW.id, 'M']]);
     });
 
     test('leaving For you ends it; back, the piece is on show and plays', async () => {
@@ -624,6 +644,16 @@ describe('show', () => {
       expect(onShow()).toMatch(/^Lace Top 7/);
       await wait(2200);
       expect(photoOn()).toBe('photo 2 of 3');
+    });
+
+    test('it’s gone as soon as she starts to drag the feed', async () => {
+      await show();
+      await pick();
+      await layOut();
+      await wait(100);
+      await fireEvent(screen.getByTestId('feed'), 'scrollBeginDrag', { nativeEvent: { contentOffset: { x: 0, y: height } } });
+      expect(growing()).toHaveLength(0);
+      expect(onShow()).toMatch(/^Lace Top 7/);
     });
 
     test('so does a swipe to another slide', async () => {

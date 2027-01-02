@@ -170,6 +170,7 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
               shown={at === index}
               active={active && !atShop && at === index && !growing}
               near={Math.abs(at - index) <= 1}
+              arriving={growing?.product.id === item.id}
               saved={closet.liked.includes(item.id)}
               hint={!hasPulled && index < HINTS}
               onSave={(from, by) => {
@@ -194,6 +195,8 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
         contentInsetAdjustmentBehavior="never"
         scrollsToTop={false}
         scrollEventThrottle={16}
+        // The growing photo wouldn't move with the list.
+        onScrollBeginDrag={() => setGrowing(null)}
         onScroll={({ nativeEvent }) => moveTo(Math.max(0, Math.min(items.length, Math.round(nativeEvent.contentOffset.y / height))))}
       />
       {growing && (

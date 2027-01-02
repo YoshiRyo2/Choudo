@@ -128,6 +128,11 @@ describe('a tile', () => {
     expect(photoOf(1).props.contentPosition).toEqual({ top: '12%', left: '50%' });
   });
 
+  test('its photo is kept in memory, for the one that grows from it', async () => {
+    await show({ pieces: upTo(3) });
+    for (const n of [1, 2, 3]) expect(photoOf(n).props.cachePolicy).toBe('memory-disk');
+  });
+
   test('large text: the label wraps, and never past the shortest tile', async () => {
     setWindow(320, 3);
     await show({ pieces: [fakeProduct(1, { sizesInStock: ['S'] })] });

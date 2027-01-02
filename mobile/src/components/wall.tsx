@@ -40,6 +40,8 @@ export interface WallProps {
 
 /** The part of a brand's photo a tile keeps: near the top, where faces and necklines are. */
 export const TILE_CROP = { top: '12%', left: '50%' } as const;
+/** Kept decoded, so the photo that grows from a tile is there from its first frame. */
+export const TILE_CACHE = 'memory-disk';
 /** How wide a photo (px) a tile asks Shopify for, by its own width and the window's. */
 export const tilePhotoWidth = (tile: Pick<Rect, 'width'>, windowWidth: number): number => (tile.width > windowWidth / 2 ? 900 : 500);
 
@@ -189,7 +191,7 @@ const Tile = memo(function Tile({ product, width, height, photoWidth, shop, save
       }
       style={[styles.tile, { width, height }]}>
       <Animated.View style={[StyleSheet.absoluteFill, grow]}>
-        <BrandPhoto product={product} width={photoWidth} contentPosition={TILE_CROP} style={StyleSheet.absoluteFill} />
+        <BrandPhoto product={product} width={photoWidth} contentPosition={TILE_CROP} cachePolicy={TILE_CACHE} style={StyleSheet.absoluteFill} />
       </Animated.View>
       {(canBuy || need) && <HungTag size={canBuy ? size : null} />}
       {soldOutSizes(product).includes(size) && (
