@@ -37,11 +37,15 @@ export interface FeedProps {
   /** What we don't know yet: her size for this kind, asked about at this piece's shop. */
   onAskSize: (product: BrandProduct) => void;
   onExplore: () => void;
+  onOpenCheck: () => void;
   onOpenSaved: () => void;
 }
 
 export interface FeedHandle {
-  /** Put a piece straight after the one on show, and go to it. Its photo grows there from `from`, where she tapped it. */
+  /**
+   * Put a piece straight after the one on show, and go to it. `from` is for a photo she tapped: where it is, so it grows
+   * there (null when that can't be told), and VoiceOver goes to the piece too.
+   */
   show(product: BrandProduct, from?: Rect | null): void;
 }
 
@@ -69,7 +73,7 @@ interface Growing {
 }
 
 /** For you, one piece at a time, a screen each. Scrolled past is seen, nothing more; the tag, a double tap or the heart saves. */
-export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, onWhy, onAskSize, onExplore, onOpenSaved }: FeedProps) {
+export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, onWhy, onAskSize, onExplore, onOpenCheck, onOpenSaved }: FeedProps) {
   const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const list = useRef<FlatList<BrandProduct | 'end'>>(null);
@@ -81,6 +85,8 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
   const [atShop, setAtShop] = useState(false);
   const [growing, setGrowing] = useState<Growing | null>(null);
   if (growing && !active) setGrowing(null);
+  /** The piece VoiceOver goes to, once its slide is drawn. */
+  const [toRead, setToRead] = useState<string | null>(null);
 
   const seen = useRef(new Set<string>());
   function leave(piece: BrandProduct | undefined) {
@@ -93,6 +99,7 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
     leave(items[at]);
     setAt(index);
     setGrowing(null);
+    setToRead(null);
   }
   const wasActive = useRef(active);
   useEffect(() => {
@@ -109,7 +116,8 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
   const now = useRef({ items, at });
   now.current = { items, at };
   useImperativeHandle(ref, () => ({
-    show(product, from = null) {
+    show(product, from) {
+      setToRead(from === undefined ? null : product.id);
       const current = now.current.items[now.current.at];
       if (current?.id === product.id) return;
       const others = now.current.items.filter((p) => p.id !== product.id);
@@ -160,7 +168,7 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
         data={[...items, 'end' as const]}
         keyExtractor={(item) => (item === 'end' ? item : item.id)}
         renderItem={({ item, index }) => {
-          if (item === 'end') return <End height={height} shown={at === index} empty={items.length === 0} savedCount={savedCount} onExplore={onExplore} onOpenSaved={onOpenSaved} />;
+          if (item === 'end') return <End height={height} shown={at === index} empty={items.length === 0} savedCount={savedCount} onExplore={onExplore} onOpenCheck={onOpenCheck} onOpenSaved={onOpenSaved} />;
           const plate = plateText(item, shop);
           return (
             <Slide
@@ -171,6 +179,8 @@ export function Feed({ ref, pieces, shop, closet, savedCount, active, onSeen, on
               active={active && !atShop && at === index && !growing}
               near={Math.abs(at - index) <= 1}
               arriving={growing?.product.id === item.id}
+              read={at === index && toRead === item.id}
+              onRead={() => setToRead(null)}
               saved={closet.liked.includes(item.id)}
               hint={!hasPulled && index < HINTS}
               onSave={(from, by) => {
@@ -221,13 +231,16 @@ interface EndProps {
   empty: boolean;
   savedCount: number;
   onExplore: () => void;
+  onOpenCheck: () => void;
   onOpenSaved: () => void;
 }
 
-/** After the last piece, or in place of the first: never a dead end. */
-function End({ height, shown, empty, savedCount, onExplore, onOpenSaved }: EndProps) {
+/** After the last piece, or in place of the first: never a dead end. With no pieces Explore has none either, so it's Check a link. */
+function End({ height, shown, empty, savedCount, onExplore, onOpenCheck, onOpenSaved }: EndProps) {
   const insets = useSafeAreaInsets();
-  const hasSaved = !empty && savedCount > 0;
+  const hasSaved = savedCount > 0;
+  // With none left and some saved, she may have saved them all.
+  const nothing = empty && !hasSaved;
   return (
     // Scrolls only when large text makes it taller than the window.
     <ScrollView
@@ -242,16 +255,16 @@ function End({ height, shown, empty, savedCount, onExplore, onOpenSaved }: EndPr
       accessibilityElementsHidden={!shown}
       importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
       <Text style={styles.endTitle} accessibilityRole="header">
-        {empty ? 'Nothing here comes in your size yet.' : 'You’ve seen everything in your size.'}
+        {nothing ? 'Nothing here comes in your size yet.' : 'You’ve seen everything in your size.'}
       </Text>
-      {!empty && (
+      {!nothing && (
         <ThemedText tone="muted" style={styles.endText}>
           New pieces show up here as shops add them.
         </ThemedText>
       )}
       <View style={styles.ways}>
         {hasSaved && <Button title={`See your ${savedCount} saved`} onPress={onOpenSaved} stretch />}
-        <Button title="Open Explore" variant={hasSaved ? 'outline' : 'primary'} onPress={onExplore} stretch />
+        <Button title={empty ? 'Check a link' : 'Open Explore'} variant={hasSaved ? 'outline' : 'primary'} onPress={empty ? onOpenCheck : onExplore} stretch />
       </View>
     </ScrollView>
   );

@@ -15,6 +15,13 @@ import { resetWindow } from '@/tests/window';
 
 import { ExploreWall, type ExploreWallProps } from './explore-wall';
 
+/** Every time the wall's pieces are worked out. */
+const mockBuild = jest.fn();
+jest.mock('@choudo/core/ui-logic/state/explore', () => {
+  const actual = jest.requireActual('@choudo/core/ui-logic/state/explore');
+  return { ...actual, wallPieces: (...args: unknown[]) => (mockBuild(), actual.wallPieces(...args)) };
+});
+
 const WIDTH = 390;
 const HEIGHT = 844;
 const BODY = bustBody(87);
@@ -38,10 +45,12 @@ function Shown(more: Partial<ExploreWallProps>) {
       shop={SHOP}
       record={BODY}
       closet={closet}
+      savedCount={closet.liked.length}
       exploreKey={0}
       catalogue="matching"
       onCatalogueChange={jest.fn()}
       onOpenPiece={jest.fn()}
+      onOpenCheck={jest.fn()}
       top={101}
       active
       {...more}
@@ -121,15 +130,29 @@ describe('the end', () => {
   test('is said under Everything only', async () => {
     await show({ products: [...tops(6), ...dresses(6)] });
     expect(screen.getByText('That’s everything in your size.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Check a link' })).toBeNull();
     await press('Dresses');
     expect(screen.queryByText('That’s everything in your size.')).toBeNull();
   });
 
-  test('with nothing in her size it says so, and Everything is the only word', async () => {
-    await show({ products: tops(8, { sizesInStock: ['XL'] }) });
+  test('with nothing in her size it says so, Everything is the only word, and Check a link the way on', async () => {
+    const onOpenCheck = jest.fn();
+    await show({ products: tops(8, { sizesInStock: ['XL'] }), onOpenCheck });
     expect(screen.getByText('Nothing here comes in your size yet.')).toBeTruthy();
     expect(screen.queryByText('That’s everything in your size.')).toBeNull();
     expect(words()).toHaveLength(1);
+    await press('Check a link');
+    expect(onOpenCheck).toHaveBeenCalledTimes(1);
+  });
+
+  test('with everything in her size saved it says that, with the same way on', async () => {
+    const onOpenCheck = jest.fn();
+    Storage.setItemSync(STORAGE_KEYS.swipes, JSON.stringify(tops(3).map(({ id }) => ({ garmentId: id, sizeShown: 'M', liked: true, at: '2026-11-01T00:00:00.000Z' }))));
+    await show({ products: tops(3), onOpenCheck });
+    expect(screen.getByText('That’s everything in your size.')).toBeTruthy();
+    expect(screen.queryByText('Nothing here comes in your size yet.')).toBeNull();
+    await press('Check a link');
+    expect(onOpenCheck).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -155,6 +178,35 @@ describe('when it’s built', () => {
     expect(sizes()).toHaveLength(1);
     expect(sizes()[0]).toMatch(/^L, for you/);
     expect(screen.getByRole('button', { name: 'Tops' })).toBeSelected();
+  });
+
+  test('while she’s elsewhere a new size builds nothing and keeps her place; on show again, it’s fresh', async () => {
+    const view = await show();
+    await scrollTo(5000);
+    const before = tiles().map((t) => t.props.accessibilityLabel);
+    mockBuild.mockClear();
+    const bigger = { record: BIGGER, shop: shopBody(BIGGER) };
+    await view.rerender(element({ active: false }));
+    await view.rerender(element({ ...bigger, active: false }));
+    await settle();
+    expect(mockBuild).not.toHaveBeenCalled();
+    expect(tiles().map((t) => t.props.accessibilityLabel)).toEqual(before);
+    await view.rerender(element(bigger));
+    expect(mockBuild).toHaveBeenCalledTimes(1);
+    expect(isOn('Knit Top 1')).toBe(true);
+    expect(sizes()).toHaveLength(1);
+    expect(sizes()[0]).toMatch(/^L, for you/);
+  });
+
+  test('back with nothing changed: as she left it', async () => {
+    const view = await show();
+    await scrollTo(5000);
+    const before = tiles().map((t) => t.props.accessibilityLabel);
+    mockBuild.mockClear();
+    await view.rerender(element({ active: false }));
+    await view.rerender(element());
+    expect(mockBuild).not.toHaveBeenCalled();
+    expect(tiles().map((t) => t.props.accessibilityLabel)).toEqual(before);
   });
 
   test('a new key: fresh, from the top, with what she unsaved', async () => {

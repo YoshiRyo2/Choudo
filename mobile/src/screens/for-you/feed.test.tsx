@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { createRef } from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 import { GestureHandlerRootView, State, type LegacyPanGesture as PanGesture } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as Reanimated from 'react-native-reanimated';
@@ -64,7 +64,7 @@ const PIECES = [three(1), three(2), three(3)];
 const topsOnly = shopBody({ bodyType: 'womens', overrides: { chestCm: 87 } });
 const PANTS = three(9, { kind: 'bottoms', handle: 'lace-pants', title: 'Lace Pants' });
 
-const props = { onSeen: jest.fn(), onWhy: jest.fn(), onAskSize: jest.fn(), onExplore: jest.fn(), onOpenSaved: jest.fn() };
+const props = { onSeen: jest.fn(), onWhy: jest.fn(), onAskSize: jest.fn(), onExplore: jest.fn(), onOpenCheck: jest.fn(), onOpenSaved: jest.fn() };
 const handle = createRef<FeedHandle>();
 /** What's saved, read back from the phone. */
 const swipes = () => JSON.parse(Storage.getItemSync(STORAGE_KEYS.swipes) ?? '[]') as { garmentId: string; sizeShown: string; liked: boolean }[];
@@ -368,12 +368,25 @@ describe('the end', () => {
     expect(screen.getByRole('button', { name: 'Open Explore' })).toBeTruthy();
   });
 
-  test('nothing in her size at all', async () => {
+  test('nothing in her size at all: on to Check a link, as Explore has nothing either', async () => {
     await show({ pieces: [] });
     expect(screen.getByRole('header', { name: 'Nothing here comes in your size yet.' })).toBeTruthy();
     expect(screen.queryByText('You’ve seen everything in your size.')).toBeNull();
-    await press('Open Explore');
-    expect(props.onExplore).toHaveBeenCalled();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    await press('Check a link');
+    expect(props.onOpenCheck).toHaveBeenCalledTimes(1);
+  });
+
+  test('nothing left, as she saved it all: to Saved, or Check a link', async () => {
+    await show({ pieces: [], savedCount: 4 });
+    expect(screen.getByRole('header', { name: 'You’ve seen everything in your size.' })).toBeTruthy();
+    expect(screen.getByText('New pieces show up here as shops add them.')).toBeTruthy();
+    expect(screen.queryByText('Nothing here comes in your size yet.')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    await press('See your 4 saved');
+    expect(props.onOpenSaved).toHaveBeenCalledTimes(1);
+    await press('Check a link');
+    expect(props.onOpenCheck).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -629,6 +642,55 @@ describe('show', () => {
       expect((getByGestureTestId('tag-pan') as unknown as { config: { enabled: boolean } }).config.enabled).toBe(true);
       await pullOff();
       expect(saves()).toEqual([[NEW.id, 'M']]);
+    });
+
+    describe('VoiceOver', () => {
+      let focus: jest.SpyInstance;
+      beforeEach(() => {
+        focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+        focus.mockClear();
+      });
+      afterEach(() => focus.mockRestore());
+      /** What it was moved to. */
+      const read = () => focus.mock.calls.map(([at, event]) => [at.props.accessibilityLabel, event]);
+
+      test('goes to the piece she opened, once', async () => {
+        await show();
+        await pick();
+        expect(read()).toEqual([['Edikted Lace Top 7', 'focus']]);
+        expect(screen.getByRole('adjustable', { name: 'Edikted Lace Top 7' })).toBeTruthy();
+        // Away and back by hand, it stays hers.
+        await goTo(2, 5);
+        await goTo(1, 5);
+        expect(focus).toHaveBeenCalledTimes(1);
+      });
+
+      test('also to the piece on show already, and without a place to grow from', async () => {
+        await show();
+        await pick(PIECES[0]!);
+        await pick(PIECES[0]!);
+        await pick(NEW, null);
+        expect(read().map(([label]) => label)).toEqual(['Edikted Lace Top 1', 'Edikted Lace Top 1', 'Edikted Lace Top 7']);
+      });
+
+      test('waits for a slide that isn’t drawn yet', async () => {
+        await show();
+        await act(async () => {
+          handle.current!.show(NEW, TILE);
+          handle.current!.show(three(8), TILE);
+        });
+        await goTo(2, 6);
+        expect(read()).toEqual([['Edikted Lace Top 8', 'focus']]);
+      });
+
+      test('stays where it is for a swipe, or a piece opened another way', async () => {
+        await show();
+        await goTo(1);
+        await act(async () => handle.current!.show(NEW));
+        await wait(100);
+        expect(onShow()).toMatch(/^Lace Top 7/);
+        expect(focus).not.toHaveBeenCalled();
+      });
     });
 
     test('leaving For you ends it; back, the piece is on show and plays', async () => {

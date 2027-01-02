@@ -8,6 +8,7 @@ import type { BodyRecord, ShopBody } from '@choudo/core/domain/sizes';
 import { catalogueToggle } from '@choudo/core/ui-logic/catalogueText';
 import { hasWord, wallPieces, wordsFor, type ExploreWord } from '@choudo/core/ui-logic/state/explore';
 
+import { Button } from '@/components/button';
 import { Wall, type WallHandle, type WallProps } from '@/components/wall';
 import { Words } from '@/components/words';
 import type { Closet } from '@/hooks/use-closet';
@@ -21,24 +22,28 @@ export interface ExploreWallProps {
   shop: ShopBody;
   record: BodyRecord;
   closet: Closet;
+  /** How many Saved shows. */
+  savedCount: number;
   /** Changes whenever the route wants a fresh wall (saves changed in another tab). */
   exploreKey: number;
   catalogue: CatalogueScope;
   onCatalogueChange: (scope: CatalogueScope) => void;
   onOpenPiece: WallProps['onOpen'];
+  onOpenCheck: () => void;
   /** What the words start under: For you | Explore. */
   top: number;
-  /** Explore is on show: a tap on the status bar goes to the wall's top. */
+  /** Explore is on show: a tap on the status bar goes to the wall's top, and only now is a fresh wall built. */
   active: boolean;
 }
 
 /** Everything that comes in her size, as a wall of photos, with big words that filter it fixed above. */
-export function ExploreWall({ ref, products, shop, record, closet, exploreKey, catalogue, onCatalogueChange, onOpenPiece, top, active }: ExploreWallProps) {
+export function ExploreWall({ ref, products, shop, record, closet, savedCount, exploreKey, catalogue, onCatalogueChange, onOpenPiece, onOpenCheck, top, active }: ExploreWallProps) {
   const insets = useSafeAreaInsets();
   const build = (round: number) => ({ round, products, record, exploreKey, pieces: wallPieces(products, { swipes: closet.swipes, body: shop }) });
-  // Fixed until her record, the products or the route's key change, so saving never reshuffles it.
+  // Fixed until her record, the products or the route's key change, so saving never reshuffles it. Changed while she's
+  // elsewhere, it's built as she comes back, before the old one is drawn.
   const [built, setBuilt] = useState(() => build(0));
-  if (built.products !== products || built.record !== record || built.exploreKey !== exploreKey) setBuilt(build(built.round + 1));
+  if (active && (built.products !== products || built.record !== record || built.exploreKey !== exploreKey)) setBuilt(build(built.round + 1));
 
   const [chosen, setChosen] = useState<ExploreWord>('all');
   const words = useMemo(() => wordsFor(built.pieces), [built]);
@@ -61,7 +66,7 @@ export function ExploreWall({ ref, products, shop, record, closet, exploreKey, c
         saved={closet.liked}
         onOpen={onOpenPiece}
         header={record.bodyType === 'mens' ? <ScopeButton bodyType="mens" catalogue={catalogue} onChange={onCatalogueChange} style={styles.scope} /> : undefined}
-        footer={word === 'all' ? <End empty={shown.length === 0} /> : undefined}
+        footer={word === 'all' ? <End empty={shown.length === 0} hasSaved={savedCount > 0} onOpenCheck={onOpenCheck} /> : undefined}
         paddingBottom={Math.max(insets.bottom, TAB_BAR) + spacing.xl}
         scrollsToTop={active}
       />
@@ -69,8 +74,14 @@ export function ExploreWall({ ref, products, shop, record, closet, exploreKey, c
   );
 }
 
-function End({ empty }: { empty: boolean }) {
-  return <Text style={styles.end}>{empty ? 'Nothing here comes in your size yet.' : 'That’s everything in your size.'}</Text>;
+/** Under the last photo, or in place of the first: then Check a link is the way on. */
+function End({ empty, hasSaved, onOpenCheck }: { empty: boolean; hasSaved: boolean; onOpenCheck: () => void }) {
+  return (
+    <View style={styles.end}>
+      <Text style={styles.endText}>{empty && !hasSaved ? 'Nothing here comes in your size yet.' : 'That’s everything in your size.'}</Text>
+      {empty && <Button title="Check a link" onPress={onOpenCheck} stretch />}
+    </View>
+  );
 }
 
 interface ScopeButtonProps {
@@ -99,7 +110,8 @@ export function ScopeButton({ bodyType, catalogue, onChange, style }: ScopeButto
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scope: { marginHorizontal: 16 },
-  end: { paddingVertical: 48, paddingHorizontal: 24, fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
+  end: { gap: 24, paddingVertical: 48, paddingHorizontal: 24 },
+  endText: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink, textAlign: 'center' },
   button: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   text: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: colors.muted },
   value: { color: colors.ink, textDecorationLine: 'underline' },

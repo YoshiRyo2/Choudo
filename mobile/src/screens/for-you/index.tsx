@@ -98,7 +98,7 @@ export function ForYou({ feed, feedRef, view, onView, onSeen, onWhy, onAskSize, 
   const onFeed = view === 'feed';
   const explored = useRef(false);
   if (feed && !onFeed) explored.current = true;
-  const { closet, garments, brandProducts, shop, record, exploreKey, catalogue, onCatalogueChange, onOpenSaved } = drawings;
+  const { closet, garments, brandProducts, shop, record, exploreKey, catalogue, onCatalogueChange, onOpenCheck, onOpenSaved } = drawings;
   const savedCount = shownLikes(closet.liked, [...garments, ...brandProducts]).length;
 
   if (!feed) return <Drawings {...drawings} likedCount={savedCount} active={active} />;
@@ -139,6 +139,7 @@ export function ForYou({ feed, feedRef, view, onView, onSeen, onWhy, onAskSize, 
           onWhy={onWhy}
           onAskSize={onAskSize}
           onExplore={() => onView('explore')}
+          onOpenCheck={onOpenCheck}
           onOpenSaved={onOpenSaved}
         />
       </Layer>
@@ -150,10 +151,12 @@ export function ForYou({ feed, feedRef, view, onView, onSeen, onWhy, onAskSize, 
             shop={shop}
             record={record}
             closet={closet}
+            savedCount={savedCount}
             exploreKey={exploreKey}
             catalogue={catalogue}
             onCatalogueChange={onCatalogueChange}
             onOpenPiece={onOpenPiece}
+            onOpenCheck={onOpenCheck}
             top={insets.top + SWITCH_TOP + SWITCH_HEIGHT}
             active={active && !onFeed}
           />

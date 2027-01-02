@@ -1,15 +1,18 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Pressable, StyleSheet, View, type AccessibilityActionEvent, type ViewInstance } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 
 import { atWidth } from '@/components/brand-photo';
+import { TILE_CROP } from '@/components/wall';
 import { colors } from '@/theme';
 
 export interface PhotoReelProps {
+  /** The photos, as VoiceOver reads them: the piece's name first. */
+  ref?: Ref<ViewInstance>;
   product: BrandProduct;
   /** The slide on show, with For you on screen and the app open. */
   active: boolean;
@@ -50,7 +53,7 @@ const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
  * A brand's photos, filling the frame as they are (cropped, never warped): they cut in turn, twice round, then
  * rest. Drag sideways for another, tap to pause, tap twice to save. A photo that hasn't loaded is never cut to.
  */
-export function PhotoReel({ product, active, near, arriving = false, onPhoto, onShown, onDoubleTap, onNudge, children }: PhotoReelProps) {
+export function PhotoReel({ ref, product, active, near, arriving = false, onPhoto, onShown, onDoubleTap, onNudge, children }: PhotoReelProps) {
   const reduceMotion = useReducedMotion();
   const count = product.photos.length;
   const [at, setAt] = useState(0);
@@ -191,6 +194,7 @@ export function PhotoReel({ product, active, near, arriving = false, onPhoto, on
     <View style={StyleSheet.absoluteFill}>
       <GestureDetector gesture={Gesture.Race(pan, tap)}>
         <View
+          ref={ref}
           style={styles.frame}
           accessible
           accessibilityRole="adjustable"
@@ -254,7 +258,7 @@ function Photo({ index, src, shown, growing, reset, onLoad, onError }: PhotoProp
         testID={`reel-photo-${index}`}
         source={[{ uri: atWidth(src, PHOTO_WIDTH) }]}
         contentFit="cover"
-        contentPosition={{ top: '12%', left: '50%' }}
+        contentPosition={TILE_CROP}
         style={StyleSheet.absoluteFill}
         onLoad={onLoad}
         onError={onError}

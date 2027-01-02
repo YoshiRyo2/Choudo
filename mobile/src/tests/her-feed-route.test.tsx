@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 import { router } from 'expo-router';
 import { act, cleanup, fireEvent, renderHook, renderRouter, screen, within } from 'expo-router/testing-library';
-import { Dimensions, View } from 'react-native';
+import { AccessibilityInfo, Dimensions, View } from 'react-native';
 import { BODY_CHARTS, type BrandProduct } from '@choudo/core/domain/links';
 import { shopBody, type BodyRecord } from '@choudo/core/domain/sizes';
 import { brandAnswer } from '@choudo/core/ui-logic/brandText';
@@ -110,6 +110,19 @@ test('away and back with nothing changed, or something saved in the feed: the sa
   await press('Explore');
   await press('For you');
   expect(onShow()).toBe(second);
+});
+
+test('nothing in her size: the feed’s button, and Explore’s, go to Check a link', async () => {
+  const beyond: BodyRecord = { bodyType: 'womens', overrides: { chestCm: 150, waistCm: 140, hipsCm: 160 } };
+  await open('/discover', beyond);
+  expect(order()).toEqual([]);
+  await press('Check a link');
+  expect(screen).toHavePathname('/check');
+  await go('/discover');
+  await press('Explore');
+  expect(screen.getByText('Nothing here comes in your size yet.')).toBeTruthy();
+  await press('Check a link');
+  expect(screen).toHavePathname('/check');
 });
 
 describe('a fresh feed from the top', () => {
@@ -329,6 +342,28 @@ describe('Explore', () => {
       expect(props.product.id).toBe(onShow());
       expect(props.from).toEqual({ x: 0, y: 145, width: 390, height: 437 });
     }
+  });
+
+  test('VoiceOver goes to the piece she taps, and only then', async () => {
+    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    focus.mockClear();
+    /** The phone's list goes to the piece and draws it; Jest's has to be told. */
+    const arrive = (is: (p: BrandProduct) => boolean) => scrollTo(order().findIndex(is));
+    const piece = products.at(-1)!;
+    await open();
+    await press('Explore');
+    await act(async () => router.navigate({ pathname: '/discover', params: { piece: piece.id } }));
+    await wait(50);
+    await arrive((p) => p.id === piece.id);
+    expect(onShow()).toBe(piece.id);
+    await press('Explore');
+    await press('For you');
+    expect(focus).not.toHaveBeenCalled();
+    await press('Explore');
+    const label = await tap(2);
+    await arrive((p) => `${BODY_CHARTS[p.chartKey].name} ${p.title}` === label);
+    expect(focus.mock.calls.map(([at]) => (at as unknown as { props: { accessibilityLabel: string } }).props.accessibilityLabel)).toEqual([label]);
+    focus.mockRestore();
   });
 
   test('a save in the feed puts a heart on its photo and moves nothing', async () => {

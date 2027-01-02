@@ -127,8 +127,8 @@ export default function ForYouRoute() {
     [navigation],
   );
 
-  /** Go to the feed, on this piece; its photo grows there from `from`, its place on the wall. */
-  function openPiece(product: BrandProduct, from: Rect | null = null) {
+  /** Go to the feed, on this piece; `from` is its photo's place on the wall, when she tapped it there. */
+  function openPiece(product: BrandProduct, from?: Rect | null) {
     setView('feed');
     feedRef.current?.show(product, from);
   }
